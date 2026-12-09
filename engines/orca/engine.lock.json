@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "engine": {
+    "id": "orcaslicer",
+    "display_name": "OrcaSlicer",
+    "binary": "OrcaEngineCore",
+    "entry_symbol": "sk_orca_engine"
+  },
+  "upstream": {
+    "repo": "OrcaSlicer/OrcaSlicer",
+    "tag_prefix": "v",
+    "tag": "v2.4.2",
+    "commit": "8500fcdccaa10b5099ac20d252af3a7c560046f1",
+    "note": "First light. 0.1.0 moves to the latest stable 2.5.x (v2.5.3 = 40c05129f566f3aef354ef4f9a6b3761fc678365) once patches/v2.5.3 exists."
+  },
+  "toolchain": {
+    "ios_cmake": "4.6.1",
+    "deployment_target": {
+      "ios": "17.0",
+      "macos": "14.0"
+    }
+  },
+  "deps": {
+    "zlib": "1.3.2",
+    "libpng": "1.6.43",
+    "boost": "1.84.0",
+    "onetbb": "2021.9.0",
+    "expat": "2.5.0",
+    "gmp": "6.3.0",
+    "mpfr": "4.2.2",
+    "cgal": "5.6.2",
+    "cereal": "1.3.2",
+    "qhull": "2020.2",
+    "assimp": null,
+    "eigen": "5.0.1",
+    "nlopt": "2.5.0",
+    "libnoise": "1.0",
+    "draco": "1.5.7",
+    "libjpeg-turbo": "3.0.1"
+  },
+  "binary": {
+    "revision": 0,
+    "release": null,
+    "url": null,
+    "checksum": null,
+    "inputs_hash": null
+  }
+}

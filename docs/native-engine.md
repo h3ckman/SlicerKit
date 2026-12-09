@@ -1,0 +1,100 @@
+# A native engine (exploratory)
+
+_Status: exploratory proposal (SK-29), 2026-12-09. Nothing here is on the critical path: Forge ships on OrcaSlicer first (gate G1), then PrusaSlicer (G2)._
+
+## The idea
+Alex's question: with AI writing much of the code, why keep depending on other projects' slicer builds? Build our own slicing engine, natively, for every platform, starting with iOS, taking the best of the open-source slicers. It would be SlicerKit's third flavor, **Native (Beta)**, beside the OrcaSlicer and PrusaSlicer engine packages. The engine-neutral design already makes room for it: a native engine is one more package that implements `SlicingEngine`.
+
+## What we'd be taking on
+Size of the engines we'd be measured against (lines of C/C++ including comments and blank lines, counted 2026-12-09):
+
+| Engine core | Lines |
+|---|---|
+| OrcaSlicer `src/libslic3r` (main) | ~349,000 |
+| PrusaSlicer 2.9.7 `src/libslic3r` | ~216,000 |
+| CuraEngine (`src` + `include`) | ~94,000 |
+| Inside Orca: variable-width walls (Arachne) · supports · infill | ~7,500 · ~20,000 · ~19,000 |
+
+- **Writing code is the smaller part.** The rest is a decade of print-tested choices (seams, overhangs, bridges, supports that come off cleanly), robustness on broken real-world meshes, the meaning of hundreds of settings, and profile libraries (Orca's covers about 1,000 printers).
+- **AI shortens the writing, not the printing.** Every quality question needs real prints, and there's one printer.
+
+## Only worth it if it's different in kind
+A rewrite of libslic3r in another language would be a younger libslic3r. A native engine earns its place with what the upstream engines structurally can't offer:
+
+| | Upstream engines (Orca, Prusa) | Native engine |
+|---|---|---|
+| License | AGPL-3.0, passed on to every app that links them | Permissive (MIT or Apache-2.0) if written clean-room: any app can embed it |
+| Size and build | Tens of MB; Boost, CGAL, TBB; hours to build | Swift plus a few permissive libraries; minutes to build |
+| Platforms | Ported per platform, with patches | One Swift codebase, native on Apple platforms, Android (Swift SDK), and the web (WebAssembly) |
+| Memory | The whole print in memory | Built for phones: layer at a time, streaming, bounded memory |
+| Interaction | Batch slices | Incremental: re-slice only what changed; previews update while you drag a setting |
+| Settings | Each slicer's own hundreds of keys | SlicerKit's common settings are its native vocabulary; anything else is added on purpose |
+| Print quality | Mature | Starts behind; measured, not assumed |
+
+If the engine ends up AGPL anyway (because it ports upstream code), most of these shrink to "small and incremental", and improving the upstream shims would be the better investment.
+
+## The license fork: decide before writing code
+- **Permissive and clean-room (recommended).** Implement from published papers, documented behavior, and permissively licensed sources: Clipper2 for polygon clipping and offsetting (Boost Software License), Manifold for mesh booleans and cross-sections (Apache-2.0), Kiri:Moto as a reference (MIT, with attribution). AGPL sources (libslic3r, CuraEngine, Slic3r) never go into a session that writes native-engine code. The hard parts have published methods: variable-width walls (Kuipers et al., 2020, the paper behind Arachne), tree-like supports (Vaněk et al., "Clever Support", 2014), gyroid and other minimal-surface infills (closed-form math).
+- **AGPL, porting freely.** Translate proven upstream algorithms with attribution. Faster to good prints, but the engine is AGPL like the others, and the table above mostly collapses.
+- Models are trained on public code, so "clean-room" with AI means provenance discipline (a written spec per algorithm with its paper, reviews for similarity to upstream code), not a guarantee. Not legal advice.
+
+## Language
+- **Swift (proposed).** Native on Apple platforms; with the official Swift SDKs for Android (Swift 6.3) and WebAssembly (Swift 6.2) the same code runs everywhere; Swift's C++ interop can call Clipper2 directly. The risk is speed: hot loops need value types, contiguous buffers, SIMD, and no reference counting.
+- **Rust (fallback).** If the spike shows Swift too slow or its Android and WebAssembly builds too rough: mature tooling on both, a growing geometry ecosystem, at the cost of a second language.
+- **C++: no.** That's libslic3r again.
+
+## Architecture
+A pipeline of replaceable stages over one intermediate representation (IR): layers → regions → paths, each path with width, height, speed, and feature type. Stages can be improved, swapped, and tested alone, and the IR is what GCodeKit's preview and Forge's Compare view already understand.
+
+| Stage | First version | Later |
+|---|---|---|
+| Mesh | Load, check, repair, decimate to the triangle budget (Manifold) | — |
+| Slice | Cross-section each layer into polygons | Adaptive layer heights |
+| Regions | Perimeter, top/bottom solid, sparse, overhang, bridge areas | — |
+| Walls | Fixed-width offsets (Clipper2) | Variable-width walls |
+| Infill | Rectilinear, grid, gyroid | Lightning, adaptive cubic |
+| Supports | — | Normal, then tree |
+| Paths | Ordering, seams (aligned, rear), travel that avoids crossing walls, retraction, z-hop | Smarter seams |
+| Motion | Speeds by feature, cooling and minimum layer time | Overhang slowdown, pressure-advance-aware planning |
+| G-code | Klipper dialect with `EXCLUDE_OBJECT`, metadata header, thumbnails; time from a kinematic model | Marlin and RepRap dialects, arcs |
+
+It implements `SlicingEngine` directly in Swift (no C ABI needed on Apple platforms) and exports the same C entry point for Kotlin and JavaScript hosts. It would be a pure-Swift product in this repo (`SlicerKitNative`), so it needs none of the engine folders' C++ build machinery.
+
+## Milestones: each ends with real prints
+| | Goal | Prints that must pass |
+|---|---|---|
+| **N0** (spike S15) | Spiral vase mode and walls-only slicing in Swift through `SlicingEngine`; speed, memory, and binary size against Orca on the same fixtures; go or no-go | A vase; a 20 mm cube shell |
+| **N1** Draft | Instant draft previews (layer outlines, walls and infill, rough time and filament) for Forge's live split, while Orca or Prusa makes the final G-code | None: output is labeled as a draft |
+| **N2** Everyday | Walls, top/bottom, rectilinear/grid/gyroid infill, skirt and brim, retraction, travel, cooling, Klipper G-code, time estimate. Appears in Forge as *Native (Beta)* behind Settings › Experimental | Calibration cube, retraction test, a box with a lid |
+| **N3** Quality | Seams, overhangs, bridges, ironing, adaptive layers, normal supports, variable-width walls | Overhang and bridge tests; a 0.12 mm mini that needs no supports |
+| **N4** Supports | Tree supports; printer import for more machines | Minis with tree supports |
+
+Rough sizes, to be replaced by N0's numbers: N0 a few sessions; N1 a few weeks of part-time sessions; N2 one to three months; N3 several months; N4 open-ended. Matching Orca on every feature isn't the goal. "Good enough for most prints, plus the advantages above" is.
+
+## Validation
+- **Prints** on the Ender, recorded through Forge's own print records (photos, outcome, notes); a fixed test-print set per milestone.
+- **Differential checks** against Orca and Prusa on the shared fixtures: SlicerKit's conformance kit, plus metrics computed by GCodeKit (extruded volume against model volume per layer, wall coverage of each slice outline, overhang angles, travel and retraction counts, time and filament). Forge's Compare view shows the same plate from two engines side by side.
+- **Robustness:** mesh fuzzing; budgets on the floor device.
+
+## Settings and profiles
+- SlicerKit's common settings are the engine's native settings; every extra setting is added on purpose, with a schema entry.
+- Printer definitions import from Orca and Prusa profiles through the common mapping (bed, limits, retraction). Start and end G-code use each slicer's own template language, so they need a translator, or Klipper macros (`START_PRINT` with parameters) that sidestep most of it.
+
+## When
+- **Not before the app.** Native first would hold Forge's on-device slicing back until at least N2 (months) and ship a weaker slicer.
+- **Spike after G1** (S15, alongside the PrusaSlicer work): a few sessions, then go or no-go with numbers.
+- **If go:** milestones run beside Forge's Phases 3–5, never blocking Forge. The real costs are attention, printer time, and a third engine to maintain.
+- **After Forge 1.0** is the safest alternative; it starts the same work later.
+
+## Alternatives
+1. **Upstream engines only** (Orca, Prusa), contributing upstream. Least work; AGPL and heavy builds for good.
+2. **Invest in the shims instead:** incremental re-slicing, streaming, and memory budgets inside the upstream engines (partly planned).
+3. **Native as a draft engine only** (N1): instant previews without needing print-quality parity.
+4. **A full native engine** (this page).
+
+They stack: 1 now, 3 as the first native payoff, 4 if the numbers say so.
+
+## Open questions (Forge `03-decisions.md`, question 15)
+1. License: permissive and clean-room (recommended), or AGPL with ports?
+2. Timing: the spike right after G1, or after Forge 1.0?
+3. Name: `SlicerKitNative`, shown in apps as "Native (Beta)"?

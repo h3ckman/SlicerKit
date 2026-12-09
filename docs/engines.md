@@ -1,0 +1,166 @@
+# Engines: how slicers plug into SlicerKit
+
+_Status: proposed, 2026-12-09 (SK-19, SK-22, SK-23, SK-27). The ABI is a draft until 0.1.0._
+
+SlicerKit is engine-neutral. An **engine** is a slicer's core (OrcaSlicer's libslic3r, PrusaSlicer's libslic3r, someday something else) compiled for a platform, wrapped in one small C interface, and shipped as its own package. Apps write against SlicerKit once and choose which engines to include; users can pick between them in the app.
+
+## The mental model: drivers
+It works like database drivers. In Java, apps code against JDBC's interfaces and each database ships a driver jar; nobody writes Postgres-specific code to run a query.
+
+| JDBC | SlicerKit |
+|---|---|
+| `java.sql` interfaces | SlicerKit's Swift API (`SlicingSession`, `SlicingEngine`, `ProfileLibrary`) |
+| A vendor's driver jar | An engine package: `SlicerKitOrca`, `SlicerKitPrusa` |
+| `DriverManager` | The app's own list of engines it linked (no global registry) |
+| `DatabaseMetaData` | `EngineDescriptor`: version, license, capabilities |
+| SQL dialects | Setting keys, profile formats, and G-code comment dialects |
+| JDBC compliance tests | `SlicerKitConformance`, the test suite every engine runs |
+
+**Vocabulary.** In code and docs it's an *engine* (the word slicer projects use for their core). In an app's UI it's a *slicer* ("Slicer: OrcaSlicer 2.5.3"), because that's what people call them. Avoid *driver* on screen: in 3D printing it means stepper-motor drivers (the TMC2208s on an Ender's board), and on Apple platforms DriverKit is something else (SK-28).
+
+## Official engines
+| Engine | Package | License | Upstream | Status |
+|---|---|---|---|---|
+| OrcaSlicer | `SlicerKitOrca` | AGPL-3.0 | OrcaSlicer/OrcaSlicer, 2.4.2 for first light, 2.5.3 for 0.1.0 | M0 (build scripts and patches ready) |
+| PrusaSlicer | `SlicerKitPrusa` | AGPL-3.0 | prusa3d/PrusaSlicer, 2.9.7 (3.0 in alpha) | M2: a known iOS recipe for 2.9.6 exists |
+
+Both descend from Slic3r: OrcaSlicer forked Bambu Studio, which forked PrusaSlicer. They share the pipeline and threading model but differ in setting names, profile formats, defaults, and features. That's what makes offering both worthwhile (and comparing them side by side).
+
+## Layers
+```mermaid
+flowchart TB
+  APP["App (Forge, the sample, anyone's)"]
+  subgraph CORE["SlicerKit (MIT, proposed): engine-neutral"]
+    API["SlicingSession · SlicingEngine · ProfileLibrary · SettingsSchema"]
+    GK["GCodeKit (parse) · GCodeKitUI (preview)"]
+    ABI["SlicerKitABI: sk_engine.h"]
+  end
+  subgraph ORCA["SlicerKitOrca (AGPL)"]
+    OA["OrcaSlicerEngine: small Swift adapter + profiles"]
+    OB["OrcaEngineCore: shim + libslic3r (Orca) + deps<br/>one exported symbol: sk_orca_engine"]
+  end
+  subgraph PRUSA["SlicerKitPrusa (AGPL)"]
+    PA["PrusaSlicerEngine: small Swift adapter + profiles"]
+    PB["PrusaEngineCore: shim + libslic3r (Prusa) + deps<br/>one exported symbol: sk_prusa_engine"]
+  end
+  APP --> API
+  APP --> GK
+  APP --> OA
+  APP --> PA
+  OA --> API
+  PA --> API
+  API --> ABI
+  OA -. "entry point" .-> OB
+  PA -. "entry point" .-> PB
+```
+The engine's C++ shim does the engine-specific work (settings schema export, profile resolution, slicing, statistics). The Swift adapter in each engine package is a few lines: it hands SlicerKit the entry point and the bundled resources. SlicerKit's own Swift code drives every native engine through the same table. Engine-specific logic lives in C++ inside the engine so Android and the web can reuse it later; SlicerKit doesn't reimplement it in Swift.
+
+## The contract (ABI v1)
+The header is [`abi/sk_engine.h`](../abi/sk_engine.h). In short:
+- **One exported function per engine**, named for it (`sk_orca_engine`, `sk_prusa_engine`), returning a table of function pointers for a requested ABI major version. Everything else in the binary is hidden, so two forks of libslic3r (same C++ symbols) can coexist in one app (SK-22).
+- **Plain C at the boundary:** integers, UTF-8 strings, JSON documents for anything structured, float/index buffers for in-memory meshes, opaque handles (`sk_engine`, `sk_job`).
+- **Ownership:** strings an engine returns stay valid until the next call on the same object or its destruction; callers copy what they keep.
+- **Threads:** an `sk_engine` is used from one thread at a time; `job_run` blocks on a thread the caller owns; the engine may use its own worker threads, capped by `max_threads`; `job_cancel` works from any thread and returns at once.
+- **Errors:** an `sk_status` plus `last_error()` text. No exception crosses the boundary; a C++ failure becomes `SK_ERR_INTERNAL`, never a crash.
+- **Sandbox:** no network; reads only its resources and the inputs it's given; writes only to `temp_dir` and the job's output paths.
+- **Determinism:** the same inputs give the same G-code, so golden tests can compare it with desktop output.
+- **Versioning:** a major version may change anything. Minor versions only append fields to the table; callers check `struct_size` before using one.
+
+### Documents at the boundary
+| Call | JSON | Notes |
+|---|---|---|
+| `info_json` | `{id, name, version, revision, license, upstream{repo,tag,commit}, profile_format, capabilities[]}` | Static. Drives `EngineDescriptor` and provenance |
+| `create` | `{resources_dir, temp_dir, max_threads, log_level}` | `resources_dir` is the package's bundled data |
+| `settings_schema_json` | `{version, groups[{id,label,settings[{key,type,unit,default,min,max,enum,label,tooltip,mode,common}]}]}` | Generated from the engine's own option registry (`PrintConfigDef` in both libslic3r forks), so labels and limits are the engine's |
+| `load_profiles` | catalog: `{printers[], processes[], filaments[]}` with ids, names, vendor, compatibility | The engine reads its own format |
+| `resolve_profiles` | in: `{printer, process, filaments[], overrides{}}`; out: a flat config | Inheritance applied; SlicerKit hashes it (SHA-256) for provenance |
+| `validate_config` | `{issues[{key, severity, message}]}` | Never fails just because issues exist |
+| `job_create` | `{config, objects[{name, path or mesh, transform, overrides, copies}], outputs{gcode_path, resolved_settings, preview_data}, options{label_objects, thumbnails, max_threads}}` | `copies` become instances, not duplicates |
+| `job_estimate` | `{triangles, objects, peak_bytes_estimate, notes[]}` | Before running; feeds `SlicingSession.estimate()` |
+| `job_result_json` | `{gcode_path, statistics{duration_s, filament_mm, filament_g, layers}, warnings[{code, message, objects}], resolved_settings_sha256, preview_data_path}` | |
+
+SlicerKit validates every document it receives against JSON Schemas kept next to the header (`abi/schemas/`, written in M1), and the conformance kit does the same.
+
+## Common settings
+Each engine names its settings differently. SlicerKit defines a short list of **common settings** that mean the same thing everywhere; each engine's schema maps them to its own keys. Apps use common settings for the everyday controls, so a plate keeps its intent when you switch slicers.
+
+| Common setting | OrcaSlicer key | PrusaSlicer key |
+|---|---|---|
+| `layer_height` | `layer_height` | `layer_height` |
+| `first_layer_height` | `initial_layer_print_height` | `first_layer_height` |
+| `wall_count` | `wall_loops` | `perimeters` |
+| `top_layers` / `bottom_layers` | `top_shell_layers` / `bottom_shell_layers` | `top_solid_layers` / `bottom_solid_layers` |
+| `infill_density` | `sparse_infill_density` | `fill_density` |
+| `infill_pattern` | `sparse_infill_pattern` | `fill_pattern` |
+| `supports` (off, normal, tree) | `enable_support` + `support_type` | `support_material` + `support_material_style` |
+| `brim_width` | `brim_width` | `brim_width` |
+| `skirt_loops` | `skirt_loops` | `skirts` |
+| `seam_position` | `seam_position` | `seam_position` |
+| `nozzle_temperature` / `bed_temperature` | `nozzle_temperature` / `hot_plate_temp` (per plate type) | `temperature` / `bed_temperature` |
+
+The table is a starting point: the engines' schemas are the source of truth, and the mapping is checked by the conformance kit (an engine must map every common setting it supports). Everything else stays engine-native: an app can still set any key the engine's schema lists.
+
+## Capabilities
+Engines declare what they support, and apps hide what isn't there: `cancel`, `estimate`, `progress`, `mesh_input`, `input:stl`, `input:3mf`, `input:obj`, `object_labels`, `thumbnails`, `tree_supports`, `organic_supports`, `arachne_walls`, `multi_material`, `painting`, `arrange`, `auto_orient`, `mesh_repair`, `preview_data`, `binary_gcode`. New names are added in SlicerKit (minor ABI version), never invented by one engine alone.
+
+## Profiles and G-code dialects
+- **Profiles stay native.** Orca uses JSON files with `inherits` chains (about 12,000 files for ~1,000 printers); PrusaSlicer uses INI vendor bundles (the archived port shipped 32 vendors and ~1,000 printers in 3.2 MB). SlicerKit's `ProfileLibrary` is a uniform catalog over either; the engine does the parsing and resolution. PrusaSlicer's *print settings* map to SlicerKit's *process*.
+- **Switching engines** carries over the plate, the printer model (matched by vendor and model name), and the common settings; the app picks the nearest process in the other engine's library and shows what didn't carry over. Full profile translation between engines is lossy by nature; SlicerKit doesn't pretend otherwise.
+- **G-code dialects:** feature comments differ (`; FEATURE: Outer wall` in Orca, `;TYPE:External perimeter` in PrusaSlicer), as do headers, thumbnail blocks, and object labels for Klipper's exclude-object. GCodeKit understands each official engine's dialect (and Cura's) and maps features onto one set, so previews color the same way whichever engine sliced. Engines that can write binary G-code (PrusaSlicer's `.bgcode`) write plain text for printers that need it, such as Klipper.
+
+## Packaging per platform
+| Platform | What an engine ships | Status |
+|---|---|---|
+| iOS, iPadOS, macOS (later visionOS) | A **dynamic framework** per engine inside an XCFramework, linked from the engine's merged static libraries, exporting only its entry symbol; a SwiftPM binary target in the engine package, plus the Swift adapter and bundled profiles | Proposed (SK-22); M0 builds a static library for first light, M1 switches to the framework |
+| Android | A `.so` per ABI (arm64-v8a, x86_64 for the emulator) in an AAR, linked with 16 KB page alignment (Google Play requires it for apps targeting Android 15+), exporting only the entry symbol; Kotlin or Swift glue | Later: proof build in SlicerKit M4 |
+| Web | A WebAssembly module with JS glue; threads need cross-origin isolation (COOP/COEP) for `SharedArrayBuffer`; memory is capped, so big plates won't fit | Later: proof build in M4. OrcaSlicer 2.5 already compiles to WebAssembly in another project (CubbySlicer) |
+
+On Apple platforms a separate dynamic framework per engine is what keeps two libslic3r forks apart: each image binds its own internal symbols, and only the uniquely named entry point is visible. The fallback, if a framework ever doesn't fit, is a single-object prelink (`ld -r` with an exported-symbols list) of each engine's static libraries. Linking two engines' plain static libraries into one app fails with duplicate `Slic3r` symbols, which is why an earlier iOS port ruled out shipping both.
+
+## Engine sources: forks as workshops, patches as the record
+Each official engine keeps its changes to the upstream slicer as a **patch series** in its package repo (`patches/<tag>/NNNN-topic.patch`), and CI builds *upstream tag + patches*. The patches are authored in a **GitHub fork** of the upstream project, used as a workshop (SK-21):
+1. In the fork, branch `slicerkit/<upstream-tag>` from the upstream tag; one commit per topic (build option, shims, platform, correctness, robustness), each guarded so desktop builds are unaffected.
+2. Export with `git format-patch --zero-commit --no-signature <tag>..slicerkit/<tag>` into the engine folder's `patches/<tag>/`.
+3. On a new upstream release, rebase the branch with git's tools (conflict markers, `rerere`) instead of hand-editing patch files, then export again.
+4. Upstream contributions are pull requests straight from a topic branch in the fork, which is exactly the shape OrcaSlicer's contributing guide asks for.
+
+Why not make the engine package itself a fork: Swift Package Manager clones a package's whole repository, so a package repo that carries a slicer's full history would make every app download it; GitHub leaves forks out of repository search by default; and one repo can't fork two parents. The forks still show up in each upstream's fork network, and the upstream PRs are the visibility that counts.
+
+## Releases and versions
+- The package has one **SemVer version** (`0.1.0`, covering every product) and each engine has separate **engine binary releases** (`engine-orca-2.5.3-r1`), built by its CI and published by a person (`ci.md` in the engine folder). Swift-only changes reuse the current binary.
+- An engine package depends on SlicerKit with `from:` a minor version. An ABI major change is coordinated: SlicerKit supports the old and new major side by side for one minor release.
+- `engine.lock.json` (schema 2) records the engine id, upstream repo/tag/commit, toolchain, pinned dependencies, and which binary the package points at, plus a hash of the build inputs that CI checks.
+
+## The conformance kit
+`SlicerKitConformance` (a test library in the SlicerKit package) runs against any engine:
+- ABI negotiation (major/minor/`struct_size`), `info_json` and schema documents valid against the JSON Schemas.
+- Every common setting the engine supports is mapped and round-trips.
+- Profiles: load the bundled folder, resolve a selection, hash it stably.
+- Jobs: slice the fixtures (`cube_20mm`, `d20_30mm`, a mini, a multi-object plate); progress is monotonic; the output parses with GCodeKit; slicing twice gives identical G-code after normalization; `copies` become instances.
+- Cancel returns within 500 ms on the largest fixture; errors map to the right status for unreadable models, empty plates, and out-of-volume objects; nothing is written outside `temp_dir` and the output paths.
+- A tiny MIT **test engine** in plain C (fake G-code, deterministic) passes the kit, so SlicerKit's own tests run on Linux and in seconds without a real engine.
+
+## Adding an engine
+1. **Check the license.** The app that links the engine takes on its license; say so in the package README.
+2. **Start from an official engine folder** (`engines/orca` is the template): copy it to `engines/<id>/` with a new `engine.lock.json` (`engine` and `upstream` blocks), and copy its two workflows. Outside this repo, vendor `abi/` and keep the same layout.
+3. **Build the upstream core for iOS** with its GUI, networking, and OpenGL off; keep changes as a topic-per-patch series (`patches/<tag>/`).
+4. **Write the shim** (`shim/*.cpp`) implementing `sk_engine.h`: schema export from the engine's option registry, profile catalog and resolution, jobs, cancel, statistics. Export only `sk_<engine>_engine`.
+5. **Package** the merged libraries as a dynamic framework XCFramework with the entry header and a module map (`shim/include/`).
+6. **Write the Swift adapter** (`engines/<id>/Sources/SlicerKit<Engine>/`) and add its products to the root `Package.swift`: a type conforming to `SlicingEngine` that passes the entry point and the bundled profiles.
+7. **Run the conformance kit**, then golden tests against the upstream desktop CLI of the same version.
+8. **Benchmark** on the floor device; add the numbers to SlicerKit's `docs/benchmarks.md`.
+9. **Set up CI** (engine build, release watch) and publish a release.
+10. **Open a PR to SlicerKit**: add the engine folder here, or, for an engine kept in its own repo, list it in this page's table.
+
+## Engines we know about
+| Engine | Family | License | Fit |
+|---|---|---|---|
+| OrcaSlicer | Slic3r (via Bambu Studio) | AGPL-3.0 | Official, first |
+| PrusaSlicer | Slic3r | AGPL-3.0 | Official, second |
+| Bambu Studio and vendor forks (for example Snapmaker Orca) | Slic3r | AGPL-3.0 | Same shim pattern; a vendor could ship its own engine package |
+| CuraEngine | Ultimaker | AGPL-3.0 | Possible but harder: Cura's settings are Python formulas evaluated by the Cura frontend, so the engine needs a settings resolver |
+| Kiri:Moto | GridSpace (JavaScript) | MIT | Could run as a custom (non-native) engine in JavaScriptCore; permissive, so an app using only it stays permissive |
+| SlicerKit Native (exploratory) | Ours (Swift) | Permissive if clean-room | A third flavor built for phones and every platform; implements `SlicingEngine` in Swift directly (`native-engine.md`, SK-29) |
+
+## What an engine never does
+Touch the network, show UI, know about printers or project folders, keep global state that leaks between engine instances, write outside its directories, or let a C++ exception cross the boundary.

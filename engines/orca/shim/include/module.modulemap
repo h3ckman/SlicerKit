@@ -1,0 +1,4 @@
+module COrcaEngineCore {
+    header "sk_orca_engine.h"
+    export *
+}

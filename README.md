@@ -1,0 +1,72 @@
+# SlicerKit
+
+Slice 3D models into G-code on iPhone and iPad: on device, private, with real slicer engines behind one Swift API.
+
+> **Status: planned.** The engine interface and the OrcaSlicer build scripts are here; the Swift package isn't yet. First release (0.1.0) = this API + the OrcaSlicer engine.
+
+## The big picture, kept focused
+SlicerKit aims to be *the* way Apple-platform apps slice, and later Android and the web too. That's a big goal, so it moves in gated steps and each one ships something usable:
+
+1. **0.1.0: one engine, done properly.** OrcaSlicer on iPhone and iPad, Apple-style API, tests, docs, sample app.
+2. **0.2: a second engine.** PrusaSlicer, so apps can offer a choice.
+3. **Later: more reach.** Android and WebAssembly builds of the same engines.
+4. **Exploratory: our own engine** in Swift ([`docs/native-engine.md`](docs/native-engine.md)), only if a spike says it's worth it.
+
+Anything not on that path waits.
+
+## How it fits together
+```mermaid
+flowchart LR
+  APP["Your app"] --> SK["SlicerKit<br/>Swift API (MIT)"]
+  APP --> ORCA["SlicerKitOrca<br/>engines/orca (AGPL)"]
+  APP -.-> PRUSA["SlicerKitPrusa<br/>engines/prusa (AGPL)"]
+  ORCA --> SK
+  PRUSA --> SK
+  SK --> ABI["Engine ABI<br/>abi/sk_engine.h"]
+  ORCA --> OBIN["OrcaSlicer engine<br/>prebuilt binary"]
+  PRUSA --> PBIN["PrusaSlicer engine<br/>prebuilt binary"]
+```
+Engines plug in like drivers: each one implements the same small C interface, and your app picks which to link. In the UI, people just see "slicers".
+
+```swift
+import SlicerKit
+import SlicerKitOrca
+
+let engine = OrcaSlicerEngine()
+let library = try await engine.bundledProfiles
+let printer = try library.printer(named: "Creality Ender-3 Pro")
+let configuration = SlicingSession.Configuration(
+    printer: printer,
+    process: try library.process(named: "0.12mm Fine", for: printer),
+    filament: try library.filament(named: "Generic PLA", for: printer))
+let file = try await SlicingSession.slice(plate, with: engine, configuration: configuration, to: outputURL)
+print(file.estimate.duration, file.layerCount)
+```
+
+## Products
+| Product | Engine | License | Status |
+|---|---|---|---|
+| `SlicerKit`, `GCodeKit`, `GCodeKitUI` | None (API, G-code parsing and preview) | MIT (proposed) | Planned |
+| `SlicerKitOrca` | OrcaSlicer 2.5.x | AGPL-3.0 | Planned: first |
+| `SlicerKitPrusa` | PrusaSlicer 2.9.x | AGPL-3.0 | Planned: second |
+| `SlicerKitNative` | Our own, in Swift | Permissive (proposed) | Exploratory |
+
+Apps take on the license of the engines they link. The core contains no engine code.
+
+## Repo layout
+| Path | What |
+|---|---|
+| `abi/` | The engine interface every engine implements |
+| `engines/orca/`, `engines/prusa/` | One folder per engine: lock file, C++ shim, patches, build scripts |
+| `docs/` | All documentation ([start here](docs/README.md)) |
+| `.github/workflows/` | One build and one release watch per engine |
+
+## Where to go next
+- **New here:** [`docs/README.md`](docs/README.md), the map of every doc.
+- **The design:** [`docs/design.md`](docs/design.md) (API) and [`docs/engines.md`](docs/engines.md) (engines, adding one).
+- **What's next:** [`docs/roadmap.md`](docs/roadmap.md).
+- **Building the Orca engine:** [`docs/orca-scripts.md`](docs/orca-scripts.md). The first build takes hours.
+- **Coding agents:** [`AGENTS.md`](AGENTS.md); Claude Code runs `/kickoff`.
+
+## Credits
+An independent project, not affiliated with or endorsed by OrcaSlicer or Prusa Research. Built on [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) and [PrusaSlicer](https://github.com/prusa3d/PrusaSlicer) (AGPL-3.0). The engine build scripts and the OrcaSlicer 2.4.2 iOS patch are adapted from [PalmSlice](https://github.com/adickin/PalmSlice) by Adam Dickin (AGPL-3.0); each adapted file says so.

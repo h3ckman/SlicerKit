@@ -1,0 +1,6 @@
+# Every build step sources scripts/lib/common.sh, which sets `set -euo pipefail`,
+# so a failing cd already stops the script.
+disable=SC2164
+
+# Resolve `# shellcheck source=` paths relative to each script (run with -x).
+source-path=SCRIPTDIR

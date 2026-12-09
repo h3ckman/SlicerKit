@@ -1,0 +1,45 @@
+# Static libraries merged into libOrcaEngineCore.a for OrcaSlicer v2.4.2, in link order.
+# "orca:" = $ORCA_PREFIX/lib (per Orca tag), "sysroot:" = $IOS_SYSROOT/lib (shared).
+# Taken from the link line of the archived iOS port that shipped this engine
+# (35 libraries plus libslic3r itself). Never add libtbbmalloc_proxy: it replaces
+# malloc for the whole app.
+#
+# System libraries are linked by the Swift package, not merged:
+# libc++, libiconv, Foundation, CoreFoundation, ModelIO (PLY/USD import).
+
+orca:libslic3r.a
+orca:libslic3r_cgal.a
+orca:libadmesh.a
+orca:libclipper.a
+orca:libClipper2.a
+orca:libglu-libtess.a
+orca:libmcut.a
+orca:libminiz_static.a
+orca:libqoi.a
+orca:libsemver.a
+orca:libnlopt.a
+orca:libdraco.a
+orca:libjpeg.a
+orca:liblibnoise_static.a
+sysroot:libqhullstatic_r.a
+sysroot:libqhullcpp.a
+sysroot:libmpfr.a
+sysroot:libgmpxx.a
+sysroot:libgmp.a
+sysroot:libboost_atomic.a
+sysroot:libboost_chrono.a
+sysroot:libboost_date_time.a
+sysroot:libboost_filesystem.a
+sysroot:libboost_iostreams.a
+sysroot:libboost_log.a
+sysroot:libboost_log_setup.a
+sysroot:libboost_nowide.a
+sysroot:libboost_program_options.a
+sysroot:libboost_regex.a
+sysroot:libboost_system.a
+sysroot:libboost_thread.a
+sysroot:libtbb.a
+sysroot:libtbbmalloc.a
+sysroot:libexpat.a
+sysroot:libpng.a
+sysroot:libz.a

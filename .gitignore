@@ -1,0 +1,20 @@
+# Build outputs and dependencies never go in git (the engine ships as a release asset)
+build/
+*.xcframework
+*.xcframework.zip
+*.a
+*.o
+
+# Local configuration and secrets
+*.local.*
+.env
+# Xcode and SwiftPM
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+# macOS
+.DS_Store
+__pycache__/
+.claude/settings.local.json

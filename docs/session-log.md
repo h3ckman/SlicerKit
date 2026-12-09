@@ -1,0 +1,122 @@
+# Session log
+
+Newest first. Each entry: context · what changed · findings · decisions touched · next.
+
+## 2026-12-09 (late night): One repo
+**Context:** Alex prefers one clean name and created `github.com/h3ckman/SlicerKit`. He also asked that every repo keep all documentation in `docs/`, short and digestible, with root READMEs that give the overview and point onward.
+
+**Changed:** merged SlicerKitOrca and SlicerKitPrusa into this repo: `engines/orca/` (lock file, shim, patches, scripts), `engines/prusa/` (lock file), workflows renamed `orca-engine-build.yml` and `orca-release-watch.yml` (path-filtered, `working-directory: engines/orca`, releases tagged `engine-orca-<version>-r<n>`). Scripts find the shared `abi/` through `SK_REPO_ROOT`; the inputs hash covers `abi/` at the root. Engine docs moved into `docs/` (`orca-build-notes.md`, `orca-scripts.md`, `orca-patches.md`, `prusa-build-notes.md`, `ci.md`). New `README.md` and `docs/README.md`; one `/kickoff`. SK-30 decided.
+
+**Next:** unchanged: M0 day one, `engines/orca/scripts/build-core.sh --slice ios-simulator`.
+
+## 2026-12-09 (late night): A native engine, explored
+**Context:** Alex: with AI, why depend on other projects' slicer builds at all? Take the best of the open-source slicers and build a native engine for every platform, starting with iOS, as a third "Beta" flavor; how much would it add before or after the app, and what are the alternatives?
+
+**Changed:** new `docs/native-engine.md`; SK-29; a native track in `roadmap.md`; a row in `engines.md` and the README; Forge D-32 and question 15.
+
+**Findings:** counted 2026-12-09 (C/C++ lines, comments included): OrcaSlicer `src/libslic3r` ~349,000; PrusaSlicer 2.9.7 `src/libslic3r` ~216,000; CuraEngine ~94,000; inside Orca, Arachne ~7,500, supports ~20,000, infill ~19,000. PrusaSlicer's main branch (3.0) has split libslic3r into many `slic3r-*` modules.
+
+**Next:** Alex: license and timing (question 15). Spike S15 after G1 if he says go.
+
+## 2026-12-09 (night): Revision 3, engine-neutral core and engines as packages
+**Context:** Alex: make sure SlicerKit gets finished and published (0.1 or 1.0) before the app builds on it; why not compile PrusaSlicer as well, offer both as "flavors" developers pick from, and let the app switch slicers on device; should SlicerKit start as forks of OrcaSlicer and PrusaSlicer for history and visibility; how would anyone add another slicer later ("the slicer almost becomes an iOS driver"); and plan for Android and the web up front while staying native.
+
+**Changed:**
+- Split the repo. **SlicerKit** is now the engine-neutral core: Swift API, the engine ABI (`abi/sk_engine.h`, new, compiles as C99 and C++17), GCodeKit/GCodeKitUI, the conformance kit, docs. The Orca build (scripts, patches, workflows, lock file) moved to a new **SlicerKitOrca** repo, renamed for any engine: `engine.lock.json` schema 2 (engine/upstream/toolchain/deps/binary), `engine-<version>-r<n>` releases, `OrcaEngineCore.xcframework`, `patches/<tag>/`, `shim/` + vendored `abi/`, generic CI helpers (tested with `v` and `version_` tag prefixes). A **SlicerKitPrusa** seed holds the plan and the archived PrusaSlicer recipe.
+- New `docs/engines.md` (the driver model, the ABI contract, common settings, capabilities, packaging per platform, forks as workshops, conformance, adding an engine). Rewritten: `design.md` (rev 3), `decisions.md` (SK-19…SK-28), `roadmap.md` (gates G1/G2, two-track M0, M4 cross-platform proofs), `README.md`, `AGENTS.md`, `upstream.md`. Updated: `kit-conventions.md`, `on-device.md`.
+
+**Findings:**
+- SwiftPM downloads every binary target in a package's graph, even for unused products → one repo per engine. It also clones a package's whole repo → product repos can't be forks of a slicer. GitHub leaves forks out of repository search by default.
+- PrusaSlicer: stable 2.9.7 (2026-11-02, commit `450d70d`); 3.0 is at alpha 15. The archived 2.9.6 iOS recipe patches only four CMake files, adds two stub sources and stub headers, and needs heatshrink and libbgcode.
+- Two libslic3r forks collide when linked statically into one app; one dynamic framework per engine, exporting one symbol, avoids it (SK-22).
+- Swift 6.3 includes the first official Swift SDK for Android; Swift 6.2 added official WebAssembly SDKs. Google Play requires 16 KB-aligned native libraries for apps targeting Android 15+.
+- No slice-time numbers exist anywhere yet; `on-device.md` no longer implies there are.
+
+**Decisions:** new SK-19 (engines as packages), SK-20 (core MIT, open), SK-21 (forks as workshops), SK-22 (framework per engine), SK-23 (ABI v1), SK-24 (PrusaSlicer second), SK-25 (portable core), SK-26 (publish gate, decided), SK-27 (conformance), SK-28 (vocabulary). Updated SK-01, SK-05, SK-06, SK-07, SK-09, SK-11, SK-12, SK-14, SK-16; SK-04 superseded.
+
+**Next:** M0 runs on two tracks: SlicerKitOrca's build on the Mac (day one), SlicerKit's package skeleton with the test engine in parallel. Alex: SK-20 (MIT core), the GitHub organization name, and when to start the Prusa engine (Forge questions 13–15).
+
+## 2026-12-09 (evening): Our own build, Apple's Kit pattern, CI on Orca releases
+**Context:** Alex: stop relying on PalmSlice (save what's good, it could vanish, and stop treating it as the reference); make SlicerKit follow Apple's *Kit pattern; start building the XCFramework locally as soon as possible; can a GitHub-hosted Mac runner rebuild it when OrcaSlicer releases? Also: what guarantees on-device slicing works well?
+
+**Changed:**
+- New `scripts/` (adapted from PalmSlice's build scripts with AGPL notices: repo-relative paths, one sysroot per slice, versions from the new `core.lock.json`, pinned toolchain, CGAL version switching, Assimp step, C API, merge, XCFramework packaging), `patches/orca-v2.4.2/` (its iOS patch, frozen, first light only), `patches/README.md`, `.github/workflows/core-build.yml` and `orca-release-watch.yml`, `.gitignore`, `.shellcheckrc`.
+- CI review before handover: a `lock` job fails pull requests whose engine inputs no longer match `core.lock.json`; the inputs hash leaves out notes, docs, and the CI helpers; rebuilding the same Orca tag keeps its pinned commit; the release watch lists Orca's changed dependency folders from a tree-only fetch of the two tags (GitHub's compare API stops at 300 files); workflows call scripts through `bash`; all scripts pass `shellcheck -x`.
+- New docs: `kit-conventions.md`, `on-device.md`, `build-notes.md`, `ci.md`. Rewritten: `design.md` (rev 2: `SlicingSession` API, GCodePreview, distribution, CI-driven engine updates), `decisions.md`, `roadmap.md`, `README.md`, `AGENTS.md`. `upstream.md`: our scripts, CI shape, Orca's Design tab.
+
+**Findings:**
+- PalmSlice is AGPL-3.0 (Adam Dickin), so adapting its scripts and patch is allowed with notices. Full history archived as `palmslice-8090dbd-2026-11-25.bundle` (3 branches, 98 commits, 11 MB, SHA-256 `0832b82dce22869814863e5d94ffd2b48531a7031948f96ecced298415426aa5`), outside the repo.
+- Its iOS patch applies cleanly to OrcaSlicer v2.4.2 but **37 of 79 hunks** fail on v2.5.3, mostly in features we drop (PrusaSlicer import extras, colour mixing). The topics we keep need about a dozen hunks redone.
+- OrcaSlicer 2.5 requires **CGAL 6.2** (2.4 used 5.6) and links **Assimp**; it adds an optional parametric CAD kernel (`SLIC3R_CAD`, OCCT + SolveSpace) behind the new Design tab, which stores its recipe in the 3MF.
+- GitHub can't trigger on another repo's releases, so a daily job polls. Standard macOS runners are free for public repos (3 M1 cores, 7 GB RAM, 14 GB disk, 6-hour jobs); the cache is 10 GB per repo; scheduled workflows stop after 60 days without activity.
+- iOS memory: the increased-memory entitlement only helps on some devices; forum reports put iPhones near a 6 GB per-app ceiling. The archived port measured a full plate at 2.9 → 1.9 GB after instancing.
+
+**Decisions:** SK-03 decided (we own the build; replaces vendoring), SK-15 decided (Apple's Kit pattern). Changed: SK-02 (0.1.0 on 2.5.x; first light on 2.4.2), SK-06 (`SlicingSession`), SK-08, SK-09, SK-12. New proposed: SK-16 (CI candidates), SK-17 (on-device limits), SK-18 (privacy manifest, signature).
+
+**Next:** M0 day one: `scripts/build-core.sh --slice ios-simulator` on the Mac; fold fixes back into `scripts/`.
+
+## 2026-12-09 (later): Built to be adopted
+**Context:** Alex wants SlicerKit and Forge designed so OrcaSlicer (or Apple, or others) could adopt them: separate efforts, same vision, pipelines that would slot into Orca's organization.
+
+**Changed:** new `docs/upstream.md`; `CLAUDE.md` content moved to `AGENTS.md` (`CLAUDE.md` now imports it, as in OrcaSlicer's repo); `design.md` (GCodeKit, platform-neutral C API, Orca-native build in M3, Catch2 C API tests, licensing); `decisions.md` (SK-13, SK-14); `roadmap.md`; `README.md`.
+
+**Findings (from OrcaSlicer's repo and site):** volunteer-run by SoftFever and contributors, no company named; Partner Program is for printer/filament vendors; desktop only; `AGENTS.md` + `CLAUDE.md` importing it; Catch2 tests; CMake `deps/` superbuild with per-platform files; `SLIC3R_GUI`/`SLIC3R_STATIC` options; a nightly parity harness with "flat" (flattened inherits) and "raw" preset lanes; Linux arm64 builds; CONTRIBUTING asks for one-topic, tested PRs and welcomes AI tools.
+
+**Next:** M0 includes the convention setup.
+
+## 2026-12-09 (afternoon): Orca CLI reference and a second iOS port
+**Context:** Alex pointed at Printago's OrcaSlicer CLI reference and asked to look for other Orca frontends.
+
+**Changed:** `design.md` (golden generation with `--export-settings`, profile-resolution check, second reference for 2.5.x, open question 5), `decisions.md` (SK-02, SK-03), `roadmap.md` (M0 comparison, M2 engine update).
+
+**Findings:**
+- The CLI reference is current to OrcaSlicer 2.5.3; 2.5.0 added `--export-statistics`, `--strict`, `--repair`, `--inspect-mesh` and more, none of which exist in 2.4.2. Notes: Forge `docs/09-orca-cli.md`.
+- `--export-settings` writes Orca's fully resolved config, a good oracle for `ProfileLibrary`.
+- **Orca Slicer Mobile** (SvenCarstensen, AGPL-3.0) runs OrcaSlicer 2.5.3 natively on iPad with a Flutter UI: upstream submodules pinned unchanged, iOS adjustments generated at build time, a C ABI/JSON bridge, serialized slicing. A second reference next to PalmSlice.
+
+**Next:** M0 now includes comparing the two iOS ports.
+
+## 2026-12-09: Consumption workflow and engine updates (Forge planning chat)
+**Context:** Alex asked how to make Forge ↔ SlicerKit seamless (submodule? version pin? main?) and how OrcaSlicer updates will work.
+
+**Changed:** `design.md` (engine binary releases vs SlicerKit versions, `core.lock.json`, day-to-day workflow with Forge, *Updating OrcaSlicer*), `decisions.md` (SK-05, SK-11), `roadmap.md` (M0, M1, M3), `CLAUDE.md`.
+
+**Outcome:** no submodule. Forge tracks `main` (exact commit in its `Package.resolved`) and develops against this checkout through `Forge-dev.xcworkspace`. Engine binaries get their own releases (`core-<orca>-r<n>`) only when C++ inputs change; a CI check on `core.lock.json` keeps `main` consistent. PalmSlice's app target links about 35 static libraries by hand (counted from its `project.yml`).
+
+**Next:** M0 unchanged.
+
+## 2026-12-08: Repo planned (Forge planning chat, revision 4)
+**Context:** Alex proposed making SlicerKit its own repo, consumed by Forge, with its tests and an Apple-style sample app inside it.
+
+**Produced:** this seed (`CLAUDE.md`, `README.md`, `docs/design.md`, `docs/decisions.md`, `docs/roadmap.md`, this log).
+
+**Findings carried over from Forge's PalmSlice review** (`forge/docs/01-landscape.md`, section J):
+- PalmSlice moved from PrusaSlicer 2.9.6 to OrcaSlicer 2.4.2 on 2026-11-07 (driven by Snapmaker U1 support); its C bridge API stayed the same.
+- Its app target compiles the bridge against ~13 sysroot header paths with libslic3r's defines and links each static library by hand; `scripts/11_xcframework.sh` packages only `libslic3r.a`. SlicerKit folds all of it into one binary instead (SK-04).
+- `scripts/common.sh` hardcodes `$HOME/ios-sources` and `$HOME/ios-sysroot-{sim,dev}`, and `ORCA_TAG` pins the engine.
+- No public GitHub repo used the name "SlicerKit" as of 2026-12-08.
+
+**Decisions touched:** decided: SK-01, SK-02, SK-10, SK-12. Proposed: the rest of `decisions.md`.
+
+**Next:** M0 in `roadmap.md` (it doubles as Forge's spike S7).
+
+## Engine logs from before the merge
+### 2026-12-09 (night): Repo created from SlicerKit's engine build
+**Context:** SlicerKit became the engine-neutral core (SlicerKit SK-19); everything OrcaSlicer-specific moved here.
+
+**Changed:** moved in from SlicerKit: `scripts/`, `patches/`, `.github/workflows/`, `docs/build-notes.md`, `docs/ci.md`, the lock file. Renamed for any engine: `engine.lock.json` (schema 2: `engine`, `upstream` with `tag_prefix`, `toolchain`, `deps`, `binary`), `OrcaEngineCore.xcframework` / `libOrcaEngineCore.a`, `engine-<version>-r<n>` releases, `patches/<tag>/`, `20_shim.sh` compiling `shim/*.cpp` against the vendored `abi/sk_engine.h`, `ci/latest-upstream-release.sh` and `ci/use-upstream-version.sh` (tag prefixes `v` and `version_`), workflow inputs `upstream_tag`/`upstream_commit`. Dependencies now default to `~/Development/SlicerKit-deps/orcaslicer`. Added `shim/include/` (entry header with a forward-declared table, module map `COrcaEngineCore`) and a packaging recipe for the dynamic framework (`docs/build-notes.md` › *Packaging*). Corrected the build notes: iOS apps can embed their own dynamic frameworks.
+
+**Checked:** shellcheck and actionlint clean; the CI helpers tested in a scratch copy (same-tag rebuild keeps the commit; new tags copy the newest series and library list; `v2.5.10` sorts after `v2.5.3`; PrusaSlicer-style `version_` tags; the inputs hash ignores notes and docs but sees shim and step changes); the ABI header compiles as C99 and C++17.
+
+**History before this repo:** SlicerKit's `docs/session-log.md`, entries up to 2026-12-09 (evening).
+
+**Next:** M0 Track A: start `scripts/build-core.sh --slice ios-simulator` on the Mac; first light on 2.4.2; the minimal shim; then the 2.5.3 port in the fork workshop.
+
+### 2026-12-09 (night): Seed created
+**Context:** Alex asked to compile PrusaSlicer as well as OrcaSlicer and let developers and users choose between them (SlicerKit SK-19, SK-24).
+
+**Changed:** this seed: `README.md`, `AGENTS.md`, `CLAUDE.md`, `engine.lock.json` (PrusaSlicer `version_2.9.7`, commit `450d70d`; dependency versions from the archived iOS recipe, LibBGCode matched to 2.9.7), `docs/build-notes.md`.
+
+**Findings:** the archived 2.9.6 recipe patches only four CMake files and adds two stub sources and stub headers; PrusaSlicer 2.9.7's own dependency recipes pin older versions of several libraries than the iOS recipe used (table in `docs/build-notes.md`); 3.0 is at alpha 15.
+
+**Next:** nothing until gate G1. Then M2: the repo from SlicerKitOrca's layout, the fork workshop, first light.
