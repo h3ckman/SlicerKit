@@ -1,5 +1,5 @@
 # Checks once a day (1) whether OrcaSlicer published a new stable release: if so, it opens a
-# tracking issue, since the fork's iOS commits get rebased onto the new tag as ios/<tag>;
+# tracking issue, since the fork's commits get rebased onto the new tag as core/<tag>;
 # and (2) whether the fork published a newer Orca core for iOS: if so, it opens a PR that
 # points engine.lock.json at it (docs/ci.md).
 # GitHub can't trigger on another repository's releases, so this polls.
@@ -65,7 +65,7 @@ jobs:
           {
             echo "OrcaSlicer [$LATEST](https://github.com/OrcaSlicer/OrcaSlicer/releases/tag/$LATEST) is out; SlicerKit's engine is on $CURRENT."
             echo
-            echo "1. In [$fork](https://github.com/$fork): rebase the iOS commits of \`ios/$CURRENT\` onto \`$LATEST\` as \`ios/$LATEST\`, and build it with \`build_release_ios.sh\`."
+            echo "1. In [$fork](https://github.com/$fork): rebase the core-build commits of \`core/$CURRENT\` onto \`$LATEST\` as \`core/$LATEST\`, and build it with \`build_core.sh\`."
             echo "2. Here: point \`engines/orca/engine.lock.json\` at OrcaSlicer $LATEST and the new fork commit, build with \`scripts/build-engine.sh\`, fix the shim if Orca's API changed."
             echo "3. Run the Engine build with release=true; review and publish its draft release; merge its PR; tag a SlicerKit version."
             echo
@@ -94,7 +94,7 @@ jobs:
           current=$(jq -r '.fork.core.release // ""' engine.lock.json)
           version=$(jq -r .upstream.tag engine.lock.json); version=${version#v}
           latest=$(gh release list --repo "$fork" --exclude-drafts --exclude-pre-releases --limit 50 \
-                     --json tagName --jq ".[].tagName | select(startswith(\"ios-core-v$version-r\"))" \
+                     --json tagName --jq ".[].tagName | select(startswith(\"core-v$version-r\"))" \
                    | sort -V | tail -1)
           if [ -z "$latest" ] || [ "$latest" = "$current" ]; then
             echo "Orca core: ${current:-none} recorded, ${latest:-none} published; nothing to do."

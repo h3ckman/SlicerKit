@@ -14,7 +14,7 @@ Every doc in one place. Read top to bottom the first time; after that, jump to w
 | Doc | Read it for |
 |---|---|
 | [`orca-build-notes.md`](orca-build-notes.md) | How the Orca engine is built (`engines/orca/scripts/build-engine.sh`), what the fork changes, known friction, calling libslic3r |
-| [`orca-ios-fork.md`](orca-ios-fork.md) | The OrcaSlicer fork: branch model, rebasing onto new releases, offering the iOS build upstream |
+| [`orca-fork.md`](orca-fork.md) | The OrcaSlicer fork: Orca's core built per platform, branch model, releases, rebasing onto new Orca versions, the upstream offer |
 | [`prusa-build-notes.md`](prusa-build-notes.md) | The PrusaSlicer build plan (milestone M2) |
 | [`ci.md`](ci.md) | GitHub Actions: engine builds, releases, the release watch, one-time setup |
 

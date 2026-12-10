@@ -11,12 +11,12 @@
     "tag_prefix": "v",
     "tag": "v2.5.3",
     "commit": "40c05129f566f3aef354ef4f9a6b3761fc678365",
-    "note": "Built from the fork below (SK-21): OrcaSlicer v2.5.3 plus iOS build support. v2.4.2 was first light."
+    "note": "Built from the fork below (SK-21): OrcaSlicer v2.5.3 plus its core-only build for each platform (iOS so far). v2.4.2 was first light."
   },
   "fork": {
     "repo": "h3ckman/OrcaSlicer",
-    "branch": "ios/v2.5.3",
-    "commit": "bd66cd7d8dea2deb0a48641bab7ebf736f1e6490",
+    "branch": "core/v2.5.3",
+    "commit": "9fc102edc9f47311ed9b73050a12e2e7659e799a",
     "core": {
       "release": null,
       "ios": {

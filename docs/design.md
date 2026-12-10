@@ -235,7 +235,7 @@ public struct GCodePreview: View {
 
 ## Engine binaries
 Each engine folder builds its own binary (`engines/<id>/scripts/build-engine.sh`; knowledge in `docs/orca-build-notes.md` and `docs/prusa-build-notes.md`):
-1. The upstream slicer's dependencies, by the fork's own iOS build, at the commit in `engine.lock.json`.
+1. The upstream slicer's core and dependencies, by the fork's own core-only build for the platform, at the release and commit in `engine.lock.json`.
 2. A **dynamic framework** per platform slice from the engine's CMake project (`shim/CMakeLists.txt`): it includes the fork's build and links the ABI shim to libslic3r, so the shim gets libslic3r's exact settings and link set. Only the entry symbol is exported (SK-22); the bundled profiles ship inside the framework.
 3. An XCFramework (device, simulator, later macOS), zipped, checksummed, optionally signed; attached to a draft GitHub release by CI (`docs/ci.md`).
 
@@ -332,7 +332,7 @@ A hidden Benchmark screen runs the fixtures through each linked engine. The DocC
 ## Updating an engine's upstream
 Mostly automated in each engine folder (its `docs/ci.md`); people make the judgment calls:
 1. **Notice:** the release watch sees a new stable upstream release and opens a tracking issue listing the upstream's dependency-recipe changes.
-2. **Fork:** rebase the fork's iOS commits onto the new tag as `ios/<tag>` (`engines.md`); fix any dependency recipe that changed in a way iOS needs.
+2. **Fork:** rebase the fork's commits onto the new tag as `core/<tag>` (`engines.md`); fix any dependency recipe that changed in a way a platform needs.
 3. **Lock:** point `engine.lock.json` at the new release and fork commit, then build locally.
 4. **Shim:** fix it if libslic3r's internals changed. The ABI stays the same, so SlicerKit and apps don't change.
 5. **Profiles:** the bundled subset comes from the same fork commit; check apps' own profiles for renamed keys; update the common-setting mapping if a key moved.

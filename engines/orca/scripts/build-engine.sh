@@ -10,7 +10,7 @@
 # Per slice, the Orca core (libslic3r and its dependencies, as the OrcaCore CMake package)
 # comes from the fork's published release named in engine.lock.json (fork.core), checked
 # against its SHA-256. With --source, or before the lock names a release, the fork's own
-# build_release_ios.sh builds it (about 15 minutes per slice the first time). Then CMake
+# build_core.sh builds it (about 15 minutes per slice the first time). Then CMake
 # builds shim/CMakeLists.txt into build/<slice>/OrcaEngineCore.framework, and
 # scripts/package-xcframework.sh makes build/OrcaEngineCore.xcframework.
 # Building from source needs CMake, Ninja, autoconf, automake and libtool (Homebrew).
@@ -54,7 +54,7 @@ build_core() {   # build_core <device|simulator>
     elif [ "$(git -C "$SOURCE" rev-parse HEAD)" != "$FORK_COMMIT" ] || [ -n "$(git -C "$SOURCE" status --porcelain)" ]; then
         echo "warning: $SOURCE isn't the locked fork commit ${FORK_COMMIT:0:10} (or has local changes)." >&2
     fi
-    "$SOURCE/build_release_ios.sh" -p "$1" -t "$IOS_TARGET" -o "$BUILD/orca"
+    "$SOURCE/build_core.sh" -P ios -p "$1" -t "$IOS_TARGET" -o "$BUILD/orca"
     PREFIX="$BUILD/orca/$1/deps/OrcaSlicer_dep/usr/local"
 }
 

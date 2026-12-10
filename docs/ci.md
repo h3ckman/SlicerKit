@@ -4,8 +4,8 @@ SlicerKitOrca's engine binary is built by the same script locally and in CI (`en
 
 ## From a change to an app
 ```
-fork change (h3ckman/OrcaSlicer, ios/<tag>)
-  → tag ios-core-v2.5.3-rN       the fork's iOS core workflow publishes OrcaCore archives
+fork change (h3ckman/OrcaSlicer, core/<tag>)
+  → tag core-v2.5.3-rN           the fork's Core workflow publishes OrcaCore archives (per platform)
   → release watch (daily)        PR pointing engine.lock.json at the new core
 engine change (shim, Orca core, Orca version)
   → Engine build, release=true   draft release engine-orca-2.5.3-rN + PR updating engine.lock.json
@@ -30,11 +30,11 @@ Started by hand with a version (`0.1.0`). It refuses an existing tag, checks tha
 
 ### `orca-release-watch.yml`: notice new OrcaSlicer releases and Orca core releases
 GitHub Actions can't trigger on releases in another repository, so a scheduled job polls once a day.
-- **`check`** (`scripts/ci/latest-upstream-release.sh`): for a newer stable OrcaSlicer release it opens an issue: rebase the fork's iOS commits onto the new tag as `ios/<tag>`, move `engine.lock.json` to it, build, then release as above. The issue lists the dependency recipes Orca changed.
-- **`core`**: for a newer `ios-core-v<version>-r<n>` release in the fork, it opens a PR that sets `fork.commit` and `fork.core` (release, archive URLs, SHA-256s). Run the Engine build with `release=true` on that branch.
+- **`check`** (`scripts/ci/latest-upstream-release.sh`): for a newer stable OrcaSlicer release it opens an issue: rebase the fork's commits onto the new tag as `core/<tag>`, move `engine.lock.json` to it, build, then release as above. The issue lists the dependency recipes Orca changed.
+- **`core`**: for a newer `core-v<version>-r<n>` release in the fork, it opens a PR that sets `fork.commit` and `fork.core` (release, archive URLs, SHA-256s). Run the Engine build with `release=true` on that branch.
 
-### In the fork: `ios-core.yml`
-Pushing a tag `ios-core-v<version>-r<n>` on an `ios/<tag>` branch builds Orca's core for both slices with `build_release_ios.sh -a` and publishes a release with the two archives and their SHA-256s. The tag carries the workflow file, which a manual start couldn't (it would need the file on the fork's `main`). Orca's own workflows are disabled in the fork.
+### In the fork: `core.yml`
+Pushing a tag `core-v<version>-r<n>` on a `core/<tag>` branch builds Orca's core for every platform and slice in its matrix (iOS device and simulator so far) with `build_core.sh -P <platform> -a` and publishes one release with an archive per slice, `OrcaCore-<version>-<platform>-<slice>.tar.xz`, and their SHA-256s. The tag carries the workflow file, which a manual start couldn't (it would need the file on the fork's `main`). Orca's own workflows are disabled in the fork.
 
 ### `core.yml`: the Swift package
 Linux, and macOS plus an iOS Simulator build (arm64 only: engine binaries have no Intel simulator slice).
@@ -64,7 +64,7 @@ Runner image: `macos-26` by default; the `CORE_RUNNER` repository variable switc
 - Fork pull requests get no secrets. A signing identity, when there is one, lives in a protected environment that requires Alex's approval.
 
 ## What stays human
-- Rebasing the fork's iOS commits onto a new OrcaSlicer release, fixing the shim when Orca's API changes, and tagging an Orca core release.
+- Rebasing the fork's commits onto a new OrcaSlicer release, fixing the shim when Orca's API changes, and tagging an Orca core release.
 - Publishing a draft engine release, merging its PR, and tagging a SlicerKit version.
 - Merging an app's update PR.
 

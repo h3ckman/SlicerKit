@@ -9,7 +9,7 @@ SlicerKit and its engines are independent, but they're shaped so the slicer proj
 - So the realistic pitch to either project is "nothing for you to build or maintain": we keep the iOS ports healthy and send upstream only small changes that also help desktop.
 
 ## Forks as workshops, not products
-Each upstream gets a GitHub fork that adds iOS support to the upstream's own build (SK-21, `orca-ios-fork.md`): `ios/<tag>` branches, one commit per topic, which the engine folder builds from. The same commits rebased on upstream `main` are the upstream offer: a Discussion first, then a PR if they want it; bug fixes as their own small PRs. The product repos (SlicerKit, SlicerKitOrca, SlicerKitPrusa) aren't forks: Swift Package Manager clones a package's whole repo, GitHub leaves forks out of repository search by default, and one repo can't fork two parents. Merged upstream PRs and a credit in release notes are the visibility worth having; the fork list is incidental.
+Each upstream gets a GitHub fork that adds a core-only build, platform by platform (iOS first), to the upstream's own build (SK-21, `orca-fork.md`): `core/<tag>` branches, one commit per topic, which the engine folder builds from. The same commits rebased on upstream `main` are the upstream offer: a Discussion first, then a PR if they want it; bug fixes as their own small PRs. The product repos (SlicerKit, SlicerKitOrca, SlicerKitPrusa) aren't forks: Swift Package Manager clones a package's whole repo, GitHub leaves forks out of repository search by default, and one repo can't fork two parents. Merged upstream PRs and a credit in release notes are the visibility worth having; the fork list is incidental.
 
 ## Mirror each upstream's conventions
 | Area | OrcaSlicer | SlicerKitOrca |
@@ -25,7 +25,7 @@ Each upstream gets a GitHub fork that adds iOS support to the upstream's own bui
 SlicerKitPrusa follows PrusaSlicer's equivalents the same way (its CMake options, `deps/`, test layout).
 
 ## Keep upstream changes small and separate
-- Every change to an upstream's sources is one commit per topic on the fork's `ios/<tag>` branch, in the upstream's message style, saying why, what it touches and how it was tested. Desktop builds must be unaffected (guard on `CMAKE_SYSTEM_NAME STREQUAL "iOS"`, `TARGET_OS_IPHONE`, or an off-by-default option).
+- Every change to an upstream's sources is one commit per topic on the fork's `core/<tag>` branch, in the upstream's message style, saying why, what it touches and how it was tested. Desktop builds must be unaffected (guard on `CMAKE_SYSTEM_NAME STREQUAL "iOS"`, `TARGET_OS_IPHONE`, or an off-by-default option).
 - The goal is a shrinking set of commits: when an upstream merges something, it drops out at the next rebase.
 - The ABI shim is written in each upstream's style with Catch2 tests. It's what we'd offer first ("a platform-neutral C interface to libslic3r"), and the same shape works for both projects.
 

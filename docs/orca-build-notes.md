@@ -7,7 +7,7 @@ What we know about building OrcaSlicer's slicing core (libslic3r) for iOS, and a
 ## How the engine is built
 `engines/orca/scripts/build-engine.sh` does it all; CI runs the same script (`ci.md`).
 
-1. **The Orca core**, per slice: libslic3r and every library it needs, installed as the **OrcaCore** CMake package in one relocatable prefix. By default it's downloaded from the fork's release named in `engine.lock.json` (`fork.core`: `ios-core-v<version>-r<n>`, one `OrcaCore-<version>-ios-<device|simulator>.tar.xz` per slice) and checked against its SHA-256. With `--source <fork checkout>`, or before a release is recorded, the fork's own `build_release_ios.sh` builds it: Orca's `deps/` recipes with the iOS mode and `DEPS_CORE_ONLY` (8–11 minutes per slice the first time), then libslic3r with `ORCA_CORE_ONLY`, installed into the same prefix. Everything lands in the git-ignored `engines/orca/build/`.
+1. **The Orca core**, per slice: libslic3r and every library it needs, installed as the **OrcaCore** CMake package in one relocatable prefix. By default it's downloaded from the fork's release named in `engine.lock.json` (`fork.core`: `core-v<version>-r<n>`, one `OrcaCore-<version>-ios-<device|simulator>.tar.xz` per slice) and checked against its SHA-256. With `--source <fork checkout>`, or before a release is recorded, the fork's own `build_core.sh` builds it: Orca's `deps/` recipes with the iOS mode and `DEPS_CORE_ONLY` (8–11 minutes per slice the first time), then libslic3r with `ORCA_CORE_ONLY`, installed into the same prefix. Everything lands in the git-ignored `engines/orca/build/`.
 2. **The framework**, per slice: `engines/orca/shim/CMakeLists.txt` calls `find_package(OrcaCore)` and links the shim to `OrcaCore::libslic3r`, which carries libslic3r's settings (including the directory-level defines Orca sets outside the target) and its whole link set. The result is `build/<slice>/OrcaEngineCore.framework`: one exported symbol (`_sk_orca_engine`), `-dead_strip`, with the data files and the bundled vendors' profiles (`SK_BUNDLED_VENDORS`, Creality by default, plus OrcaFilamentLibrary) copied from the package into `OrcaResources/`. From a downloaded core, this takes seconds.
 3. **The XCFramework**: `scripts/package-xcframework.sh` combines the two frameworks, zips, and records the SwiftPM checksum.
 
@@ -17,7 +17,7 @@ What we know about building OrcaSlicer's slicing core (libslic3r) for iOS, and a
 
 **Toolchain:** macOS on Apple silicon with Xcode; Homebrew's `cmake ninja autoconf automake libtool`. CMake's own iOS support (`CMAKE_SYSTEM_NAME=iOS`), no toolchain file. Slices: `ios` (device, arm64) and `ios-simulator` (arm64 only, so apps build simulator targets for arm64).
 
-## What the fork changes (h3ckman/OrcaSlicer, `ios/v2.5.3`)
+## What the fork changes (h3ckman/OrcaSlicer, `core/v2.5.3`)
 One topic per commit, each guarded so desktop builds are unchanged:
 1. **Core-only dependency build** (`DEPS_CORE_ONLY`): no wxWidgets, GLFW, CURL, FFmpeg, libdatachannel, Python, or Boost.Python.
 2. **iOS dependency mode** (`deps/deps-ios.cmake`): the iOS description for every dependency; Homebrew, MacPorts and `/usr/local` ignored; GMP and MPFR cross-compiled without GMP's macOS assembly; oneTBB's flags cleared (it mangles `-Werror=…`); no OpenSSL.
@@ -26,13 +26,16 @@ One topic per commit, each guarded so desktop builds are unchanged:
 5. **MPFR without makeinfo:** build and install its `src/` only.
 6. **No libproc on iOS:** `get_process_name()` names only the app itself.
 7. **The core for iOS:** forces `ORCA_CORE_ONLY` and static libraries, treats iOS as a cross build, and maps libslic3r's MD5 calls onto CommonCrypto (`src/libslic3r/compat/ios/openssl/md5.h`).
-8. **`build_release_ios.sh`**, shaped like `build_release_macos.sh`.
+8. **The build script**, shaped like `build_release_macos.sh`: now `build_core.sh -P <platform>` (item 15).
 9. **NanoSVG in core-only builds:** the GUI normally compiles its parser.
 10. **Usable as a subproject:** `PROJECT_SOURCE_DIR` instead of `CMAKE_SOURCE_DIR`.
 11. **Relocatable dependency packages:** OpenCV's, assimp's and OCCT's installed CMake files named libraries by absolute path (the prefix, the SDK). `orcaslicer_relocate_package()` rewrites them after install: relative to the file, SDK libraries and frameworks by name. (pkg-config, libtool and helper-script files still hold the build path; nothing here reads them.)
 12. **The OrcaCore package** (`cmake/modules/OrcaCorePackage.cmake`, `OrcaCoreConfig.cmake.in`): `cmake --install` of a core-only build installs libslic3r and its deps_src libraries, their headers (under `include/orca`), Orca's find modules, and the data libslic3r reads (profiles as JSON, `info`, `flush`, under `share/OrcaSlicer`). Paths are rewritten for the installed copy only; directory-level includes, defines and options are passed on, except warning flags.
-13. **`build_release_ios.sh` installs the core** into the dependency prefix; `-a` packs it with its SHA-256.
-14. **`.github/workflows/ios-core.yml`**: pushing a tag `ios-core-v<version>-r<n>` on `ios/<tag>` builds both slices on GitHub's macOS runners and publishes the release.
+13. **The script installs the core** into the dependency prefix; `-a` packs it with its SHA-256.
+14. **The release workflow**: pushing a tag builds the slices on GitHub's macOS runners and publishes the release (now `core.yml`, item 17).
+15. **One script for every platform:** `build_release_ios.sh` became `build_core.sh -P <platform>`; a platform is a case in the script plus `deps/deps-<platform>.cmake`.
+16. **Licences in the package:** every dependency's licence files, and those of the libraries in `deps_src`, under `share/licenses/<name>`. Libraries whose licence lives only in source headers (libnoise and most of `deps_src`) need the consumer's notice file.
+17. **One release for every platform** (`.github/workflows/core.yml`): a tag `core-v<version>-r<n>` builds each platform and slice in the matrix and publishes one release, with notes listing these commits.
 
 **Not carried over from 2.4.2's patch:** the uninitialized `Print` members and the legacy-config robustness fix; check whether 2.5.3 still needs them (the shim sets the plate origin and the Bambu flag itself). PrusaSlicer import extras and colour mixing were features of the archived app.
 
@@ -72,5 +75,5 @@ Lessons from calling the engine on iOS; the shim follows them.
 `scripts/smoke/build-smoke.sh [ios-simulator|ios]` builds `SKOrcaSmoke.app`, a tiny iOS app that embeds `build/<slice>/OrcaEngineCore.framework` and calls the C ABI from Swift. On the simulator it signs ad hoc; install and launch it with `xcrun simctl install booted …` and `xcrun simctl launch --console booted io.github.h3ckman.slicerkit.orcasmoke`. It prints its checks and writes them, with the G-code it made, to its Documents folder. The device build links but needs your signing to install.
 
 ## Sources
-- OrcaSlicer's `deps/` recipes and CMake at v2.5.3 (`40c0512`), and the fork's `ios/v2.5.3`
+- OrcaSlicer's `deps/` recipes and CMake at v2.5.3 (`40c0512`), and the fork's `core/v2.5.3`
 - angelo-hub/orcaslicer at `27e37d7`: `deps/deps-ios.cmake` and the GMP and TBB changes (2ddc479a0f, 8ba3b68d6d, 8c799b02e3)
