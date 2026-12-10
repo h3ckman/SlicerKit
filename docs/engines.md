@@ -56,7 +56,7 @@ flowchart TB
 The engine's C++ shim does the engine-specific work (settings schema export, profile resolution, slicing, statistics). The Swift adapter in each engine package is a few lines: it hands SlicerKit the entry point and the bundled resources. SlicerKit's own Swift code drives every native engine through the same table. Engine-specific logic lives in C++ inside the engine so Android and the web can reuse it later; SlicerKit doesn't reimplement it in Swift.
 
 ## The contract (ABI v1)
-The header is [`abi/sk_engine.h`](../abi/sk_engine.h). In short:
+The header is [`abi/sk_engine.h`](../abi/sk_engine.h). It's the same on every platform: iOS and macOS today, Android and the web later. An engine's shim is portable C++ written once against it; only the packaging differs per platform (*Packaging per platform* below). In short:
 - **One exported function per engine**, named for it (`sk_orca_engine`, `sk_prusa_engine`), returning a table of function pointers for a requested ABI major version. Everything else in the binary is hidden, so two forks of libslic3r (same C++ symbols) can coexist in one app (SK-22).
 - **Plain C at the boundary:** integers, UTF-8 strings, JSON documents for anything structured, float/index buffers for in-memory meshes, opaque handles (`sk_engine`, `sk_job`).
 - **Ownership:** strings an engine returns stay valid until the next call on the same object or its destruction; callers copy what they keep.
@@ -117,14 +117,14 @@ Engines declare what they support, and apps hide what isn't there: `cancel`, `es
 
 On Apple platforms a separate dynamic framework per engine is what keeps two libslic3r forks apart: each image binds its own internal symbols, and only the uniquely named entry point is visible. The fallback, if a framework ever doesn't fit, is a single-object prelink (`ld -r` with an exported-symbols list) of each engine's static libraries. Linking two engines' plain static libraries into one app fails with duplicate `Slic3r` symbols, which is why an earlier iOS port ruled out shipping both.
 
-## Engine sources: a fork with the upstream's own iOS build (SK-21)
-Each official engine builds from a **GitHub fork** of its upstream slicer that adds iOS support **to the upstream's own build system** (an opt-in iOS mode), not from SlicerKit-side scripts:
-1. In the fork, branch `ios/<upstream-tag>` from the upstream tag; one commit per topic (iOS build mode, shims, platform, correctness, robustness), each guarded so desktop builds are unaffected.
-2. The engine folder's `engine.lock.json` records the fork, branch, and commit; CI checks it out, runs the fork's iOS build, then builds the ABI shim and packages the framework here.
-3. On a new upstream release, rebase the topic commits onto the new tag with git's tools (`rerere` helps) as `ios/<new-tag>`.
-4. Upstream contributions are pull requests from a topic branch rebased on the upstream's `main`: the iOS build mode as one offer, bug fixes as their own small PRs.
+## Engine sources: a fork that builds the upstream's core for every platform (SK-21)
+Each official engine builds from a **GitHub fork** of its upstream slicer that adds a **core-only build** (the slicing library and its dependencies, no desktop app) **to the upstream's own build system**, one platform at a time (iOS first; macOS, Android and the web follow), not from SlicerKit-side scripts:
+1. In the fork, branch `core/<upstream-tag>` from the upstream tag; one commit per topic (core-only build, a platform's settings, portability, correctness, robustness), each guarded so desktop builds are unaffected. A platform is a file of dependency settings (`deps/deps-<platform>.cmake`) plus its case in the build script.
+2. The fork publishes **one release per upstream version** with an archive per platform and slice (the core as a CMake package). The engine folder's `engine.lock.json` records the release, its checksums and the fork commit; the engine build downloads the core (or builds it from the fork), then builds the shim and packages it here.
+3. On a new upstream release, rebase the topic commits onto the new tag with git's tools (`rerere` helps) as `core/<new-tag>`.
+4. Upstream contributions are pull requests from a topic branch rebased on the upstream's `main`: the core-only build and its platforms as one offer, bug fixes as their own small PRs.
 
-Orca's fork: `orca-ios-fork.md`; how the engine builds from it: `orca-build-notes.md`. (First light on 2.4.2 used step scripts and a patch file, retired once the fork built 2.5.3.)
+Orca's fork: `orca-fork.md`; how the engine builds from it: `orca-build-notes.md`. (First light on 2.4.2 used step scripts and a patch file, retired once the fork built 2.5.3.)
 
 Why not make the engine package itself a fork: Swift Package Manager clones a package's whole repository, so a package repo that carries a slicer's full history would make every app download it; GitHub leaves forks out of repository search by default; and one repo can't fork two parents. The forks still show up in each upstream's fork network, and the upstream PRs are the visibility that counts.
 
@@ -145,7 +145,7 @@ Why not make the engine package itself a fork: Swift Package Manager clones a pa
 ## Adding an engine
 1. **Check the license.** The app that links the engine takes on its license; say so in the package README.
 2. **Start from an official engine folder** (`engines/orca` is the template): copy it to `engines/<id>/` with a new `engine.lock.json` (`engine` and `upstream` blocks), and copy its two workflows. Outside this repo, vendor `abi/` and keep the same layout.
-3. **Fork the upstream and build its core for iOS** in its own build system, with its GUI, networking, and OpenGL off; one commit per topic on `ios/<tag>`.
+3. **Fork the upstream and add a core-only build** to its own build system, with its GUI, networking, and OpenGL off, for each platform the engine ships on; one commit per topic on `core/<tag>`.
 4. **Write the shim** (`shim/*.cpp`) implementing `sk_engine.h`: schema export from the engine's option registry, profile catalog and resolution, jobs, cancel, statistics. Export only `sk_<engine>_engine`.
 5. **Package** with a CMake project in `shim/` that includes the fork's build and links the shim into a dynamic framework, with the entry header and a framework module map (`shim/include/`); then an XCFramework.
 6. **Write the Swift adapter** (`engines/<id>/Sources/SlicerKit<Engine>/`) and add its products to the root `Package.swift`: a type conforming to `SlicingEngine` that passes the entry point and the bundled profiles.

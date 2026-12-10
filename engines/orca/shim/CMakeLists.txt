@@ -1,7 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# OrcaEngineCore: OrcaSlicer's slicing core plus SlicerKit's ABI shim, as one dynamic
-# framework per Apple platform slice that exports only sk_orca_engine (SK-22).
+# OrcaEngineCore: OrcaSlicer's slicing core plus SlicerKit's ABI shim, as one dynamic library
+# that exports only sk_orca_engine (SK-22).
+#
+# The shim's C++ and the ABI it implements are portable; only the packaging is per platform.
+# Apple platforms get a framework (below); other platforms (Android's .so, a WebAssembly
+# module) add their packaging in the same place when they come, on the OrcaCore package the
+# fork publishes for them.
 #
 # It links the OrcaCore package (libslic3r and its dependencies, installed by the fork named
 # in engine.lock.json, SK-21), so the shim compiles with libslic3r's exact settings and links
@@ -43,8 +48,17 @@ target_compile_definitions(OrcaEngineCore PRIVATE
     SK_ORCA_REVISION=${SK_ORCA_REVISION}
 )
 target_link_libraries(OrcaEngineCore PRIVATE OrcaCore::libslic3r)
-# Only the entry point is visible, so several engines (two libslic3r forks with the same
-# C++ symbols) can live in one app.
+set_target_properties(OrcaEngineCore PROPERTIES
+    CXX_STANDARD 17
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON
+)
+if (NOT APPLE)
+    message(FATAL_ERROR "Packaging the engine for ${CMAKE_SYSTEM_NAME} isn't written yet; the shim itself is portable.")
+endif ()
+
+# Apple: a framework. Only the entry point is visible, so several engines (two libslic3r
+# forks with the same C++ symbols) can live in one app.
 target_link_options(OrcaEngineCore PRIVATE
     "LINKER:-exported_symbol,_sk_orca_engine"
     "LINKER:-dead_strip"
@@ -57,9 +71,6 @@ target_link_options(OrcaEngineCore PRIVATE
 
 string(REGEX REPLACE "^v" "" _version "${SK_ORCA_TAG}")
 set_target_properties(OrcaEngineCore PROPERTIES
-    CXX_STANDARD 17
-    CXX_VISIBILITY_PRESET hidden
-    VISIBILITY_INLINES_HIDDEN ON
     FRAMEWORK ON
     PUBLIC_HEADER include/sk_orca_engine.h
     MACOSX_FRAMEWORK_IDENTIFIER io.github.h3ckman.slicerkit.OrcaEngineCore
