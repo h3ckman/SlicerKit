@@ -2,6 +2,17 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-10: First light on the simulator slice ([h3ckman/SlicerKit#4](https://github.com/h3ckman/SlicerKit/issues/4))
+**Context:** Alex ran `engines/orca/scripts/build-core.sh --slice ios-simulator` on his Mac (Orca 2.4.2).
+
+**Run 1 (2026-12-09, 21:24–22:13):** toolchain and every dependency built (Boost 1.84, nowide, oneTBB, expat, GMP, MPFR, CGAL 5.6.2, cereal, Qhull, then Orca's deps: Eigen 5.0.1, NLopt, libnoise, draco, libjpeg-turbo). Stopped at libslic3r's configure: no CMake config for `boost_locale` (Orca finds Boost through BoostConfig, CMP0167, and asks for locale and nowide). Fixed in step 05 (8cdfc2b).
+
+**Run 2 (ended 23:38):** Boost added locale and nowide incrementally (done 23:36); libslic3r configured and compiled in about 2 minutes (252 steps, 0 errors, 569 warnings, mostly deprecations); step 17 skipped (no `shim/*.cpp` yet); step 18 merged `build/slices/ios-simulator/libOrcaEngineCore.a`: arm64, 69 MB, 1,497 objects.
+
+**Disk:** `~/Development/SlicerKit-deps/orcaslicer` 2.3 GB (sources and build trees 2.0 GB, sysroot 344 MB); the merged slice 69 MB. Alex's Mac has 24 GB free (98% used; forge#13).
+
+**Next:** the device slice and the XCFramework (`build-core.sh` with no `--slice`, then the zipped size; h3ckman/SlicerKit#9); the minimal ABI shim (#5).
+
 ## 2026-12-10: GCodeKit reads headers and thumbnails without parsing moves ([h3ckman/SlicerKit#8](https://github.com/h3ckman/SlicerKit/issues/8))
 **Context:** Forge's Projects tab (h3ckman/forge-ios#5) lists hundreds of G-code files with time, filament, layer height and a preview; a full parse of each multi-MB file is far too slow.
 
