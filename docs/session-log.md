@@ -2,6 +2,9 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-09 (night, 6): The native engine's maintenance cost is the open question
+**Changed:** `native-engine.md`: spike S15 measures what keeping our own slicer going would cost (effort per feature, validation rig, scope) before any go; OrcaSlicer stays supported behind the ABI. Forge D-32 and D-38 updated the same way.
+
 ## 2026-12-09 (night, 5): First look at angelo-hub's iOS work; native engine after the MVP
 **Context:** Alex cloned angelo-hub/orcaslicer to `~/Development/orcaslicer-(angelo-hub)`: take its best parts, no co-existence. Own engine: right after Forge's end-to-end MVP.
 

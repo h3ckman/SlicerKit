@@ -84,6 +84,7 @@ Rough sizes, to be replaced by N0's numbers: N0 a few sessions; N1 a few weeks o
 - **Orca first, for the end-to-end MVP:** scan or import → slice on device → print, working in the app (Forge Phase 2b on SlicerKit 0.1.0). Native first would hold that back by months and ship a weaker slicer.
 - **Learn along the way:** while integrating libslic3r, write down what we'd do differently (below), so the native engine's design comes from real use.
 - **Then follow quickly:** spike S15 right after the MVP, then N1 (draft previews) and N2 (everyday prints) as *Native (Beta)*. With AI writing most of the code, the limit isn't typing: it's validation with real prints, so each milestone ends with prints (above).
+- **Maintenance is the unknown:** how hard it is to keep our own slicer going for years (bug reports from many printers, features people expect, keeping pace with Orca and Prusa) isn't known yet. S15 measures it before any go: effort per feature, the test and print-validation rig, and how a narrow scope (FDM, common printers, PLA/PETG first) keeps it small. Orca stays supported behind the ABI, so a no-go costs only the spike.
 - **Pivot completely?** No. The product is the all-in-one app; the engine is a part behind SlicerKit's ABI, so a better engine slots in without a rewrite. PrusaSlicer as a second upstream engine (G2) becomes optional once the native engine is on its way.
 
 ## What we'd do differently (filled in while integrating Orca)
