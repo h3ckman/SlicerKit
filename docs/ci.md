@@ -38,6 +38,8 @@ GitHub Actions can't trigger on releases in another repository, so a scheduled j
 ### In the fork: `core.yml`
 Pushing a tag `core-v<version>-r<n>` on a `core/<tag>` branch builds Orca's core for every platform and slice in its matrix (iOS device and simulator so far; macOS, Android and WebAssembly next) with `build_core.sh -P <platform> -a` and publishes one release with an archive per slice, `OrcaCore-<version>-<platform>-<slice>.tar.xz`, and their SHA-256s. The tag carries the workflow file, which a manual start couldn't (it would need the file on the fork's `main`). Orca's own workflows are disabled in the fork.
 
+**Dependency cache (h3ckman/OrcaCore#6):** each slice's dependencies (most of its hour) are cached as an installed prefix with their licences, keyed on `deps/`, `build_core.sh`, the runner image and the Xcode version. GitHub lets a tag restore only caches saved on the default branch, so pushes to `core/**` (and a weekly run, and manual runs) build, check and save without publishing, and tags restore, build the core and publish. A tag run after a warm cache takes the core's build time, not the hour. One slice failing doesn't cancel the others; re-run only the failed job (finished slices keep their artifacts).
+
 ### `core.yml`: the Swift package
 Linux, and macOS plus an iOS Simulator build (arm64 only: engine binaries have no Intel simulator slice).
 

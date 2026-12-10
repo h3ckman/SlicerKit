@@ -45,7 +45,7 @@ Also: upstream PR [#16068](https://github.com/OrcaSlicer/OrcaSlicer/pull/16068) 
 The release watch opens an issue (`ci.md`). Then:
 1. In the fork: `git fetch upstream --tags`, then `git switch -c core/<new-tag> <new-tag>` and cherry-pick our commits from `core/<old-tag>` (or `git rebase --onto <new-tag> <old-tag> core/<old-tag>` on a copy of the branch); `git rerere` remembers resolutions. Build with `./build_core.sh -P ios -o <build root>` (each platform); fix recipes that changed.
 2. In SlicerKit: point `engine.lock.json` at the new tag and the fork commit, `scripts/build-engine.sh --source <fork checkout>`, fix the shim if libslic3r's API changed, run the smoke app and the tests.
-3. In the fork: tag `core-v<version>-r1` on the new branch, update the README's version-parity table, and make the new branch the default.
+3. In the fork: make the new branch the default and push it, and let its Core run finish (it builds and caches the dependencies; tags can only use the default branch's cache). Then tag `core-v<version>-r1` and update the README's version-parity table.
 4. Release as in `ci.md`.
 
 ## CI
