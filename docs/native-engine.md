@@ -52,6 +52,16 @@ Alex, 2026-12-10 (Forge D-32): MPL-2.0 rather than MIT or Apache-2.0. It matches
 - **Swift (proposed).** Native on Apple platforms; with the official Swift SDKs for Android (Swift 6.3) and WebAssembly (Swift 6.2) the same code runs everywhere; Swift's C++ interop can call Clipper2 directly. The risk is speed: hot loops need value types, contiguous buffers, SIMD, and no reference counting.
 - **Rust (fallback).** If the spike shows Swift too slow or its Android and WebAssembly builds too rough: mature tooling on both, a growing geometry ecosystem, at the cost of a second language.
 - **C++: no.** That's libslic3r again.
+- **Decided by a benchmark, not by taste (N0):** the same hot loop (slice a mesh into layers, offset the walls) in Swift and in Rust, measured on a low-end Android phone, an older iPhone at the device floor, and a browser. Swift wins ties (one language with the rest of SlicerKit).
+
+## Fast everywhere: never the bottleneck (Alex, 2026-12-10)
+The engine must be quick on a wide range of hardware, from phones to browsers, not only on the newest iPad. What we want from day one:
+- **Data-oriented hot paths:** integer coordinates (as Clipper2 uses), contiguous arrays of plain values (structure of arrays where it pays), no reference counting or allocation inside hot loops, SIMD for the geometry kernels.
+- **Parallel by layer:** layers and regions sliced concurrently, with thread caps that follow the device's thermal state and battery.
+- **Streaming and bounded memory:** a layer at a time through the pipeline, G-code written as it's produced, a memory budget per device class; big models degrade gracefully instead of being killed.
+- **Incremental like a build system:** each stage (slice → regions → walls → infill → supports → paths → G-code) caches its output keyed on its inputs, so changing infill doesn't redo walls and dragging a setting re-slices only what changed. That's the instant preview no libslic3r-based slicer can offer.
+- **Measured on every commit:** the scoreboard (Forge D-41) records time and peak memory per stage and per device class (low-end Android, the iPhone floor, iPad, Mac, WebAssembly), with budgets that fail CI when exceeded.
+- **GPU only where it clearly wins:** for example distance fields or overhang detection through Metal or WebGPU compute, behind the same stage interface, with a CPU path always present.
 
 ## Architecture
 A pipeline of replaceable stages over one intermediate representation (IR): layers → regions → paths, each path with width, height, speed, and feature type. Stages can be improved, swapped, and tested alone, and the IR is what GCodeKit's preview and Forge's Compare view already understand.
