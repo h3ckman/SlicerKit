@@ -14,7 +14,7 @@
     "note": "Built from the fork below (SK-21): OrcaSlicer v2.5.3 plus its core-only build for each platform (iOS so far). v2.4.2 was first light."
   },
   "fork": {
-    "repo": "h3ckman/OrcaSlicer",
+    "repo": "h3ckman/OrcaCore",
     "branch": "core/v2.5.3",
     "commit": "9fc102edc9f47311ed9b73050a12e2e7659e799a",
     "core": {

@@ -21,7 +21,7 @@ It works like database drivers. In Java, apps code against JDBC's interfaces and
 ## Official engines
 | Engine | Package | License | Upstream | Status |
 |---|---|---|---|---|
-| OrcaSlicer | `SlicerKitOrca` | AGPL-3.0 | OrcaSlicer/OrcaSlicer 2.5.3, built from the fork h3ckman/OrcaSlicer (2.4.2 was first light) | M0: slices on the simulator through SlicerKit's Swift API |
+| OrcaSlicer | `SlicerKitOrca` | AGPL-3.0 | OrcaSlicer/OrcaSlicer 2.5.3, built from the fork h3ckman/OrcaCore (2.4.2 was first light) | M0: slices on the simulator through SlicerKit's Swift API |
 | PrusaSlicer | `SlicerKitPrusa` | AGPL-3.0 | prusa3d/PrusaSlicer, 2.9.7 (3.0 in alpha) | M2: a known iOS recipe for 2.9.6 exists |
 
 Both descend from Slic3r: OrcaSlicer forked Bambu Studio, which forked PrusaSlicer. They share the pipeline and threading model but differ in setting names, profile formats, defaults, and features. That's what makes offering both worthwhile (and comparing them side by side).

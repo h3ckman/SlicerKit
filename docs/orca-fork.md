@@ -1,6 +1,6 @@
 # OrcaSlicer's core for every platform, in a fork (SK-21)
 
-_Decided 2026-12-09 (Alex); made platform-general 2026-12-10. In use: `h3ckman/OrcaSlicer`, branch `core/v2.5.3`, builds OrcaSlicer 2.5.3's slicing core with Orca's own CMake, for iOS so far, and publishes it; SlicerKit's engine builds on it._
+_Decided 2026-12-09 (Alex); made platform-general 2026-12-10; the repo renamed from h3ckman/OrcaSlicer to **h3ckman/OrcaCore** the same day (still a fork of OrcaSlicer). In use: `h3ckman/OrcaCore`, branch `core/v2.5.3`, builds OrcaSlicer 2.5.3's slicing core with Orca's own CMake, for iOS so far, and publishes it; SlicerKit's engine builds on it._
 
 ## The idea
 **One source, one build recipe, one release per Orca version, with an archive per platform.** A core-only build (libslic3r and the dependencies it needs, no desktop app) belongs in OrcaSlicer's **own** build, next to its macOS, Windows and Linux app builds, so anyone can build on it for any platform, and so it can be offered upstream. iOS is the first platform; macOS, Android and the web follow, each as its own dependency settings (`deps/deps-<platform>.cmake`) and a case in `build_core.sh`. SlicerKit only adds what's SlicerKit-specific.
@@ -16,6 +16,7 @@ The fork's commits, one topic each, are listed in `orca-build-notes.md` › *Wha
 
 ## Branches in the fork
 - **`core/<orca-tag>`** (e.g. `core/v2.5.3`): the upstream tag plus our commits, one per topic. This is what SlicerKit builds; `engine.lock.json` records the fork, the branch, and the exact commit.
+- **The default branch is the newest `core/<tag>`**, so the repo opens on its own README (what the fork is, version parity with OrcaSlicer). The README commit stays out of the upstream offer. Moving to a new release includes switching the default branch.
 - **For an upstream PR:** the same commits rebased onto upstream `main`, on a topic branch (`core-build`), opened as a PR from the fork.
 - **New Orca release:** rebase the topic commits onto the new tag as `core/<new-tag>` (git's own tools; the release watch opens an issue as the reminder).
 
@@ -42,7 +43,8 @@ Also: upstream PR [#16068](https://github.com/OrcaSlicer/OrcaSlicer/pull/16068) 
 The release watch opens an issue (`ci.md`). Then:
 1. In the fork: `git fetch upstream --tags`, then `git switch -c core/<new-tag> <new-tag>` and cherry-pick our commits from `core/<old-tag>` (or `git rebase --onto <new-tag> <old-tag> core/<old-tag>` on a copy of the branch); `git rerere` remembers resolutions. Build with `./build_core.sh -P ios -o <build root>` (each platform); fix recipes that changed.
 2. In SlicerKit: point `engine.lock.json` at the new tag and the fork commit, `scripts/build-engine.sh --source <fork checkout>`, fix the shim if libslic3r's API changed, run the smoke app and the tests.
-3. Release as in `ci.md`.
+3. In the fork: tag `core-v<version>-r1` on the new branch, update the README's version-parity table, and make the new branch the default.
+4. Release as in `ci.md`.
 
 ## CI
 - **The fork publishes Orca's core** (`.github/workflows/core.yml`): push a tag `core-v<version>-r<n>` on `core/<tag>`; every platform and slice in the workflow's matrix builds (iOS device and simulator so far, on GitHub's macOS runners) and one release gets a relocatable archive for each, `OrcaCore-<version>-<platform>-<slice>.tar.xz`, with its SHA-256, the dependencies' licences inside, and notes listing our commits. A new platform is a case in `build_core.sh` and rows in the matrix. SlicerKit's release watch notices it and opens a PR for `engine.lock.json` (`ci.md`).

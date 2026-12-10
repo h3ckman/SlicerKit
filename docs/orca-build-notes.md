@@ -17,7 +17,7 @@ What we know about building OrcaSlicer's slicing core (libslic3r) for iOS, and a
 
 **Toolchain:** macOS on Apple silicon with Xcode; Homebrew's `cmake ninja autoconf automake libtool`. CMake's own iOS support (`CMAKE_SYSTEM_NAME=iOS`), no toolchain file. Slices: `ios` (device, arm64) and `ios-simulator` (arm64 only, so apps build simulator targets for arm64).
 
-## What the fork changes (h3ckman/OrcaSlicer, `core/v2.5.3`)
+## What the fork changes (h3ckman/OrcaCore, `core/v2.5.3`)
 One topic per commit, each guarded so desktop builds are unchanged:
 1. **Core-only dependency build** (`DEPS_CORE_ONLY`): no wxWidgets, GLFW, CURL, FFmpeg, libdatachannel, Python, or Boost.Python.
 2. **iOS dependency mode** (`deps/deps-ios.cmake`): the iOS description for every dependency; Homebrew, MacPorts and `/usr/local` ignored; GMP and MPFR cross-compiled without GMP's macOS assembly; oneTBB's flags cleared (it mangles `-Werror=…`); no OpenSSL.

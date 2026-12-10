@@ -4,7 +4,7 @@ SlicerKitOrca's engine binary is built by the same script locally and in CI (`en
 
 ## From a change to an app
 ```
-fork change (h3ckman/OrcaSlicer, core/<tag>)
+fork change (h3ckman/OrcaCore, core/<tag>)
   → tag core-v2.5.3-rN           the fork's Core workflow publishes OrcaCore archives (per platform)
   → release watch (daily)        PR pointing engine.lock.json at the new core
 engine change (shim, Orca core, Orca version)
