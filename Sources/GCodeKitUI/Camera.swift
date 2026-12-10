@@ -97,7 +97,8 @@ extension GCodePreview {
             return radius / sin(narrowest / 2) * 1.1
         }
 
-        /// The six views desktop slicers put on ⌘1–⌘6, plus the default angle on ⌘0.
+        /// The default angle (⌘0 resets to it) and the six standard views of desktop slicers,
+        /// in the preview's view menu.
         public enum View: Int, CaseIterable, Sendable {
             case iso, top, bottom, front, rear, left, right
         }
@@ -126,11 +127,12 @@ extension GCodePreview {
         /// 1.15× per wheel notch or key press.
         static let zoomStep: Float = 1.15
 
-        /// Turns the camera for a drag of `translation` points: horizontal turns the
-        /// turntable with the finger, vertical tilts (drag up to look from higher).
+        /// Turns the camera for a drag of `translation` points (positive y is up): the model
+        /// follows the finger, so dragging right turns the turntable right and dragging
+        /// down tilts the top toward the viewer, raising the camera.
         mutating func orbit(by translation: SIMD2<Float>) {
             yaw -= translation.x * Self.orbitRate
-            pitch = min(max(pitch + translation.y * Self.orbitRate, Self.pitchRange.lowerBound), Self.pitchRange.upperBound)
+            pitch = min(max(pitch - translation.y * Self.orbitRate, Self.pitchRange.lowerBound), Self.pitchRange.upperBound)
             yaw = remainder(yaw, 2 * .pi)
         }
 

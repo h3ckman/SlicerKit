@@ -109,15 +109,12 @@ final class CanvasView: MTKView, UIGestureRecognizerDelegate {
         addGestureRecognizer(pinch)
         pinchRecognizer = pinch
 
-        // Reset: double tap with two fingers, or double click.
-        let twoFingerDoubleTap = UITapGestureRecognizer(target: self, action: #selector(reset))
-        twoFingerDoubleTap.numberOfTouchesRequired = 2
-        twoFingerDoubleTap.numberOfTapsRequired = 2
-        addGestureRecognizer(twoFingerDoubleTap)
-        let doubleClick = UITapGestureRecognizer(target: self, action: #selector(reset))
-        doubleClick.numberOfTapsRequired = 2
-        doubleClick.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
-        addGestureRecognizer(doubleClick)
+        // Reset: double tap (there's nothing to select in a preview, so anywhere is empty
+        // space), or double click. Forge keeps two-finger taps for undo.
+        let doubleTap = UITapGestureRecognizer(target: self, action: #selector(reset))
+        doubleTap.numberOfTapsRequired = 2
+        doubleTap.allowedTouchTypes = [UITouch.TouchType.direct, .indirectPointer, .pencil].map { NSNumber(value: $0.rawValue) }
+        addGestureRecognizer(doubleTap)
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
@@ -212,9 +209,9 @@ final class CanvasView: MTKView, UIGestureRecognizerDelegate {
         add("=", .command, #selector(zoomIn), String(localized: "Zoom In", bundle: .module, comment: "Key command"))
         add("+", .command, #selector(zoomIn))
         add("-", .command, #selector(zoomOut), String(localized: "Zoom Out", bundle: .module, comment: "Key command"))
-        for view in GCodePreview.Camera.View.allCases {
-            add("\(view.rawValue)", .command, #selector(viewKey(_:)), view.localizedName)
-        }
+        // ⌘0 only: ⌘1… belong to the app (Forge puts its Workspace modes there); the
+        // standard views are in the view menu.
+        add("0", .command, #selector(reset), String(localized: "Reset View", bundle: .module, comment: "Key command"))
         return commands
     }
 
@@ -246,10 +243,6 @@ final class CanvasView: MTKView, UIGestureRecognizerDelegate {
     @objc private func zoomIn() { controller?.zoomStep(1) }
     @objc private func zoomOut() { controller?.zoomStep(-1) }
 
-    @objc private func viewKey(_ command: UIKeyCommand) {
-        guard let number = command.input.flatMap(Int.init), let view = GCodePreview.Camera.View(rawValue: number) else { return }
-        controller?.face(view)
-    }
 }
 
 #elseif canImport(AppKit)
@@ -335,8 +328,8 @@ final class CanvasView: MTKView {
             case "=", "+": controller?.zoomStep(1)
             case "-": controller?.zoomStep(-1)
             default:
-                if let number = Int(key), let view = GCodePreview.Camera.View(rawValue: number) {
-                    controller?.face(view)
+                if key == "0" {
+                    controller?.reset()
                 } else {
                     super.keyDown(with: event)
                 }

@@ -7,9 +7,10 @@ import SwiftUI
 /// Extrusions are drawn as beads at their real width and height, colored by line type or
 /// by speed, fan, height, width, flow, or tool. A layer slider on the trailing edge shows a
 /// range of layers, and a move slider along the bottom steps through the top layer. Drag to
-/// orbit, drag with two fingers to pan, pinch to zoom, and double-tap with two fingers to
-/// reset the view; pointers and keyboards work as in Forge's 3D canvas (⌥ arrows orbit,
-/// ⇧ arrows pan, ⌘+ and ⌘− zoom, ⌘0 resets, ⌘1–⌘6 choose a view, arrows move the sliders).
+/// orbit (the model follows the finger), drag with two fingers to pan, pinch to zoom, and
+/// double-tap to reset the view; pointers and keyboards work as in Forge's 3D canvas
+/// (⌥ arrows orbit, ⇧ arrows pan, ⌘+ and ⌘− zoom, ⌘0 resets, arrows move the sliders).
+/// The standard views (top, front, …) are in the view menu.
 ///
 /// ```swift
 /// let document = try await GCodeDocument(contentsOf: url)

@@ -114,7 +114,7 @@ struct CameraTests {
         }
     }
 
-    @Test("Pan keeps the point under the finger; orbit turns with the finger and clamps pitch")
+    @Test("Pan keeps the point under the finger; the model follows the finger when orbiting; pitch clamps")
     func gestures() {
         var camera = Camera(target: SIMD3(50, 50, 10), yaw: 0.4, pitch: 0.5, distance: 120)
         let height: Float = 800, aspect: Float = 0.5
@@ -128,8 +128,8 @@ struct CameraTests {
         var turned = Camera(target: .zero, yaw: 0, pitch: 0, distance: 100)
         turned.orbit(by: SIMD2(100, 0))
         #expect(abs(turned.yaw - -100 * 0.4 * .pi / 180) < 1e-5, "0.4° per point, with the finger")
-        turned.orbit(by: SIMD2(0, 10_000))
-        #expect(turned.pitch == Camera.pitchRange.upperBound)
+        turned.orbit(by: SIMD2(0, -10_000))
+        #expect(turned.pitch == Camera.pitchRange.upperBound, "dragging down raises the camera")
     }
 
     @Test("Zoom stays within the limits; standard views face the right way")

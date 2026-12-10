@@ -37,11 +37,11 @@ follow the desktop slicers:
 - A **view button**: tap it to reset the view, or hold it for top, bottom, front, rear, left,
   and right.
 
-People orbit with one finger, pan with two, pinch to zoom, and double-tap with two fingers to
-reset. With a pointer, drag orbits, secondary-button drag and trackpad scrolling pan, and the
+People orbit with one finger (the model follows it: drag down to look from higher up), pan
+with two, pinch to zoom, and double-tap to reset. With a pointer, drag orbits, secondary-button drag and trackpad scrolling pan, and the
 wheel and trackpad pinch zoom; a double click resets. On a keyboard, the arrow keys move the
-sliders (⌃ for five at a time), ⌥ arrows orbit, ⇧ arrows pan, ⌘+ and ⌘− zoom, ⌘0 resets, and
-⌘1 to ⌘6 choose the standard views. These are the same as Forge's plate canvas.
+sliders (⌃ for five at a time), ⌥ arrows orbit, ⇧ arrows pan, ⌘+ and ⌘− zoom, and ⌘0 resets. These
+are the same as Forge's plate canvas. The preview leaves ⌘1 and up to your app.
 
 VoiceOver reads the visible layers, the top layer's height and line types, and the move; swipe
 up or down on the preview to change the top layer.
