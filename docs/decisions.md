@@ -3,7 +3,7 @@
 Statuses: **Decided** (build on it) · **Proposed** (default unless Alex objects) · **Open** (needs Alex) · **Superseded**.
 Change an entry in place (status, date, rationale) and note it in `session-log.md`.
 
-_Revision 3 (2026-12-09, later): SlicerKit becomes the engine-neutral core; each slicer is an engine package (SK-19; one repo since SK-30); PrusaSlicer is the second engine (SK-24); the core is proposed MIT (SK-20); publishing 0.1.0 is Forge's gate (SK-26)._
+_Revision 3 (2026-12-09, later): SlicerKit becomes the engine-neutral core; each slicer is an engine package (SK-19; one repo since SK-30); PrusaSlicer is the second engine (SK-24); the core is proposed MIT (SK-20; decided MPL-2.0 later); publishing 0.1.0 is Forge's gate (SK-26)._
 
 | ID | Decision | Status | Date |
 |---|---|---|---|
@@ -20,20 +20,20 @@ _Revision 3 (2026-12-09, later): SlicerKit becomes the engine-neutral core; each
 | SK-11 | SemVer 0.x tags + `CHANGELOG.md` per repo; apps (Forge included) depend on published versions; no submodules | Proposed (updated) | 2026-12-09 |
 | SK-12 | Engine packages AGPL-3.0 (their engines are); `NOTICE.md` per engine; each release reproducible from its tag. The core's license: SK-20 | **Decided** (Forge D-14) for engines | 2026-12-09 |
 | SK-13 | Built to be adopted: mirror each upstream's conventions, one patch per topic with upstream status, a platform-neutral ABI, transfer-ready repos | Proposed (Alex's direction) | 2026-12-09 |
-| SK-14 | **GCodeKit** MIT, written from scratch; its SwiftUI preview moves to **GCodeKitUI** so GCodeKit stays portable | Proposed (updated) | 2026-12-09 |
+| SK-14 | **GCodeKit** MPL-2.0, written from scratch; its SwiftUI preview moves to **GCodeKitUI** so GCodeKit stays portable | Proposed (updated) | 2026-12-09 |
 | SK-15 | **Follow Apple's Kit pattern** for API, packaging, and docs (`kit-conventions.md`) | **Decided** (Alex) | 2026-12-09 |
 | SK-16 | **CI builds engine candidates** in each engine folder on GitHub-hosted macOS runners for every build-input change and every stable upstream release; ends in a draft release + PR; no self-hosted runners; local build first | Proposed (Alex's request) | 2026-12-09 |
 | SK-17 | **On-device limits handled on purpose:** memory estimate and budget, thread cap, background progress, crash containment, performance budgets measured on devices (`on-device.md`) | Proposed | 2026-12-09 |
 | SK-18 | Privacy manifest in SlicerKit and each engine package; signed XCFrameworks | Proposed | 2026-12-09 |
 | SK-19 | **Engine-neutral core, engines as packages** ("drivers"): SlicerKit holds the API, the C ABI, GCodeKit, and the conformance kit; each slicer ships as its own package implementing the ABI (`engines.md`) | Proposed (Alex's direction) | 2026-12-09 |
-| SK-20 | **License the core MIT** (no engine code in it); engine packages carry their engine's license | **Open** (Alex) | 2026-12-09 |
+| SK-20 | **License the core MPL-2.0** (no engine code in it); engine packages carry their engine's license | **Decided** (Alex, Forge D-23) | 2026-12-09 |
 | SK-21 | **Engine sources: forks as workshops, patch series as the record.** Each upstream is forked; `slicerkit/<tag>` branches carry one commit per topic; the series is exported into the engine folder, which builds upstream tag + patches; upstream PRs come from topic branches. Product repos are not forks | Proposed | 2026-12-09 |
 | SK-22 | **One dynamic framework per engine**, merged from its static libraries, exporting only its entry symbol, so two libslic3r forks can share an app; prelinked static as fallback | Proposed | 2026-12-09 |
 | SK-23 | **Engine ABI v1** (`abi/sk_engine.h`): one exported entry per engine returning a versioned function table; plain C, JSON documents, opaque handles; capabilities; settings schema from the engine's own registry | Proposed (draft until 0.1.0) | 2026-12-09 |
 | SK-24 | **PrusaSlicer is the second official engine** (SlicerKitPrusa), from the archived 2.9.6 iOS recipe, targeting the latest stable 2.9.x (2.9.7); 3.0 after it's stable | Proposed (Alex's direction) | 2026-12-09 |
 | SK-25 | **Portable core:** SlicerKit and GCodeKit use no Apple-only frameworks (UI lives in `*UI` products); engine-specific logic lives in the engines' C++ shims; Linux CI from the start; Android/web proof builds of an engine in M4 | Proposed (Alex's direction) | 2026-12-09 |
 | SK-26 | **Publish gate:** SlicerKit 0.1.0 with SlicerKitOrca published on GitHub (tags, binary, DocC, sample builds from the releases) before Forge's slicing work; 1.0 when the API is frozen | **Decided** (Alex) | 2026-12-09 |
-| SK-27 | **Conformance kit** (`SlicerKitConformance`) that every engine passes, plus an MIT C test engine | Proposed | 2026-12-09 |
+| SK-27 | **Conformance kit** (`SlicerKitConformance`) that every engine passes, plus an MPL-2.0 C test engine | Proposed | 2026-12-09 |
 | SK-28 | Vocabulary: **engine** in code and docs, **slicer** in app UI; "driver" only as the analogy (it means stepper drivers in 3D printing) | Proposed | 2026-12-09 |
 | SK-30 | **One repo for the core and every engine** (`github.com/h3ckman/SlicerKit`): one root `Package.swift`, engines in `engines/<id>/` with their own license, lock file, CI, and binary releases; split an engine out only if binary downloads ever become a problem | **Decided** (Alex) | 2026-12-09 |
 | SK-29 | **A native engine as an exploratory third flavor** (`SlicerKitNative`, shown as "Native (Beta)"): Swift, built for phones, permissive if written clean-room; spike S15 after G1, never on the critical path (`native-engine.md`) | Proposed (Alex's idea); license and timing **Open** | 2026-12-09 |
@@ -49,7 +49,7 @@ The engine has nothing app-specific in it and is the heaviest build in the proje
 - **After that,** CI builds a candidate for every stable Orca release (SK-16). Adopting one is a reviewed choice with golden tests.
 
 ### SK-03 · We own the iOS builds: Decided (Alex, 2026-12-09)
-PalmSlice's full history is archived as a git bundle outside the repos (`palmslice-8090dbd-2026-11-25.bundle`, SHA-256 `0832b82d…26aa5`). Its Orca build scripts and 2.4.2 patch are adapted into SlicerKitOrca, each file with an AGPL notice naming the origin; its PrusaSlicer 2.9.6 recipe (branch `PrusaSlicerVersion` in the bundle) is the starting point for SlicerKitPrusa; what we learned is restated in each engine's `docs/build-notes.md`. The ABI and Swift layers are ours. PalmSlice code may only enter AGPL repos, with that notice; never SlicerKit's MIT core or GCodeKit.
+PalmSlice's full history is archived as a git bundle outside the repos (`palmslice-8090dbd-2026-11-25.bundle`, SHA-256 `0832b82d…26aa5`). Its Orca build scripts and 2.4.2 patch are adapted into SlicerKitOrca, each file with an AGPL notice naming the origin; its PrusaSlicer 2.9.6 recipe (branch `PrusaSlicerVersion` in the bundle) is the starting point for SlicerKitPrusa; what we learned is restated in each engine's `docs/build-notes.md`. The ABI and Swift layers are ours. PalmSlice code may only enter AGPL repos, with that notice; never SlicerKit's MPL-2.0 core or GCodeKit.
 
 ### SK-05 · Release-asset distribution: Proposed (updated 2026-12-09)
 SwiftPM downloads the zip and verifies its checksum; no Git LFS, no binaries in git. Each engine folder publishes its own binary releases (`engine-orca-2.5.3-r1`, …) when its build inputs change; SwiftPM ignores those non-SemVer tags, and Swift-only changes reuse the current binary. `engine.lock.json` (schema 2: engine, upstream, toolchain, deps, binary) records what the manifest points at and a hash of the build inputs; a CI job fails a PR whose inputs drifted. A local `build/<Name>.xcframework` wins over the release asset.
@@ -64,7 +64,7 @@ Each engine reads its own profile format natively, so SlicerKit doesn't reimplem
 iOS and iPadOS device + simulator first, minimum iOS 17. macOS slices in M1 give fast tests on the Mac and Mac apps; visionOS later (it doesn't allow the increased-memory entitlement). SlicerKit never refuses a device; apps that want a floor use A17 Pro / M1 (8 GB RAM), the same floor as Apple Intelligence (`on-device.md`).
 
 ### SK-09 · Testing: Proposed (updated 2026-12-09)
-The core is tested against a small MIT C engine, so its tests run on Linux and the simulator in seconds. Every engine passes the conformance kit (SK-27) and golden tests against its upstream's desktop CLI of the same version. Performance is measured on real devices, per engine, against `on-device.md`'s budgets.
+The core is tested against a small MPL-2.0 C engine, so its tests run on Linux and the simulator in seconds. Every engine passes the conformance kit (SK-27) and golden tests against its upstream's desktop CLI of the same version. Performance is measured on real devices, per engine, against `on-device.md`'s budgets.
 
 ### SK-10 · Apple-style docs: Decided (Alex)
 DocC catalogs with Getting Started, articles, an updates page, and later a tutorial; a sample project with an Apple-format README (`kit-conventions.md`).
@@ -79,7 +79,7 @@ OrcaSlicer and PrusaSlicer are AGPL-3.0, so their engine packages are too, and s
 Each engine folder copies its upstream's conventions (OrcaSlicer: `AGENTS.md` with `CLAUDE.md` importing it, clang tooling, Catch2, CMake `deps/` layout, CI job shape), keeps every upstream change a small guarded patch with its upstream status, and keeps the ABI platform-neutral. Outreach waits for 0.1.0 with golden parity and Alex's OK. Details: `upstream.md`.
 
 ### SK-14 · GCodeKit: Proposed (updated 2026-12-09)
-G-code parsing and the layer model are useful without any engine, so GCodeKit is MIT, written from scratch, with nothing copied from AGPL sources. Its SwiftUI `GCodePreview` moves to `GCodeKitUI` (Apple's Contacts/ContactsUI split), which keeps GCodeKit buildable on Linux and, later, Android. It understands each official engine's G-code dialect (and Cura's) and maps feature names onto one set.
+G-code parsing and the layer model are useful without any engine, so GCodeKit is MPL-2.0, written from scratch, with nothing copied from AGPL sources. Its SwiftUI `GCodePreview` moves to `GCodeKitUI` (Apple's Contacts/ContactsUI split), which keeps GCodeKit buildable on Linux and, later, Android. It understands each official engine's G-code dialect (and Cura's) and maps feature names onto one set.
 
 ### SK-15 · Apple's Kit pattern: Decided (Alex, 2026-12-09)
 `kit-conventions.md` maps each convention to an Apple example and to SlicerKit, and ends with a checklist for new API.
@@ -96,8 +96,8 @@ A `PrivacyInfo.xcprivacy` in SlicerKit and in each engine package (apps can't de
 ### SK-19 · Engine-neutral core, engines as packages: Proposed (Alex's direction, 2026-12-09)
 Alex asked: since we compile OrcaSlicer anyway, why not PrusaSlicer too, let developers pick, and let users switch slicers in the app; and how would anyone add another slicer later? The answer is the driver model: SlicerKit defines the API and a small C ABI; each slicer implements the ABI in a C++ shim and ships as a package. Engine-specific logic stays in the shim (reusable on Android and the web), the Swift adapter per engine is a few lines, and the conformance kit says what "SlicerKit-compatible" means. Details and the add-an-engine checklist: `engines.md`.
 
-### SK-20 · Core license MIT: Open (Alex)
-With no engine code in it, the core can be MIT: anyone can build on the API (including apps that only use a permissive engine), and it's the piece Apple-platform companies could adopt. Engines keep their AGPL obligations, and apps that link an AGPL engine are AGPL either way. Until Alex decides, the core stays AGPL-3.0 like the rest (Forge D-14).
+### SK-20 · Core license MPL-2.0: Decided (Alex, 2026-12-09)
+With no engine code in it, the core can be MPL-2.0: anyone can build on the API (including apps that only use a permissive engine), and it's the piece Apple-platform companies could adopt. Engines keep their AGPL obligations, and apps that link an AGPL engine are AGPL either way. Decided 2026-12-09: **MPL-2.0** rather than the MIT first proposed, so any app (closed ones included) can use the core and GCodeKit while changes to their own files come back. MPL-2.0 combines with the AGPL engines (it allows secondary GPL-family licenses). Forge D-23 has the full license table.
 
 ### SK-21 · Forks as workshops: Proposed (2026-12-09)
 Alex suggested starting SlicerKit as a fork of OrcaSlicer (and a second of PrusaSlicer) to keep history and gain visibility from the upstream's fork list. The product repos shouldn't be forks: SwiftPM clones a package's whole repo, so a package carrying a slicer's full history makes every app download it; GitHub leaves forks out of repository search by default; and one repo can't fork two parents. Forks are the right tool for the engine *sources*: a `slicerkit/<tag>` branch per upstream release with one commit per topic, rebased with git's tools, exported as the patch series the engine folder builds from, and the natural place to open upstream PRs (which is the visibility that counts).
@@ -118,7 +118,7 @@ Alex wants a similar experience on mainstream Android devices and the web later.
 Alex wants SlicerKit finished and published to GitHub first, so the app and later workflows build on a real release. G1 = SlicerKit 0.1.0 with SlicerKitOrca published: tags, the engine binary attached, DocC on GitHub Pages, and the sample building from the published packages. Forge's Phase 2b starts against them. 1.0 = API frozen, after Forge 1.0 ships on it and both official engines pass conformance.
 
 ### SK-27 · Conformance kit: Proposed (2026-12-09)
-`SlicerKitConformance` defines "SlicerKit-compatible": ABI negotiation, valid documents, common-setting mapping, profile resolution, deterministic output, cancel latency, error mapping, and the sandbox rules. An MIT C test engine passes it too, which keeps the kit honest and the core's tests fast.
+`SlicerKitConformance` defines "SlicerKit-compatible": ABI negotiation, valid documents, common-setting mapping, profile resolution, deterministic output, cancel latency, error mapping, and the sandbox rules. An MPL-2.0 C test engine passes it too, which keeps the kit honest and the core's tests fast.
 
 ### SK-28 · Vocabulary: Proposed (2026-12-09)
 "Driver" is a good mental model (JDBC drivers, printer drivers), and `engines.md` uses it that way, but on a 3D-printing screen it means stepper drivers, and on Apple platforms DriverKit. Code and docs say *engine*; app UI says *slicer*.

@@ -30,7 +30,7 @@ Both descend from Slic3r: OrcaSlicer forked Bambu Studio, which forked PrusaSlic
 ```mermaid
 flowchart TB
   APP["App (Forge, the sample, anyone's)"]
-  subgraph CORE["SlicerKit (MIT, proposed): engine-neutral"]
+  subgraph CORE["SlicerKit (MPL-2.0): engine-neutral"]
     API["SlicingSession · SlicingEngine · ProfileLibrary · SettingsSchema"]
     GK["GCodeKit (parse) · GCodeKitUI (preview)"]
     ABI["SlicerKitABI: sk_engine.h"]
@@ -138,7 +138,7 @@ Why not make the engine package itself a fork: Swift Package Manager clones a pa
 - Profiles: load the bundled folder, resolve a selection, hash it stably.
 - Jobs: slice the fixtures (`cube_20mm`, `d20_30mm`, a mini, a multi-object plate); progress is monotonic; the output parses with GCodeKit; slicing twice gives identical G-code after normalization; `copies` become instances.
 - Cancel returns within 500 ms on the largest fixture; errors map to the right status for unreadable models, empty plates, and out-of-volume objects; nothing is written outside `temp_dir` and the output paths.
-- A tiny MIT **test engine** in plain C (fake G-code, deterministic) passes the kit, so SlicerKit's own tests run on Linux and in seconds without a real engine.
+- A tiny MPL-2.0 **test engine** in plain C (fake G-code, deterministic) passes the kit, so SlicerKit's own tests run on Linux and in seconds without a real engine.
 
 ## Adding an engine
 1. **Check the license.** The app that links the engine takes on its license; say so in the package README.

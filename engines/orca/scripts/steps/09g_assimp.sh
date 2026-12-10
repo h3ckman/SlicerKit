@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
 # SlicerKit engine build step (new in SlicerKit; not from the archived recipe).
 # Build Assimp, which OrcaSlicer 2.5.x links into libslic3r (glTF, OBJ and FBX
 # import). Skipped when engine.lock.json pins no assimp version (OrcaSlicer 2.4.x).

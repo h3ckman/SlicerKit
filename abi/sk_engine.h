@@ -27,7 +27,7 @@
  * fields to the end of sk_engine_vtable; callers check struct_size (and abi_minor)
  * before using a field added after 1.0.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: MPL-2.0
  */
 #ifndef SK_ENGINE_H
 #define SK_ENGINE_H

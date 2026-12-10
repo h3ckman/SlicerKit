@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
 # Shared settings for SlicerKit's engine build. Every step sources this file.
 # Adapted from PalmSlice's scripts/common.sh by Adam Dickin
 # (https://github.com/adickin/PalmSlice, commit 8090dbd, AGPL-3.0). Modified for

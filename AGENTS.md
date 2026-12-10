@@ -18,11 +18,11 @@ Read first: `docs/design.md` → `docs/engines.md` → `docs/kit-conventions.md`
 | Path | What |
 |---|---|
 | `Package.swift` | Products `SlicerKit`, `SlicerKitABI`, `GCodeKit`, `GCodeKitUI`, `SlicerKitConformance` (M0/M1) |
-| `abi/` | `sk_engine.h` (the engine ABI, MIT), `schemas/` (JSON Schemas for the ABI documents, M1) |
+| `abi/` | `sk_engine.h` (the engine ABI, MPL-2.0), `schemas/` (JSON Schemas for the ABI documents, M1) |
 | `Sources/SlicerKit/` | The Swift API: `SlicingSession`, `SlicingEngine`, `NativeEngine`, profiles, common settings, schema; `PrivacyInfo.xcprivacy`, `Localizable.xcstrings`, DocC |
-| `Sources/GCodeKit/`, `Sources/GCodeKitUI/` | G-code parsing (portable) and the SwiftUI preview. **MIT, no AGPL-derived code** |
+| `Sources/GCodeKit/`, `Sources/GCodeKitUI/` | G-code parsing (portable) and the SwiftUI preview. **MPL-2.0, no AGPL-derived code** |
 | `Sources/SlicerKitConformance/` | The test suite every engine runs, with its fixtures |
-| `Tests/TestEngine/` | `SKTestEngine`: a tiny MIT engine in C for tests (deterministic fake G-code) |
+| `Tests/TestEngine/` | `SKTestEngine`: a tiny MPL-2.0 engine in C for tests (deterministic fake G-code) |
 | `Tests/` | Swift Testing for the core and GCodeKit |
 | `engines/<id>/` | One folder per engine: `engine.lock.json`, `shim/` (C++ ABI shim), `patches/<tag>/`, `scripts/` (build, package, CI helpers). Docs for each engine live in `docs/` (`orca-build-notes.md`, `orca-scripts.md`, `orca-patches.md`, `prusa-build-notes.md`) |
 | `.github/workflows/` | One build workflow and one release watch per engine, triggered only by changes in its folder (`docs/ci.md`) |
@@ -46,7 +46,7 @@ Read first: `docs/design.md` → `docs/engines.md` → `docs/kit-conventions.md`
 - **Ask Alex before** publishing a release, contacting the OrcaSlicer or PrusaSlicer maintainers, or changing licenses or public API names after 0.1.0.
 
 ## Hard constraints
-- **License:** MIT is proposed for this repo (SK-20); until Alex decides, treat it as AGPL-3.0. GCodeKit is MIT either way.
+- **License (SK-20, Forge D-23):** this repo is **MPL-2.0** (core, `abi/`, GCodeKit, GCodeKitUI, the test engine); each engine folder is **AGPL-3.0** with its own `LICENSE`. Every source file starts with its SPDX line. MPL code never contains AGPL-derived code. Check the license of every new dependency, snippet, or asset against Forge D-23 before it lands.
 - **Never commit** build outputs (`build/`, `.build/`, `*.xcframework`), downloaded sources, or secrets.
 - **CI:** GitHub-hosted runners only, never self-hosted (public repo); actions pinned by SHA; least-privilege `permissions`.
 - **Commits carry no Claude attribution:** no `Co-Authored-By: Claude` trailer or similar lines in commit messages or PR descriptions (Alex, 2026-12-09).

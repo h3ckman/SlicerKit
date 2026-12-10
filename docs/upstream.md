@@ -30,9 +30,9 @@ SlicerKitPrusa follows PrusaSlicer's equivalents the same way (its CMake options
 - The ABI shim is written in each upstream's style with Catch2 tests. It's what we'd offer first ("a platform-neutral C interface to libslic3r"), and the same shape works for both projects.
 
 ## License boundaries
-- **MIT (proposed, SK-20), written from scratch, no AGPL-derived code:** SlicerKit's core (the Swift API, `sk_engine.h`, the conformance kit) and GCodeKit. In Forge: CaptureKit, PrinterKit, and the project-folder format. These are what Apple-platform developers or companies could adopt without AGPL obligations.
+- **MPL-2.0 (SK-20), written from scratch, no AGPL-derived code:** SlicerKit's core (the Swift API, `sk_engine.h`, the conformance kit) and GCodeKit. In Forge: CaptureKit, PrinterKit, and the project-folder format. These are what Apple-platform developers or companies could adopt without AGPL obligations.
 - **AGPL-3.0:** each engine package (its shim, its binary, its build scripts) and any app that links one, Forge included.
-- Never copy code from AGPL sources, including archived iOS ports, into an MIT package.
+- Never copy code from AGPL sources, including archived iOS ports, into an MPL-2.0 package.
 
 ## Following the engines where they go
 OrcaSlicer 2.5 added an experimental **Design tab**: sketch-first parametric CAD inside the slicer, built on OCCT and the SolveSpace solver (`SLIC3R_CAD`), with the feature recipe stored in the 3MF so a part reopens as an editable model. SlicerKitOrca builds with it off for now. Bringing that kernel to iOS (a roadmap spike) would let apps open and edit the same designs desktop Orca makes. PrusaSlicer 3.0 is the other one to watch: adopt it once it's stable, and check what its libslic3r changes mean for the shim.
@@ -49,4 +49,4 @@ OrcaSlicer 2.5 added an experimental **Design tab**: sketch-first parametric CAD
 3. Don't ask them to maintain anything. "Keep it independent" is a likely answer, and it still works.
 
 ## Apple
-Apple won't ship AGPL code, and neither engine can be relicensed. What could interest Apple, or any company on Apple platforms, are the MIT pieces (SlicerKit's core and ABI, G-code preview, Object Capture to printable mesh, a native Moonraker client) and the craft: Swift 6, DocC, sample apps, privacy manifests, iPhone/iPad/Mac/visionOS support. Keep those exemplary. This isn't legal advice; get a lawyer before any commercial arrangement.
+Apple won't ship AGPL code, and neither engine can be relicensed. What could interest Apple, or any company on Apple platforms, are the MPL-2.0 pieces (SlicerKit's core and ABI, G-code preview, Object Capture to printable mesh, a native Moonraker client) and the craft: Swift 6, DocC, sample apps, privacy manifests, iPhone/iPad/Mac/visionOS support. Keep those exemplary. This isn't legal advice; get a lawyer before any commercial arrangement.

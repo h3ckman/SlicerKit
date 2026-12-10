@@ -9,7 +9,8 @@ Two tracks that run in parallel: the engine build takes hours, and the core does
 
 **Track A, SlicerKitOrca: day one, start the first local build.** It runs for hours (Boost alone is 20–40 minutes per slice), so kick it off before anything else.
 - [ ] From `engines/orca`: `scripts/build-core.sh --slice ios-simulator` (then `--slice ios`). Log every fix the scripts need in `docs/session-log.md` and fold it back into `scripts/`
-- [ ] Repo hygiene on `github.com/h3ckman/SlicerKit`: `LICENSE` files (core per SK-20, AGPL-3.0 in each engine folder), gitleaks pre-commit hook + CI check, OrcaSlicer's `.clang-format`/`.clang-tidy` for `shim/`, `CONTRIBUTING.md` (DCO)
+- [x] `LICENSE` files (2026-12-09): MPL-2.0 at the root, AGPL-3.0 in each engine folder; SPDX lines in the ABI header and the Orca scripts and shim
+- [ ] Repo hygiene on `github.com/h3ckman/SlicerKit`: gitleaks pre-commit hook + CI check, OrcaSlicer's `.clang-format`/`.clang-tidy` for `shim/`, `CONTRIBUTING.md` (DCO)
 - [ ] First light on 2.4.2: both slices build; `scripts/package-xcframework.sh` produces `build/OrcaEngineCore.xcframework` (static for now); record the zipped size
 - [ ] Minimal shim in `shim/` implementing the ABI subset needed to slice: `info_json`, `create`, `load_profiles`, `resolve_profiles`, `job_create`, `job_run` with progress, `job_cancel`, `job_result_json`, `last_error` (`docs/orca-build-notes.md` › *Using libslic3r*)
 - [ ] Slice `cube_20mm.stl` from a Swift test through SlicerKit's `NativeEngine` (local packages); measure time and peak memory for the cube and a 0.12 mm mini on the iPhone 18 Pro; start SlicerKit's `docs/benchmarks.md`
@@ -20,7 +21,7 @@ Two tracks that run in parallel: the engine build takes hours, and the core does
 
 **Track B, SlicerKit core (no engine needed):**
 - [ ] Create `~/Development/SlicerKit` from the seed; public repo (license per SK-20), gitleaks, `CONTRIBUTING.md`, `SECURITY.md`, code of conduct
-- [ ] `Package.swift` with `SlicerKitABI` (the header), `SlicerKit`, `GCodeKit`, and `SKTestEngine`, a small MIT C engine that implements the ABI and writes deterministic fake G-code
+- [ ] `Package.swift` with `SlicerKitABI` (the header), `SlicerKit`, `GCodeKit`, and `SKTestEngine`, a small MPL-2.0 C engine that implements the ABI and writes deterministic fake G-code
 - [ ] JSON Schemas for the ABI documents in `abi/schemas/`; decoding them in Swift
 - [ ] `NativeEngine` + `SlicingSession` skeleton (engine thread, outputs, progress, cancel) passing tests against the test engine
 - [ ] CI: `swift build` + `swift test` on Linux and on an iOS Simulator for every PR
@@ -32,7 +33,7 @@ Goal: releases Forge and other apps can depend on.
 - [ ] **SlicerKit:** the API per `design.md` and `kit-conventions.md`: `SlicingEngine`, `EngineDescriptor`, `availability`, `SlicingSession` (`process(requests:)`, `outputs`, `progress`, `estimate()`, `cancel()`, one-call `slice`), `Plate` (files and in-memory meshes), `GCodeFile` (`Transferable`), profile hashes, `CommonSetting`, `SettingsSchema`, `Configuration.carried(to:)`, `SlicingSession.Error`
 - [ ] **SlicerKit:** engine on its own thread; cancellation from `cancel()` and task cancellation; memory-pressure cancel; thread cap; signposts per stage; `Logger` subsystem; `Localizable.xcstrings` for errors and stage names
 - [ ] **SlicerKit:** `SlicerKitConformance` complete (`engines.md`), passing against the test engine
-- [ ] **GCodeKit** (MIT, from scratch): streaming parse, layers, moves by feature, Orca/PrusaSlicer/Cura dialects and metadata; **GCodeKitUI**: `GCodePreview`
+- [ ] **GCodeKit** (MPL-2.0, from scratch): streaming parse, layers, moves by feature, Orca/PrusaSlicer/Cura dialects and metadata; **GCodeKitUI**: `GCodePreview`
 - [ ] **SlicerKitOrca:** the full shim (schema export from Orca's option registry with the common-setting mapping, catalog, validation, estimate, in-memory meshes, statistics, warnings); conformance passing
 - [ ] **SlicerKitOrca:** package the engine as a **dynamic framework** exporting only `sk_orca_engine` (SK-22; recipe in `docs/orca-build-notes.md`); verify with `nm` that nothing else is exported
 - [ ] **SlicerKitOrca:** bundled Creality profile subset (export script following `inherits`); golden tests (cube, d20, mini, decimated scan × 0.20/0.12) with the normalization rules; `scripts/ci/golden.sh` so CI runs them

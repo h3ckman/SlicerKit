@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
 # Point this checkout at another upstream release for a candidate build:
 #   scripts/ci/use-upstream-version.sh v2.5.4 <commit>
 # Updates engine.lock.json (upstream tag, commit) in the working tree. Without a commit,

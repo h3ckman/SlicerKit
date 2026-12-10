@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
 # SlicerKitOrca engine build step (new in SlicerKit).
 # Compile the shim that implements SlicerKit's engine ABI (abi/sk_engine.h) on top
 # of libslic3r, from shim/*.cpp, with exactly libslic3r's defines and header paths,

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
 # SlicerKit engine build step (new in SlicerKit).
 # Merge libslic3r, every static library it needs, and the ABI shim into one
 # libOrcaEngineCore.a for this slice, so apps link a single binary.

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
 # Package the merged per-slice libraries as build/OrcaEngineCore.xcframework,
 # zip it for a GitHub release, and print the SwiftPM checksum.
 #

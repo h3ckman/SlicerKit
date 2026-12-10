@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
 # Compare the upstream slicer's latest stable release with the one in engine.lock.json.
 # Prints key=value lines (for $GITHUB_OUTPUT): latest, current, commit, newer.
 # GitHub's "latest release" excludes drafts and pre-releases (alphas, betas, RCs).

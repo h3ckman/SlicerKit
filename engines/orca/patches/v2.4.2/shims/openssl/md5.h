@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 // SlicerKit: copied from PalmSlice by Adam Dickin (commit 8090dbd, AGPL-3.0) on 2026-12-09.
 // iOS shim: libslic3r only uses OpenSSL for MD5 (3MF and file checksums), so
 // map that API onto CommonCrypto instead of cross-compiling OpenSSL.

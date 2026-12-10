@@ -12,7 +12,7 @@ SlicerKit should read like an Apple framework: one `import`, a capability check,
 ## Conventions
 | Convention | Apple examples | SlicerKit |
 |---|---|---|
-| One import per technology, dependencies re-exported | `import MapKit` also brings Core Location's types | `import SlicerKit` re-exports GCodeKit (`@_exported import`); GCodeKit also stands alone (MIT, no engine). An app adds one import per engine it links (`import SlicerKitOrca`) |
+| One import per technology, dependencies re-exported | `import MapKit` also brings Core Location's types | `import SlicerKit` re-exports GCodeKit (`@_exported import`); GCodeKit also stands alone (MPL-2.0, no engine). An app adds one import per engine it links (`import SlicerKitOrca`) |
 | Check capability before use | `PhotogrammetrySession.isSupported`, `ObjectCaptureSession.isSupported`, `SystemLanguageModel.availability` | `engine.availability` (`.available` or `.unavailable(reason)`); `engine.descriptor.capabilities`; `session.estimate()` before a big slice |
 | Long work is a session object | `URLSession`, `ARSession`, `PhotogrammetrySession`, `LanguageModelSession` | `SlicingSession`, one per plate; it can process several requests and re-slice after settings change |
 | Inputs are value types nested in what they configure | `PhotogrammetrySession.Configuration`, `MKDirections.Request` | `SlicingSession.Configuration`, `SlicingSession.Request`, `Plate` |

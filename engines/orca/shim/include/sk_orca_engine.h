@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 /*
  * sk_orca_engine.h: the only public symbol of SlicerKitOrca's engine binary.
  *

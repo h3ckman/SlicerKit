@@ -1,6 +1,6 @@
 # SlicerKit design
 
-_Status: proposed, revision 3 (2026-12-09, later). Decisions referenced as SK-xx live in `decisions.md`. Rev 3: SlicerKit becomes the engine-neutral core, and each slicer is its own engine package (SK-19); the core license is proposed as MIT (SK-20, needs Alex); the core stays portable (SK-25); publishing 0.1.0 is the gate for Forge's slicing work (SK-26)._
+_Status: proposed, revision 3 (2026-12-09, later). Decisions referenced as SK-xx live in `decisions.md`. Rev 3: SlicerKit becomes the engine-neutral core, and each slicer is its own engine package (SK-19); the core license is proposed as MPL-2.0 (SK-20, needs Alex); the core stays portable (SK-25); publishing 0.1.0 is the gate for Forge's slicing work (SK-26)._
 
 ## Goals
 - Slice STL/3MF/OBJ models into G-code **on iPhone and iPad** (Mac next, visionOS later), from Swift, with **any slicer engine that implements SlicerKit's engine ABI**: OrcaSlicer first, PrusaSlicer second (`engines.md`).
@@ -21,13 +21,13 @@ _Status: proposed, revision 3 (2026-12-09, later). Decisions referenced as SK-xx
 ## The packages
 | Product (folder) | License | What's inside |
 |---|---|---|
-| `SlicerKit`, `SlicerKitABI`, `GCodeKit`, `GCodeKitUI`, `SlicerKitConformance` (repo root) | MIT (proposed, SK-20) | The engine-neutral Swift API, the C ABI header, G-code parsing and preview, the conformance kit, a tiny C test engine, docs, the sample |
+| `SlicerKit`, `SlicerKitABI`, `GCodeKit`, `GCodeKitUI`, `SlicerKitConformance` (repo root) | MPL-2.0 (SK-20) | The engine-neutral Swift API, the C ABI header, G-code parsing and preview, the conformance kit, a tiny C test engine, docs, the sample |
 | `SlicerKitOrca` (`engines/orca`) | AGPL-3.0 | `OrcaSlicerEngine` (Swift adapter), `OrcaEngineCore` (prebuilt binary: ABI shim + OrcaSlicer's libslic3r + deps), bundled Orca profiles, build scripts, patch series |
 | `SlicerKitPrusa` (`engines/prusa`) | AGPL-3.0 | The same for PrusaSlicer (milestone M2) |
 
 ```mermaid
 flowchart LR
-  APP["App"] --> SK["SlicerKit (MIT)"]
+  APP["App"] --> SK["SlicerKit (MPL-2.0)"]
   APP --> GKUI["GCodeKitUI"]
   APP --> ORCA["SlicerKitOrca (AGPL)"]
   APP -. "optional" .-> PRUSA["SlicerKitPrusa (AGPL)"]
@@ -41,14 +41,14 @@ flowchart LR
 ```
 - **One repo, one manifest (SK-30).** Swift Package Manager only reads a `Package.swift` at the repo root for URL dependencies, so every product is declared there. Each engine keeps its own folder, license, lock file, CI workflow, and binary releases (`engine-orca-2.5.3-r1`, `engine-prusa-2.9.7-r1`).
 - **Trade-off:** SwiftPM may download every binary target in the package even for products an app doesn't use, so an Orca-only app could also fetch PrusaSlicer's binary (downloaded, not linked: no license effect). Measure in M0; package traits (Swift 6.1) may avoid it; if it ever matters, an engine folder splits into its own repo with its history (`git filter-repo`).
-- The core never contains engine code, so it can carry a permissive license; each engine folder carries its engine's license, and apps take on the licenses of the engines they link.
+- The core never contains engine code, so it can carry MPL-2.0 instead of AGPL; each engine folder carries its engine's license, and apps take on the licenses of the engines they link.
 
 ## Layers
 `engines.md` has the diagram and the contract. In short:
 - **SlicerKit (Swift):** the public API. It talks to native engines through the C table in `SlicerKitABI`, with `internal import`, so C types never leak into the public API. It re-exports GCodeKit so one `import SlicerKit` covers parsing.
 - **Engine package (Swift):** a few lines that hand SlicerKit the engine's entry point and bundled resources.
 - **Engine binary:** the ABI shim (C++) over the slicer's libslic3r and its dependencies, one dynamic framework per engine, exporting only its entry symbol (SK-22).
-- **GCodeKit (MIT):** G-code parsing, header metadata, the layer model, feature names mapped across dialects. **GCodeKitUI** adds the SwiftUI `GCodePreview` (Apple's Contacts/ContactsUI split), so GCodeKit itself stays portable.
+- **GCodeKit (MPL-2.0):** G-code parsing, header metadata, the layer model, feature names mapped across dialects. **GCodeKitUI** adds the SwiftUI `GCodePreview` (Apple's Contacts/ContactsUI split), so GCodeKit itself stays portable.
 
 ## Swift API (public surface for 0.1)
 Shaped after `PhotogrammetrySession` (SK-06, `kit-conventions.md`). Names may still shift during M1; the shape stays.
@@ -208,13 +208,13 @@ public struct CommonSetting: RawRepresentable, Hashable, Sendable {  // engines.
 public struct SettingKey: RawRepresentable, Hashable, Sendable, ExpressibleByStringLiteral {}  // engine-native
 public struct SettingsSchema: Sendable { public var groups: [Group] }   // labels, limits, modes, common mapping
 
-// GCodeKit (MIT, portable):
+// GCodeKit (MPL-2.0, portable):
 public struct GCodeDocument: Sendable {
     public init(contentsOf url: URL) async throws             // streams; Orca, PrusaSlicer, and Cura dialects
     public var layers: [Layer]                                // z, height, moves grouped by feature type
     public var metadata: Metadata                             // time, filament, generator
 }
-// GCodeKitUI (MIT, Apple platforms):
+// GCodeKitUI (MPL-2.0, Apple platforms):
 public struct GCodePreview: View {
     public init(document: GCodeDocument, layers: ClosedRange<Int>? = nil)
 }
@@ -261,7 +261,7 @@ let package = Package(
     name: "SlicerKit",
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [
-        .library(name: "SlicerKit", targets: ["SlicerKit"]),                 // MIT (proposed)
+        .library(name: "SlicerKit", targets: ["SlicerKit"]),                 // MPL-2.0
         .library(name: "SlicerKitABI", targets: ["SlicerKitABI"]),           // for engine authors
         .library(name: "GCodeKit", targets: ["GCodeKit"]),
         .library(name: "GCodeKitUI", targets: ["GCodeKitUI"]),
@@ -278,7 +278,7 @@ let package = Package(
         engineCore("OrcaEngineCore", folder: "engines/orca", release: "engine-orca-2.5.3-r1", checksum: "<sha256>"),
         .target(name: "SlicerKitOrca", dependencies: ["SlicerKit", "OrcaEngineCore"],
                 path: "engines/orca/Sources/SlicerKitOrca", resources: [.copy("Profiles")]),
-        .target(name: "SKTestEngine", path: "Tests/TestEngine"),            // MIT C engine for tests
+        .target(name: "SKTestEngine", path: "Tests/TestEngine"),            // MPL-2.0 C engine for tests
         .testTarget(name: "SlicerKitTests", dependencies: ["SlicerKit", "SKTestEngine", "SlicerKitConformance"]),
         .testTarget(name: "SlicerKitOrcaTests", dependencies: ["SlicerKitOrca", "SlicerKitConformance"],
                     path: "engines/orca/Tests"),
@@ -288,7 +288,7 @@ let package = Package(
 Check in M0 that the manifest may test for the local file; otherwise switch on an environment variable.
 
 ## Testing
-- **Core unit tests (Swift Testing)** run on Linux and the iOS Simulator against `SKTestEngine`, a tiny MIT engine in C that implements the ABI and writes deterministic fake G-code: request validation, schema and catalog decoding, common-setting mapping, cancellation, error mapping, profile hashing. No real engine needed, so they take seconds.
+- **Core unit tests (Swift Testing)** run on Linux and the iOS Simulator against `SKTestEngine`, a tiny MPL-2.0 engine in C that implements the ABI and writes deterministic fake G-code: request validation, schema and catalog decoding, common-setting mapping, cancellation, error mapping, profile hashing. No real engine needed, so they take seconds.
 - **Conformance** (`SlicerKitConformance`, `engines.md`): every engine package runs it in CI.
 - **Golden (per engine):** fixtures (`cube_20mm`, `d20_30mm`, a 28 mm mini, a decimated scan) × profiles (0.20 standard, 0.12 detail), sliced by the engine package and by the upstream desktop CLI **of the same version**. Normalize both (drop generator/date lines, thumbnail blocks, path-bearing config lines) and compare hashes; if exact matches aren't achievable (floating point, thread ordering), compare layer count, per-layer extrusion totals (±0.1%), and the time estimate (±1%). OrcaSlicer recipes: Forge's `docs/guides/orca-cli.md`; PrusaSlicer's CLI has equivalent export options (M2).
 - **Cross-engine report (informational):** the same fixtures through every engine; time, filament, layers, and peak memory side by side in `benchmarks.md`. Differences are expected; regressions are not.
@@ -296,7 +296,7 @@ Check in M0 that the manifest may test for the local file; otherwise switch on a
 - **Device performance:** XCTest performance tests and the sample's Benchmark screen on real devices, per engine, against `on-device.md`'s budgets.
 
 ## Sample code: *Slicing models on iPhone and iPad*
-Written like Apple's sample code: small, readable, no third-party dependencies, comments that explain *why*, an Apple-format README. A universal app with an iPhone layout (canvas plus a sheet) and an iPad layout (sidebar, canvas, inspector), depending on SlicerKit by relative path and on SlicerKitOrca (and SlicerKitPrusa once it exists). The sample's source is MIT; the app it builds links an AGPL engine, so the built app is AGPL.
+Written like Apple's sample code: small, readable, no third-party dependencies, comments that explain *why*, an Apple-format README. A universal app with an iPhone layout (canvas plus a sheet) and an iPad layout (sidebar, canvas, inspector), depending on SlicerKit by relative path and on SlicerKitOrca (and SlicerKitPrusa once it exists). The sample's source is MPL-2.0; the app it builds links an AGPL engine, so the built app is AGPL.
 1. Import a model (`fileImporter`, drag and drop on iPad).
 2. Pick an engine (when more than one is linked), then printer, process, and filament from its bundled profiles.
 3. Slice with progress and Cancel; keep going in the background (`BGContinuedProcessingTask`).
@@ -339,7 +339,7 @@ Mostly automated in each engine folder (its `docs/ci.md`); people make the judgm
 7. **Release:** publish the draft engine release, merge the PR, tag a minor version. Apps move their versions.
 
 ## Licensing
-- **SlicerKit (proposed MIT, SK-20):** no engine code inside, so a permissive license is possible; it lets anyone build on the API, including with a permissive engine, and it's the part Apple-platform companies could adopt. GCodeKit is MIT and written from scratch (SK-14). Until Alex decides, the core is treated as AGPL-3.0 like everything else (Forge D-14).
+- **SlicerKit (MPL-2.0, SK-20):** no engine code inside, so it can be MPL-2.0 instead of AGPL; it lets anyone build on the API, including with a permissive engine, and it's the part Apple-platform companies could adopt. GCodeKit is MPL-2.0 and written from scratch (SK-14). Until Alex decides, the core is treated as AGPL-3.0 like everything else (Forge D-14).
 - **Engine packages** carry their engine's license (AGPL-3.0 for OrcaSlicer and PrusaSlicer) and a `NOTICE.md` listing every library in their binary. Their adapted build scripts keep the notice of the project they came from. Each release binary is reproducible from its tag.
 - **Apps** take on the license of every engine they link: an app with SlicerKitOrca is AGPL-3.0.
 

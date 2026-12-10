@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
 # Build SlicerKitOrca's engine binary from source: dependencies → OrcaSlicer's
 # libslic3r → the SlicerKit ABI shim → one merged library per slice →
 # build/OrcaEngineCore.xcframework.

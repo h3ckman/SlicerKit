@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Print a SHA-256 over an engine's build inputs, for CI cache keys and engine.lock.json.
 
   python3 -I scripts/ci/hash-inputs.py deps     # what the dependency sysroots depend on

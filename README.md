@@ -17,7 +17,7 @@ Anything not on that path waits.
 ## How it fits together
 ```mermaid
 flowchart LR
-  APP["Your app"] --> SK["SlicerKit<br/>Swift API (MIT)"]
+  APP["Your app"] --> SK["SlicerKit<br/>Swift API (MPL-2.0)"]
   APP --> ORCA["SlicerKitOrca<br/>engines/orca (AGPL)"]
   APP -.-> PRUSA["SlicerKitPrusa<br/>engines/prusa (AGPL)"]
   ORCA --> SK
@@ -48,12 +48,12 @@ print(file.estimate.duration, file.layerCount)
 ## Products
 | Product | Engine | License | Status |
 |---|---|---|---|
-| `SlicerKit`, `GCodeKit`, `GCodeKitUI` | None (API, G-code parsing and preview) | MIT (proposed) | Planned |
+| `SlicerKit`, `GCodeKit`, `GCodeKitUI` | None (API, G-code parsing and preview) | MPL-2.0 | Planned |
 | `SlicerKitOrca` | OrcaSlicer 2.5.x | AGPL-3.0 | Planned: first |
 | `SlicerKitPrusa` | PrusaSlicer 2.9.x | AGPL-3.0 | Planned: second |
-| `SlicerKitNative` | Our own, in Swift | Permissive (proposed) | Exploratory |
+| `SlicerKitNative` | Our own, in Swift | Open (Forge question 15) | Exploratory |
 
-Apps take on the license of the engines they link. The core contains no engine code.
+Apps take on the license of the engines they link. The core contains no engine code. License files: [`LICENSE`](LICENSE) (MPL-2.0) at the root, and `LICENSE` (AGPL-3.0) in each engine folder. MPL-2.0 lets any app use the core and GCodeKit, closed apps included; changes to these files are shared back.
 
 ## Repo layout
 | Path | What |
