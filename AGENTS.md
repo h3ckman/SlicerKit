@@ -36,6 +36,7 @@ Read first: `docs/design.md` → `docs/engines.md` → `docs/kit-conventions.md`
 - **Portable core (SK-25):** no SwiftUI, UIKit, AppKit, Metal, or other Apple-only frameworks in `SlicerKit` or `GCodeKit`; UI goes in the `*UI` products. Guard Apple-only calls (`os_proc_available_memory`) with `#if canImport(Darwin)`. The Linux CI job must stay green.
 - **ABI changes** (`abi/sk_engine.h`): minor versions only append to the table; update the JSON Schemas and the conformance kit in the same change; note it in `docs/engines.md` and the session log; engines adopt it in their own repos.
 - **Apple's Kit pattern for every public API:** find the Apple API with the same shape and follow it; run the checklist in `docs/kit-conventions.md`.
+- **Keep the repos in sync:** when a change here affects another repo (forge, forge-ios, forge-android, SlicerKit: docs, decisions, paths, shared settings), update that repo in the same session and say so in forge's `docs/log/`.
 - **App-agnostic:** no printer networking, project folders, or app UI. SlicerKit never touches the network.
 - **Use as much or as little as you want (Forge D-36):** each product is usable alone: the core with any engine, an engine package without the others, `GCodeKit` without slicing (parse or preview any G-code), the `*UI` products optional. Never make one product require another that an app may not use.
 - **On-device limits are part of the feature:** anything that grows with model size gets an estimate, a budget, or a cancel path (`docs/on-device.md`).
