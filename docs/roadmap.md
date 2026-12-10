@@ -18,7 +18,8 @@ Two tracks that run in parallel: the engine build takes hours, and the core does
 - [x] Fork CI: Orca's own workflows disabled in the fork (2026-12-10); `.github/workflows/core.yml` publishes a prebuilt Orca core, one archive per platform (iOS so far), on a `core-v<version>-r<n>` tag, so the engine build only compiles the shim (first run: `core-v2.5.3-r1`)
 - [x] `engines/orca` builds from the fork's commit (2026-12-10, [#11](https://github.com/h3ckman/SlicerKit/issues/11)): the lock file records fork, branch, commit; `shim/CMakeLists.txt` includes the fork's build and makes the dynamic framework; `scripts/build-engine.sh`; the Engine build workflow and the release flow follow; step scripts and `patches/` deleted
 - [ ] Compare the G-code with desktop OrcaSlicer 2.5.3 using the same profiles; note differences
-- [ ] Check the binary's symbols for required-reason APIs; `PrivacyInfo.xcprivacy`; `NOTICE.md` from what's linked
+- [x] `NOTICE.md` from what's linked (2026-12-10): the framework carries `LICENSE`, `NOTICE.md` and `Licenses/` (every dependency's licence files from the OrcaCore package, plus `engines/orca/licenses/` for libraries that keep their licence in their sources)
+- [ ] Check the binary's symbols for required-reason APIs; `PrivacyInfo.xcprivacy`
 - [ ] Turn on CI: `engine-build.yml` on a PR, then a manual run with `release=true` that leaves a draft release; enable `orca-release-watch.yml` (`docs/ci.md`)
 
 **Track B, SlicerKit core (no engine needed):**

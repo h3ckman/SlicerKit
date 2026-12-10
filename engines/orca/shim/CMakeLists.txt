@@ -96,6 +96,22 @@ foreach (_vendor IN LISTS SK_BUNDLED_VENDORS ITEMS OrcaFilamentLibrary)
         COMMAND ${CMAKE_COMMAND} -E copy "${OrcaCore_DATA_DIR}/profiles/${_vendor}.json" "${_resources}/profiles/"
         COMMAND ${CMAKE_COMMAND} -E copy_directory "${OrcaCore_DATA_DIR}/profiles/${_vendor}" "${_resources}/profiles/${_vendor}")
 endforeach ()
+# The licences: OrcaSlicer's and every dependency's from the OrcaCore package, the notices of
+# libraries that keep their licence in their sources (../licenses), and NOTICE.md mapping them.
+cmake_path(GET OrcaCore_DATA_DIR PARENT_PATH _orca_share)
+if (NOT EXISTS "${_orca_share}/licenses")
+    message(FATAL_ERROR "The Orca core has no licences (${_orca_share}/licenses): use a published "
+                        "OrcaCore release, or rebuild it with OrcaCore's build_core.sh.")
+endif ()
+set(_bundle "$<TARGET_BUNDLE_CONTENT_DIR:OrcaEngineCore>")
+add_custom_command(TARGET OrcaEngineCore POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E rm -rf "${_bundle}/Licenses"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${_orca_share}/licenses" "${_bundle}/Licenses"
+    COMMAND ${CMAKE_COMMAND} -E copy "${OrcaCore_DATA_DIR}/LICENSE.txt" "${_bundle}/Licenses/OrcaSlicer/LICENSE.txt"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/../licenses" "${_bundle}/Licenses/source-notices"
+    COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/../NOTICE.md" "${CMAKE_CURRENT_SOURCE_DIR}/../LICENSE" "${_bundle}/"
+    VERBATIM
+)
 add_custom_command(TARGET OrcaEngineCore POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E rm -rf "${_resources}"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${_resources}/profiles"
