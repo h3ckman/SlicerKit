@@ -94,7 +94,7 @@ export BUILD_SUFFIX="$SK_SLICE"
 export IOS_SYSROOT="$SK_DEPS_ROOT/sysroot-$SK_SLICE"   # shared deps (Boost, TBB, CGAL, GMP, ...)
 export ORCA_PREFIX="$IOS_SYSROOT/orca-$ORCA_TAG"       # libslic3r + deps only it needs, per tag
 export SK_OUT="$PROJECT_ROOT/build/slices/$SK_SLICE"   # merged libOrcaEngineCore.a for this slice
-NCPU=$(sysctl -n hw.ncpu)
+NCPU=$(sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN)
 export NCPU
 
 CMAKE_COMMON=(

@@ -2,6 +2,30 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-10: The Orca shim slices a cube on iOS ([h3ckman/SlicerKit#5](https://github.com/h3ckman/SlicerKit/issues/5)); both slices packaged ([#9](https://github.com/h3ckman/SlicerKit/issues/9))
+**Context:** Alex ran `engines/orca/scripts/build-core.sh` (all slices) in the morning; then the minimal ABI shim.
+
+**Device slice and XCFramework (#9):** 06:45–06:51, about 6 minutes end to end with the sources already downloaded (Boost about 30 s here; the long first-run times were downloads and failed attempts). Device sysroot 344 MB; `SlicerKit-deps/orcaslicer` now 2.8 GB. Repackaged at 07:18 with the shim in both slices: each slice 70 MB (37 libraries, 1,500 objects), `OrcaEngineCore.xcframework` 141 MB, zipped **41.7 MB**. The Mac now has 73 GB free.
+
+**Changed (#5):** `engines/orca/shim/` (`shim.hpp`, `engine.cpp`, `profiles.cpp`, `job.cpp`, about 750 lines, written from scratch against libslic3r's headers):
+- `info_json` from `engine.lock.json` (tag, commit, binary revision passed by `17_shim.sh`); capabilities `cancel`, `progress`, `mesh_input`, `input:stl`, `object_labels`, `tree_supports`, `organic_supports`, `arachne_walls`.
+- `create` sets libslic3r's temporary, resources and data directories (process-wide) and its log level.
+- `load_profiles` indexes Orca's vendor bundles (`<Vendor>.json` lists); a broken vendor or file is skipped. Catalog ids are `<Vendor>/<name>`; only `instantiation: true` profiles are listed.
+- `resolve_profiles` loads each chain base first with libslic3r's own `load_from_json` (legacy keys renamed) onto its defaults, printer then process then filament; sets `*_settings_id`; applies overrides (unknown key: `SK_ERR_INVALID_CONFIG`). One filament for now.
+- Jobs: models read at `job_create` (unreadable: `SK_ERR_UNREADABLE_MODEL`); `job_add_mesh`; objects without a transform are centered and laid out in rows on the bed (no real arrange yet); out of the volume: `SK_ERR_OUTSIDE_BUILD_VOLUME`; `post_process` cleared, thumbnails off, object labels on request; `job_run` caps TBB with `global_control`, maps Orca's percentages to the ABI's stages, catches `CanceledException`, removes partial G-code; statistics from `GCodeProcessorResult` and `PrintStatistics`; path conflicts and slice warnings become warnings.
+- Not yet (M1): `settings_schema_json`, `validate_config`, `job_estimate`, per-object overrides, 3MF/OBJ claims, thumbnails, `resolved_settings_sha256` (null).
+- `scripts/smoke/`: `SKOrcaSmoke`, a tiny iOS app that drives the ABI from Swift (`build-smoke.sh [ios-simulator|ios]`), because `simctl spawn` isn't available everywhere and a test bundle needs the M1 framework.
+- Scripts: `NCPU` falls back to `getconf` when `sysctl` is blocked (Claude's sandbox).
+
+**Checked on the iPhone 18 Pro simulator (iOS 27.2), 19 of 19 pass:** ABI 2 refused; table size; 100 printers, 353 processes, 821 filaments from Creality + OrcaFilamentLibrary in 0.6–0.7 s; Ender-3 Pro 0.4 + 0.20mm Standard + Generic PLA resolves to 631 keys in 2 ms; a 20 mm cube from STL slices in **0.04 s** (100 layers, 23 min 57 s, 1,333 mm, 4.0 g, 274 KB, `;TYPE:` comments, `; printing object` labels, start G-code with M190/M109); progress monotonic through every stage; the same G-code twice; an in-memory cube ×2; cancel returns 1–4 ms after `job_cancel` with no file left; missing file, 300 mm cube and empty plate map to their statuses. App footprint 12 → 33 MB. The whole test app's executable is **24 MB** (from the 70 MB archive). The device build of the smoke app links; not run (needs signing).
+
+**Findings:**
+- `DynamicPrintConfig::full_print_config()` copies enum-list options without their value tables (`keys_map` null), so deserializing into a copy of the defaults crashes. The desktop app never does that; the shim reattaches the tables (`reset_to_defaults`). Worth an upstream fix.
+- Orca's default plate is the Cool Plate, so PLA gets a 35 °C bed unless `curr_bed_type` is set (the Ender's profile doesn't). The smoke test sets `Textured PEI Plate` (55 °C). Apps need a plate-type control; candidate common setting.
+- On iOS 27 an app without `UIApplicationSceneManifest` is stopped at launch, and the simulator only runs signed arm64 apps (ad hoc is enough).
+
+**Next:** slice the cube through SlicerKit's Swift `NativeEngine`/`SlicingSession` (an `OrcaSlicerEngine` adapter on the local XCFramework); measure a 0.12 mm mini; then the dynamic framework (M1) and the 2.5.3 port.
+
 ## 2026-12-10: First light on the simulator slice ([h3ckman/SlicerKit#4](https://github.com/h3ckman/SlicerKit/issues/4))
 **Context:** Alex ran `engines/orca/scripts/build-core.sh --slice ios-simulator` on his Mac (Orca 2.4.2).
 

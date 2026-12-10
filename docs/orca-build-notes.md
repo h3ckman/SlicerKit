@@ -71,6 +71,8 @@ Fallback if a framework ever doesn't fit: a single-object prelink per slice (`ld
 | Undefined symbols at link | A library missing from the link set | Add it to `scripts/lib/libs-<tag>.txt` |
 | Crash in Boost.Log or Filesystem; empty paths | Boost ABI defines missing somewhere | Same defines everywhere (above) |
 | `export()` fails at configure | Upstream CMake assumes shared libraries | A minimal wrapper CMakeLists (see the Qhull step) |
+| `sysctl: Operation not permitted` | A sandboxed shell (Claude's) | `common.sh` falls back to `getconf _NPROCESSORS_ONLN` |
+| A hand-built test app quits at launch on iOS 27 | No `UIApplicationSceneManifest`, or unsigned on the simulator | Add the manifest; `codesign --sign -` (`build-smoke.sh` does both) |
 | An executable target fails with a `MACOSX_BUNDLE` error | The iOS toolchain treats executables as app bundles | Build only the library target |
 
 ## Using libslic3r
@@ -83,6 +85,12 @@ Lessons from calling the engine on iOS; the shim follows them.
 - **Export:** `Print::export_gcode` fills its result (path conflicts, statistics) without a null check, so always pass a `GCodeProcessorResult`. Report conflicts by object name and height.
 - **Cancel** surfaces as `CanceledException`; map it to a distinct error, not a failure.
 - **Memory:** slice identical copies once as instances; free the print and model before reading the G-code back.
+- **Defaults:** `DynamicPrintConfig::full_print_config()` copies enum-list options without their value tables, so `set_deserialize` into a copy of it crashes (null `keys_map`). Reattach them from each option's definition first (the shim's `reset_to_defaults`).
+- **Plate type:** Orca defaults to the Cool Plate, so bed temperatures come from `cool_plate_temp` (35 °C for PLA) unless `curr_bed_type` is set; most printer profiles don't set it.
+- **Process-wide state:** the resources, data and temporary directories, the log level and the brim tables (`Model::setExtruderParams`, `setPrintSpeedTable`) are globals: one set of them per process, whatever the number of `sk_engine`s.
+
+## Trying the engine without SlicerKit's Swift layer
+`scripts/smoke/build-smoke.sh [ios-simulator|ios]` builds `SKOrcaSmoke.app`, a tiny iOS app that calls the C ABI from Swift against `build/slices/<slice>/libOrcaEngineCore.a` and bundles the Creality and OrcaFilamentLibrary profiles. On the simulator it signs ad hoc; install and launch it with `xcrun simctl install booted …` and `xcrun simctl launch --console booted io.github.h3ckman.slicerkit.orcasmoke`. It prints its checks and writes them, with the G-code it made, to its Documents folder. The device build links but needs your signing to install.
 
 ## Sources
 - The archived iOS port: its `BUILDING.md`, `CLAUDE.md`, `additional_notes.md`, `CHANGELOG.md`, `scripts/`, `app/project.yml`, and `app/PalmSlice/slicer_bridge.cpp` at commit `8090dbd`

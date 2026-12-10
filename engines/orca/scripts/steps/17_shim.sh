@@ -3,8 +3,8 @@
 # SlicerKitOrca engine build step (new in SlicerKit).
 # Compile the shim that implements SlicerKit's engine ABI (abi/sk_engine.h) on top
 # of libslic3r, from shim/*.cpp, with exactly libslic3r's defines and header paths,
-# into build/slices/<slice>/libsk_shim.a. Until shim/ has sources (roadmap M0),
-# this step only reports that.
+# into build/slices/<slice>/libsk_shim.a. The engine's version and provenance come
+# from engine.lock.json, so info_json always matches the build.
 # shellcheck source=../lib/common.sh
 source "$(dirname "$0")/../lib/common.sh"
 require_sysroot
@@ -34,6 +34,9 @@ DEFINES=(
     -DUSE_TBB -DTBB_USE_CAPTURED_EXCEPTION=0
     -DLIBNEST2D_GEOMETRIES_libslic3r -DLIBNEST2D_OPTIMIZER_nlopt
     -DLIBNEST2D_STATIC -DLIBNEST2D_THREADING_tbb
+    -DSK_ORCA_TAG="\"$ORCA_TAG\""
+    -DSK_ORCA_COMMIT="\"$(lock_value upstream.commit)\""
+    -DSK_ORCA_REVISION="$(lock_value binary.revision)"
 )
 INCLUDES=(
     -I"$PROJECT_ROOT/shim/include"

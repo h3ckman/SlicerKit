@@ -89,6 +89,10 @@ Rough sizes, to be replaced by N0's numbers: N0 a few sessions; N1 a few weeks o
 
 ## What we'd do differently (filled in while integrating Orca)
 _One line per lesson, with the date: memory peaks, slow stages, settings that confuse, features nobody uses on a phone, APIs we wished libslic3r had._
+- 2026-12-10: libslic3r keeps directories, logging and some lookup tables in process-wide globals, so two engine instances can't differ in them. Keep all state in the engine object.
+- 2026-12-10: The defaults Orca hands out aren't safe to parse into (enum lists lose their value tables). Defaults should be plain data, always complete.
+- 2026-12-10: A setting as basic as the bed temperature hangs on a plate type that printer profiles rarely set. Every value a print depends on should come from the printer, filament or process the user picked, never from a hidden global default.
+- 2026-12-10: A 20 mm cube slices in 0.04 s on the simulator, and resolving a profile takes 2 ms, but indexing two vendors' profiles takes 0.6 s: profile indexing, not slicing, is the first thing to cache.
 
 ## Alternatives
 1. **Upstream engines only** (Orca, Prusa), contributing upstream. Least work; AGPL and heavy builds for good.

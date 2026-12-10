@@ -1,0 +1,5 @@
+module SKOrcaABI {
+    header "../../../../../abi/sk_engine.h"
+    header "../../../shim/include/sk_orca_engine.h"
+    export *
+}

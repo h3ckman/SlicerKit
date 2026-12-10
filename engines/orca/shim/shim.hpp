@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/*
+ * shim.hpp: internals shared by the OrcaSlicer ABI shim's source files.
+ *
+ * The shim implements SlicerKit's engine ABI (abi/sk_engine.h) on top of OrcaSlicer's
+ * libslic3r. Nothing here is visible outside the engine binary: the build compiles with
+ * -fvisibility=hidden and only sk_orca_engine (shim/include/sk_orca_engine.h) is exported.
+ *
+ * Written for SlicerKit. Part of SlicerKitOrca (AGPL-3.0-only).
+ */
+#ifndef SK_ORCA_SHIM_HPP
+#define SK_ORCA_SHIM_HPP
+
+#include <sk_engine.h>
+
+#include <nlohmann/json.hpp>
+
+#include <map>
+#include <string>
+#include <vector>
+
+// The build passes these from engines/orca/engine.lock.json (scripts/steps/17_shim.sh).
+#ifndef SK_ORCA_TAG
+#define SK_ORCA_TAG "unknown"
+#endif
+#ifndef SK_ORCA_COMMIT
+#define SK_ORCA_COMMIT ""
+#endif
+#ifndef SK_ORCA_REVISION
+#define SK_ORCA_REVISION 0
+#endif
+
+namespace Slic3r { class DynamicPrintConfig; }
+
+namespace sk_orca {
+
+using json = nlohmann::json;
+
+// Replaces `config` with libslic3r's full defaults, ready for set_deserialize (profiles.cpp).
+void reset_to_defaults(Slic3r::DynamicPrintConfig &config);
+
+// ---------------------------------------------------------------- errors
+
+// Records the message for last_error() on this thread and returns the status.
+sk_status fail(sk_status status, const std::string &message);
+// Clears last_error() at the start of a successful call.
+void clear_error();
+const char *last_error();
+
+// ---------------------------------------------------------------- profiles
+
+// One profile file from a vendor bundle (machine, process, or filament).
+struct ProfileEntry {
+    std::string vendor;
+    std::string type;       // "machine", "process", "filament"
+    std::string name;
+    std::string path;       // absolute path of the JSON file
+    std::string inherits;   // parent's name, or empty
+    bool instantiated = false;
+    std::string printer_model;
+    double nozzle_diameter = 0;
+    std::vector<std::string> compatible_printers;
+};
+
+// Every profile found by load_profiles, keyed by vendor, type, and name.
+struct ProfileIndex {
+    std::string root;
+    std::map<std::string, std::map<std::string, ProfileEntry>> by_vendor_type;  // "vendor|type" → name → entry
+
+    const ProfileEntry *find(const std::string &vendor, const std::string &type, const std::string &name) const;
+};
+
+} // namespace sk_orca
+
+// ---------------------------------------------------------------- handles
+
+struct sk_engine {
+    std::string resources_dir;
+    std::string temp_dir;
+    int max_threads = 1;
+    sk_orca::ProfileIndex profiles;
+    bool profiles_loaded = false;
+    std::string out_json;   // the last string returned through an out_* parameter
+};
+
+namespace sk_orca {
+
+// profiles.cpp
+sk_status load_profiles(sk_engine *engine, const char *folder_path, const char **out_catalog_json);
+sk_status resolve_profiles(sk_engine *engine, const char *selection_json, const char **out_config_json);
+
+// job.cpp
+sk_status job_create(sk_engine *engine, const char *job_json, sk_job **out_job);
+sk_status job_add_mesh(sk_job *job, const char *mesh_name, const float *vertices, size_t vertex_count,
+                       const uint32_t *indices, size_t index_count);
+sk_status job_estimate(sk_job *job, const char **out_estimate_json);
+sk_status job_run(sk_job *job, sk_progress_fn progress, sk_log_fn log, void *context);
+void job_cancel(sk_job *job);
+sk_status job_result_json(sk_job *job, const char **out_json);
+void job_destroy(sk_job *job);
+
+} // namespace sk_orca
+
+#endif // SK_ORCA_SHIM_HPP

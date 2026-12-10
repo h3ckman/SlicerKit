@@ -1,0 +1,323 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/*
+ * profiles.cpp: load_profiles and resolve_profiles for the OrcaSlicer ABI shim.
+ *
+ * Orca's profiles are JSON files in vendor bundles: <root>/<Vendor>.json lists the
+ * bundle's machine, process, and filament files, which live under <root>/<Vendor>/.
+ * Each file may name a parent ("inherits") in the same bundle; filaments may also
+ * inherit from OrcaFilamentLibrary. Only files with "instantiation": "true" are
+ * selectable; the rest are bases.
+ *
+ * Catalog ids are "<Vendor>/<name>", stable for a given set of profile files.
+ * resolve_profiles starts from libslic3r's defaults and loads each file of the
+ * printer, process, and filament chains, base first, with libslic3r's own JSON
+ * loader (which also renames legacy keys); then it applies the overrides.
+ *
+ * Written for SlicerKit. Part of SlicerKitOrca (AGPL-3.0-only).
+ */
+#include "shim.hpp"
+
+#include <libslic3r/Config.hpp>
+#include <libslic3r/PrintConfig.hpp>
+
+#include <filesystem>
+#include <fstream>
+#include <new>
+
+namespace fs = std::filesystem;
+
+namespace sk_orca {
+
+namespace {
+
+// Other vendors' filaments inherit from this bundle; it is searched after the profile's own.
+const char *const kFilamentLibrary = "OrcaFilamentLibrary";
+// Inheritance deeper than this is treated as a cycle.
+const int kMaxInheritanceDepth = 32;
+
+std::string key_of(const std::string &vendor, const std::string &type) {
+    return vendor + "|" + type;
+}
+
+std::string first_string(const json &value) {
+    if (value.is_string()) return value.get<std::string>();
+    if (value.is_array() && !value.empty() && value[0].is_string()) return value[0].get<std::string>();
+    return {};
+}
+
+bool is_true(const json &value) {
+    if (value.is_boolean()) return value.get<bool>();
+    if (value.is_string()) return value.get<std::string>() == "true" || value.get<std::string>() == "1";
+    return false;
+}
+
+json read_json_file(const fs::path &path) {
+    std::ifstream stream(path);
+    if (!stream) throw std::runtime_error("can't read " + path.string());
+    return json::parse(stream);
+}
+
+// Reads one vendor bundle. A broken bundle or file is skipped, never fatal: one vendor
+// must not take the others down.
+void index_vendor(ProfileIndex &index, const fs::path &bundle, std::vector<std::string> &problems) {
+    const std::string vendor = bundle.stem().string();
+    json document;
+    try {
+        document = read_json_file(bundle);
+    } catch (const std::exception &error) {
+        problems.push_back(vendor + ": " + error.what());
+        return;
+    }
+    static const std::pair<const char *, const char *> lists[] = {
+        {"machine_list", "machine"}, {"process_list", "process"}, {"filament_list", "filament"}};
+    for (const auto &[list, type] : lists) {
+        if (!document.contains(list) || !document[list].is_array()) continue;
+        for (const json &item : document[list]) {
+            if (!item.is_object() || !item.contains("sub_path")) continue;
+            ProfileEntry entry;
+            entry.vendor = vendor;
+            entry.type = type;
+            entry.path = (bundle.parent_path() / vendor / item["sub_path"].get<std::string>()).string();
+            try {
+                json profile = read_json_file(entry.path);
+                entry.name = profile.value("name", item.value("name", std::string()));
+                entry.inherits = profile.value("inherits", std::string());
+                entry.instantiated = profile.contains("instantiation") && is_true(profile["instantiation"]);
+                entry.printer_model = profile.value("printer_model", std::string());
+                if (profile.contains("nozzle_diameter")) {
+                    std::string nozzle = first_string(profile["nozzle_diameter"]);
+                    if (!nozzle.empty()) entry.nozzle_diameter = std::strtod(nozzle.c_str(), nullptr);
+                }
+                if (profile.contains("compatible_printers") && profile["compatible_printers"].is_array())
+                    for (const json &printer : profile["compatible_printers"])
+                        if (printer.is_string() && !printer.get<std::string>().empty())
+                            entry.compatible_printers.push_back(printer.get<std::string>());
+            } catch (const std::exception &error) {
+                problems.push_back(entry.path + ": " + error.what());
+                continue;
+            }
+            if (entry.name.empty()) continue;
+            index.by_vendor_type[key_of(vendor, type)][entry.name] = std::move(entry);
+        }
+    }
+}
+
+std::string catalog_id(const ProfileEntry &entry) {
+    return entry.vendor + "/" + entry.name;
+}
+
+// Splits "<Vendor>/<name>" at the first slash (vendor folder names have none).
+bool split_id(const std::string &id, std::string &vendor, std::string &name) {
+    auto slash = id.find('/');
+    if (slash == std::string::npos || slash == 0 || slash + 1 == id.size()) return false;
+    vendor = id.substr(0, slash);
+    name = id.substr(slash + 1);
+    return true;
+}
+
+// The files of a profile's chain, base first.
+sk_status chain_for(const ProfileIndex &index, const std::string &id, const std::string &type,
+                    std::vector<const ProfileEntry *> &chain) {
+    std::string vendor, name;
+    if (!split_id(id, vendor, name))
+        return fail(SK_ERR_INVALID_ARGUMENT, "resolve_profiles: \"" + id + "\" isn't a catalog id");
+    const ProfileEntry *entry = index.find(vendor, type, name);
+    if (entry == nullptr || !entry->instantiated)
+        return fail(SK_ERR_INVALID_ARGUMENT, "resolve_profiles: no " + type + " profile \"" + id + "\"");
+    chain.clear();
+    while (entry != nullptr) {
+        if ((int)chain.size() >= kMaxInheritanceDepth)
+            return fail(SK_ERR_INVALID_CONFIG, "resolve_profiles: \"" + id + "\" inherits in a cycle");
+        chain.insert(chain.begin(), entry);
+        if (entry->inherits.empty()) break;
+        const ProfileEntry *parent = index.find(entry->vendor, type, entry->inherits);
+        if (parent == nullptr)
+            return fail(SK_ERR_INVALID_CONFIG, "resolve_profiles: \"" + entry->name + "\" inherits \"" +
+                                                   entry->inherits + "\", which isn't in the profiles");
+        entry = parent;
+    }
+    return SK_OK;
+}
+
+sk_status apply_chain(Slic3r::DynamicPrintConfig &config, const std::vector<const ProfileEntry *> &chain) {
+    for (const ProfileEntry *entry : chain) {
+        Slic3r::ConfigSubstitutionContext substitutions(Slic3r::ForwardCompatibilitySubstitutionRule::EnableSilent);
+        std::map<std::string, std::string> key_values;
+        std::string reason;
+        if (config.load_from_json(entry->path, substitutions, false, key_values, reason) != 0)
+            return fail(SK_ERR_INVALID_CONFIG, "resolve_profiles: can't load \"" + entry->name + "\"" +
+                                                   (reason.empty() ? std::string() : ": " + reason));
+    }
+    return SK_OK;
+}
+
+} // namespace
+
+void reset_to_defaults(Slic3r::DynamicPrintConfig &config) {
+    config = Slic3r::DynamicPrintConfig::full_print_config();
+    // The defaults copy enum-list options without their value tables (keys_map is null),
+    // and deserializing into such an option dereferences it. The desktop app never
+    // deserializes into a copy of the defaults, so it doesn't notice; reattach them here.
+    for (const std::string &key : config.keys()) {
+        const Slic3r::ConfigOptionDef *def = config.def()->get(key);
+        if (def == nullptr || def->enum_keys_map == nullptr) continue;
+        Slic3r::ConfigOption *option = config.optptr(key);
+        if (auto *list = dynamic_cast<Slic3r::ConfigOptionEnumsGeneric *>(option)) {
+            if (list->keys_map == nullptr) list->keys_map = def->enum_keys_map;
+        } else if (auto *nullable = dynamic_cast<Slic3r::ConfigOptionEnumsGenericNullable *>(option)) {
+            if (nullable->keys_map == nullptr) nullable->keys_map = def->enum_keys_map;
+        } else if (auto *single = dynamic_cast<Slic3r::ConfigOptionEnumGeneric *>(option)) {
+            if (single->keys_map == nullptr) single->keys_map = def->enum_keys_map;
+        }
+    }
+}
+
+const ProfileEntry *ProfileIndex::find(const std::string &vendor, const std::string &type,
+                                       const std::string &name) const {
+    for (const std::string &where : {vendor, std::string(kFilamentLibrary)}) {
+        if (where == kFilamentLibrary && type != "filament" && where != vendor) break;
+        auto bucket = by_vendor_type.find(key_of(where, type));
+        if (bucket == by_vendor_type.end()) continue;
+        auto found = bucket->second.find(name);
+        if (found != bucket->second.end()) return &found->second;
+    }
+    return nullptr;
+}
+
+sk_status load_profiles(sk_engine *engine, const char *folder_path, const char **out_catalog_json) {
+    if (engine == nullptr || out_catalog_json == nullptr)
+        return fail(SK_ERR_INVALID_ARGUMENT, "load_profiles: engine or out_catalog_json is NULL");
+    *out_catalog_json = nullptr;
+    try {
+        fs::path root = (folder_path && *folder_path) ? fs::path(folder_path)
+                                                      : fs::path(engine->resources_dir) / "profiles";
+        std::error_code error;
+        if (!fs::is_directory(root, error))
+            return fail(SK_ERR_IO, "load_profiles: no profile folder at " + root.string());
+
+        ProfileIndex index;
+        index.root = root.string();
+        std::vector<std::string> problems;
+        std::vector<fs::path> bundles;
+        for (const auto &item : fs::directory_iterator(root, error))
+            if (item.is_regular_file() && item.path().extension() == ".json") bundles.push_back(item.path());
+        std::sort(bundles.begin(), bundles.end());
+        for (const fs::path &bundle : bundles) index_vendor(index, bundle, problems);
+
+        json printers = json::array(), processes = json::array(), filaments = json::array();
+        for (const auto &[bucket_key, entries] : index.by_vendor_type) {
+            for (const auto &[name, entry] : entries) {
+                if (!entry.instantiated) continue;
+                if (entry.type == "machine") {
+                    json printer = {{"id", catalog_id(entry)}, {"name", entry.name}, {"vendor", entry.vendor}};
+                    printer["model"] = entry.printer_model.empty() ? json(nullptr) : json(entry.printer_model);
+                    printer["nozzle_diameter"] = entry.nozzle_diameter > 0 ? json(entry.nozzle_diameter) : json(nullptr);
+                    printers.push_back(std::move(printer));
+                } else {
+                    json profile = {{"id", catalog_id(entry)}, {"name", entry.name}, {"vendor", entry.vendor}};
+                    if (entry.compatible_printers.empty()) {
+                        profile["compatible_printers"] = nullptr;
+                    } else {
+                        json ids = json::array();
+                        for (const std::string &printer : entry.compatible_printers)
+                            ids.push_back(entry.vendor + "/" + printer);
+                        profile["compatible_printers"] = std::move(ids);
+                    }
+                    (entry.type == "process" ? processes : filaments).push_back(std::move(profile));
+                }
+            }
+        }
+        if (printers.empty())
+            return fail(SK_ERR_IO, "load_profiles: no printer profiles in " + root.string() +
+                                       (problems.empty() ? std::string() : " (first problem: " + problems.front() + ")"));
+
+        engine->profiles = std::move(index);
+        engine->profiles_loaded = true;
+        json catalog = {{"printers", std::move(printers)}, {"processes", std::move(processes)},
+                        {"filaments", std::move(filaments)}};
+        engine->out_json = catalog.dump();
+        *out_catalog_json = engine->out_json.c_str();
+        clear_error();
+        return SK_OK;
+    } catch (const std::bad_alloc &) {
+        return fail(SK_ERR_OUT_OF_MEMORY, "load_profiles: out of memory");
+    } catch (const std::exception &error) {
+        return fail(SK_ERR_INTERNAL, std::string("load_profiles: ") + error.what());
+    } catch (...) {
+        return fail(SK_ERR_INTERNAL, "load_profiles: unknown error");
+    }
+}
+
+sk_status resolve_profiles(sk_engine *engine, const char *selection_json, const char **out_config_json) {
+    if (engine == nullptr || out_config_json == nullptr)
+        return fail(SK_ERR_INVALID_ARGUMENT, "resolve_profiles: engine or out_config_json is NULL");
+    *out_config_json = nullptr;
+    if (!engine->profiles_loaded)
+        return fail(SK_ERR_INVALID_ARGUMENT, "resolve_profiles: call load_profiles first");
+    try {
+        json selection = json::parse(selection_json ? selection_json : "");
+        if (!selection.is_object() || !selection.contains("printer") || !selection.contains("process") ||
+            !selection.contains("filaments") || !selection["filaments"].is_array())
+            return fail(SK_ERR_INVALID_ARGUMENT,
+                        "resolve_profiles: the selection needs \"printer\", \"process\", and \"filaments\"");
+        if (selection["filaments"].size() != 1)
+            return fail(SK_ERR_UNSUPPORTED, "resolve_profiles: exactly one filament for now (multi_material isn't supported yet)");
+
+        const std::string printer_id = selection["printer"].get<std::string>();
+        const std::string process_id = selection["process"].get<std::string>();
+        const std::string filament_id = selection["filaments"][0].get<std::string>();
+
+        std::vector<const ProfileEntry *> printer, process, filament;
+        sk_status status = chain_for(engine->profiles, printer_id, "machine", printer);
+        if (status == SK_OK) status = chain_for(engine->profiles, process_id, "process", process);
+        if (status == SK_OK) status = chain_for(engine->profiles, filament_id, "filament", filament);
+        if (status != SK_OK) return status;
+
+        Slic3r::DynamicPrintConfig config;
+        reset_to_defaults(config);
+        if ((status = apply_chain(config, printer)) != SK_OK) return status;
+        if ((status = apply_chain(config, process)) != SK_OK) return status;
+        if ((status = apply_chain(config, filament)) != SK_OK) return status;
+
+        // Desktop Orca records which presets made the config; G-code headers print them.
+        config.set_key_value("printer_settings_id", new Slic3r::ConfigOptionString(printer.back()->name));
+        config.set_key_value("print_settings_id", new Slic3r::ConfigOptionString(process.back()->name));
+        config.set_key_value("filament_settings_id", new Slic3r::ConfigOptionStrings({filament.back()->name}));
+        config.erase("inherits");
+
+        if (selection.contains("overrides")) {
+            const json &overrides = selection["overrides"];
+            if (!overrides.is_object())
+                return fail(SK_ERR_INVALID_ARGUMENT, "resolve_profiles: \"overrides\" must be an object");
+            Slic3r::ConfigSubstitutionContext substitutions(Slic3r::ForwardCompatibilitySubstitutionRule::Disable);
+            for (const auto &[key, value] : overrides.items()) {
+                if (!value.is_string())
+                    return fail(SK_ERR_INVALID_ARGUMENT, "resolve_profiles: override \"" + key + "\" must be a string");
+                if (config.def()->get(key) == nullptr)
+                    return fail(SK_ERR_INVALID_CONFIG, "resolve_profiles: unknown setting \"" + key + "\"");
+                try {
+                    config.set_deserialize(key, value.get<std::string>(), substitutions);
+                } catch (const std::exception &error) {
+                    return fail(SK_ERR_INVALID_CONFIG, "resolve_profiles: bad value for \"" + key + "\": " + error.what());
+                }
+            }
+        }
+
+        json flat = json::object();
+        for (const std::string &key : config.keys()) flat[key] = config.opt_serialize(key);
+        engine->out_json = flat.dump();
+        *out_config_json = engine->out_json.c_str();
+        clear_error();
+        return SK_OK;
+    } catch (const json::exception &error) {
+        return fail(SK_ERR_INVALID_ARGUMENT, std::string("resolve_profiles: ") + error.what());
+    } catch (const std::bad_alloc &) {
+        return fail(SK_ERR_OUT_OF_MEMORY, "resolve_profiles: out of memory");
+    } catch (const std::exception &error) {
+        return fail(SK_ERR_INTERNAL, std::string("resolve_profiles: ") + error.what());
+    } catch (...) {
+        return fail(SK_ERR_INTERNAL, "resolve_profiles: unknown error");
+    }
+}
+
+} // namespace sk_orca
