@@ -2,6 +2,10 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-10 (night): a CLA for our own engine ([h3ckman/forge#20](https://github.com/h3ckman/forge/issues/20))
+- **Why:** Forge question 19; Alex agreed the engine's contributions take the Forge CLA now, before any code or outside contributor.
+- **Changed:** SK-29 and `native-engine.md`: the Forge CLA for the engine, the DCO for the rest of SlicerKit; location (own repo or a folder here) decided before N0.
+
 ## 2026-12-10 (late): our own engine is decided ([h3ckman/forge#19](https://github.com/h3ckman/forge/issues/19))
 - **Why:** Alex confirmed Forge's store path (D-38): ship Orca in the free App Store build now; our own engine, written from scratch, replaces it there once the scoreboard says its prints are good; then a paid store build.
 - **Changed:** SK-29 Decided (build it, MPL-2.0, the apps' store engine); N0 (was spike S15) measures scope and pace, no go/no-go; `native-engine.md` status and `roadmap.md` follow.

@@ -2,6 +2,8 @@
 
 _Status: **decided** (SK-29; Alex, 2026-12-10): we write our own engine from scratch, and it becomes the Forge apps' on-device engine in the App Store once the scoreboard says its prints are good enough (Forge D-32, D-38); until then OrcaSlicer carries the apps, and N0 starts right after Forge's end-to-end MVP. License **MPL-2.0**, written clean-room (Alex, 2026-12-10, Forge D-32); it's also the cleanest route to an App Store release (Forge D-38)._
 
+**Contributions and location (Alex, 2026-12-10):** outside contributions to our engine take the **Forge CLA** (a licence grant, no assignment; Forge D-23, D-32), unlike the rest of SlicerKit, which keeps the DCO. Where its code lives, its own repo or a folder here, is decided before N0. Either way the CLA boundary must be obvious to contributors and to the signing bot.
+
 ## The idea
 Alex's question: with AI writing much of the code, why keep depending on other projects' slicer builds? Build our own slicing engine, natively, for every platform, starting with iOS, taking the best of the open-source slicers. It would be SlicerKit's third flavor, **Native (Beta)**, beside the OrcaSlicer and PrusaSlicer engine packages. The engine-neutral design already makes room for it: a native engine is one more package that implements `SlicingEngine`.
 
