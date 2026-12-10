@@ -54,7 +54,13 @@ build_core() {   # build_core <device|simulator>
     elif [ "$(git -C "$SOURCE" rev-parse HEAD)" != "$FORK_COMMIT" ] || [ -n "$(git -C "$SOURCE" status --porcelain)" ]; then
         echo "warning: $SOURCE isn't the locked fork commit ${FORK_COMMIT:0:10} (or has local changes)." >&2
     fi
-    "$SOURCE/build_core.sh" -P ios -p "$1" -t "$IOS_TARGET" -o "$BUILD/orca"
+    # build/ sits inside SlicerKit's git work tree. Orca's dependency build asks git whether
+    # its build folder is in a work tree and then computes patch paths as if that tree were
+    # Orca's own, which breaks the OCCT patch (h3ckman/OrcaCore#7). The ceiling stops git
+    # from looking above build/, so the dependencies build as if outside any checkout (as
+    # the fork's own CI does).
+    GIT_CEILING_DIRECTORIES="$BUILD${GIT_CEILING_DIRECTORIES:+:$GIT_CEILING_DIRECTORIES}" \
+        "$SOURCE/build_core.sh" -P ios -p "$1" -t "$IOS_TARGET" -o "$BUILD/orca"
     PREFIX="$BUILD/orca/$1/deps/OrcaSlicer_dep/usr/local"
 }
 
