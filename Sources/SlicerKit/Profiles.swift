@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: MPL-2.0
+import Foundation
+
+/// Where a profile came from: one engine's bundled profiles, or a folder the app loaded.
+///
+/// Profiles stay in the engine's own format; the engine reads and resolves them. A
+/// ``SlicingSession`` uses the source to load the same profiles again in its engine.
+public struct ProfileSource: Sendable, Hashable {
+    /// The ``EngineDescriptor/id`` of the engine that read the profiles.
+    public var engineID: String
+    /// The folder the profiles came from, or `nil` for the engine's bundled profiles.
+    public var folder: URL?
+
+    public init(engineID: String, folder: URL?) {
+        self.engineID = engineID
+        self.folder = folder
+    }
+}
+
+/// A printer: its machine limits, bed, nozzle, and start and end G-code.
+public struct PrinterProfile: Sendable, Hashable, Identifiable {
+    /// Stable within its library, for example `"Creality/Creality Ender-3 Pro 0.4 nozzle"`.
+    public var id: String
+    public var name: String
+    public var vendor: String
+    /// The printer model, for matching printers across engines by vendor and model.
+    public var model: String?
+    public var nozzleDiameter: Double?
+    public var source: ProfileSource
+
+    public init(id: String, name: String, vendor: String, model: String?, nozzleDiameter: Double?,
+                source: ProfileSource) {
+        self.id = id
+        self.name = name
+        self.vendor = vendor
+        self.model = model
+        self.nozzleDiameter = nozzleDiameter
+        self.source = source
+    }
+}
+
+/// How to print: layer height, walls, infill, speeds. PrusaSlicer calls these print settings.
+public struct ProcessProfile: Sendable, Hashable, Identifiable {
+    public var id: String
+    public var name: String
+    public var vendor: String?
+    /// The printers this process is meant for, or `nil` for every printer.
+    public var compatiblePrinterIDs: [String]?
+    public var source: ProfileSource
+
+    public init(id: String, name: String, vendor: String?, compatiblePrinterIDs: [String]?, source: ProfileSource) {
+        self.id = id
+        self.name = name
+        self.vendor = vendor
+        self.compatiblePrinterIDs = compatiblePrinterIDs
+        self.source = source
+    }
+
+    /// Whether this process is meant for `printer`.
+    public func isCompatible(with printer: PrinterProfile) -> Bool {
+        compatiblePrinterIDs.map { $0.contains(printer.id) } ?? true
+    }
+}
+
+/// A filament: temperatures, cooling, flow, density.
+public struct FilamentProfile: Sendable, Hashable, Identifiable {
+    public var id: String
+    public var name: String
+    public var vendor: String?
+    /// The printers this filament is meant for, or `nil` for every printer.
+    public var compatiblePrinterIDs: [String]?
+    public var source: ProfileSource
+
+    public init(id: String, name: String, vendor: String?, compatiblePrinterIDs: [String]?, source: ProfileSource) {
+        self.id = id
+        self.name = name
+        self.vendor = vendor
+        self.compatiblePrinterIDs = compatiblePrinterIDs
+        self.source = source
+    }
+
+    /// Whether this filament is meant for `printer`.
+    public func isCompatible(with printer: PrinterProfile) -> Bool {
+        compatiblePrinterIDs.map { $0.contains(printer.id) } ?? true
+    }
+}
+
+/// One engine's catalog of printers, processes, and filaments.
+///
+/// Get one from an engine: ``SlicingEngine/bundledProfiles`` for the profiles in the engine
+/// package, or ``SlicingEngine/profiles(contentsOf:)`` for a folder in the engine's format.
+///
+/// ```swift
+/// let library = try await engine.bundledProfiles
+/// let printer = try library.printer(named: "Creality Ender-3 Pro 0.4 nozzle")
+/// let configuration = SlicingSession.Configuration(
+///     printer: printer,
+///     process: try library.process(named: "0.20mm Standard @Creality Ender3 Pro 0.4", for: printer),
+///     filament: try library.filament(named: "Generic PLA @System", for: printer))
+/// ```
+public final class ProfileLibrary: Sendable {
+    /// Where the profiles came from, including the engine that read them.
+    public let source: ProfileSource
+    public let printers: [PrinterProfile]
+    public let processes: [ProcessProfile]
+    public let filaments: [FilamentProfile]
+
+    /// The ``EngineDescriptor/id`` of the engine that read the profiles.
+    public var engineID: String { source.engineID }
+
+    public init(source: ProfileSource, printers: [PrinterProfile], processes: [ProcessProfile],
+                filaments: [FilamentProfile]) {
+        self.source = source
+        self.printers = printers
+        self.processes = processes
+        self.filaments = filaments
+    }
+
+    /// The processes meant for `printer`.
+    public func processes(for printer: PrinterProfile) -> [ProcessProfile] {
+        processes.filter { $0.isCompatible(with: printer) }
+    }
+
+    /// The filaments meant for `printer`.
+    public func filaments(for printer: PrinterProfile) -> [FilamentProfile] {
+        filaments.filter { $0.isCompatible(with: printer) }
+    }
+
+    /// The printer with this name (or id).
+    public func printer(named name: String) throws(LookupError) -> PrinterProfile {
+        guard let printer = printers.first(where: { $0.name == name || $0.id == name }) else {
+            throw .notFound(kind: .printer, name: name)
+        }
+        return printer
+    }
+
+    /// The process with this name (or id) that's meant for `printer`.
+    public func process(named name: String, for printer: PrinterProfile) throws(LookupError) -> ProcessProfile {
+        guard let process = processes(for: printer).first(where: { $0.name == name || $0.id == name }) else {
+            throw .notFound(kind: .process, name: name)
+        }
+        return process
+    }
+
+    /// The filament with this name (or id) that's meant for `printer`.
+    public func filament(named name: String, for printer: PrinterProfile) throws(LookupError) -> FilamentProfile {
+        guard let filament = filaments(for: printer).first(where: { $0.name == name || $0.id == name }) else {
+            throw .notFound(kind: .filament, name: name)
+        }
+        return filament
+    }
+
+    /// A profile that isn't in the library (or isn't meant for the printer).
+    public enum LookupError: Swift.Error, LocalizedError, Sendable, Equatable {
+        public enum Kind: String, Sendable {
+            case printer, process, filament
+        }
+
+        case notFound(kind: Kind, name: String)
+
+        public var errorDescription: String? {
+            switch self {
+            case .notFound(let kind, let name):
+                return "There's no \(kind.rawValue) profile named \(name) for this printer."
+            }
+        }
+    }
+}
+
+extension ProfileLibrary {
+    /// Builds a library from the engine's catalog document.
+    convenience init(source: ProfileSource, catalog: CatalogDocument) {
+        self.init(
+            source: source,
+            printers: catalog.printers.map {
+                PrinterProfile(id: $0.id, name: $0.name, vendor: $0.vendor, model: $0.model,
+                               nozzleDiameter: $0.nozzleDiameter, source: source)
+            },
+            processes: catalog.processes.map {
+                ProcessProfile(id: $0.id, name: $0.name, vendor: $0.vendor,
+                               compatiblePrinterIDs: $0.compatiblePrinters, source: source)
+            },
+            filaments: catalog.filaments.map {
+                FilamentProfile(id: $0.id, name: $0.name, vendor: $0.vendor,
+                                compatiblePrinterIDs: $0.compatiblePrinters, source: source)
+            })
+    }
+}

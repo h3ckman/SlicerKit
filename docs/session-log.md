@@ -2,6 +2,24 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-10: OrcaSlicer through SlicerKit's Swift API ([h3ckman/SlicerKit#10](https://github.com/h3ckman/SlicerKit/issues/10))
+**Context:** Alex asked to wire the shim into the Swift layer apps use.
+
+**Changed:**
+- Core (MPL): `Profiles.swift`: `ProfileSource`, `PrinterProfile`, `ProcessProfile`, `FilamentProfile`, and `ProfileLibrary` (lookups by name or id, compatibility filters, `LookupError`). `SlicingEngine` gains `bundledProfiles` and `profiles(contentsOf:)`, implemented once for every native engine (`load_profiles` on an engine thread). `Configuration(printer:process:filament:)`; the session checks the three come from one library of this engine, then resolves them with the overrides in the engine (`resolve_profiles`) before each job. `NativeEngine(entryPoint:resourcesDirectory:)` for resources in a bundle subfolder. `CatalogDocument`, `ProfileSelectionDocument`.
+- SlicerKitOrca (AGPL): `engines/orca/Sources/SlicerKitOrca/OrcaSlicerEngine.swift` (the adapter: entry point plus `OrcaResources`); `SlicerKitOrcaTests` (7 tests). `scripts/export-profiles.sh` (also run by step 19) writes the bundled subset (Creality + OrcaFilamentLibrary, info/, flush/: 7.9 MB, 1,560 files), git-ignored for now.
+- `Package.swift`: `localEngine(...)` adds `OrcaEngineCore` (binary), `SlicerKitOrca`, and its tests when the local XCFramework and the exported profiles exist; the binary links on iOS only (no macOS slice), so on the Mac the adapter builds and reports the engine unavailable.
+- Shim: one `job_run` at a time per process (see Findings).
+
+**Checked:** Mac: `swift test` 40 core tests pass, the Orca suite skips, availability passes. iPhone 18 Pro simulator (`xcodebuild test … ARCHS=arm64`, run in Alex's terminal because the sandbox can't reach CoreSimulator): all 47 pass. Bundled profiles load in 0.32–0.45 s (100 printers, 353 processes, 821 filaments); the cube through `SlicingSession.slice` in 0.27 s end to end (profiles loaded, resolved, sliced), 100 layers, 23 min 57 s, 4.0 g; GCodeKit reads its metadata; `M190 S55` with the PEI plate; progress monotonic from `prepare` to `gcode`; cancel ends with `processingCancelled`; an unknown override fails the request.
+
+**Findings:**
+- The first iOS run crashed in `Model::setPrintSpeedTable`: Swift Testing ran three slices at once, and libslic3r fills process-wide tables. Apps could do the same with two sessions, so the shim now takes a process-wide lock around `job_run` (a waiting job still sees `job_cancel`); `engines.md` allows this.
+- The engine's simulator slice is arm64 only; generic simulator builds need `ARCHS=arm64`.
+- Open: whether the bundled profiles are committed (7.9 MB of upstream JSON) or shipped with the binary release; the ABI can't say which override was unknown (`unknownSetting` stays unused).
+
+**Next:** peak memory and a 0.12 mm mini on a real iPhone (needs signing); the dynamic framework (M1); the 2.5.3 port.
+
 ## 2026-12-10: The Orca shim slices a cube on iOS ([h3ckman/SlicerKit#5](https://github.com/h3ckman/SlicerKit/issues/5)); both slices packaged ([#9](https://github.com/h3ckman/SlicerKit/issues/9))
 **Context:** Alex ran `engines/orca/scripts/build-core.sh` (all slices) in the morning; then the minimal ABI shim.
 

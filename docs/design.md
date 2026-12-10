@@ -128,6 +128,8 @@ public final class SlicingSession: Sendable {
 
     public struct Configuration: Sendable {
         public var printer: PrinterProfile                     // profiles belong to one engine's library
+                                                               // (M0: optional, so engines without profiles,
+                                                               // like the test engine, take overrides alone)
         public var process: ProcessProfile
         public var filament: FilamentProfile
         public var common: [CommonSetting: SettingValue]       // portable intents (engines.md)
@@ -285,7 +287,7 @@ let package = Package(
     ]
 )
 ```
-Check in M0 that the manifest may test for the local file; otherwise switch on an environment variable.
+Checked in M0 (2026-12-10): the manifest may test for the local file. Today's `Package.swift` adds the engine targets only when the local XCFramework and the exported profiles exist (`localEngine`), and links the binary on iOS only until there's a macOS slice; release assets come in M1.
 
 ## Testing
 - **Core unit tests (Swift Testing)** run on Linux and the iOS Simulator against `SKTestEngine`, a tiny MPL-2.0 engine in C that implements the ABI and writes deterministic fake G-code: request validation, schema and catalog decoding, common-setting mapping, cancellation, error mapping, profile hashing. No real engine needed, so they take seconds.

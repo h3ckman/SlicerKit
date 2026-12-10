@@ -8,8 +8,8 @@ import Foundation
 /// check ``availability`` before use. An engine package's adapter wraps a ``NativeEngine``
 /// and forwards to it.
 ///
-/// TODO(M1): `settingsSchema`, `bundledProfiles`, and `profiles(contentsOf:)`
-/// (design.md › Swift API), once `SettingsSchema` and `ProfileLibrary` exist.
+/// TODO(M1): `settingsSchema`
+/// (design.md › Swift API), once `SettingsSchema` exists.
 public protocol SlicingEngine: Sendable {
     /// Identity, version, license, and capabilities.
     var descriptor: EngineDescriptor { get }
@@ -21,6 +21,20 @@ public protocol SlicingEngine: Sendable {
     /// TODO(M1): replace with an engine-facing job interface (SPI) so an engine written in
     /// Swift (SK-29) can conform without a C table.
     var nativeEngine: NativeEngine { get }
+    /// The profiles that come with the engine package.
+    var bundledProfiles: ProfileLibrary { get async throws }
+    /// The profiles in `folder`, in the engine's own format.
+    func profiles(contentsOf folder: URL) async throws -> ProfileLibrary
+}
+
+extension SlicingEngine {
+    public var bundledProfiles: ProfileLibrary {
+        get async throws { try await nativeEngine.loadProfiles(folder: nil) }
+    }
+
+    public func profiles(contentsOf folder: URL) async throws -> ProfileLibrary {
+        try await nativeEngine.loadProfiles(folder: folder)
+    }
 }
 
 /// Who an engine is: what `info_json` reports.

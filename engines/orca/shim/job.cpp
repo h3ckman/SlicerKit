@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -75,6 +76,12 @@ struct sk_job {
 namespace sk_orca {
 
 namespace {
+
+// libslic3r keeps some slicing state in process-wide globals (the brim and speed tables
+// that Model::setExtruderParams and setPrintSpeedTable fill, the directories), so two
+// prints running at once corrupt each other. Jobs take turns; one waiting for its turn
+// still notices job_cancel.
+std::timed_mutex g_slicing;
 
 sk_status read_config(const json &document, DynamicPrintConfig &config) {
     reset_to_defaults(config);
@@ -333,6 +340,9 @@ sk_status job_run(sk_job *job, sk_progress_fn progress, sk_log_fn log, void *con
     job->has_result = false;
     job->warnings.clear();
     if (job->cancelled) return SK_ERR_CANCELLED;
+    std::unique_lock<std::timed_mutex> turn(g_slicing, std::defer_lock);
+    while (!turn.try_lock_for(std::chrono::milliseconds(50)))
+        if (job->cancelled) return SK_ERR_CANCELLED;
     auto say = [&](sk_log_level level, const std::string &message) {
         if (log) log(context, level, message.c_str());
     };

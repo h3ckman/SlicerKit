@@ -60,7 +60,7 @@ The header is [`abi/sk_engine.h`](../abi/sk_engine.h). In short:
 - **One exported function per engine**, named for it (`sk_orca_engine`, `sk_prusa_engine`), returning a table of function pointers for a requested ABI major version. Everything else in the binary is hidden, so two forks of libslic3r (same C++ symbols) can coexist in one app (SK-22).
 - **Plain C at the boundary:** integers, UTF-8 strings, JSON documents for anything structured, float/index buffers for in-memory meshes, opaque handles (`sk_engine`, `sk_job`).
 - **Ownership:** strings an engine returns stay valid until the next call on the same object or its destruction; callers copy what they keep.
-- **Threads:** an `sk_engine` is used from one thread at a time; `job_run` blocks on a thread the caller owns; the engine may use its own worker threads, capped by `max_threads`; `job_cancel` works from any thread and returns at once.
+- **Threads:** an `sk_engine` is used from one thread at a time; `job_run` blocks on a thread the caller owns; the engine may use its own worker threads, capped by `max_threads`; `job_cancel` works from any thread and returns at once. An engine whose core keeps global state may run one job at a time per process and make the others wait (the Orca shim does: libslic3r fills process-wide tables while slicing); a waiting job still honors `job_cancel`.
 - **Errors:** an `sk_status` plus `last_error()` text. No exception crosses the boundary; a C++ failure becomes `SK_ERR_INTERNAL`, never a crash.
 - **Sandbox:** no network; reads only its resources and the inputs it's given; writes only to `temp_dir` and the job's output paths.
 - **Determinism:** the same inputs give the same G-code, so golden tests can compare it with desktop output.

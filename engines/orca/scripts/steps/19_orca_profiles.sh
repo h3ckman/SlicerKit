@@ -29,3 +29,6 @@ rsync -a --include='*/' --include='*.json' --exclude='*' --prune-empty-dirs "$SR
 cp -R "$SRC/info" "$SRC/flush" "$DEST/"
 echo "$ORCA_TAG" > "$DEST/VERSION"
 log_ok "$(find "$DEST/profiles" -maxdepth 1 -name '*.json' | wc -l | tr -d ' ') vendors → $DEST"
+
+# The subset SlicerKitOrca bundles (Sources/SlicerKitOrca/OrcaResources).
+bash "$PROJECT_ROOT/scripts/export-profiles.sh"

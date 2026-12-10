@@ -55,8 +55,8 @@ struct JobDocument: Codable, Equatable {
         }
     }
 
-    /// The flattened engine configuration. Until resolve_profiles is wired up (M1) this is
-    /// just the configuration's overrides.
+    /// The flattened engine configuration: resolve_profiles' output when the configuration
+    /// names profiles, otherwise just its overrides.
     var config: [String: String]
     var objects: [Object]
     var outputs: Outputs
@@ -97,6 +97,46 @@ struct JobResultDocument: Codable, Equatable {
         case resolvedSettingsSHA256 = "resolved_settings_sha256"
         case previewDataPath = "preview_data_path"
     }
+}
+
+/// `load_profiles`' catalog (abi/schemas/catalog.schema.json).
+struct CatalogDocument: Codable, Equatable {
+    struct Printer: Codable, Equatable {
+        var id: String
+        var name: String
+        var vendor: String
+        var model: String?
+        var nozzleDiameter: Double?
+
+        enum CodingKeys: String, CodingKey {
+            case id, name, vendor, model
+            case nozzleDiameter = "nozzle_diameter"
+        }
+    }
+
+    struct Profile: Codable, Equatable {
+        var id: String
+        var name: String
+        var vendor: String?
+        var compatiblePrinters: [String]?
+
+        enum CodingKeys: String, CodingKey {
+            case id, name, vendor
+            case compatiblePrinters = "compatible_printers"
+        }
+    }
+
+    var printers: [Printer]
+    var processes: [Profile]
+    var filaments: [Profile]
+}
+
+/// `resolve_profiles`' selection (abi/schemas/profile-selection.schema.json).
+struct ProfileSelectionDocument: Codable, Equatable {
+    var printer: String
+    var process: String
+    var filaments: [String]
+    var overrides: [String: String]
 }
 
 enum ABIJSON {

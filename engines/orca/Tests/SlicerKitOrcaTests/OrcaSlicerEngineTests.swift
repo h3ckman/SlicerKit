@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import Foundation
+import GCodeKit
+import SlicerKit
+import SlicerKitOrca
+import Testing
+
+/// OrcaSlicer through SlicerKit's Swift API, the way an app uses it. Runs where the engine
+/// binary exists (iOS, the iOS Simulator); skipped elsewhere.
+@Suite("OrcaSlicer through SlicingSession", .enabled(if: OrcaSlicerEngine().availability == .available))
+struct OrcaSlicerEngineTests {
+    let engine = OrcaSlicerEngine()
+
+    static let printerName = "Creality Ender-3 Pro 0.4 nozzle"
+    static let processName = "0.20mm Standard @Creality Ender3 Pro 0.4"
+    static let filamentName = "Generic PLA @System"
+
+    func configuration() async throws -> SlicingSession.Configuration {
+        let library = try await engine.bundledProfiles
+        let printer = try library.printer(named: Self.printerName)
+        var configuration = SlicingSession.Configuration(
+            printer: printer,
+            process: try library.process(named: Self.processName, for: printer),
+            filament: try library.filament(named: Self.filamentName, for: printer))
+        configuration.overrides = ["curr_bed_type": "Textured PEI Plate", "sparse_infill_density": "15%"]
+        return configuration
+    }
+
+    func folder() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("SlicerKitOrcaTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+
+    /// A 20 mm cube as an ASCII STL, corner at the origin.
+    func writeCube(size: Double, in folder: URL) throws -> URL {
+        let s = size
+        let v: [(Double, Double, Double)] = [(0,0,0), (s,0,0), (s,s,0), (0,s,0), (0,0,s), (s,0,s), (s,s,s), (0,s,s)]
+        let faces = [(0,2,1), (0,3,2), (4,5,6), (4,6,7), (0,1,5), (0,5,4), (1,2,6), (1,6,5), (2,3,7), (2,7,6), (3,0,4), (3,4,7)]
+        var text = "solid cube\n"
+        for (a, b, c) in faces {
+            text += "facet normal 0 0 0\nouter loop\n"
+            for i in [a, b, c] { text += "vertex \(v[i].0) \(v[i].1) \(v[i].2)\n" }
+            text += "endloop\nendfacet\n"
+        }
+        text += "endsolid cube\n"
+        let url = folder.appendingPathComponent("cube_\(Int(size))mm.stl")
+        try text.write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+
+    @Test("The engine describes itself")
+    func descriptor() {
+        #expect(engine.descriptor.id == "orcaslicer")
+        #expect(engine.descriptor.name == "OrcaSlicer")
+        #expect(engine.descriptor.license == "AGPL-3.0-only")
+        #expect(engine.descriptor.capabilities.isSuperset(of: [.cancel, .progress, .stlInput]))
+    }
+
+    @Test("The bundled profiles include the Ender-3 Pro with matching processes and filaments")
+    func bundledProfiles() async throws {
+        let clock = ContinuousClock()
+        var library: ProfileLibrary?
+        let elapsed = try await clock.measure { library = try await engine.bundledProfiles }
+        let profiles = try #require(library)
+        print("bundled profiles: \(profiles.printers.count) printers, \(profiles.processes.count) processes, \(profiles.filaments.count) filaments in \(elapsed)")
+        let printer = try profiles.printer(named: Self.printerName)
+        #expect(printer.vendor == "Creality")
+        #expect(printer.model == "Creality Ender-3 Pro")
+        #expect(printer.nozzleDiameter == 0.4)
+        #expect(profiles.processes(for: printer).contains { $0.name == Self.processName })
+        #expect(profiles.filaments(for: printer).contains { $0.name == Self.filamentName })
+    }
+
+    @Test("A 20 mm cube slices through SlicingSession.slice")
+    func sliceCube() async throws {
+        let folder = try folder()
+        let output = folder.appendingPathComponent("cube_20mm.gcode")
+        let plate = Plate(modelsAt: [try writeCube(size: 20, in: folder)])
+        let configuration = try await configuration()
+
+        let clock = ContinuousClock()
+        var sliced: GCodeFile?
+        let elapsed = try await clock.measure {
+            sliced = try await SlicingSession.slice(plate, with: engine, configuration: configuration, to: output)
+        }
+        let file = try #require(sliced)
+        print("cube_20mm: \(elapsed), \(file.layerCount) layers, \(file.estimate)")
+        #expect(file.layerCount == 100)
+        #expect(file.estimate.duration > .seconds(10 * 60) && file.estimate.duration < .seconds(60 * 60))
+        #expect(file.estimate.filamentGrams > 2 && file.estimate.filamentGrams < 8)
+        #expect(file.engine.id == "orcaslicer")
+
+        // GCodeKit reads what the engine wrote.
+        let metadata = try GCodeDocument.metadata(contentsOf: output)
+        #expect(metadata.layerHeight == 0.2)
+        let text = try String(contentsOf: output, encoding: .utf8)
+        #expect(text.contains("M190 S55"), "the PEI plate's bed temperature")
+        #expect(text.contains(";TYPE:Outer wall"))
+    }
+
+    @Test("Progress, stages, and completion arrive on outputs")
+    func outputs() async throws {
+        let folder = try folder()
+        let output = folder.appendingPathComponent("cube.gcode")
+        let session = try SlicingSession(engine: engine, plate: Plate(modelsAt: [try writeCube(size: 20, in: folder)]),
+                                         configuration: try await configuration())
+        try session.process(requests: [.gcode(to: output)])
+        var fractions: [Double] = []
+        var stages: [SlicingSession.Stage] = []
+        var completed = false
+        for try await event in session.outputs {
+            switch event {
+            case .requestProgress(_, let fraction): fractions.append(fraction)
+            case .requestProgressInfo(_, let info): if let stage = info.stage { stages.append(stage) }
+            case .requestComplete(_, .gcode): completed = true
+            case .requestError(_, let error): Issue.record("slice failed: \(error)")
+            case .processingComplete, .processingCancelled: break
+            default: continue
+            }
+            if case .processingComplete = event { break }
+        }
+        #expect(completed)
+        #expect(fractions == fractions.sorted())
+        #expect(fractions.last == 1)
+        #expect(stages.first == .prepare && stages.last == .gcode)
+    }
+
+    @Test("Cancelling a big slice ends with processingCancelled")
+    func cancel() async throws {
+        let folder = try folder()
+        let session = try SlicingSession(engine: engine, plate: Plate(modelsAt: [try writeCube(size: 150, in: folder)]),
+                                         configuration: try await configuration())
+        try session.process(requests: [.gcode(to: folder.appendingPathComponent("big.gcode"))])
+        var cancelled = false
+        for try await event in session.outputs {
+            if case .requestProgress(_, let fraction) = event, fraction > 0.1 { session.cancel() }
+            if case .processingCancelled = event { cancelled = true; break }
+            if case .processingComplete = event { break }
+        }
+        #expect(cancelled)
+    }
+
+    @Test("An unknown override fails the request with the engine's message")
+    func unknownOverride() async throws {
+        let folder = try folder()
+        var configuration = try await configuration()
+        configuration.overrides["no_such_setting"] = "1"
+        await #expect(throws: SlicingSession.Error.self) {
+            _ = try await SlicingSession.slice(Plate(modelsAt: [try writeCube(size: 20, in: folder)]), with: engine,
+                                               configuration: configuration, to: folder.appendingPathComponent("x.gcode"))
+        }
+    }
+}
+
+@Suite("OrcaSlicer engine availability")
+struct OrcaSlicerAvailabilityTests {
+    @Test("Without the engine binary the engine reports itself unavailable instead of crashing")
+    func availability() {
+        let engine = OrcaSlicerEngine()
+        #if os(iOS)
+        #expect(engine.availability == .available)
+        #else
+        #expect(engine.availability != .available)
+        #endif
+    }
+}

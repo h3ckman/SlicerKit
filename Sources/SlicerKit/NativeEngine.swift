@@ -35,11 +35,49 @@ public struct NativeEngine: SlicingEngine {
         library = NativeLibrary(entryPoint: entryPoint, resourcesDirectory: resources.resourceURL ?? resources.bundleURL)
     }
 
+    /// Creates an engine whose resources (profiles and data files) are in `resourcesDirectory`.
+    ///
+    /// Use this when the resources are a folder inside a bundle, as with a SwiftPM resource
+    /// copied with `.copy(_:)`.
+    public init(entryPoint: EntryPoint, resourcesDirectory: URL?) {
+        library = NativeLibrary(entryPoint: entryPoint, resourcesDirectory: resourcesDirectory)
+    }
+
     /// The engine's identity. When the engine is unavailable this is a placeholder whose
     /// `id` is empty, because the engine's own `info_json` can't be trusted.
     public var descriptor: EngineDescriptor { library.descriptor }
     public var availability: EngineAvailability { library.availability }
     public var nativeEngine: NativeEngine { self }
+
+    /// Asks the engine to read the profiles in `folder` (`nil`: its bundled profiles).
+    /// Runs on an engine thread; indexing a large library can take seconds.
+    func loadProfiles(folder: URL?) async throws -> ProfileLibrary {
+        if case .unavailable(let reason) = availability {
+            throw SlicingSession.Error.engineUnavailable(reason)
+        }
+        let library = self.library
+        return try await EngineThread.run(named: "SlicerKit profiles (\(library.descriptor.id))") {
+            let instance = try EngineInstance(library: library, maximumThreadCount: 1)
+            let catalog = try instance.catalog(folder: folder)
+            return ProfileLibrary(source: ProfileSource(engineID: library.descriptor.id, folder: folder),
+                                  catalog: catalog)
+        }
+    }
+}
+
+/// Runs blocking engine calls on a thread of their own, never Swift's cooperative pool.
+enum EngineThread {
+    static func run<T: Sendable>(named name: String,
+                                 _ body: @escaping @Sendable () throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { continuation in
+            let thread = Thread {
+                continuation.resume(with: Result { try body() })
+            }
+            thread.name = name
+            thread.stackSize = 8 << 20
+            thread.start()
+        }
+    }
 }
 
 /// What SlicerKit knows about one engine binary: its checked table and descriptor.
@@ -159,6 +197,59 @@ final class EngineInstance: @unchecked Sendable {
     deinit {
         table.pointee.destroy?(handle)
         try? FileManager.default.removeItem(at: temporaryDirectory)
+    }
+
+    /// The folder whose profiles this instance last loaded (`.some(nil)`: the bundled ones).
+    /// Touched only on the thread using the instance.
+    private var loadedProfiles: URL??
+
+    /// Loads the profiles in `folder` (`nil`: the bundled ones) and returns the catalog.
+    func catalog(folder: URL?) throws(SlicingSession.Error) -> CatalogDocument {
+        guard let load = table.pointee.load_profiles else {
+            throw .engine(message: "The engine's ABI table has no load_profiles.")
+        }
+        var output: UnsafePointer<CChar>?
+        let status = load(handle, folder?.path, &output)
+        guard status == SK_OK, let output else {
+            throw .engine(message: library.lastError() ?? "The engine couldn't read the profiles (status \(status.rawValue)).")
+        }
+        loadedProfiles = .some(folder)
+        do {
+            return try ABIJSON.decode(CatalogDocument.self, from: String(cString: output))
+        } catch {
+            throw .engine(message: "The engine returned an invalid profile catalog: \(error)")
+        }
+    }
+
+    /// The flat engine configuration for a printer, process, and filament plus overrides.
+    func resolvedConfiguration(printer: PrinterProfile, process: ProcessProfile, filament: FilamentProfile,
+                               overrides: [SettingKey: String]) throws(SlicingSession.Error) -> [String: String] {
+        guard let resolve = table.pointee.resolve_profiles else {
+            throw .engine(message: "The engine's ABI table has no resolve_profiles.")
+        }
+        if loadedProfiles != .some(printer.source.folder) {
+            _ = try catalog(folder: printer.source.folder)
+        }
+        let selection = ProfileSelectionDocument(
+            printer: printer.id, process: process.id, filaments: [filament.id],
+            overrides: Dictionary(uniqueKeysWithValues: overrides.map { ($0.key.rawValue, $0.value) }))
+        let json: String
+        do {
+            json = try ABIJSON.encode(selection)
+        } catch {
+            throw .engine(message: "Couldn't encode the profile selection: \(error)")
+        }
+        var output: UnsafePointer<CChar>?
+        let status = resolve(handle, json, &output)
+        guard status == SK_OK, let output else {
+            // TODO(ABI): say which key was unknown or invalid, for unknownSetting/invalidSetting.
+            throw .engine(message: library.lastError() ?? "The engine couldn't resolve the profiles (status \(status.rawValue)).")
+        }
+        do {
+            return try ABIJSON.decode([String: String].self, from: String(cString: output))
+        } catch {
+            throw .engine(message: "The engine returned an invalid configuration: \(error)")
+        }
     }
 }
 

@@ -49,6 +49,16 @@ public final class SlicingSession: Sendable {
         guard !plate.models.isEmpty else {
             throw Error.emptyPlate
         }
+        let profiles: [ProfileSource?] = [configuration.printer?.source, configuration.process?.source,
+                                          configuration.filament?.source]
+        if profiles.contains(where: { $0 != nil }) {
+            guard let source = profiles[0], profiles.allSatisfy({ $0 == source }) else {
+                throw Error.engine(message: "The printer, process, and filament must all come from one profile library.")
+            }
+            guard source.engineID == engine.descriptor.id else {
+                throw Error.engine(message: "The profiles belong to another slicer (\(source.engineID)).")
+            }
+        }
         let instance = try EngineInstance(library: engine.nativeEngine.library,
                                           maximumThreadCount: configuration.maximumThreadCount)
         let (stream, continuation) = AsyncThrowingStream<Output, any Swift.Error>.makeStream()
@@ -117,17 +127,32 @@ public final class SlicingSession: Sendable {
 // MARK: - Nested types
 
 extension SlicingSession {
-    /// What to slice with. TODO(M1): `printer`, `process`, and `filament` profiles,
-    /// `common` settings, `thumbnails`, and `carried(to:)` (design.md › Swift API); until
-    /// then the overrides are the whole engine configuration.
+    /// What to slice with: a printer, process, and filament from one engine's
+    /// ``ProfileLibrary``, plus engine-native overrides.
+    ///
+    /// TODO(M1): `common` settings, `thumbnails`, and `carried(to:)` (design.md › Swift API).
     public struct Configuration: Sendable, Hashable {
-        /// Engine-native settings, sent to the engine as its configuration.
+        /// The printer, process, and filament. All three or none: without profiles (an
+        /// engine with no profile format, such as the test engine) the overrides are the
+        /// whole engine configuration.
+        public var printer: PrinterProfile?
+        public var process: ProcessProfile?
+        public var filament: FilamentProfile?
+        /// Engine-native settings applied after the profiles. An unknown key is an error.
         public var overrides: [SettingKey: String] = [:]
         /// Label objects for Klipper's exclude_object.
         public var labelsObjects = true
         /// Caps the engine's worker threads; lower it when the device runs hot.
         public var maximumThreadCount: Int?
 
+        /// A configuration from profiles in one engine's library.
+        public init(printer: PrinterProfile, process: ProcessProfile, filament: FilamentProfile) {
+            self.printer = printer
+            self.process = process
+            self.filament = filament
+        }
+
+        /// A configuration without profiles: the overrides are the engine's whole configuration.
         public init() {}
     }
 
@@ -354,8 +379,20 @@ extension SlicingSession {
 
         private func slice(to url: URL, request: Request, index: Int) -> SliceOutcome {
             let threads = configuration.maximumThreadCount ?? ProcessInfo.processInfo.activeProcessorCount
+            let config: [String: String]
+            if let printer = configuration.printer, let process = configuration.process,
+               let filament = configuration.filament {
+                do {
+                    config = try instance.resolvedConfiguration(printer: printer, process: process, filament: filament,
+                                                                overrides: configuration.overrides)
+                } catch {
+                    return .failed(error)
+                }
+            } else {
+                config = Dictionary(uniqueKeysWithValues: configuration.overrides.map { ($0.key.rawValue, $0.value) })
+            }
             let document = JobDocument(
-                config: Dictionary(uniqueKeysWithValues: configuration.overrides.map { ($0.key.rawValue, $0.value) }),
+                config: config,
                 objects: plate.models.map { .init(name: $0.name, path: $0.url.path, copies: $0.copies) },
                 outputs: .init(gcodePath: url.path),
                 options: .init(labelObjects: configuration.labelsObjects, thumbnails: [], maximumThreadCount: threads))
