@@ -60,6 +60,7 @@ M2 (the second engine) and M4 (Android and WebAssembly packages) start right aft
 ## Our own profile library (planned, [`profiles.md`](profiles.md), Forge D-44)
 Alongside M1–M2; never blocks a release.
 - [ ] P0: mapping tables Orca ↔ PrusaSlicer ↔ Cura ↔ common settings, generated from each engine's own definitions and reviewed
+- [ ] P0b: settings → G-code study: our reference models, a runner for each engine's CLI, GCodeKit measurements, one-setting sweeps, community-shared working profiles with outcomes; the first settings dictionary and open dataset
 - [ ] P1: materials, starting from `fdm_materials` (CC0) merged with Orca and Prusa filament values
 - [ ] P2: machines from all three sources, merged with provenance; our own start/end templates per firmware
 - [ ] P3: quality and intent presets of our own, checked by test prints and the scoreboard

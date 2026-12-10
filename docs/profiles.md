@@ -43,10 +43,31 @@ Keys are **SlicerKit's common settings** ([`engines.md`](engines.md) › Common 
 5. **Exporters** write Orca JSON and PrusaSlicer INI for the engine packages, and our own engine's format, so every engine slices from the same library.
 6. **Validation:** schema checks, round-trips (import → export → import), golden slices on the scoreboard, and later the opt-in print records adjusting defaults (Forge D-41).
 
-## Phases
+## Settings → G-code: learning what profiles actually do
+Profiles say what people set; G-code shows what the printer is told. Studying the two together, at scale, tells us what every setting really means in each engine, which keys are truly equivalent across engines, and which profiles are known to print well. It's black-box work on the slicers' **output**, so it stays on the right side of the clean-room line ([`native-engine.md`](native-engine.md)).
+
+**The corpus**
+- Every profile in the open sources above, resolved.
+- **Claimed-working profiles from the community:** print profiles attached to models on catalogue sites (through official APIs only, Forge D-33), profiles shared in slicer communities, Klipper start/end macros people publish. Facts and outcomes only, with source and licence recorded.
+- **Our own reference models** (calibration cube, overhang and bridge tests, thin walls, a support-heavy part, a 28 mm mini), released openly so others can reproduce the runs.
+- **Outcomes:** test prints on Alex's Ender, then opt-in print records from users (Forge D-41), joining a profile to "it printed well" or "it failed, and how".
+
+**The runs**
+- Each engine's own command line, headless and unmodified (OrcaSlicer, PrusaSlicer, CuraEngine), slicing models × profiles, in CI or on a Mac, nightly or on demand. Same version as we ship, recorded with every result.
+- **One-setting sweeps:** change one key at a time and diff the G-code, to see exactly what it touches.
+
+**What we measure in the G-code** (with GCodeKit): line widths and flow per feature (from extrusion over distance), speeds, accelerations and jerk or square-corner velocity (`M204`, `SET_VELOCITY_LIMIT`), temperatures and fan by layer, retraction, z-hop and wipes, pressure-advance commands, seam positions, travel length and path order, layer times, extrusion totals by feature, and the start/end sequence.
+
+**What it produces**
+1. **A settings dictionary:** for each key, what it changes in G-code, its units and interactions, and its equivalents in the other engines, confirmed by matching effects rather than by name. It makes the mapping tables (P0) evidence-based.
+2. **Consensus values with evidence:** which settings the profiles known to work actually converge on, per printer class and material.
+3. **A specification for our engine:** "with these settings, the printer receives these instructions", which becomes conformance tests on the scoreboard (Forge D-41).
+4. **An open dataset** (CC BY 4.0) and the tooling (MPL-2.0), so the community can add profiles, models and results, and get credit.
+
 | Phase | Scope |
 |---|---|
 | P0 | Mapping tables: Orca ↔ PrusaSlicer ↔ Cura ↔ common settings, generated where possible (Orca's CLI tables, Prusa's `PrintConfig`, Cura's `fdmprinter.def.json`) and reviewed |
+| P0b | Settings → G-code: reference models, the CLI runner across engines, GCodeKit measurements, one-setting sweeps; the first settings dictionary |
 | P1 | Materials first: `fdm_materials` (CC0) merged with Orca and Prusa filament values for the common materials |
 | P2 | Machines: geometry and limits for every printer in the three sources, merged; our own start/end templates per firmware |
 | P3 | Quality and intent presets of our own, from the consensus of sources, checked by test prints on Alex's Ender and the scoreboard |
