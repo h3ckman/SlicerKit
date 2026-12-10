@@ -11,10 +11,10 @@ Two tracks that run in parallel: the engine build takes hours, and the core does
 - [ ] From `engines/orca`: `scripts/build-core.sh --slice ios-simulator` (then `--slice ios`). Log every fix the scripts need in `docs/session-log.md` and fold it back into `scripts/`
 - [x] `LICENSE` files (2026-12-09): MPL-2.0 at the root, AGPL-3.0 in each engine folder; SPDX lines in the ABI header and the Orca scripts and shim
 - [ ] Repo hygiene on `github.com/h3ckman/SlicerKit`: gitleaks pre-commit hook + CI check, OrcaSlicer's `.clang-format`/`.clang-tidy` for `shim/`, `CONTRIBUTING.md` (DCO)
-- [ ] First light on 2.4.2: both slices build; `scripts/package-xcframework.sh` produces `build/OrcaEngineCore.xcframework` (static for now); record the zipped size
-- [ ] Minimal shim in `shim/` implementing the ABI subset needed to slice: `info_json`, `create`, `load_profiles`, `resolve_profiles`, `job_create`, `job_run` with progress, `job_cancel`, `job_result_json`, `last_error` (`docs/orca-build-notes.md` › *Using libslic3r*)
+- [ ] First light on 2.4.2: both slices build; `scripts/package-xcframework.sh` produces `build/OrcaEngineCore.xcframework` (static for now); record the zipped size ([h3ckman/SlicerKit#4](https://github.com/h3ckman/SlicerKit/issues/4))
+- [ ] Minimal shim in `shim/` implementing the ABI subset needed to slice: `info_json`, `create`, `load_profiles`, `resolve_profiles`, `job_create`, `job_run` with progress, `job_cancel`, `job_result_json`, `last_error` (`docs/orca-build-notes.md` › *Using libslic3r*) ([h3ckman/SlicerKit#5](https://github.com/h3ckman/SlicerKit/issues/5))
 - [ ] Slice `cube_20mm.stl` from a Swift test through SlicerKit's `NativeEngine` (local packages); measure time and peak memory for the cube and a 0.12 mm mini on the iPhone 18 Pro; start SlicerKit's `docs/benchmarks.md`
-- [ ] **Port to 2.5.3 in the fork** (SK-21, `orca-ios-fork.md`): `h3ckman/OrcaSlicer`, branch `ios/v2.5.3`, topics 1–5 as commits plus Orca's own CMake iOS mode (`deps/` and main `CMakeLists.txt`, `build_release_ios.sh`); lock file CGAL 6.2.1, Assimp 5.4.3; compare with the script build (libraries, symbols, a cube slice)
+- [ ] **Port to 2.5.3 in the fork** (SK-21, `orca-ios-fork.md`): `h3ckman/OrcaSlicer`, branch `ios/v2.5.3`, topics 1–5 as commits plus Orca's own CMake iOS mode (`deps/` and main `CMakeLists.txt`, `build_release_ios.sh`); lock file CGAL 6.2.1, Assimp 5.4.3; compare with the script build (libraries, symbols, a cube slice) ([h3ckman/OrcaSlicer#1](https://github.com/h3ckman/OrcaSlicer/issues/1))
 - [ ] Fork CI: disable Orca's own workflows in the fork, then `.github/workflows/ios.yml` on `ios/**` (macOS runner, simulator + device, cached deps)
 - [ ] `engines/orca` builds from the fork's commit (lock file records fork, branch, commit); shim + link + package stay here; `orca-engine-build.yml` and `ci/hash-inputs.py` follow; delete `scripts/steps/` and `patches/` once outputs match
 - [ ] Compare the G-code with desktop OrcaSlicer 2.5.3 using the same profiles; note differences
@@ -23,7 +23,7 @@ Two tracks that run in parallel: the engine build takes hours, and the core does
 
 **Track B, SlicerKit core (no engine needed):**
 - [ ] Create `~/Development/SlicerKit` from the seed; public repo (license per SK-20), gitleaks, `CONTRIBUTING.md`, `SECURITY.md`, code of conduct
-- [ ] `Package.swift` with `SlicerKitABI` (the header), `SlicerKit`, `GCodeKit`, and `SKTestEngine`, a small MPL-2.0 C engine that implements the ABI and writes deterministic fake G-code
+- [ ] `Package.swift` with `SlicerKitABI` (the header), `SlicerKit`, `GCodeKit`, and `SKTestEngine`, a small MPL-2.0 C engine that implements the ABI and writes deterministic fake G-code ([h3ckman/SlicerKit#6](https://github.com/h3ckman/SlicerKit/issues/6))
 - [ ] JSON Schemas for the ABI documents in `abi/schemas/`; decoding them in Swift
 - [ ] `NativeEngine` + `SlicingSession` skeleton (engine thread, outputs, progress, cancel) passing tests against the test engine
 - [ ] CI: `swift build` + `swift test` on Linux and on an iOS Simulator for every PR
