@@ -1,6 +1,6 @@
 # The slicer family
 
-_What we've learned about the slicers SlicerKit builds on and competes with: where they came from, how they relate, what each does well, and what that means for our own engine. Researched 2026-12-10; refreshed now and then. Details: [`history.md`](history.md) (fork by fork, with git evidence), [`algorithms.md`](algorithms.md) (where the big ideas came from), [`closed-source.md`](closed-source.md) (proprietary, mobile and cloud slicers)._
+_What we've learned about the slicers SlicerKit builds on and competes with: where they came from, how they relate, what each does well, and what that means for our own engine. Researched 2026-12-10; refreshed now and then. Details: [`history.md`](history.md) (fork by fork, with git evidence), [`algorithms.md`](algorithms.md) (where the big ideas came from), [`cura.md`](cura.md) (what Cura does best and what we take), [`closed-source.md`](closed-source.md) (proprietary, mobile and cloud slicers)._
 
 ## In one minute
 - **Two families dominate open-source FDM slicing.** The **Slic3r line** (2011 → PrusaSlicer → Bambu Studio → OrcaSlicer → a wave of vendor forks) and the **Cura line** (2011 → CuraEngine → UltiMaker Cura). Both trace back to Skeinforge, the RepRap-era Python slicer.
@@ -68,7 +68,7 @@ flowchart LR
 - **PrusaSlicer:** engineering discipline, a clean history, open resin slicing, and the paint-on tools (supports, seams, multi-material).
 - **Bambu Studio:** a polished, opinionated experience for one ecosystem; the cost is the closed networking and lock-in.
 - **OrcaSlicer:** community speed (1,300 PRs in one release), calibration built in, broad printer support. The de facto standard for open printers today.
-- **Cura:** research-driven algorithms that the whole field adopted; a plugin marketplace.
+- **Cura:** research-driven algorithms the whole field adopted; settings as a graph of formulas and conditions; the machine → material → quality → intent stack; public-domain material profiles; engine plugins. Details: [`cura.md`](cura.md).
 - **Kiri:Moto:** proof that a slicer can live entirely in a browser.
 - **Simplify3D:** per-region control and support editing years before the open slicers.
 

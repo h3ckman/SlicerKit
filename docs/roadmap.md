@@ -57,6 +57,15 @@ M2 (the second engine) and M4 (Android and WebAssembly packages) start right aft
 - [ ] **`sk_engine.h` as a published spec:** versioned text (CC BY 4.0; the header itself stays MPL-2.0), the JSON Schemas of its documents (`abi/schemas/`), and `SlicerKitConformance` as the test any engine passes
 - [ ] With Alex's OK: invite the other mobile Orca ports (OrcaPad, Orca Slicer Mobile, SliceBeam) to build on the ABI or the packages instead of keeping private bridges
 
+## Our own profile library (planned, [`profiles.md`](profiles.md), Forge D-44)
+Alongside M1–M2; never blocks a release.
+- [ ] P0: mapping tables Orca ↔ PrusaSlicer ↔ Cura ↔ common settings, generated from each engine's own definitions and reviewed
+- [ ] P1: materials, starting from `fdm_materials` (CC0) merged with Orca and Prusa filament values
+- [ ] P2: machines from all three sources, merged with provenance; our own start/end templates per firmware
+- [ ] P3: quality and intent presets of our own, checked by test prints and the scoreboard
+- [ ] P4: exporters to Orca and PrusaSlicer, then our engine's format
+- [ ] Lawyer review of the sourcing (facts, the EU database right) before the library ships
+
 ## M2: The second engine, and what Forge's slice screen needs → gate G2 (M/L)
 - [ ] **SlicerKitPrusa:** create `engines/prusa` from the `engines/orca` template (`engines.md` › *Adding an engine*); add an iOS mode to PrusaSlicer 2.9.7's own build in a PrusaSlicer fork, as for Orca (`docs/prusa-build-notes.md`); first light on device and simulator
 - [ ] **SlicerKitPrusa:** shim (schema from PrusaSlicer's option registry, INI vendor bundles, ASCII G-code with object labels for Klipper), conformance, golden tests against the PrusaSlicer CLI of the same version, dynamic framework exporting only `sk_prusa_engine`, CI, `engine-prusa-2.9.7-r1`
