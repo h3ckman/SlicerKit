@@ -3,14 +3,16 @@
 _Decided 2026-12-09 (Alex); made platform-general 2026-12-10; the repo renamed from h3ckman/OrcaSlicer to **h3ckman/OrcaCore** the same day (still a fork of OrcaSlicer). In use: `h3ckman/OrcaCore`, branch `core/v2.5.3`, builds OrcaSlicer 2.5.3's slicing core with Orca's own CMake, for iOS so far, and publishes it; SlicerKit's engine builds on it._
 
 ## The idea
-**One source, one build recipe, one release per Orca version, with an archive per platform.** A core-only build (libslic3r and the dependencies it needs, no desktop app) belongs in OrcaSlicer's **own** build, next to its macOS, Windows and Linux app builds, so anyone can build on it for any platform, and so it can be offered upstream. iOS is the first platform; macOS, Android and the web follow, each as its own dependency settings (`deps/deps-<platform>.cmake`) and a case in `build_core.sh`. SlicerKit only adds what's SlicerKit-specific.
+**One source, one build recipe, one release per Orca version, with an archive per platform.** A core-only build (libslic3r and the dependencies it needs, no desktop app) belongs in OrcaSlicer's **own** build, next to its macOS, Windows and Linux app builds, so anyone can build on it for any platform, and so it can be offered upstream. Each platform is its own dependency settings (`deps/deps-<platform>.cmake`) and a case in `build_core.sh`. SlicerKit only adds what's SlicerKit-specific.
+
+**Platform order (Forge D-40):** iOS device and simulator (done) → macOS (cheap; Apple developers and Forge's Mac helper) → Android (arm64-v8a and x86_64, 16 KB pages) and WebAssembly, right after SlicerKit 0.1.0 (G1). Tracked in [h3ckman/OrcaCore#5](https://github.com/h3ckman/OrcaCore/issues/5).
 
 The desktop app stays in the fork. A "lite" repo with the desktop code removed would build nothing faster (the core-only build never compiles it), but every Orca release would then conflict with the deletions, and nothing could go upstream.
 
 | Piece | Lives in |
 |---|---|
-| Building Orca's dependencies and libslic3r for a platform: the core-only options (`DEPS_CORE_ONLY`, `ORCA_CORE_ONLY`), each platform's dependency settings (`deps/deps-ios.cmake` so far), `build_core.sh -P <platform>`, portability fixes, the OrcaCore CMake package with its licences, the release workflow | **The fork** |
-| The ABI shim (portable C++) and its CMake project on the OrcaCore package, each platform's packaging (a framework and an XCFramework on Apple platforms), `engine.lock.json`, releases, tests | **SlicerKit `engines/orca`** |
+| Building Orca's dependencies and libslic3r for a platform: the core-only options (`DEPS_CORE_ONLY`, `ORCA_CORE_ONLY`), each platform's dependency settings (`deps/deps-ios.cmake` so far), `build_core.sh -P <platform>`, portability fixes, the OrcaCore CMake package with its licences, the release workflow that publishes the **raw core** per platform on GitHub Releases | **The fork** |
+| The ABI shim (portable C++) and its CMake project on the OrcaCore package, each platform's packaging (a framework and an XCFramework on Apple platforms, an AAR, an npm package), `engine.lock.json`, releases to SwiftPM, Maven Central and npm, tests | **SlicerKit `engines/orca`** |
 
 The fork's commits, one topic each, are listed in `orca-build-notes.md` › *What the fork changes*. Nothing in them is SlicerKit-specific.
 
@@ -54,7 +56,7 @@ The release watch opens an issue (`ci.md`). Then:
 Alex's clone is `~/Development/OrcaSlicer(h3ckman)`, with `origin` (the fork) and `upstream` (OrcaSlicer). Keep `main` in sync with GitHub's "Sync fork" button; nothing of ours goes on `main`, only `core/<tag>` branches. Build directories go outside the clone (`build_core.sh -o`), which also keeps the parentheses in its path away from the autotools recipes. Switch branches from a normal terminal: Claude's sandbox can't write the `.claude/` files Orca ships, and a switch from there leaves them behind.
 
 ## Upstream
-With Alex's OK: a GitHub Discussion on OrcaSlicer offering the core-only build and its platforms, then a PR from a branch rebased on Orca's `main` if they want it. The general fixes (patches with an outside build directory, MPFR without makeinfo, NanoSVG in core-only builds, the subproject change) can go as separate small PRs.
+With Alex's OK: a GitHub Discussion on OrcaSlicer offering the core-only build and its platforms, then a PR from a branch rebased on Orca's `main` if they want it. What goes upstream is the recipe (and the release workflow, if they want it); SlicerKit's packaging stays in SlicerKit. If OrcaSlicer publishes cores itself, `engine.lock.json` points at its releases, this fork shrinks to a workshop, and nothing else changes (Forge D-40). The general fixes (patches with an outside build directory, MPFR without makeinfo, NanoSVG in core-only builds, the subproject change) can go as separate small PRs.
 
 ## Licensing
 The fork is OrcaSlicer, so AGPL-3.0 throughout; our commits there are AGPL-3.0 too (they modify Orca). SlicerKit's MPL-2.0 core never takes code from the fork (Forge D-23).

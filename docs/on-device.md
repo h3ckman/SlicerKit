@@ -62,7 +62,7 @@ SlicerKit doesn't refuse older devices; it reports what fits. For apps that want
 ## How we measure
 - **On real devices,** since simulators say little about phone performance and GitHub's runners have no devices: XCTest performance tests with clock, memory, and CPU metrics, run from Xcode on Alex's iPhone and iPad, plus the sample app's Benchmark screen (duration, peak `phys_footprint`, thermal state).
 - **Per release:** results go into `docs/benchmarks.md` as a matrix (engine × device × fixture × profile) with OS, engine version, and binary revision; a regression over 20% blocks the release until explained.
-- **Other platforms, later:** Android flagships and the web get the same fixtures once M4's proof builds exist. Expect more variance and throttling on Android, and lower ceilings in the browser (WebAssembly memory is capped and threads need cross-origin isolation); Forge's `docs/platforms.md` has the plan.
+- **Other platforms, right after G1:** Android flagships and the web get the same fixtures once M4's packages exist. Expect more variance and throttling on Android, and lower ceilings in the browser (WebAssembly memory is capped and threads need cross-origin isolation); Forge's `docs/platforms.md` has the plan.
 - **Signposts:** each slicing stage is an `OSSignposter` interval, so Instruments shows where time goes.
 
 ## Sources

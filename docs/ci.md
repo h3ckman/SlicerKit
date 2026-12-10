@@ -15,6 +15,8 @@ engine change (shim, Orca core, Orca version)
 ```
 `Package.swift` reads the engine binary's URL and checksum from `engine.lock.json`, so a tagged SlicerKit version always names one published binary, and an app never builds C++.
 
+**More platforms (Forge D-40):** the same chain per platform. The fork's `core.yml` gains a matrix row per platform (macOS, then Android and WebAssembly right after G1, [h3ckman/OrcaCore#5](https://github.com/h3ckman/OrcaCore/issues/5)); SlicerKit's engine workflow gets a job per platform that packages the shim and core and publishes where that platform's developers look: SwiftPM (Apple), Maven Central (an AAR, M4), npm (WebAssembly, M4). The fork publishes only raw cores; registries are SlicerKit's (`engines.md` › *Who publishes what*). Publishing to Maven Central and npm needs their accounts and signing set up by Alex first.
+
 ## Workflows
 ### `orca-engine-build.yml`: build, test, and draft a release
 Runs on pull requests that touch `engines/orca/` or `abi/`, and on demand (input `release`).
@@ -34,7 +36,7 @@ GitHub Actions can't trigger on releases in another repository, so a scheduled j
 - **`core`**: for a newer `core-v<version>-r<n>` release in the fork, it opens a PR that sets `fork.commit` and `fork.core` (release, archive URLs, SHA-256s). Run the Engine build with `release=true` on that branch.
 
 ### In the fork: `core.yml`
-Pushing a tag `core-v<version>-r<n>` on a `core/<tag>` branch builds Orca's core for every platform and slice in its matrix (iOS device and simulator so far) with `build_core.sh -P <platform> -a` and publishes one release with an archive per slice, `OrcaCore-<version>-<platform>-<slice>.tar.xz`, and their SHA-256s. The tag carries the workflow file, which a manual start couldn't (it would need the file on the fork's `main`). Orca's own workflows are disabled in the fork.
+Pushing a tag `core-v<version>-r<n>` on a `core/<tag>` branch builds Orca's core for every platform and slice in its matrix (iOS device and simulator so far; macOS, Android and WebAssembly next) with `build_core.sh -P <platform> -a` and publishes one release with an archive per slice, `OrcaCore-<version>-<platform>-<slice>.tar.xz`, and their SHA-256s. The tag carries the workflow file, which a manual start couldn't (it would need the file on the fork's `main`). Orca's own workflows are disabled in the fork.
 
 ### `core.yml`: the Swift package
 Linux, and macOS plus an iOS Simulator build (arm64 only: engine binaries have no Intel simulator slice).

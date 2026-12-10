@@ -2,6 +2,14 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-10: Engines for every platform right after 0.1.0; the scoreboard; the native engine is MPL-2.0 ([h3ckman/SlicerKit#12](https://github.com/h3ckman/SlicerKit/issues/12))
+- **Why:** Alex's decisions in Forge today: D-40 (engine distribution), D-41 (scoreboard), D-43 (launch early), and D-32's update (native engine MPL-2.0), from the strategy review's P2, P3, P4 and P8. Docs only.
+- **Roadmap:** M4 is now Android (AAR, Kotlin API, Maven Central) and WebAssembly (npm, JS/TS API) packages plus the core on the Swift SDK for Android, starting right after G1 alongside M2; macOS stays in M1 as the next platform; the public scoreboard joins M1; a new *Right after G1* section publishes `sk_engine.h` as a versioned spec (with `SlicerKitConformance` as its test) and, with Alex's OK, invites OrcaPad, Orca Slicer Mobile and SliceBeam to use it. The native track's licence box is ticked.
+- **Who publishes what:** `engines.md` (packaging table with registries, *Who publishes what*), `ci.md` (the chain per platform), `orca-fork.md` (platform order, what goes upstream). OrcaCore publishes raw cores; SlicerKit publishes packages; nothing moves between the repos.
+- **Native engine:** `native-engine.md` and SK-29: MPL-2.0, clean-room; first targets draft previews while dragging, quick estimates, bounded-memory streaming slices; the scoreboard is its oracle. SK-25 and README follow.
+- **Fork:** issue [h3ckman/OrcaCore#5](https://github.com/h3ckman/OrcaCore/issues/5) for the macOS, Android and WebAssembly core builds; its README names the order and points app developers to SlicerKit's packages.
+- **Open:** Maven Central and npm accounts and signing (Alex); Forge's spike S13 (`platforms.md`, `roadmap.md`) still points at SlicerKit M4 for its engine part, which now comes right after G1 rather than after Forge 1.0.
+
 ## 2026-12-10: Orca's core for every platform; the fork is h3ckman/OrcaCore ([h3ckman/OrcaCore#4](https://github.com/h3ckman/OrcaCore/issues/4))
 - **Why:** Alex: more platforms will follow, so one source, one recipe and one release per Orca version with an archive per platform. He renamed the fork to OrcaCore (still a fork of OrcaSlicer).
 - **Fork:** `build_core.sh -P <platform>`, licences in the package, `core.yml` (tags `core-v<version>-r<n>`), branch `core/v2.5.3` as the default with a README in Orca's structure (fork notice, version parity), and a daily rebase check that opens an issue per new Orca release.

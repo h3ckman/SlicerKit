@@ -1,6 +1,6 @@
 # A native engine (exploratory)
 
-_Status: planned (SK-29, Alex's direction 2026-12-09): OrcaSlicer carries Forge's first end-to-end version; our own engine follows right after it. Permissive and clean-room is the recommended license (it's also the cleanest route to an App Store release, Forge D-38)._
+_Status: planned (SK-29, Alex's direction 2026-12-09): OrcaSlicer carries Forge's first end-to-end version; our own engine follows right after it. License **MPL-2.0**, written clean-room (Alex, 2026-12-10, Forge D-32); it's also the cleanest route to an App Store release (Forge D-38)._
 
 ## The idea
 Alex's question: with AI writing much of the code, why keep depending on other projects' slicer builds? Build our own slicing engine, natively, for every platform, starting with iOS, taking the best of the open-source slicers. It would be SlicerKit's third flavor, **Native (Beta)**, beside the OrcaSlicer and PrusaSlicer engine packages. The engine-neutral design already makes room for it: a native engine is one more package that implements `SlicingEngine`.
@@ -23,7 +23,7 @@ A rewrite of libslic3r in another language would be a younger libslic3r. A nativ
 
 | | Upstream engines (Orca, Prusa) | Native engine |
 |---|---|---|
-| License | AGPL-3.0, passed on to every app that links them | Permissive (MIT or Apache-2.0) if written clean-room: any app can embed it |
+| License | AGPL-3.0, passed on to every app that links them | MPL-2.0, written clean-room: any app can embed it, closed apps and App Store builds included |
 | Size and build | Tens of MB; Boost, CGAL, TBB; hours to build | Swift plus a few permissive libraries; minutes to build |
 | Platforms | Ported per platform, with patches | One Swift codebase, native on Apple platforms, Android (Swift SDK), and the web (WebAssembly) |
 | Memory | The whole print in memory | Built for phones: layer at a time, streaming, bounded memory |
@@ -33,9 +33,17 @@ A rewrite of libslic3r in another language would be a younger libslic3r. A nativ
 
 If the engine ends up AGPL anyway (because it ports upstream code), most of these shrink to "small and incremental", and improving the upstream shims would be the better investment.
 
-## The license fork: decide before writing code
-- **Permissive and clean-room (recommended).** Implement from published papers, documented behavior, and permissively licensed sources: Clipper2 for polygon clipping and offsetting (Boost Software License), Manifold for mesh booleans and cross-sections (Apache-2.0), Kiri:Moto as a reference (MIT, with attribution). AGPL sources (libslic3r, CuraEngine, Slic3r) never go into a session that writes native-engine code. The hard parts have published methods: variable-width walls (Kuipers et al., 2020, the paper behind Arachne), tree-like supports (Vaněk et al., "Clever Support", 2014), gyroid and other minimal-surface infills (closed-form math).
-- **AGPL, porting freely.** Translate proven upstream algorithms with attribution. Faster to good prints, but the engine is AGPL like the others, and the table above mostly collapses.
+## First targets: where libslic3r can't follow (Forge D-32)
+1. **Instant draft previews while dragging a setting** (N1), while Orca makes the final G-code.
+2. **Quick time and filament estimates**, e.g. for Discover's "fits your printer".
+3. **Streaming slices with bounded memory** for huge models on phones.
+
+Final G-code stays with Orca until the scoreboard (Forge D-41) shows the native engine matching it on the shared fixtures.
+
+## License: MPL-2.0, clean-room (decided)
+Alex, 2026-12-10 (Forge D-32): MPL-2.0 rather than MIT or Apache-2.0. It matches SlicerKit's core, includes a patent grant, keeps improvements to our files shared, still lets closed apps and App Store builds embed it, and contains no AGPL code.
+- **Clean-room.** Implement from published papers, documented behavior, and permissively licensed sources: Clipper2 for polygon clipping and offsetting (Boost Software License), Manifold for mesh booleans and cross-sections (Apache-2.0), Kiri:Moto as a reference (MIT, with attribution). AGPL sources (libslic3r, CuraEngine, Slic3r) never go into a session that writes native-engine code. The hard parts have published methods: variable-width walls (Kuipers et al., 2020, the paper behind Arachne), tree-like supports (Vaněk et al., "Clever Support", 2014), gyroid and other minimal-surface infills (closed-form math).
+- **Not chosen: AGPL, porting freely.** Translating proven upstream algorithms would reach good prints faster, but the engine would be AGPL like the others, and the table above mostly collapses.
 - Models are trained on public code, so "clean-room" with AI means provenance discipline (a written spec per algorithm with its paper, reviews for similarity to upstream code), not a guarantee. Not legal advice.
 
 ## Language
@@ -73,6 +81,7 @@ Rough sizes, to be replaced by N0's numbers: N0 a few sessions; N1 a few weeks o
 
 ## Validation
 - **Prints** on the Ender, recorded through Forge's own print records (photos, outcome, notes); a fixed test-print set per milestone.
+- **The scoreboard is the oracle** (Forge D-41): native against Orca on the same fixtures, measured by CI on every commit and published with each release.
 - **Differential checks** against Orca and Prusa on the shared fixtures: SlicerKit's conformance kit, plus metrics computed by GCodeKit (extruded volume against model volume per layer, wall coverage of each slice outline, overhang angles, travel and retraction counts, time and filament). Forge's Compare view shows the same plate from two engines side by side.
 - **Robustness:** mesh fuzzing; budgets on the floor device.
 
@@ -102,7 +111,7 @@ _One line per lesson, with the date: memory peaks, slow stages, settings that co
 
 They stack: 1 now, 3 as the first native payoff, 4 if the numbers say so.
 
-## Open questions (Forge `docs/decisions/questions.md`, question 15; timing answered 2026-12-09)
-1. License: permissive and clean-room (recommended), or AGPL with ports?
-2. Timing: the spike right after G1, or after Forge 1.0?
+## Open questions (Forge `docs/decisions/questions.md`, question 15)
+1. ~~License~~: MPL-2.0, clean-room (2026-12-10).
+2. ~~Timing~~: the spike right after the MVP (2026-12-09).
 3. Name: `SlicerKitNative`, shown in apps as "Native (Beta)"?

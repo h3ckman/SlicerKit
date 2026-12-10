@@ -56,7 +56,7 @@ flowchart TB
 The engine's C++ shim does the engine-specific work (settings schema export, profile resolution, slicing, statistics). The Swift adapter in each engine package is a few lines: it hands SlicerKit the entry point and the bundled resources. SlicerKit's own Swift code drives every native engine through the same table. Engine-specific logic lives in C++ inside the engine so Android and the web can reuse it later; SlicerKit doesn't reimplement it in Swift.
 
 ## The contract (ABI v1)
-The header is [`abi/sk_engine.h`](../abi/sk_engine.h). It's the same on every platform: iOS and macOS today, Android and the web later. An engine's shim is portable C++ written once against it; only the packaging differs per platform (*Packaging per platform* below). In short:
+The header is [`abi/sk_engine.h`](../abi/sk_engine.h). It's the same on every platform: iOS today, macOS next, Android and the web right after 0.1.0 (Forge D-40). An engine's shim is portable C++ written once against it; only the packaging differs per platform (*Packaging per platform* below). In short:
 - **One exported function per engine**, named for it (`sk_orca_engine`, `sk_prusa_engine`), returning a table of function pointers for a requested ABI major version. Everything else in the binary is hidden, so two forks of libslic3r (same C++ symbols) can coexist in one app (SK-22).
 - **Plain C at the boundary:** integers, UTF-8 strings, JSON documents for anything structured, float/index buffers for in-memory meshes, opaque handles (`sk_engine`, `sk_job`).
 - **Ownership:** strings an engine returns stay valid until the next call on the same object or its destruction; callers copy what they keep.
@@ -109,16 +109,22 @@ Engines declare what they support, and apps hide what isn't there: `cancel`, `es
 - **G-code dialects:** feature comments differ (`; FEATURE: Outer wall` in Orca, `;TYPE:External perimeter` in PrusaSlicer), as do headers, thumbnail blocks, and object labels for Klipper's exclude-object. GCodeKit understands each official engine's dialect (and Cura's) and maps features onto one set, so previews color the same way whichever engine sliced. Engines that can write binary G-code (PrusaSlicer's `.bgcode`) write plain text for printers that need it, such as Klipper.
 
 ## Packaging per platform
-| Platform | What an engine ships | Status |
-|---|---|---|
-| iOS, iPadOS, macOS (later visionOS) | A **dynamic framework** per engine inside an XCFramework, exporting only its entry symbol, with its bundled profiles inside; a SwiftPM binary target, plus the Swift adapter | Orca: built since 2026-12-10 (SK-22); macOS slice later |
-| Android | A `.so` per ABI (arm64-v8a, x86_64 for the emulator) in an AAR, linked with 16 KB page alignment (Google Play requires it for apps targeting Android 15+), exporting only the entry symbol; Kotlin or Swift glue | Later: proof build in SlicerKit M4 |
-| Web | A WebAssembly module with JS glue; threads need cross-origin isolation (COOP/COEP) for `SharedArrayBuffer`; memory is capped, so big plates won't fit | Later: proof build in M4. OrcaSlicer 2.5 already compiles to WebAssembly in another project (CubbySlicer) |
+| Platform | What an engine ships | Registry | Status |
+|---|---|---|---|
+| iOS, iPadOS, macOS (later visionOS) | A **dynamic framework** per engine inside an XCFramework, exporting only its entry symbol, with its bundled profiles inside; a SwiftPM binary target, plus the Swift adapter | **SwiftPM** (binary on GitHub Releases) | Orca: iOS built since 2026-12-10 (SK-22); macOS slice next (M1) |
+| Android | A `.so` per ABI (arm64-v8a, x86_64 for the emulator) in an **AAR**, linked with 16 KB page alignment (Google Play requires it for apps targeting Android 15+), exporting only the entry symbol; a **Kotlin API** | **Maven Central** | Right after G1 (M4) |
+| Web | A **WebAssembly** module with a **JS/TS API**; threads need cross-origin isolation (COOP/COEP) for `SharedArrayBuffer`; memory is capped, so big plates won't fit | **npm** | Right after G1 (M4). OrcaSlicer 2.5 already compiles to WebAssembly in another project (CubbySlicer) |
+
+**Who publishes what (Forge D-40).** Two layers, and nothing moves between the repos:
+- **The fork** (OrcaCore for Orca, AGPL) publishes the **raw core** per platform and slice on GitHub Releases: libslic3r, its dependencies, headers and licences, for C++ developers and for SlicerKit.
+- **SlicerKit** publishes the **ready-to-use packages**: the engine-neutral API plus each engine (shim and core) behind `sk_engine.h`, on SwiftPM, Maven Central and npm. Engine-neutral parts (API, ABI header, conformance kit, the bindings' engine-neutral code) are MPL-2.0; engine packages are AGPL-3.0 (Forge D-23).
+- **The pipeline:** the fork's `core.yml` (a tag builds every platform) → SlicerKit's release watch opens a PR → SlicerKit's engine workflow packages each platform → registries (`ci.md`). One recipe and one matrix row per platform.
+- **Upstream** gets the recipe (and the release workflow, if they want it), not SlicerKit's packaging. If OrcaSlicer publishes cores itself, `engine.lock.json` points at upstream's releases and nothing else changes.
 
 On Apple platforms a separate dynamic framework per engine is what keeps two libslic3r forks apart: each image binds its own internal symbols, and only the uniquely named entry point is visible. The fallback, if a framework ever doesn't fit, is a single-object prelink (`ld -r` with an exported-symbols list) of each engine's static libraries. Linking two engines' plain static libraries into one app fails with duplicate `Slic3r` symbols, which is why an earlier iOS port ruled out shipping both.
 
 ## Engine sources: a fork that builds the upstream's core for every platform (SK-21)
-Each official engine builds from a **GitHub fork** of its upstream slicer that adds a **core-only build** (the slicing library and its dependencies, no desktop app) **to the upstream's own build system**, one platform at a time (iOS first; macOS, Android and the web follow), not from SlicerKit-side scripts:
+Each official engine builds from a **GitHub fork** of its upstream slicer that adds a **core-only build** (the slicing library and its dependencies, no desktop app) **to the upstream's own build system**, one platform at a time (iOS first, then macOS, then Android and the web right after 0.1.0), not from SlicerKit-side scripts:
 1. In the fork, branch `core/<upstream-tag>` from the upstream tag; one commit per topic (core-only build, a platform's settings, portability, correctness, robustness), each guarded so desktop builds are unaffected. A platform is a file of dependency settings (`deps/deps-<platform>.cmake`) plus its case in the build script.
 2. The fork publishes **one release per upstream version** with an archive per platform and slice (the core as a CMake package). The engine folder's `engine.lock.json` records the release, its checksums and the fork commit; the engine build downloads the core (or builds it from the fork), then builds the shim and packages it here.
 3. On a new upstream release, rebase the topic commits onto the new tag with git's tools (`rerere` helps) as `core/<new-tag>`.
