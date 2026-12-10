@@ -1,0 +1,14 @@
+name: Idea
+description: Something for later; goes to the backlog
+labels: ["type:idea"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it might be worth it

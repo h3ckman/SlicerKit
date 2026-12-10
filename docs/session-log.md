@@ -2,6 +2,15 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-09 (night, 4): Survey of OrcaSlicer forks; GitHub tracking
+**Context:** Alex asked which Orca forks are worth knowing or cherry-picking from, and set up GitHub Issues as the work tracker (forge D-37).
+
+**Findings:** [angelo-hub/orcaslicer](https://github.com/angelo-hub/orcaslicer) already builds iOS through Orca's own `deps/` superbuild (`deps/deps-ios.cmake`, `ORCA_MOBILE`, `scripts/build_ios_core.sh`, `build_ios.yml`; verified the files exist; AGPL-3.0; last push 2026-10-26; ~1,300 commits behind upstream). iSteeb/OrcaPad (iPad app, shims, C bridge), Android ports (LucasCoraca, mirage2032, cl1x porting notes), and WASM builds (Muon-3D, Hiosdra/OrcaWasm) are useful references. Vendor forks are too divergent; none has a retraction cap. Summary in `orca-ios-fork.md` › *Prior work*.
+
+**Changed:** `orca-ios-fork.md` (prior work); AGENTS.md (GitHub tracking rule; fork commits upstream-quality); `.github/` issue forms and PR template.
+
+**Next:** review angelo-hub's work (issue in the fork) before writing the `deps/` iOS mode; contacting them needs Alex's OK.
+
 ## 2026-12-09 (night, 3): The fork becomes the build source (SK-21)
 **Context:** Alex prefers putting iOS support into OrcaSlicer's own CMake in a fork (`h3ckman/OrcaSlicer`, created the same evening), keeping the step scripts only until the first build proves the recipe, and offering the result upstream.
 

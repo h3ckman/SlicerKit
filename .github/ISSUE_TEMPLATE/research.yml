@@ -1,0 +1,20 @@
+name: Research
+description: A question to answer before building (spikes, comparisons, upstream checks)
+labels: ["type:research"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters
+      description: What decision or work waits on the answer.
+  - type: textarea
+    id: findings
+    attributes:
+      label: Findings
+      description: Filled in as we learn; the lasting result goes into docs/research/ or a decision, linked here.

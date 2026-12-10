@@ -19,6 +19,17 @@ iOS support belongs in OrcaSlicer's **own** build, as an optional mode next to i
 
 **Keep the fork targeted.** Only (1) iOS build support and (2) portability fixes iOS needs, each a guarded, one-topic commit (`if(IOS)` / `SLIC3R_IOS`) that leaves desktop builds untouched. Bug fixes found along the way (topics 4 and 5 today) get their own commits and their own upstream PRs. Features never go in the fork: engine-neutral ones belong in SlicerKit (for example the retraction cap in GCodeKit). Every extra commit is rebase work at every Orca release and makes the upstream offer harder.
 
+## Prior work to start from (surveyed 2026-12-09)
+Others have done parts of this; reuse before writing (all AGPL-3.0, so cherry-picks keep their authors and fit our fork):
+| Project | What it has | Use |
+|---|---|---|
+| [angelo-hub/orcaslicer](https://github.com/angelo-hub/orcaslicer) ("Orca Mobile", fork, last push 2026-10-26) | iOS through Orca's own `deps/` superbuild: `deps/deps-ios.cmake` (+ Android), iOS changes to the Boost, GMP, MPFR, OpenCV, OpenSSL, OpenVDB, PNG, TBB, zlib, and Assimp recipes, `-DORCA_MOBILE=ON` building `libslic3r_mobile`, `scripts/build_ios_core.sh` → xcframework, `.github/workflows/build_ios.yml`. 149 commits ahead, ~1,300 behind upstream | **Start here** for the `deps/` iOS mode; compare with our script recipe. Contact them before going upstream so there's one offer, not two |
+| [iSteeb/OrcaPad](https://github.com/iSteeb/OrcaPad) | SwiftUI/Metal iPad app on unpatched v2.4.2; shims for boost-log, nowide, TBB, OpenSSL, OCCT; a C-ABI bridge; plans "reproducible CMake + xcframework" upstream | Read for the minimum dependency set and the bridge; a natural collaborator |
+| [LucasCoraca/orcaslicer-android](https://github.com/LucasCoraca/orcaslicer-android), [mirage2032/orcadroid](https://github.com/mirage2032/orcadroid), [cl1x/Orca-Android](https://github.com/cl1x/Orca-Android) | Android cross-compiles: `deps-android.cmake`, a short "skip desktop-only packages" patch, porting notes with concrete compile bugs (`enum_bitmask`, most-vexing parse in `FontProp`, nanosvg in GUI code, Hollowing needing OpenVDB, a dangling `nlohmann::json` temporary) | Cross-compile patterns and generic fixes (some upstreamable as is, e.g. `OpenCASCADE_DIR` with a list `CMAKE_PREFIX_PATH`) |
+| [Muon-3D/muon3d-slicer-engine](https://github.com/Muon-3D/muon3d-slicer-engine), [Hiosdra/OrcaWasm](https://github.com/Hiosdra/OrcaWasm), JoshTheDerf/orcaslicer-wasm | WebAssembly builds of libslic3r; OrcaWasm has a clean C API | Reference for the C ABI and for the web later (D-29) |
+
+Also: upstream PR [#16068](https://github.com/OrcaSlicer/OrcaSlicer/pull/16068) (merged) added missing includes, so `SLIC3R_PCH=OFF` builds work better on recent Orca. Vendor slicers (Snapmaker, Creality, Elegoo, Flashforge, Anycubic) are AGPL but too divergent to cherry-pick from; no fork found with a retraction cap. Full survey notes: the 2026-12-09 session log.
+
 ## What the script build teaches the fork
 Everything in `orca-build-notes.md` carries over; the scripts just encode it as shell. The checklist for the CMake version:
 - **Toolchain:** ios-cmake pinned; platforms `OS64` and `SIMULATORARM64`; `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` for old sub-projects under CMake 4. Orca's `deps/` uses `ExternalProject`, so the toolchain and platform must be passed into every sub-build.

@@ -1,0 +1,21 @@
+name: Task
+description: A chunk of work with a clear outcome
+labels: ["type:task"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What and why
+      description: The work, and why it matters now. Link docs instead of copying them.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: How we'll know it's finished (a checklist is fine).
+  - type: textarea
+    id: links
+    attributes:
+      label: Links
+      description: Decisions (D-xx, SK-xx), roadmap line, related issues in any repo (h3ckman/<repo>#N).
