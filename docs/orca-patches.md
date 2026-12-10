@@ -1,6 +1,6 @@
 # Patches against OrcaSlicer
 
-Everything SlicerKitOrca changes in OrcaSlicer's source lives in `engines/orca/patches/`, one folder per Orca release: `<tag>/NNNN-<topic>.patch`, applied in order by `scripts/steps/13_orcaslicer.sh`, plus `<tag>/shims/` (new files copied into `src/libslic3r/ios_shims/`).
+Everything SlicerKitOrca changes in OrcaSlicer's source lives in `engines/orca/patches/`, one folder per Orca release: `<tag>/NNNN-<topic>.patch`, applied in order by `scripts/steps/02_orcaslicer.sh`, plus `<tag>/shims/` (new files copied into `src/libslic3r/ios_shims/`).
 
 **Where patches come from (SK-21):** they're authored in our fork of OrcaSlicer, on a `slicerkit/<tag>` branch with one commit per topic, and exported here with `git format-patch --zero-commit --no-signature <tag>..slicerkit/<tag> -o patches/<tag>/`. To port to a new release, rebase that branch onto the new tag with git's tools, then export again. Upstream PRs are opened from the topic commits.
 
@@ -30,6 +30,6 @@ The 2.4.2 patch was test-applied, file by file, to the v2.5.3 tag (commit `40c05
 | 6. PrusaSlicer import extras | `PrintConfig.cpp`, `Format/3mf.cpp`, `TriangleSelector.cpp`, `PrusaSettingsImport.*` | 1/2, 1/5, 1/1 | No (an app feature; revisit if users need PrusaSlicer 3MF settings) |
 | 7. Full Spectrum colour mixing | `Feature/FullSpectrum/*`, `Print*.cpp`, `MultiMaterialSegmentation.cpp`, … | 11/16 in `PrintApply.cpp` alone | No |
 
-Also new in 2.5.x and handled without patches: `SLIC3R_CAD` (the Design tab's CAD kernel; we pass `-DSLIC3R_CAD=OFF` for now), `ORCA_BUILD_PYTHON_STUBGEN_MODULE` (off), CGAL **6.2.1** instead of 5.6, **Assimp 5.4.3** (glTF/OBJ/FBX import; `scripts/steps/09g_assimp.sh`), the old Clipper library gone from the link line.
+Also new in 2.5.x and handled without patches: `SLIC3R_CAD` (the Design tab's CAD kernel; we pass `-DSLIC3R_CAD=OFF` for now), `ORCA_BUILD_PYTHON_STUBGEN_MODULE` (off), CGAL **6.2.1** instead of 5.6, **Assimp 5.4.3** (glTF/OBJ/FBX import; `scripts/steps/14_assimp.sh`), the old Clipper library gone from the link line.
 
 **Port checklist:** set `engine.lock.json` to v2.5.3 (tag, commit, `cgal` 6.2.1, `assimp` 5.4.3) → write topics 1–5 as commits on the fork's `slicerkit/v2.5.3` branch and export them to `v2.5.3/0001…0005` → `scripts/build-core.sh --only 2` until the series applies → build → write `scripts/lib/libs-v2.5.3.txt` from the link errors → slice the golden fixtures and compare with desktop Orca 2.5.3.

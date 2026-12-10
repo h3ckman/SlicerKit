@@ -15,7 +15,7 @@ SENTINEL="$ORCA_PREFIX/lib/libslic3r.a"
 already_done "$SENTINEL" && exit 0
 
 if [ ! -f "$ORCA_SRC/src/libslic3r/ios_shims/openssl/md5.h" ]; then
-    log_error "OrcaSlicer not cloned/patched. Run 13_orcaslicer.sh first."
+    log_error "OrcaSlicer not cloned/patched. Run 02_orcaslicer.sh first."
     exit 1
 fi
 
@@ -32,7 +32,7 @@ if [ -n "$(lock_value deps.assimp)" ]; then
     ASSIMP_ARGS=(-Dassimp_DIR="$ORCA_PREFIX/lib/cmake/assimp-$ASSIMP_MM")
 fi
 
-# Must match the defines 07_boost.sh compiled Boost with: they change the layout
+# Must match the defines 05_boost.sh compiled Boost with: they change the layout
 # of Boost's refcounts, and a mismatch crashes inside Boost.Log/Filesystem.
 BOOST_ABI_DEFINES="-DBOOST_AC_USE_PTHREADS -DBOOST_SP_USE_PTHREADS"
 

@@ -26,11 +26,11 @@ fi
 already_done "$SENTINEL" && exit 0
 
 if [ ! -f "$IOS_SYSROOT/lib/libgmp.a" ]; then
-    log_error "GMP not found. Run 09b_gmp.sh first."
+    log_error "GMP not found. Run 09_gmp.sh first."
     exit 1
 fi
 if [ ! -f "$IOS_SYSROOT/lib/libmpfr.a" ]; then
-    log_error "MPFR not found. Run 09c_mpfr.sh first."
+    log_error "MPFR not found. Run 10_mpfr.sh first."
     exit 1
 fi
 

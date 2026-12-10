@@ -18,7 +18,7 @@ SRC="$ORCA_SRC/resources"
 DEST="$PROJECT_ROOT/build/profiles/$ORCA_TAG"
 
 if [ ! -d "$SRC/profiles" ]; then
-    log_error "$SRC/profiles not found. Run 13_orcaslicer.sh first."
+    log_error "$SRC/profiles not found. Run 02_orcaslicer.sh first."
     exit 1
 fi
 

@@ -22,9 +22,9 @@ mode = sys.argv[1] if len(sys.argv) > 1 else "engine"
 lock = json.loads((ROOT / "engine.lock.json").read_text())
 
 DEP_STEPS = [
-    "00_prerequisites.sh", "01_toolchain.sh", "05_zlib.sh", "06_libpng.sh", "07_boost.sh",
-    "07b_boost_nowide.sh", "08_tbb.sh", "09_expat.sh", "09b_gmp.sh", "09c_mpfr.sh",
-    "09d_cgal.sh", "09e_cereal.sh", "09f_qhull.sh",
+    "00_prerequisites.sh", "01_toolchain.sh", "03_zlib.sh", "04_libpng.sh", "05_boost.sh",
+    "06_boost_nowide.sh", "07_tbb.sh", "08_expat.sh", "09_gmp.sh", "10_mpfr.sh",
+    "11_cgal.sh", "12_cereal.sh", "13_qhull.sh",
 ]
 
 h = hashlib.sha256()

@@ -5,7 +5,7 @@
 # commit 8090dbd, AGPL-3.0). Modified for SlicerKit on 2026-12-09; changes are
 # listed in scripts/README.md. Licensed AGPL-3.0, like the original.
 # Build MPFR (Multiple Precision Floating-Point) for the current slice.
-# Depends on GMP (09b_gmp.sh must run first).
+# Depends on GMP (09_gmp.sh must run first).
 # shellcheck source=../lib/common.sh
 source "$(dirname "$0")/../lib/common.sh"
 require_toolchain; require_sysroot
@@ -14,7 +14,7 @@ SENTINEL="$IOS_SYSROOT/lib/libmpfr.a"
 already_done "$SENTINEL" && exit 0
 
 if [ ! -f "$IOS_SYSROOT/lib/libgmp.a" ]; then
-    log_error "GMP not found. Run 09b_gmp.sh first."
+    log_error "GMP not found. Run 09_gmp.sh first."
     exit 1
 fi
 

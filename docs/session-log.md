@@ -2,6 +2,11 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-09 (night, 2): Step files renumbered to match the steps
+**Context:** Alex found the step files confusing: the build printed "Step 13" for `09f_qhull.sh` (PalmSlice's numbering).
+
+**Changed:** `engines/orca/scripts/steps/` renamed `00_…` to `19_…` in run order (git renames, history kept); `build-core.sh`, `ci/hash-inputs.py`, the steps' own messages, and `docs/orca-scripts.md` (new old→new table) updated. Step numbers, `--from`/`--only`, sentinels, and CI are unchanged. Earlier log entries keep the old names.
+
 ## 2026-12-09 (night): Script fixes before the first engine build
 **Context:** Alex is about to start `engines/orca/scripts/build-core.sh --slice ios-simulator` (Xcode 27.2 installed and selected; 41 GB free, less than the ~100 GB planned).
 

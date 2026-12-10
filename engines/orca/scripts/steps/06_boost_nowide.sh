@@ -6,7 +6,7 @@
 # listed in scripts/README.md. Licensed AGPL-3.0, like the original.
 # Build boost::nowide from the already-downloaded Boost source tree.
 # nowide uses only POSIX APIs so it builds cleanly on iOS.
-# Must run AFTER 07_boost.sh (needs the Boost headers in sysroot).
+# Must run AFTER 05_boost.sh (needs the Boost headers in sysroot).
 # shellcheck source=../lib/common.sh
 source "$(dirname "$0")/../lib/common.sh"
 require_toolchain; require_sysroot
@@ -19,7 +19,7 @@ BUILD="$NOWIDE_SRC/build-$BUILD_SUFFIX"
 
 if [ ! -f "$NOWIDE_SRC/CMakeLists.txt" ]; then
     log_error "Boost nowide source not found at $NOWIDE_SRC"
-    log_error "Run 07_boost.sh first to download Boost."
+    log_error "Run 05_boost.sh first to download Boost."
     exit 1
 fi
 
