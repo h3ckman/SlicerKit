@@ -36,7 +36,7 @@ _Revision 3 (2026-12-09, later): SlicerKit becomes the engine-neutral core; each
 | SK-27 | **Conformance kit** (`SlicerKitConformance`) that every engine passes, plus an MPL-2.0 C test engine | Proposed | 2026-12-09 |
 | SK-28 | Vocabulary: **engine** in code and docs, **slicer** in app UI; "driver" only as the analogy (it means stepper drivers in 3D printing) | Proposed | 2026-12-09 |
 | SK-30 | **One repo for the core and every engine** (`github.com/h3ckman/SlicerKit`): one root `Package.swift`, engines in `engines/<id>/` with their own license, lock file, CI, and binary releases; split an engine out only if binary downloads ever become a problem | **Decided** (Alex) | 2026-12-09 |
-| SK-29 | **A native engine as an exploratory third flavor** (`SlicerKitNative`, shown as "Native (Beta)"): Swift, built for phones, permissive if written clean-room; spike S15 after G1, never on the critical path (`native-engine.md`) | Proposed (Alex's idea); license and timing **Open** | 2026-12-09 |
+| SK-29 | **A native engine right after the MVP** (`SlicerKitNative`, shown as "Native (Beta)"): Swift, built for phones, permissive if written clean-room; spike S15 right after Forge's end-to-end MVP (Phase 2b), never on the critical path (`native-engine.md`) | Proposed (Alex's direction: after the MVP); license recommended permissive | 2026-12-09 |
 
 ---
 
@@ -123,7 +123,7 @@ Alex wants SlicerKit finished and published to GitHub first, so the app and late
 ### SK-28 · Vocabulary: Proposed (2026-12-09)
 "Driver" is a good mental model (JDBC drivers, printer drivers), and `engines.md` uses it that way, but on a 3D-printing screen it means stepper drivers, and on Apple platforms DriverKit. Code and docs say *engine*; app UI says *slicer*.
 
-### SK-29 · A native engine, exploratory: Proposed; license and timing Open (2026-12-09)
+### SK-29 · A native engine, right after the MVP: Proposed (Alex's direction, 2026-12-09); license recommended permissive
 Alex asked why we'd keep depending on other projects' slicer builds once AI writes much of the code, and whether a third, native flavor should join the OrcaSlicer and PrusaSlicer packages. Proposed answer: yes, as a research track that only pays off if it's different in kind from libslic3r: permissive (clean-room from papers and permissive libraries), small, one Swift codebase for Apple platforms, Android, and the web, built for phone memory, and incremental. The upstream engines are 94,000 to 349,000 lines of C++ shaped by years of real prints, so quality starts behind and gets measured with prints and differential checks. Spike S15 (N0: vase mode and walls-only slicing in Swift) after G1, then go or no-go; first payoff could be instant draft previews (N1) while Orca or Prusa make the final G-code. License (permissive clean-room vs AGPL with ports) is decided before any code. Details: `native-engine.md`.
 
 ### SK-30 · One repo: Decided (Alex, 2026-12-09)

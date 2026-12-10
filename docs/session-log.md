@@ -2,6 +2,13 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-09 (night, 5): First look at angelo-hub's iOS work; native engine after the MVP
+**Context:** Alex cloned angelo-hub/orcaslicer to `~/Development/orcaslicer-(angelo-hub)`: take its best parts, no co-existence. Own engine: right after Forge's end-to-end MVP.
+
+**Findings (read-only look):** based on Orca `main` `3880f2c` (2.5.0-alpha); 28 iOS/mobile commits by Angelo Girardi since 2026-09; `deps/deps-ios.cmake` is 96 lines using CMake's own iOS support (no ios-cmake), a `DEPS_MOBILE` switch, SDK resolution for autotools recipes; 7 iOS conditions in `deps/CMakeLists.txt`, 20 in the main `CMakeLists.txt`; `build_ios_core.sh` 325 lines. They also build OpenSSL 1.1.1 (license conflict; we use CommonCrypto), embed CPython for plugins, keep a C++ mobile facade, and ship an app (AltStore PAL, App Store Connect workflows).
+
+**Changed:** `orca-ios-fork.md` › *Prior work* (take / leave out / make ours better); SK-29 and `native-engine.md` (timing, lessons list).
+
 ## 2026-12-09 (night, 4): Survey of OrcaSlicer forks; GitHub tracking
 **Context:** Alex asked which Orca forks are worth knowing or cherry-picking from, and set up GitHub Issues as the work tracker (forge D-37).
 

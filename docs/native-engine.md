@@ -1,6 +1,6 @@
 # A native engine (exploratory)
 
-_Status: exploratory proposal (SK-29), 2026-12-09. Nothing here is on the critical path: Forge ships on OrcaSlicer first (gate G1), then PrusaSlicer (G2)._
+_Status: planned (SK-29, Alex's direction 2026-12-09): OrcaSlicer carries Forge's first end-to-end version; our own engine follows right after it. Permissive and clean-room is the recommended license (it's also the cleanest route to an App Store release, Forge D-38)._
 
 ## The idea
 Alex's question: with AI writing much of the code, why keep depending on other projects' slicer builds? Build our own slicing engine, natively, for every platform, starting with iOS, taking the best of the open-source slicers. It would be SlicerKit's third flavor, **Native (Beta)**, beside the OrcaSlicer and PrusaSlicer engine packages. The engine-neutral design already makes room for it: a native engine is one more package that implements `SlicingEngine`.
@@ -80,11 +80,14 @@ Rough sizes, to be replaced by N0's numbers: N0 a few sessions; N1 a few weeks o
 - SlicerKit's common settings are the engine's native settings; every extra setting is added on purpose, with a schema entry.
 - Printer definitions import from Orca and Prusa profiles through the common mapping (bed, limits, retraction). Start and end G-code use each slicer's own template language, so they need a translator, or Klipper macros (`START_PRINT` with parameters) that sidestep most of it.
 
-## When
-- **Not before the app.** Native first would hold Forge's on-device slicing back until at least N2 (months) and ship a weaker slicer.
-- **Spike after G1** (S15, alongside the PrusaSlicer work): a few sessions, then go or no-go with numbers.
-- **If go:** milestones run beside Forge's Phases 3–5, never blocking Forge. The real costs are attention, printer time, and a third engine to maintain.
-- **After Forge 1.0** is the safest alternative; it starts the same work later.
+## When (Alex, 2026-12-09)
+- **Orca first, for the end-to-end MVP:** scan or import → slice on device → print, working in the app (Forge Phase 2b on SlicerKit 0.1.0). Native first would hold that back by months and ship a weaker slicer.
+- **Learn along the way:** while integrating libslic3r, write down what we'd do differently (below), so the native engine's design comes from real use.
+- **Then follow quickly:** spike S15 right after the MVP, then N1 (draft previews) and N2 (everyday prints) as *Native (Beta)*. With AI writing most of the code, the limit isn't typing: it's validation with real prints, so each milestone ends with prints (above).
+- **Pivot completely?** No. The product is the all-in-one app; the engine is a part behind SlicerKit's ABI, so a better engine slots in without a rewrite. PrusaSlicer as a second upstream engine (G2) becomes optional once the native engine is on its way.
+
+## What we'd do differently (filled in while integrating Orca)
+_One line per lesson, with the date: memory peaks, slow stages, settings that confuse, features nobody uses on a phone, APIs we wished libslic3r had._
 
 ## Alternatives
 1. **Upstream engines only** (Orca, Prusa), contributing upstream. Least work; AGPL and heavy builds for good.
@@ -94,7 +97,7 @@ Rough sizes, to be replaced by N0's numbers: N0 a few sessions; N1 a few weeks o
 
 They stack: 1 now, 3 as the first native payoff, 4 if the numbers say so.
 
-## Open questions (Forge `docs/decisions/questions.md`, question 15)
+## Open questions (Forge `docs/decisions/questions.md`, question 15; timing answered 2026-12-09)
 1. License: permissive and clean-room (recommended), or AGPL with ports?
 2. Timing: the spike right after G1, or after Forge 1.0?
 3. Name: `SlicerKitNative`, shown in apps as "Native (Beta)"?
