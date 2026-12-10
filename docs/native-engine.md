@@ -26,8 +26,8 @@ A rewrite of libslic3r in another language would be a younger libslic3r. A nativ
 | | Upstream engines (Orca, Prusa) | Native engine |
 |---|---|---|
 | License | AGPL-3.0, passed on to every app that links them | MPL-2.0, written clean-room: any app can embed it, closed apps and App Store builds included |
-| Size and build | Tens of MB; Boost, CGAL, TBB; hours to build | Swift plus a few permissive libraries; minutes to build |
-| Platforms | Ported per platform, with patches | One Swift codebase, native on Apple platforms, Android (Swift SDK), and the web (WebAssembly) |
+| Size and build | Tens of MB; Boost, CGAL, TBB; hours to build | One language (Rust favoured, or Swift) plus a few permissive libraries; minutes to build |
+| Platforms | Ported per platform, with patches | One codebase built natively for Apple platforms, Android, and the web (WebAssembly) |
 | Memory | The whole print in memory | Built for phones: layer at a time, streaming, bounded memory |
 | Interaction | Batch slices | Incremental: re-slice only what changed; previews update while you drag a setting |
 | Settings | Each slicer's own hundreds of keys | SlicerKit's common settings are its native vocabulary; anything else is added on purpose |
@@ -48,11 +48,26 @@ Alex, 2026-12-10 (Forge D-32): MPL-2.0 rather than MIT or Apache-2.0. It matches
 - **Not chosen: AGPL, porting freely.** Translating proven upstream algorithms would reach good prints faster, but the engine would be AGPL like the others, and the table above mostly collapses.
 - Models are trained on public code, so "clean-room" with AI means provenance discipline (a written spec per algorithm with its paper, reviews for similarity to upstream code), not a guarantee. Not legal advice.
 
-## Language
-- **Swift (proposed).** Native on Apple platforms; with the official Swift SDKs for Android (Swift 6.3) and WebAssembly (Swift 6.2) the same code runs everywhere; Swift's C++ interop can call Clipper2 directly. The risk is speed: hot loops need value types, contiguous buffers, SIMD, and no reference counting.
-- **Rust (fallback).** If the spike shows Swift too slow or its Android and WebAssembly builds too rough: mature tooling on both, a growing geometry ecosystem, at the cost of a second language.
-- **C++: no.** That's libslic3r again.
-- **Decided by a benchmark, not by taste (N0):** the same hot loop (slice a mesh into layers, offset the walls) in Swift and in Rust, measured on a low-end Android phone, an older iPhone at the device floor, and a browser. Swift wins ties (one language with the rest of SlicerKit).
+## Language: Rust favoured, decided by benchmark (updated 2026-12-10)
+The engine sits behind the same C interface as the C++ engines (`sk_engine.h`), so its language is invisible to apps; what matters is speed, size and reach.
+
+| | Rust | Swift |
+|---|---|---|
+| Hot loops | C++-class speed by default: no reference counting, no hidden copies; bounds checks the optimiser mostly removes | Close to C++ only when written carefully (structs, unsafe buffers, `Span`, no classes in hot paths); idiomatic Swift pays for reference counting and per-access checks, often 1.5–3× slower in allocation-heavy code (forum reports, not a benchmark of ours) |
+| Data parallelism | `rayon`: parallel iterators, work stealing, mature | Task groups or Dispatch; fine, more overhead per task |
+| Memory | No runtime, no per-object headers; predictable | Reference counting and object headers; predictable enough on Apple |
+| As a binary | A static or dynamic library with a C ABI (`extern "C"` + a generated header): exactly the shape of today's engines | Possible (`@_cdecl`), but carries the Swift runtime off Apple platforms |
+| iOS, macOS | Mature targets (device and simulator), packaged as an XCFramework | Native, best tooling |
+| Android | Mature (NDK targets, `cargo-ndk`); used in shipping apps (Firefox, Signal's `libsignal`) | Official since Swift 6.3 (March 2026), young; the runtime is bundled (tens of MB with Foundation's ICU; reported, not measured by us) |
+| WebAssembly | The most mature Wasm language (`wasm-bindgen`, threads, small binaries) | Official since 6.2; full Swift several MB, Embedded Swift ~150 KB but without `String`/Codable (reported) |
+| Bindings | One core → Swift and Kotlin bindings generated (`UniFFI`, Mozilla), JS via `wasm-bindgen` | Swift on Apple; Kotlin through `swift-java` |
+| Geometry ecosystem | `i_overlay` (polygon booleans and offsets, pure Rust), `glam` (SIMD vectors), `rayon`, Manifold and meshoptimizer through C | Clipper2 and Manifold through C++ interop; `simd` built in |
+| Build and CI | `cargo`: minutes, no CMake or Boost | SwiftPM: minutes |
+| Cost to us | A second language beside Swift (the C++ engines already are one); Claude writes most of it; the borrow checker turns data races into compile errors | One language with SlicerKit and the apps |
+
+**Why Rust is favoured:** the engine's whole job is hot loops, it must run well on low-end Android phones and in browsers (where Rust is strongest and Swift youngest), it ships as a small C-ABI library exactly like today's engines, and the same core can later serve mesh work (import, repair, decimation) on every platform. **What Swift would keep:** one language with the rest of SlicerKit, and the best Apple tooling.
+
+**N0 decides with numbers:** the same kernels in both languages (slice a 1M-triangle mesh into 0.2 mm layers; offset walls; generate gyroid infill; order paths), measured for time per stage, peak memory, binary size and cold start on a low-end Android phone, an iPhone at the device floor, an M-series iPad and a browser. Rust becomes the language unless Swift is within ~15% on every kernel and its Android and Wasm builds are within 2× of Rust's size. Algorithms and the incremental design matter more than the language; the benchmark keeps that honest.
 
 ## Fast everywhere: never the bottleneck (Alex, 2026-12-10)
 The engine must be quick on a wide range of hardware, from phones to browsers, not only on the newest iPad. What we want from day one:
@@ -78,12 +93,12 @@ A pipeline of replaceable stages over one intermediate representation (IR): laye
 | Motion | Speeds by feature, cooling and minimum layer time | Overhang slowdown, pressure-advance-aware planning |
 | G-code | Klipper dialect with `EXCLUDE_OBJECT`, metadata header, thumbnails; time from a kinematic model | Marlin and RepRap dialects, arcs |
 
-It implements `SlicingEngine` directly in Swift (no C ABI needed on Apple platforms) and exports the same C entry point for Kotlin and JavaScript hosts. It would be a pure-Swift product in this repo (`SlicerKitNative`), so it needs none of the engine folders' C++ build machinery.
+In Rust, it exports `sk_engine.h`'s C entry point like the C++ engines (one library per platform: an XCFramework for Apple, `.so` files in an AAR for Android, a Wasm module for the web), so SlicerKit loads it like any engine, with no Boost or CMake involved. In Swift, it would implement `SlicingEngine` directly on Apple platforms and export the same C entry point elsewhere. Either way it ships as `SlicerKitNative`; where its code lives is decided before N0 (Forge question 19).
 
 ## Milestones: each ends with real prints
 | | Goal | Prints that must pass |
 |---|---|---|
-| **N0** (was spike S15) | Spiral vase mode and walls-only slicing in Swift through `SlicingEngine`; speed, memory, and binary size against Orca on the same fixtures; sets scope and pace (no longer a go/no-go) | A vase; a 20 mm cube shell |
+| **N0** (was spike S15) | The language benchmark (above), then spiral vase mode and walls-only slicing through `SlicingEngine`; speed, memory, and binary size against Orca on the same fixtures; sets scope and pace (no longer a go/no-go) | A vase; a 20 mm cube shell |
 | **N1** Draft | Instant draft previews (layer outlines, walls and infill, rough time and filament) for Forge's live split, while Orca or Prusa makes the final G-code | None: output is labeled as a draft |
 | **N2** Everyday | Walls, top/bottom, rectilinear/grid/gyroid infill, skirt and brim, retraction, travel, cooling, Klipper G-code, time estimate. Appears in Forge as *Native (Beta)* behind Settings › Experimental | Calibration cube, retraction test, a box with a lid |
 | **N3** Quality | Seams, overhangs, bridges, ironing, adaptive layers, normal supports, variable-width walls | Overhang and bridge tests; a 0.12 mm mini that needs no supports |
