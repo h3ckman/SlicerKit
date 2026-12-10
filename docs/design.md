@@ -234,13 +234,12 @@ public struct GCodePreview: View {
 - **Overrides** use engine-native keys. An unknown key is an error, never silently ignored.
 
 ## Engine binaries
-Each engine folder builds its own binary (`engines/<id>/scripts/build-core.sh`; knowledge in `docs/orca-build-notes.md` and `docs/prusa-build-notes.md`):
-1. Shared dependencies and the upstream slicer at the tag in `engine.lock.json`, with the engine's patch series.
-2. The ABI shim (`shim/*.cpp`), compiled with exactly libslic3r's flags.
-3. Every static library merged into one per platform slice, then linked into a **dynamic framework** that exports only the entry symbol (SK-22; M0's first light stops at the static library).
-4. An XCFramework (device, simulator, later macOS), zipped, checksummed, optionally signed; attached to a GitHub release by CI.
+Each engine folder builds its own binary (`engines/<id>/scripts/build-engine.sh`; knowledge in `docs/orca-build-notes.md` and `docs/prusa-build-notes.md`):
+1. The upstream slicer's dependencies, by the fork's own iOS build, at the commit in `engine.lock.json`.
+2. A **dynamic framework** per platform slice from the engine's CMake project (`shim/CMakeLists.txt`): it includes the fork's build and links the ABI shim to libslic3r, so the shim gets libslic3r's exact settings and link set. Only the entry symbol is exported (SK-22); the bundled profiles ship inside the framework.
+3. An XCFramework (device, simulator, later macOS), zipped, checksummed, optionally signed; attached to a draft GitHub release by CI (`docs/ci.md`).
 
-A locally built binary wins over the release asset (the engine package's manifest checks for `build/<Name>.xcframework`), so engine work and app work can happen side by side.
+The manifest uses a locally built `build/<Name>.xcframework` when it exists, otherwise the published release `engine.lock.json` names, so engine work and app work can happen side by side.
 
 ## Package manifest (sketch)
 One `Package.swift` at the root:
@@ -327,22 +326,22 @@ A hidden Benchmark screen runs the fixtures through each linked engine. The DocC
 - Keep the two repos side by side in `~/Development`: `forge` and `SlicerKit`. The folder name must match the package name so Xcode's local package overrides the GitHub dependency.
 - `Forge-dev.xcworkspace` (in the `forge-ios` app repo) holds the app project plus the local `forge` and SlicerKit checkouts, so changes in any of them build together immediately.
 - Forge's committed dependencies are **published versions** (`upToNextMinor` from 0.1.0), never `main` (Forge D-21). Finishing a cross-repo change means tagging SlicerKit, then moving Forge's version.
-- **Engine changes:** run the engine folder's `scripts/build-core.sh`; its manifest picks up the local binary; CI builds the release candidate; publish it.
+- **Engine changes:** run the engine folder's `scripts/build-engine.sh`; the manifest picks up the local binary; CI builds the release candidate; publish it, then tag SlicerKit (`docs/ci.md`).
 - **Claude Code:** start in the repo you're changing; add the others with `--add-dir`, and set `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` so their `CLAUDE.md` files load too. The cross-repo handoff lives in Forge's `docs/guides/working-with-claude.md`.
 
 ## Updating an engine's upstream
 Mostly automated in each engine folder (its `docs/ci.md`); people make the judgment calls:
-1. **Notice:** the release watch sees a new stable upstream release, opens a tracking issue (listing the upstream's dependency-recipe changes), and starts a candidate build.
-2. **Patches:** the build starts from the newest patch series. If it doesn't apply, rebase the topic branch in the engine's fork and export the series again (`engines.md`).
-3. **Dependencies:** update `engine.lock.json` where the upstream changed a version we pin.
+1. **Notice:** the release watch sees a new stable upstream release and opens a tracking issue listing the upstream's dependency-recipe changes.
+2. **Fork:** rebase the fork's iOS commits onto the new tag as `ios/<tag>` (`engines.md`); fix any dependency recipe that changed in a way iOS needs.
+3. **Lock:** point `engine.lock.json` at the new release and fork commit, then build locally.
 4. **Shim:** fix it if libslic3r's internals changed. The ABI stays the same, so SlicerKit and apps don't change.
-5. **Profiles:** re-export the bundled subset; check apps' own profiles for renamed keys; update the common-setting mapping if a key moved.
+5. **Profiles:** the bundled subset comes from the same fork commit; check apps' own profiles for renamed keys; update the common-setting mapping if a key moved.
 6. **Tests:** conformance, then golden expectations regenerated with the matching desktop CLI.
-7. **Release:** publish the draft engine release, merge the PR, tag a minor version. Apps move their versions.
+7. **Release:** run the Engine build with `release=true`, publish its draft release, merge its PR, tag a minor version with the Release workflow. Apps get an update PR.
 
 ## Licensing
 - **SlicerKit (MPL-2.0, SK-20):** no engine code inside, so it can be MPL-2.0 instead of AGPL; it lets anyone build on the API, including with a permissive engine, and it's the part Apple-platform companies could adopt. GCodeKit is MPL-2.0 and written from scratch (SK-14). Until Alex decides, the core is treated as AGPL-3.0 like everything else (Forge D-14).
-- **Engine packages** carry their engine's license (AGPL-3.0 for OrcaSlicer and PrusaSlicer) and a `NOTICE.md` listing every library in their binary. Their adapted build scripts keep the notice of the project they came from. Each release binary is reproducible from its tag.
+- **Engine packages** carry their engine's license (AGPL-3.0 for OrcaSlicer and PrusaSlicer) and a `NOTICE.md` listing every library in their binary. Work adapted from other projects keeps its credit (in the fork's commit messages and the build notes). Each release binary is reproducible from its tag.
 - **Apps** take on the license of every engine they link: an app with SlicerKitOrca is AGPL-3.0.
 
 ## Open questions

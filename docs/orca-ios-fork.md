@@ -1,16 +1,16 @@
-# OrcaSlicer for iOS, in a fork (preferred build, SK-21)
+# OrcaSlicer for iOS, in a fork (SK-21)
 
-_Decided 2026-12-09 (Alex). The step scripts in `engines/orca/scripts/` stay until this path builds the same engine; they are the reference build._
+_Decided 2026-12-09 (Alex). In use since 2026-12-10: `h3ckman/OrcaSlicer`, branch `ios/v2.5.3`, builds OrcaSlicer 2.5.3 for iOS with Orca's own CMake, and SlicerKit's engine builds from it._
 
 ## The idea
-iOS support belongs in OrcaSlicer's **own** build, as an optional mode next to its macOS, Windows, and Linux builds, so anyone can build an iOS app on it, and so it can be offered upstream. SlicerKit then only adds what's SlicerKit-specific.
+iOS support belongs in OrcaSlicer's **own** build, as an optional mode next to its macOS, Windows, and Linux builds, so anyone can build an iOS app on it, and so it can be offered upstream. SlicerKit only adds what's SlicerKit-specific.
 
 | Piece | Lives in |
 |---|---|
-| Building Orca's dependencies and libslic3r for iOS: an opt-in `-DSLIC3R_IOS=ON` (or an iOS preset) in `deps/` and the main `CMakeLists.txt`, an iOS toolchain, a `build_release_ios.sh` shaped like Orca's `build_release_macos.sh`, the iOS source changes (patch topics 1–5) | **The fork `h3ckman/OrcaSlicer`** |
-| The ABI shim (`shim/`), one merged library, the dynamic framework, the XCFramework, `engine.lock.json`, releases, golden tests | **SlicerKit `engines/orca`** |
+| Building Orca's dependencies and libslic3r for iOS: the core-only options (`DEPS_CORE_ONLY`, `ORCA_CORE_ONLY`), the iOS dependency mode (`deps/deps-ios.cmake`), `build_release_ios.sh`, the iOS source fixes, the build working as a subproject | **The fork** |
+| The ABI shim and its CMake project (which includes the fork's build), the dynamic framework, the XCFramework, `engine.lock.json`, releases, tests | **SlicerKit `engines/orca`** |
 
-`engines/orca` then shrinks to: check out the fork at a tag → run its iOS build → build the shim → link and package. The 20 step scripts go.
+The fork's commits, one topic each, are listed in `orca-build-notes.md` › *What the fork changes*. Nothing in them is SlicerKit-specific.
 
 ## Branches in the fork
 - **`ios/<orca-tag>`** (e.g. `ios/v2.5.3`): the upstream tag plus our iOS commits, one per topic. This is what SlicerKit builds; `engine.lock.json` records the fork, the branch, and the exact commit.
@@ -36,46 +36,22 @@ Others have done parts of this. **We take the best of it into our own fork and d
 
 Also: upstream PR [#16068](https://github.com/OrcaSlicer/OrcaSlicer/pull/16068) (merged) added missing includes, so `SLIC3R_PCH=OFF` builds work better on recent Orca. Vendor slicers (Snapmaker, Creality, Elegoo, Flashforge, Anycubic) are AGPL but too divergent to cherry-pick from; no fork found with a retraction cap. Full survey notes: the 2026-12-09 session log.
 
-## What the script build teaches the fork
-Everything in `orca-build-notes.md` carries over; the scripts just encode it as shell. The checklist for the CMake version:
-- **Toolchain:** ios-cmake pinned; platforms `OS64` and `SIMULATORARM64`; `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` for old sub-projects under CMake 4. Orca's `deps/` uses `ExternalProject`, so the toolchain and platform must be passed into every sub-build.
-- **Dependencies to build for iOS:** zlib (static target only), libpng, Boost (the listed components, b2 with a generated `user-config.jam`, nowide via CMake, no bzip2/zstd), oneTBB (`TBB_DISABLE_IMPLICIT_TASK_ARENA_CREATION`), expat, GMP (`--disable-assembly --enable-cxx`), MPFR, CGAL headers (5.6 for Orca 2.4, 6.2 for 2.5) with a CMake config, cereal, Qhull (static wrapper; upstream `export()` assumes shared), Assimp 5.4.3 (2.5), Eigen, NLopt, libnoise, draco, libjpeg-turbo (`WITH_SIMD=OFF`).
-- **Switched off for iOS:** wxWidgets, OpenGL/GLEW/glfw, CURL, OpenSSL (MD5 through CommonCrypto), Freetype, OpenVDB, OpenCV, OpenCASCADE (`SLIC3R_CAD=OFF` on 2.5), the Python stub module, tests, executables (the iOS toolchain treats them as app bundles).
-- **Flags that must match everywhere:** the Boost ABI defines (`BOOST_AC_USE_PTHREADS`, `BOOST_SP_USE_PTHREADS`) and the libslic3r defines listed in `orca-build-notes.md`, C++17, libc++; configure fresh after flag changes (re-configuring drops `-fvisibility=hidden`).
-- **Source changes:** patch topics 1–5 (`orca-patches.md`); topics 6–7 are dropped.
-- **Every fix the first script run needs** is written into `orca-build-notes.md` and the session log, so it lands in the fork too.
+## Moving to a new OrcaSlicer release
+The release watch opens an issue (`ci.md`). Then:
+1. In the fork: `git fetch upstream --tags`, then `git switch -c ios/<new-tag> <new-tag>` and cherry-pick the iOS commits from `ios/<old-tag>` (or `git rebase --onto <new-tag> <old-tag> ios/<old-tag>` on a copy of the branch); `git rerere` remembers resolutions. Build with `./build_release_ios.sh -o <build root>`; fix recipes that changed.
+2. In SlicerKit: point `engine.lock.json` at the new tag and the fork commit, `scripts/build-engine.sh --source <fork checkout>`, fix the shim if libslic3r's API changed, run the smoke app and the tests.
+3. Release as in `ci.md`.
 
 ## CI
-**In the fork:**
-- One small workflow, `.github/workflows/ios.yml`, on pushes to `ios/**` and on demand: a GitHub-hosted macOS runner (arm64, standard; free for public repos) runs `build_release_ios.sh` for the simulator and the device, with the dependency build cached (key: the `deps/` tree's hash + Xcode version). It proves each `ios/<tag>` branch builds. If the PR goes upstream, this workflow is the part Orca would adopt.
-- Forks start with Actions disabled. When enabling them, **disable Orca's own workflows** in the fork (Actions › each workflow › Disable): they build desktop releases, need secrets we don't have, and would spend runner time on every push.
-- Runner limits that matter (`ci.md`): 6 hours per job, 14 GB disk, 10 GB cache per repo. One slice per job; cache the dependency prefix; delete build trees after install.
+- **SlicerKit's Engine build** checks the fork out at the locked commit and builds it; that is what proves a fork commit works.
+- **The fork's own workflow** (`.github/workflows/ios.yml`, on `ios/**`) is optional and not written yet. GitHub forks start with Actions disabled; before enabling them, **disable Orca's own workflows** in the fork (Actions › each workflow › Disable): they build desktop releases, need secrets we don't have, and would spend runner time on every push.
+- **Next idea (issue in the fork):** publish a prebuilt "Orca core for iOS" per fork commit (libslic3r plus dependencies, headers, an installed CMake package), so SlicerKit's engine build only compiles the shim. It needs install and export rules for libslic3r in the fork.
 
-**In SlicerKit (`orca-engine-build.yml`, changes when we switch):**
-- Check out the fork at the commit in `engine.lock.json` instead of upstream + `patches/`; call the fork's iOS build; then the shim, link, and package steps as now.
-- The cache key becomes the fork commit's `deps/` hash + Xcode version (`ci/hash-inputs.py` follows).
-- The release watch (`orca-release-watch.yml`) keeps polling OrcaSlicer's releases; for a new tag it opens an issue "rebase `ios/<tag>`" instead of trying the old patch series. Automating the rebase would need a token with write access to the fork; not now.
-- Xcode on runners can lag a new release; `XCODE_VERSION` (repository variable) selects an installed one.
+## Working in the fork
+Alex's clone is `~/Development/OrcaSlicer(h3ckman)`, with `origin` (the fork) and `upstream` (OrcaSlicer). Keep `main` in sync with GitHub's "Sync fork" button; nothing of ours goes on `main`, only `ios/<tag>` branches. Build directories go outside the clone (`build_release_ios.sh -o`), which also keeps the parentheses in its path away from the autotools recipes. Switch branches from a normal terminal: Claude's sandbox can't write the `.claude/` files Orca ships, and a switch from there leaves them behind.
 
-## Setting up the fork (once)
-GitHub's fork copies only `main` by default: **no tags, no releases**. Releases don't matter (we never publish from the fork; SlicerKit publishes the binaries). Tags come from upstream when needed:
-```bash
-git clone https://github.com/h3ckman/OrcaSlicer.git ~/Development/OrcaSlicer   # large: a few GB of history
-cd ~/Development/OrcaSlicer
-git remote add upstream https://github.com/OrcaSlicer/OrcaSlicer.git
-git fetch upstream --tags                     # v2.5.3 and every other release tag
-git switch -c ios/v2.5.3 v2.5.3               # our branch starts at the release
-git push -u origin ios/v2.5.3                 # only our branches go to the fork
-```
-Keep `main` in sync with GitHub's "Sync fork" button (or `git fetch upstream && git push origin upstream/main:main`); nothing of ours goes on `main`. Leave Actions disabled until `ios.yml` exists, then enable them and disable Orca's own workflows.
-
-## Order
-1. **Now:** the script build to first light (reference artifacts and timings).
-2. Alex forks OrcaSlicer to `h3ckman/OrcaSlicer` (created 2026-12-09) and disables its upstream workflows before enabling Actions.
-3. Branch `ios/v2.5.3`: topic commits for the iOS build mode and the source changes, built locally with `build_release_ios.sh`; compare the result with the script build (library list, symbols, a cube slice).
-4. The fork's `ios.yml` workflow; then `engines/orca` switches to the fork; the step scripts and `patches/` are deleted (history keeps them).
-5. With Alex's OK: a GitHub Discussion on OrcaSlicer offering the iOS build support, then a PR from `ios-build-support` if they want it. Topics 4 and 5 can go as separate small PRs.
-6. PrusaSlicer later follows the same model (`h3ckman/PrusaSlicer`, M2).
+## Upstream
+With Alex's OK: a GitHub Discussion on OrcaSlicer offering the iOS build support, then a PR from a branch rebased on Orca's `main` if they want it. The general fixes (patches with an outside build directory, MPFR without makeinfo, NanoSVG in core-only builds, the subproject change) can go as separate small PRs.
 
 ## Licensing
 The fork is OrcaSlicer, so AGPL-3.0 throughout; our commits there are AGPL-3.0 too (they modify Orca). SlicerKit's MPL-2.0 core never takes code from the fork (Forge D-23).

@@ -25,8 +25,8 @@ Each upstream gets a GitHub fork that adds iOS support to the upstream's own bui
 SlicerKitPrusa follows PrusaSlicer's equivalents the same way (its CMake options, `deps/`, test layout).
 
 ## Keep upstream changes small and separate
-- Every change to an upstream's sources is one patch per topic in the engine folder's `patches/<tag>/`, with a header: why, what it touches, how it was tested, and upstream status (`local`, `proposed #1234`, `merged`). Desktop builds must be unaffected (guard with `SLIC3R_IOS` or CMake `if(IOS)`).
-- The goal is a shrinking patch set: when an upstream merges something, we drop the patch.
+- Every change to an upstream's sources is one commit per topic on the fork's `ios/<tag>` branch, in the upstream's message style, saying why, what it touches and how it was tested. Desktop builds must be unaffected (guard on `CMAKE_SYSTEM_NAME STREQUAL "iOS"`, `TARGET_OS_IPHONE`, or an off-by-default option).
+- The goal is a shrinking set of commits: when an upstream merges something, it drops out at the next rebase.
 - The ABI shim is written in each upstream's style with Catch2 tests. It's what we'd offer first ("a platform-neutral C interface to libslic3r"), and the same shape works for both projects.
 
 ## License boundaries

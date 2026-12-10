@@ -1,4 +1,4 @@
-module COrcaEngineCore {
-    header "sk_orca_engine.h"
+framework module OrcaEngineCore {
+    umbrella header "sk_orca_engine.h"
     export *
 }

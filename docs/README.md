@@ -13,12 +13,10 @@ Every doc in one place. Read top to bottom the first time; after that, jump to w
 ## Building and shipping engines
 | Doc | Read it for |
 |---|---|
-| [`orca-ios-fork.md`](orca-ios-fork.md) | The preferred Orca build: iOS support in an OrcaSlicer fork's own CMake; branch model, CI, what the scripts taught |
-| [`orca-scripts.md`](orca-scripts.md) | Running `engines/orca/scripts/build-core.sh`: steps, flags, where outputs go |
-| [`orca-build-notes.md`](orca-build-notes.md) | Everything learned about building OrcaSlicer for iOS |
-| [`orca-patches.md`](orca-patches.md) | The patch series and the fork workflow |
+| [`orca-build-notes.md`](orca-build-notes.md) | How the Orca engine is built (`engines/orca/scripts/build-engine.sh`), what the fork changes, known friction, calling libslic3r |
+| [`orca-ios-fork.md`](orca-ios-fork.md) | The OrcaSlicer fork: branch model, rebasing onto new releases, offering the iOS build upstream |
 | [`prusa-build-notes.md`](prusa-build-notes.md) | The PrusaSlicer build plan (milestone M2) |
-| [`ci.md`](ci.md) | GitHub Actions: engine builds, release watches, one-time setup |
+| [`ci.md`](ci.md) | GitHub Actions: engine builds, releases, the release watch, one-time setup |
 
 ## Quality and direction
 | Doc | Read it for |
@@ -32,6 +30,6 @@ Every doc in one place. Read top to bottom the first time; after that, jump to w
 ```mermaid
 flowchart LR
   R["README"] --> D["design"] --> E["engines"] --> M["roadmap"]
-  M --> B["orca-scripts<br/>orca-build-notes"]
+  M --> B["orca-build-notes<br/>ci"]
   M --> Q["on-device"]
 ```

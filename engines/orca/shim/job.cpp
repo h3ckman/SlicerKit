@@ -414,11 +414,12 @@ sk_status job_run(sk_job *job, sk_progress_fn progress, sk_log_fn log, void *con
             if (status.percent >= 0) report(status.percent / 100.0, stage_for(status.percent));
         });
         print.apply(model, config);
-        StringObjectException warning;
-        StringObjectException error = print.validate(&warning);
+        std::vector<StringObjectException> warnings;
+        StringObjectException error = print.validate(&warnings);
         if (!error.string.empty())
             return fail(SK_ERR_INVALID_CONFIG, error.string);
-        if (!warning.string.empty()) {
+        for (const StringObjectException &warning : warnings) {
+            if (warning.string.empty()) continue;
             say(SK_LOG_WARNING, warning.string);
             job->warnings.push_back({"validate", warning.string, {}});
         }

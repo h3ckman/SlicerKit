@@ -2,6 +2,23 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-10: The Orca engine builds from the fork as a framework (OrcaSlicer 2.5.3) ([h3ckman/SlicerKit#11](https://github.com/h3ckman/SlicerKit/issues/11), [h3ckman/OrcaSlicer#1](https://github.com/h3ckman/OrcaSlicer/issues/1))
+**Context:** Alex asked to port to 2.5.3 as an iOS mode in the fork, then, seeing the first SlicerKit-side scripts (a flags extractor in Python, a hand-kept library list, `common.sh`), to make it clean: CMake does the work, and Forge only ever sees published releases.
+
+**The fork (`h3ckman/OrcaSlicer`, `ios/v2.5.3`, `16ba177`, pushed):** 11 commits on the v2.5.3 tag, one topic each, desktop builds unchanged (`orca-build-notes.md` › *What the fork changes*): core-only options for the dependency and main builds, the iOS dependency mode (adapted from angelo-hub/orcaslicer, credited), fixes for patches with an outside build directory, MPFR without makeinfo, `get_process_name` without libproc, the core for iOS with MD5 from CommonCrypto, `build_release_ios.sh`, NanoSVG in core-only builds, and the build usable as a subproject. OCCT, OpenCV and OpenVDB are built for iOS (2.5.3 uses them in STEP import, texture painting, and tree supports).
+
+**Here:**
+- `engines/orca/shim/CMakeLists.txt` includes the fork's build and links the shim to the `libslic3r` target: libslic3r's settings and ~70-library link set come from CMake; the directory-level settings Orca sets outside the target are copied from libslic3r's directory. Output: `OrcaEngineCore.framework` per slice, exporting only `_sk_orca_engine` (SK-22 now decided), `-dead_strip` and `-dead_strip_dylibs` (which drops the UIKit and IOKit links OpenCV and OCCT ask for), with the bundled profiles inside.
+- `scripts/build-engine.sh` (fork's dependency build, then CMake, then `package-xcframework.sh`); `export-profiles.sh` stages profiles from the same checkout; the smoke app embeds the framework. Removed: `build-core.sh`, the 20 step scripts, `scripts/lib/` (`common.sh`, library lists), `patches/`, `hash-inputs.py`, `use-upstream-version.sh`, `orca-scripts.md`, `orca-patches.md`.
+- `Package.swift` takes the engine binary from `build/OrcaEngineCore.xcframework`, else from the published release `engine.lock.json` names; no linker settings (the framework carries them); nothing on Linux. `OrcaSlicerEngine` imports `OrcaEngineCore` and finds its profiles in the framework.
+- Shim: 2.5.3's `Print::validate` returns a list of warnings.
+
+**Checked:** both slices and the XCFramework build in 6 minutes with the dependencies built (each slice's dependencies: 8–11 minutes once). Frameworks 22 MB; XCFramework 70 MB; zip **26 MB** (a static build zipped to 129 MB). The engine links only libz, libc++, libiconv, libobjc, Foundation, CoreFoundation and ModelIO. Smoke app on the iPhone 18 Pro simulator: 19/19, the cube in 0.04 s (120 printers, 1,821 filaments bundled). `xcodebuild test` on the simulator: 47/47 (run in Alex's terminal). `swift test` on the Mac: 40 pass, the Orca suite skips. Workflows parse; shellcheck and actionlint weren't available locally.
+
+**Licenses (Forge D-23):** the binary now also contains OCCT (LGPL-2.1 with the Open CASCADE exception), OpenCV (Apache-2.0), OpenVDB, Blosc, OpenEXR/Imath and Assimp (MPL-2.0, Apache-2.0, BSD-3). All are compatible with the engine's AGPL-3.0 and ship in desktop OrcaSlicer. Apache and BSD terms require their notices with the binary, so the release needs a NOTICE file and the licenses inside the framework before the first engine release is published.
+
+**Next:** NOTICE and licenses in the framework; run the Engine build in CI, then the first engine release and SlicerKit tag (Alex publishes); Forge's CI follows published versions; the fork publishing a prebuilt Orca core.
+
 ## 2026-12-10: OrcaSlicer through SlicerKit's Swift API ([h3ckman/SlicerKit#10](https://github.com/h3ckman/SlicerKit/issues/10))
 **Context:** Alex asked to wire the shim into the Swift layer apps use.
 

@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 
-// The build passes these from engines/orca/engine.lock.json (scripts/steps/17_shim.sh).
+// The build passes these from engines/orca/engine.lock.json (shim/CMakeLists.txt).
 #ifndef SK_ORCA_TAG
 #define SK_ORCA_TAG "unknown"
 #endif

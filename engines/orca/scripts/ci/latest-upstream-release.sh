@@ -5,18 +5,14 @@
 # GitHub's "latest release" excludes drafts and pre-releases (alphas, betas, RCs).
 # Works for any engine repo: the upstream repo and its tag prefix ("v" for OrcaSlicer,
 # "version_" for PrusaSlicer) come from engine.lock.json.
-# Needs the GitHub CLI (`gh`) with a token; read-only, safe to run anywhere.
+# Needs the GitHub CLI (`gh`) with a token, and jq; read-only, safe to run anywhere.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 LOCK="$ROOT/engine.lock.json"
 
-read -r REPO CURRENT PREFIX < <(python3 -I - "$LOCK" <<'PY'
-import json, sys
-upstream = json.load(open(sys.argv[1]))["upstream"]
-print(upstream["repo"], upstream["tag"], upstream.get("tag_prefix") or "-")
-PY
-)
-[ "$PREFIX" = "-" ] && PREFIX=""
+REPO=$(jq -r .upstream.repo "$LOCK")
+CURRENT=$(jq -r .upstream.tag "$LOCK")
+PREFIX=$(jq -r '.upstream.tag_prefix // ""' "$LOCK")
 
 LATEST=$(gh api "repos/$REPO/releases/latest" --jq .tag_name)
 COMMIT=$(gh api "repos/$REPO/commits/$LATEST" --jq .sha)

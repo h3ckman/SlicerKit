@@ -21,7 +21,7 @@ It works like database drivers. In Java, apps code against JDBC's interfaces and
 ## Official engines
 | Engine | Package | License | Upstream | Status |
 |---|---|---|---|---|
-| OrcaSlicer | `SlicerKitOrca` | AGPL-3.0 | OrcaSlicer/OrcaSlicer, 2.4.2 for first light, 2.5.3 for 0.1.0 | M0 (build scripts and patches ready) |
+| OrcaSlicer | `SlicerKitOrca` | AGPL-3.0 | OrcaSlicer/OrcaSlicer 2.5.3, built from the fork h3ckman/OrcaSlicer (2.4.2 was first light) | M0: slices on the simulator through SlicerKit's Swift API |
 | PrusaSlicer | `SlicerKitPrusa` | AGPL-3.0 | prusa3d/PrusaSlicer, 2.9.7 (3.0 in alpha) | M2: a known iOS recipe for 2.9.6 exists |
 
 Both descend from Slic3r: OrcaSlicer forked Bambu Studio, which forked PrusaSlicer. They share the pipeline and threading model but differ in setting names, profile formats, defaults, and features. That's what makes offering both worthwhile (and comparing them side by side).
@@ -111,7 +111,7 @@ Engines declare what they support, and apps hide what isn't there: `cancel`, `es
 ## Packaging per platform
 | Platform | What an engine ships | Status |
 |---|---|---|
-| iOS, iPadOS, macOS (later visionOS) | A **dynamic framework** per engine inside an XCFramework, linked from the engine's merged static libraries, exporting only its entry symbol; a SwiftPM binary target in the engine package, plus the Swift adapter and bundled profiles | Proposed (SK-22); M0 builds a static library for first light, M1 switches to the framework |
+| iOS, iPadOS, macOS (later visionOS) | A **dynamic framework** per engine inside an XCFramework, exporting only its entry symbol, with its bundled profiles inside; a SwiftPM binary target, plus the Swift adapter | Orca: built since 2026-12-10 (SK-22); macOS slice later |
 | Android | A `.so` per ABI (arm64-v8a, x86_64 for the emulator) in an AAR, linked with 16 KB page alignment (Google Play requires it for apps targeting Android 15+), exporting only the entry symbol; Kotlin or Swift glue | Later: proof build in SlicerKit M4 |
 | Web | A WebAssembly module with JS glue; threads need cross-origin isolation (COOP/COEP) for `SharedArrayBuffer`; memory is capped, so big plates won't fit | Later: proof build in M4. OrcaSlicer 2.5 already compiles to WebAssembly in another project (CubbySlicer) |
 
@@ -124,7 +124,7 @@ Each official engine builds from a **GitHub fork** of its upstream slicer that a
 3. On a new upstream release, rebase the topic commits onto the new tag with git's tools (`rerere` helps) as `ios/<new-tag>`.
 4. Upstream contributions are pull requests from a topic branch rebased on the upstream's `main`: the iOS build mode as one offer, bug fixes as their own small PRs.
 
-Orca's details, the CI changes, and what the interim step scripts taught: `orca-ios-fork.md`. Until the fork build matches the scripts, `engines/orca` keeps its scripts and `patches/` as the reference build.
+Orca's fork: `orca-ios-fork.md`; how the engine builds from it: `orca-build-notes.md`. (First light on 2.4.2 used step scripts and a patch file, retired once the fork built 2.5.3.)
 
 Why not make the engine package itself a fork: Swift Package Manager clones a package's whole repository, so a package repo that carries a slicer's full history would make every app download it; GitHub leaves forks out of repository search by default; and one repo can't fork two parents. The forks still show up in each upstream's fork network, and the upstream PRs are the visibility that counts.
 
@@ -145,9 +145,9 @@ Why not make the engine package itself a fork: Swift Package Manager clones a pa
 ## Adding an engine
 1. **Check the license.** The app that links the engine takes on its license; say so in the package README.
 2. **Start from an official engine folder** (`engines/orca` is the template): copy it to `engines/<id>/` with a new `engine.lock.json` (`engine` and `upstream` blocks), and copy its two workflows. Outside this repo, vendor `abi/` and keep the same layout.
-3. **Build the upstream core for iOS** with its GUI, networking, and OpenGL off; keep changes as a topic-per-patch series (`patches/<tag>/`).
+3. **Fork the upstream and build its core for iOS** in its own build system, with its GUI, networking, and OpenGL off; one commit per topic on `ios/<tag>`.
 4. **Write the shim** (`shim/*.cpp`) implementing `sk_engine.h`: schema export from the engine's option registry, profile catalog and resolution, jobs, cancel, statistics. Export only `sk_<engine>_engine`.
-5. **Package** the merged libraries as a dynamic framework XCFramework with the entry header and a module map (`shim/include/`).
+5. **Package** with a CMake project in `shim/` that includes the fork's build and links the shim into a dynamic framework, with the entry header and a framework module map (`shim/include/`); then an XCFramework.
 6. **Write the Swift adapter** (`engines/<id>/Sources/SlicerKit<Engine>/`) and add its products to the root `Package.swift`: a type conforming to `SlicingEngine` that passes the entry point and the bundled profiles.
 7. **Run the conformance kit**, then golden tests against the upstream desktop CLI of the same version.
 8. **Benchmark** on the floor device; add the numbers to SlicerKit's `docs/benchmarks.md`.

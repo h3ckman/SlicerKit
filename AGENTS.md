@@ -24,14 +24,14 @@ Read first: `docs/design.md` → `docs/engines.md` → `docs/kit-conventions.md`
 | `Sources/SlicerKitConformance/` | The test suite every engine runs, with its fixtures |
 | `Tests/TestEngine/` | `SKTestEngine`: a tiny MPL-2.0 engine in C for tests (deterministic fake G-code) |
 | `Tests/` | Swift Testing for the core and GCodeKit |
-| `engines/<id>/` | One folder per engine: `engine.lock.json`, `shim/` (C++ ABI shim), `patches/<tag>/`, `scripts/` (build, package, CI helpers). Docs for each engine live in `docs/` (`orca-build-notes.md`, `orca-scripts.md`, `orca-patches.md`, `prusa-build-notes.md`) |
+| `engines/<id>/` | One folder per engine: `engine.lock.json` (upstream release, fork commit, published binary), `shim/` (the C++ ABI shim and its CMake project, which includes the fork's build), `Sources/` (the Swift adapter), `Tests/`, `scripts/` (build, package, smoke test, CI helpers). Docs: `orca-build-notes.md`, `orca-ios-fork.md`, `prusa-build-notes.md` |
 | `.github/workflows/` | One build workflow and one release watch per engine, triggered only by changes in its folder (`docs/ci.md`) |
 | `Examples/` | Apple-style sample project; depends on this package by relative path |
 | `docs/` | `design.md`, `engines.md`, `kit-conventions.md`, `on-device.md`, `upstream.md`, `native-engine.md` (design as it stands); `decisions.md`, `roadmap.md`, `session-log.md`, `benchmarks.md` (working notes) |
 
 ## Working agreements
 - **Decisions:** check `docs/decisions.md` (SK-xx) before architectural choices; update an entry when you change it. **Session log:** a dated entry every session. **Roadmap:** tick `docs/roadmap.md`.
-- **Engine work (`engines/<id>/`):** every script fix goes into `scripts/` plus a session-log line; patches are authored as one commit per topic on the fork's `slicerkit/<tag>` branch and exported to `patches/<tag>/` (`docs/orca-patches.md`); never edit a released series; each binary exports only its entry symbol.
+- **Engine work (`engines/<id>/`):** changes to the upstream slicer go in its fork (h3ckman/OrcaSlicer, branch `ios/<tag>`), one topic per commit, guarded so desktop builds are unchanged, in the upstream's message style; `engine.lock.json` pins the fork commit. SlicerKit-specific code (the shim, packaging) stays here. Each binary exports only its entry symbol; a released binary is never rebuilt under the same name.
 - **Engine-neutral, always:** nothing here may depend on one engine. Engine-specific logic goes in that engine's C++ shim, not in Swift here. If a feature needs a capability, check `descriptor.capabilities` and fail with `.unsupported`.
 - **Portable core (SK-25):** no SwiftUI, UIKit, AppKit, Metal, or other Apple-only frameworks in `SlicerKit` or `GCodeKit`; UI goes in the `*UI` products. Guard Apple-only calls (`os_proc_available_memory`) with `#if canImport(Darwin)`. The Linux CI job must stay green.
 - **ABI changes** (`abi/sk_engine.h`): minor versions only append to the table; update the JSON Schemas and the conformance kit in the same change; note it in `docs/engines.md` and the session log; engines adopt it in their own repos.
@@ -59,8 +59,8 @@ Read first: `docs/design.md` → `docs/engines.md` → `docs/kit-conventions.md`
 ## Commands
 _Fill these in as they become real._
 - Core tests on Linux or the Mac: `swift test`
-- On the simulator: `xcodebuild test -scheme SlicerKit-Package -destination 'platform=iOS Simulator,name=<current iPhone sim>' ARCHS=arm64` (the engine's simulator slice is arm64 only). With `engines/orca/build/OrcaEngineCore.xcframework` and the exported profiles present, this also runs `SlicerKitOrcaTests` against the real engine
-- Build the Orca engine (first run: hours, start it early; never two builds at once): `engines/orca/scripts/build-core.sh --slice ios-simulator`
+- On the simulator: `xcodebuild test -scheme SlicerKit-Package -destination 'platform=iOS Simulator,name=<current iPhone sim>' ARCHS=arm64` (the engine's simulator slice is arm64 only). With `engines/orca/build/OrcaEngineCore.xcframework` present, this also runs `SlicerKitOrcaTests` against the real engine
+- Build the Orca engine (first run about 25 minutes; never two builds at once): `engines/orca/scripts/build-engine.sh` (both slices and the XCFramework; `--slice ios-simulator` for one; `--source <fork checkout>` to use a local fork)
 - Try the Orca engine on the simulator without the Swift layer: `engines/orca/scripts/smoke/build-smoke.sh` (`docs/orca-build-notes.md`)
 - Against a real engine: open the sample; it uses `engines/orca/build/OrcaEngineCore.xcframework` when it exists
 - Docs: `xcodebuild docbuild -scheme SlicerKit -destination 'generic/platform=iOS'`, then `docc process-archive transform-for-static-hosting`

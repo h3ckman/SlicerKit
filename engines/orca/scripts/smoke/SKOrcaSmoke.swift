@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// SKOrcaSmoke: a tiny iOS app that drives the OrcaSlicer engine through SlicerKit's C ABI
-// on a simulator or device, without SlicerKit's Swift layer. It loads the bundled profiles,
+// SKOrcaSmoke: a tiny iOS app that drives the OrcaSlicer engine (OrcaEngineCore.framework)
+// through SlicerKit's C ABI, without SlicerKit's Swift layer. It loads the bundled profiles,
 // resolves an Ender-3 Pro selection, slices a 20 mm cube (from an STL file and from an
 // in-memory mesh), checks cancel and two error paths, and writes what happened to
 // Documents/smoke.txt (also shown on screen). Built and packaged by build-smoke.sh.
@@ -9,6 +9,7 @@
 // Part of SlicerKitOrca (AGPL-3.0-only).
 import Darwin
 import Foundation
+import OrcaEngineCore
 import SKOrcaABI
 import SwiftUI
 
@@ -148,14 +149,17 @@ func smoke() {
     }
     say("SKOrcaSmoke on \(UIDevice.current.model) \(UIDevice.current.systemVersion), footprint \(Int(footprintMB())) MB")
 
+    // The framework's header only forward-declares the table; its layout is sk_engine.h's.
     guard let pointer = sk_orca_engine(SK_ABI_VERSION_MAJOR) else { return say("FAIL: no table for ABI 1") }
-    let table = pointer.pointee
+    let table = UnsafeRawPointer(pointer).assumingMemoryBound(to: sk_engine_vtable.self).pointee
     check(sk_orca_engine(2) == nil, "ABI 2 is refused")
     check(table.abi_major == 1 && table.struct_size == MemoryLayout<sk_engine_vtable>.size, "table is ABI 1 with the expected size")
     let info = parse(table.info_json())
     say("  info: \(info["name"] ?? "?") \(info["version"] ?? "?") \(info["capabilities"] ?? [])")
 
-    let resources = Bundle.main.resourceURL!.appending(path: "OrcaResources")
+    // The engine's profiles and data files ship inside its framework.
+    guard let resources = Bundle(identifier: "io.github.h3ckman.slicerkit.OrcaEngineCore")?
+        .url(forResource: "OrcaResources", withExtension: nil) else { return say("FAIL: no OrcaResources in the framework") }
     let temp = FileManager.default.temporaryDirectory.appending(path: "sk-orca-\(UUID().uuidString)")
     try? FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
     var handle: OpaquePointer?

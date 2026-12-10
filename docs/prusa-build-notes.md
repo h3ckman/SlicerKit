@@ -44,9 +44,9 @@ What we know before the first build (SlicerKit milestone M2). Keep it current as
 - **Lesson from the archived app:** Prusa's own printer profiles emit an `M862.3 P "…"` model check that needs `printer_model` set; set it in the shim, as the desktop GUI does.
 
 ## M2 plan
-1. Fill `engines/prusa/` from the `engines/orca` layout (`scripts/`, `shim/`, `patches/`, a copy of the two workflows), keeping `engine.lock.json` as is.
-2. Fork PrusaSlicer; branch `slicerkit/version_2.9.7`; recreate the archived patch as topic commits (build option, stubs) and export to `patches/version_2.9.7/`.
-3. Adapt the archived steps that differ from Orca's: heatshrink, LibBGCode, Clipper2, the stub headers, libslic3r's configure. Shared dependency steps come from SlicerKitOrca unchanged.
+1. Fill `engines/prusa/` from the `engines/orca` layout (`shim/` with its CMake project, `scripts/`, `Sources/`, `Tests/`, a copy of the workflows), keeping `engine.lock.json`'s engine block.
+2. Fork PrusaSlicer; branch `ios/version_2.9.7`; add iOS support to its own `deps/` and CMake as topic commits, the way the Orca fork does (`orca-build-notes.md` › *What the fork changes*), using the archived recipe as a guide.
+3. Handle what differs from Orca: heatshrink, LibBGCode, Clipper2, the stub headers.
 4. First light on the simulator, then the device; record sizes and times in SlicerKit's `docs/benchmarks.md`.
 5. The shim: schema from PrusaSlicer's option registry with the common-setting mapping, INI catalog and resolution, jobs, cancel, statistics. Export only `sk_prusa_engine`; package the dynamic framework.
 6. Conformance kit, then golden tests against the PrusaSlicer CLI of the same version; CI; `engine-prusa-2.9.7-r1`; SlicerKit 0.2.0 with SlicerKitPrusa (gate G2).

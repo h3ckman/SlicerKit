@@ -67,7 +67,7 @@ Apps take on the license of the engines they link. The core contains no engine c
 - **New here:** [`docs/README.md`](docs/README.md), the map of every doc.
 - **The design:** [`docs/design.md`](docs/design.md) (API) and [`docs/engines.md`](docs/engines.md) (engines, adding one).
 - **What's next:** [`docs/roadmap.md`](docs/roadmap.md).
-- **Building the Orca engine:** [`docs/orca-scripts.md`](docs/orca-scripts.md). The first build takes hours.
+- **Building the Orca engine:** `engines/orca/scripts/build-engine.sh` ([`docs/orca-build-notes.md`](docs/orca-build-notes.md)). The first build takes about 25 minutes; later ones, seconds to minutes.
 - **Coding agents:** [`AGENTS.md`](AGENTS.md); Claude Code runs `/kickoff`.
 
 ## Credits

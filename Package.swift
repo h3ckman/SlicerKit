@@ -3,46 +3,49 @@
 //
 // SlicerKit: the engine-neutral core (SlicerKit, SlicerKitABI, GCodeKit), MPL-2.0.
 // Engine products (SlicerKitOrca, SlicerKitPrusa) are AGPL-3.0 and live in engines/<id>/;
-// they join this manifest when their binaries exist (localEngine below).
+// they join this manifest when their binaries exist (engine(_:binary:product:) below).
 import Foundation
 import PackageDescription
 
-// Engine products join the manifest when their binary is built locally
-// (engines/<id>/scripts/build-core.sh) and their bundled profiles are exported
-// (scripts/export-profiles.sh). Release assets replace the local check in M1
-// (design.md › Package manifest). The binaries have iOS slices only so far, so the
-// engine links on iOS; elsewhere its adapter builds and reports the engine unavailable.
-func localEngine(_ folder: String, binary: String, product: String) -> (products: [Product], targets: [Target]) {
+// Engine products. An engine's binary is its locally built XCFramework when one exists
+// (engines/<id>/scripts/build-engine.sh), otherwise the published release its
+// engine.lock.json names (binary.url and binary.checksum), so the lock file is the one
+// place that says which binary SlicerKit ships. Without either, the product is left out
+// and the package still resolves. Binaries are Apple-only (Linux skips them), with iOS
+// slices so far: elsewhere the adapter builds and reports the engine unavailable.
+func engine(_ folder: String, binary: String, product: String) -> (products: [Product], targets: [Target]) {
+    #if canImport(Darwin)
     let root = Context.packageDirectory + "/" + folder
-    guard FileManager.default.fileExists(atPath: "\(root)/build/\(binary).xcframework"),
-          FileManager.default.fileExists(atPath: "\(root)/Sources/\(product)/OrcaResources") else {
+    let binaryTarget: Target
+    if FileManager.default.fileExists(atPath: "\(root)/build/\(binary).xcframework") {
+        binaryTarget = .binaryTarget(name: binary, path: "\(folder)/build/\(binary).xcframework")
+    } else if let data = FileManager.default.contents(atPath: "\(root)/engine.lock.json"),
+              let lock = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let release = lock["binary"] as? [String: Any],
+              let url = release["url"] as? String, let checksum = release["checksum"] as? String {
+        binaryTarget = .binaryTarget(name: binary, url: url, checksum: checksum)
+    } else {
         return ([], [])
     }
-    let ios = TargetDependencyCondition.when(platforms: [.iOS])
     return (
         [.library(name: product, targets: [product])],
         [
-            .binaryTarget(name: binary, path: "\(folder)/build/\(binary).xcframework"),
+            binaryTarget,
             .target(
                 name: product,
-                dependencies: ["SlicerKit", .target(name: binary, condition: ios)],
-                path: "\(folder)/Sources/\(product)",
-                resources: [.copy("OrcaResources")],
-                linkerSettings: [
-                    // What libslic3r and its dependencies need from the system (orca-build-notes.md).
-                    .linkedLibrary("c++", .when(platforms: [.iOS])),
-                    .linkedLibrary("iconv", .when(platforms: [.iOS])),
-                    .linkedFramework("CoreFoundation", .when(platforms: [.iOS])),
-                    .linkedFramework("ModelIO", .when(platforms: [.iOS])),
-                ]
+                dependencies: ["SlicerKit", .target(name: binary, condition: .when(platforms: [.iOS]))],
+                path: "\(folder)/Sources/\(product)"
             ),
             .testTarget(name: "\(product)Tests", dependencies: [.target(name: product), "SlicerKit", "GCodeKit"],
                         path: "\(folder)/Tests/\(product)Tests"),
         ]
     )
+    #else
+    return ([], [])
+    #endif
 }
 
-let orca = localEngine("engines/orca", binary: "OrcaEngineCore", product: "SlicerKitOrca")
+let orca = engine("engines/orca", binary: "OrcaEngineCore", product: "SlicerKitOrca")
 
 let package = Package(
     name: "SlicerKit",
@@ -69,7 +72,7 @@ let package = Package(
         // The Swift API. Talks to native engines through SlicerKitABI (internal import).
         .target(name: "SlicerKit", dependencies: ["SlicerKitABI", "GCodeKit"]),
 
-        // Engine products (SlicerKitOrca now, SlicerKitPrusa in M2) come from localEngine above.
+        // Engine products (SlicerKitOrca now, SlicerKitPrusa in M2) come from engine(_:binary:product:) above.
 
         // A tiny MPL-2.0 C engine with deterministic fake G-code, for tests (not a product).
         .target(

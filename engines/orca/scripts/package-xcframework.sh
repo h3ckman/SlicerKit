@@ -1,39 +1,31 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-only
-# Package the merged per-slice libraries as build/OrcaEngineCore.xcframework,
-# zip it for a GitHub release, and print the SwiftPM checksum.
+# Package the per-slice frameworks (build/<slice>/OrcaEngineCore.framework, from
+# scripts/build-engine.sh) as build/OrcaEngineCore.xcframework, zip it for a GitHub
+# release, and print the SwiftPM checksum.
 #
-#   scripts/package-xcframework.sh            # every slice built so far
 #   SK_SIGN_IDENTITY="Apple Distribution: …"  # optional: sign the XCFramework
 #
 # Package.swift uses build/OrcaEngineCore.xcframework automatically when it exists.
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BUILD="$ROOT/build"
+BUILD="$(cd "$(dirname "$0")/.." && pwd)/build"
 XCFW="$BUILD/OrcaEngineCore.xcframework"
-ZIP="$BUILD/OrcaEngineCore.xcframework.zip"
-HEADERS="$ROOT/shim/include"
+ZIP="$XCFW.zip"
 
 ARGS=()
-for slice in ios ios-simulator macos; do
-    lib="$BUILD/slices/$slice/libOrcaEngineCore.a"
-    [ -f "$lib" ] || continue
-    ARGS+=(-library "$lib")
-    if [ -d "$HEADERS" ] && [ -n "$(ls -A "$HEADERS")" ]; then
-        ARGS+=(-headers "$HEADERS")
+for slice in ios ios-simulator; do
+    framework="$BUILD/$slice/OrcaEngineCore.framework"
+    if [ ! -f "$framework/OrcaEngineCore" ]; then
+        echo "No $framework; build it first (scripts/build-engine.sh)." >&2
+        exit 1
     fi
-    echo "  + $slice"
+    ARGS+=(-framework "$framework")
 done
-if [ ${#ARGS[@]} -eq 0 ]; then
-    echo "No merged libraries in $BUILD/slices/*/ — run scripts/build-core.sh first." >&2
-    exit 1
-fi
-[ -d "$HEADERS" ] && [ -n "$(ls -A "$HEADERS")" ] || echo "  ⚠ shim/include is empty: the XCFramework carries no entry header or module map yet."
 
 rm -rf "$XCFW" "$ZIP"
 xcodebuild -create-xcframework "${ARGS[@]}" -output "$XCFW"
 # xcodebuild can print an error and still exit 0, so check the result.
-[ -f "$XCFW/Info.plist" ] || { echo "XCFramework was not created" >&2; exit 1; }
+[ -f "$XCFW/Info.plist" ] || { echo "The XCFramework was not created." >&2; exit 1; }
 
 if [ -n "${SK_SIGN_IDENTITY:-}" ]; then
     # Xcode verifies signed XCFrameworks and alerts when the signer changes.

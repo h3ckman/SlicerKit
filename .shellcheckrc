@@ -1,5 +1,4 @@
-# Every build step sources scripts/lib/common.sh, which sets `set -euo pipefail`,
-# so a failing cd already stops the script.
+# Engine scripts start with `set -euo pipefail`, so a failing cd already stops them.
 disable=SC2164
 
 # Resolve `# shellcheck source=` paths relative to each script (run with -x).

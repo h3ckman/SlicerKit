@@ -1,36 +1,37 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-only
 # Build SKOrcaSmoke.app, a tiny iOS app that slices a cube through the engine's C ABI
-# (SKOrcaSmoke.swift), against build/slices/<slice>/libOrcaEngineCore.a.
+# (SKOrcaSmoke.swift), with build/<slice>/OrcaEngineCore.framework (scripts/build-engine.sh)
+# embedded.
 #
-#   scripts/smoke/build-smoke.sh                 # simulator slice
-#   scripts/smoke/build-smoke.sh ios             # device slice (sign it yourself to install)
+#   scripts/smoke/build-smoke.sh                 # simulator
+#   scripts/smoke/build-smoke.sh ios             # device (sign it yourself to install)
 #
 # Then install and launch it (simulator):
 #   xcrun simctl install booted build/smoke/ios-simulator/SKOrcaSmoke.app
 #   xcrun simctl launch --console booted io.github.h3ckman.slicerkit.orcasmoke
 # It prints its checks and writes them to Documents/smoke.txt in its container.
-# Bundles the Creality and OrcaFilamentLibrary profiles from build/profiles (step 19).
 set -euo pipefail
 SMOKE="$(cd "$(dirname "$0")" && pwd)"
-SK_SLICE="${1:-ios-simulator}"
-# shellcheck source=../lib/common.sh
-source "$SMOKE/../lib/common.sh"
+ENGINE="$(cd "$SMOKE/../.." && pwd)"
+SLICE="${1:-ios-simulator}"
+case "$SLICE" in
+    ios)           SDK=iphoneos;        TRIPLE_SUFFIX="";           PLATFORM_NAME=iPhoneOS ;;
+    ios-simulator) SDK=iphonesimulator; TRIPLE_SUFFIX="-simulator"; PLATFORM_NAME=iPhoneSimulator ;;
+    *) echo "Unknown slice $SLICE (ios or ios-simulator)" >&2; exit 1 ;;
+esac
+TARGET="$(plutil -extract toolchain.deployment_target.ios raw -o - "$ENGINE/engine.lock.json")"
+FRAMEWORKS="$ENGINE/build/$SLICE"
+[ -d "$FRAMEWORKS/OrcaEngineCore.framework" ] || { echo "No $FRAMEWORKS/OrcaEngineCore.framework (scripts/build-engine.sh)." >&2; exit 1; }
 
-LIB="$SK_OUT/libOrcaEngineCore.a"
-PROFILES="$PROJECT_ROOT/build/profiles/$ORCA_TAG"
-[ -f "$LIB" ] || { log_error "No $LIB yet (build-core.sh, steps 17 and 18)."; exit 1; }
-[ -d "$PROFILES/profiles" ] || { log_error "No profiles in $PROFILES (build-core.sh, step 19)."; exit 1; }
+APP="$ENGINE/build/smoke/$SLICE/SKOrcaSmoke.app"
+rm -rf "$APP"; mkdir -p "$APP/Frameworks"
 
-APP="$PROJECT_ROOT/build/smoke/$SK_SLICE/SKOrcaSmoke.app"
-rm -rf "$APP"; mkdir -p "$APP/OrcaResources/profiles"
-case "$SK_SLICE" in ios) PLATFORM_NAME=iPhoneOS ;; *) PLATFORM_NAME=iPhoneSimulator ;; esac
-
-log_step "Compiling SKOrcaSmoke"
-xcrun --sdk "$IOS_SDK" swiftc -parse-as-library -swift-version 5 -O \
-    -target "$IOS_TARGET_TRIPLE" -I "$SMOKE/SKOrcaABI" \
+xcrun --sdk "$SDK" swiftc -parse-as-library -swift-version 5 -O \
+    -target "arm64-apple-ios$TARGET$TRIPLE_SUFFIX" -I "$SMOKE/SKOrcaABI" -F "$FRAMEWORKS" \
     "$SMOKE/SKOrcaSmoke.swift" -o "$APP/SKOrcaSmoke" \
-    "$LIB" -lc++ -liconv -framework Foundation -framework CoreFoundation -framework ModelIO
+    -framework OrcaEngineCore -Xlinker -rpath -Xlinker @executable_path/Frameworks
+cp -R "$FRAMEWORKS/OrcaEngineCore.framework" "$APP/Frameworks/"
 
 cat > "$APP/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -43,7 +44,7 @@ cat > "$APP/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>1</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>CFBundleSupportedPlatforms</key><array><string>$PLATFORM_NAME</string></array>
-  <key>MinimumOSVersion</key><string>$DEPLOYMENT_TARGET</string>
+  <key>MinimumOSVersion</key><string>$TARGET</string>
   <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
   <key>UILaunchScreen</key><dict/>
   <key>UIApplicationSceneManifest</key><dict>
@@ -53,11 +54,9 @@ cat > "$APP/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 
-cp -R "$PROFILES/info" "$PROFILES/flush" "$APP/OrcaResources/"
-for vendor in Creality OrcaFilamentLibrary; do
-    cp "$PROFILES/profiles/$vendor.json" "$APP/OrcaResources/profiles/"
-    cp -R "$PROFILES/profiles/$vendor" "$APP/OrcaResources/profiles/"
-done
-# The simulator only runs signed arm64 apps; ad hoc is enough there.
-[ "$SK_SLICE" = "ios-simulator" ] && codesign --force --sign - "$APP" >/dev/null
-log_ok "$APP ($(du -sh "$APP" | cut -f1); executable $(du -h "$APP/SKOrcaSmoke" | cut -f1))"
+# The simulator only runs signed arm64 code; ad hoc is enough there.
+if [ "$SLICE" = "ios-simulator" ]; then
+    codesign --force --sign - "$APP/Frameworks/OrcaEngineCore.framework" >/dev/null
+    codesign --force --sign - "$APP" >/dev/null
+fi
+echo "$APP ($(du -sh "$APP" | cut -f1); engine $(du -h "$APP/Frameworks/OrcaEngineCore.framework/OrcaEngineCore" | cut -f1))"
