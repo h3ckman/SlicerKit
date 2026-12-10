@@ -7,7 +7,7 @@ What we know about building OrcaSlicer's slicing core (libslic3r) for iOS, and a
 ## How the engine is built
 `engines/orca/scripts/build-engine.sh` does it all; CI runs the same script (`ci.md`).
 
-1. **Orca's dependencies**, per slice, by the fork's `build_release_ios.sh -d`: Orca's own `deps/` recipes with an iOS mode (`deps/deps-ios.cmake`) and `DEPS_CORE_ONLY` (only what libslic3r links). They install into `$SK_DEPS_ROOT/fork-<tag>/<device|simulator>/deps/OrcaSlicer_dep/usr/local`, about 515 MB per slice, built once (8–11 minutes per slice on an M-series Mac).
+1. **Orca's dependencies**, per slice, by the fork's `build_release_ios.sh -d`: Orca's own `deps/` recipes with an iOS mode (`deps/deps-ios.cmake`) and `DEPS_CORE_ONLY` (only what libslic3r links). They install into `engines/orca/build/fork-<tag>/<device|simulator>/deps/OrcaSlicer_dep/usr/local`, about 515 MB per slice, built once (8–11 minutes per slice on an M-series Mac). The folder is relocatable (it can be moved or cached and still used), and like everything the build makes it lives in the git-ignored `build/`; `git clean -x` means rebuilding it.
 2. **The framework**, per slice: CMake configures `engines/orca/shim/CMakeLists.txt`, which includes Orca's build (`add_subdirectory`, with `ORCA_CORE_ONLY`) and links the shim to the `libslic3r` target. Linking to the target carries libslic3r's settings and its whole link set (about 70 libraries); the directory-level settings Orca sets outside the target (include paths, defines such as `SLIC3R_CAD`, options) are copied from libslic3r's directory. The result is `build/<slice>/OrcaEngineCore.framework`: one exported symbol (`_sk_orca_engine`), `-dead_strip`, with the bundled profiles inside (`OrcaResources/`).
 3. **The XCFramework**: `scripts/package-xcframework.sh` combines the two frameworks, zips, and records the SwiftPM checksum.
 
@@ -29,6 +29,7 @@ One topic per commit, each guarded so desktop builds are unchanged:
 8. **`build_release_ios.sh`**, shaped like `build_release_macos.sh`.
 9. **NanoSVG in core-only builds:** the GUI normally compiles its parser.
 10. **Usable as a subproject:** `PROJECT_SOURCE_DIR` instead of `CMAKE_SOURCE_DIR`.
+11. **A relocatable dependency prefix:** OpenCV's installed CMake file named libjpeg, libpng and the SDK's zlib by absolute path; a step after its install makes them relative. It was the only installed CMake file with absolute paths. (pkg-config, libtool and helper-script files still hold the build path; nothing in this build reads them.)
 
 **Not carried over from 2.4.2's patch:** the uninitialized `Print` members and the legacy-config robustness fix; check whether 2.5.3 still needs them (the shim sets the plate origin and the Bambu flag itself). PrusaSlicer import extras and colour mixing were features of the archived app.
 
@@ -46,7 +47,8 @@ One topic per commit, each guarded so desktop builds are unchanged:
 | Generic simulator builds fail to link | The engine has no x86_64 simulator slice | `ARCHS=arm64` |
 | Errors after an Xcode update; a stray Mac Catalyst slice | A CMake cache points at an SDK that no longer exists | Delete that build directory |
 | A hand-built test app quits at launch on iOS 27 | No `UIApplicationSceneManifest`, or unsigned on the simulator | Add the manifest; `codesign --sign -` (`build-smoke.sh` does both) |
-| `sysctl: Operation not permitted`, `simctl` and CoreSimulator unreachable | Claude's sandboxed shell | Run builds and simulator tests in a normal terminal |
+| `simctl` and CoreSimulator unreachable | Claude's sandboxed shell | Run simulator tests in a normal terminal; engine builds work in the sandbox |
+| The engine binary contains the build machine's paths in OCCT and Boost.Log error messages | `__FILE__` in those libraries | Harmless; releases are built on CI runners. `-ffile-prefix-map` in the dependency build would strip them (not done) |
 | Branch switches leave `.claude/` files behind in the fork | Claude's sandbox can't write `.claude/` | Switch branches in the fork from a normal terminal |
 
 ## Using libslic3r

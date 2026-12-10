@@ -30,7 +30,6 @@ concurrency:
 
 # Runner image: macos-26 unless the CORE_RUNNER repository variable names another.
 env:
-  SK_DEPS_ROOT: /Users/runner/sk-deps
   XCODE_VERSION: ${{ vars.XCODE_VERSION }}   # e.g. "27.1"; empty = the image default
 
 defaults:
@@ -112,7 +111,8 @@ jobs:
           xcode=$(xcodebuild -version | head -1 | tr ' ' '-')
           recipes=$(git -C "$src" rev-parse HEAD:deps HEAD:build_release_ios.sh | shasum -a 256 | cut -c1-16)
           echo "deps=orca-deps-${{ matrix.slice }}-$xcode-ios${{ steps.lock.outputs.ios }}-$recipes" >> "$GITHUB_OUTPUT"
-          echo "prefix=$SK_DEPS_ROOT/fork-${{ steps.lock.outputs.tag }}/${{ matrix.platform }}/deps/OrcaSlicer_dep" >> "$GITHUB_OUTPUT"
+          # The dependency prefix is relocatable, so a cached copy works in any checkout.
+          echo "prefix=$GITHUB_WORKSPACE/engines/orca/build/fork-${{ steps.lock.outputs.tag }}/${{ matrix.platform }}/deps/OrcaSlicer_dep" >> "$GITHUB_OUTPUT"
 
       - name: Restore the dependencies
         id: restore

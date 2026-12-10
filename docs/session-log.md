@@ -2,6 +2,15 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-10: A relocatable dependency prefix; everything inside `engines/orca/build/` ([h3ckman/OrcaSlicer#3](https://github.com/h3ckman/OrcaSlicer/issues/3))
+**Context:** first step towards the fork publishing a prebuilt core: a dependency prefix built on one machine has to work on another. Alex also asked whether `~/Development/SlicerKit-deps` could go.
+
+**Changed:** the fork (`7b91dab`): after installing OpenCV, a short step rewrites its CMake module file relative to its own location, and links the SDK's zlib by name. It was the only installed CMake file with absolute paths (22 files held the build path; the other 21 are pkg-config, libtool and helper-script files nothing here reads). Here: `build-engine.sh` keeps the fork checkout, the dependencies and the frameworks in `engines/orca/build/` (git-ignored); `SK_DEPS_ROOT` and `SlicerKit-deps` are gone; CI caches the prefix from there.
+
+**Checked:** copied both slices' prefixes from `SlicerKit-deps` into `engines/orca/build/`, rebuilt the engine from the copies (6 minutes, in Claude's sandbox): the build files reference the old folder nowhere, libjpeg resolves from the new place, the framework still exports only `_sk_orca_engine`. The binary still contains six build-path strings from OCCT's and Boost.Log's `__FILE__` messages: harmless, and CI-built releases carry runner paths only.
+
+**Next:** the fork exports libslic3r as an installable CMake package and publishes per-slice core releases (#3); `SlicerKit-deps` can be deleted by Alex.
+
 ## 2026-12-10: The Orca engine builds from the fork as a framework (OrcaSlicer 2.5.3) ([h3ckman/SlicerKit#11](https://github.com/h3ckman/SlicerKit/issues/11), [h3ckman/OrcaSlicer#1](https://github.com/h3ckman/OrcaSlicer/issues/1))
 **Context:** Alex asked to port to 2.5.3 as an iOS mode in the fork, then, seeing the first SlicerKit-side scripts (a flags extractor in Python, a hand-kept library list, `common.sh`), to make it clean: CMake does the work, and Forge only ever sees published releases.
 

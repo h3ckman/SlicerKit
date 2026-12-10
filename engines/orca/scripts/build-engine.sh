@@ -41,13 +41,13 @@ FORK_REPO="$(lock fork.repo)"
 FORK_BRANCH="$(lock fork.branch)"
 FORK_COMMIT="$(lock fork.commit)"
 IOS_TARGET="$(lock toolchain.deployment_target.ios)"
-# Dependencies and Orca's sources take several GB, so they live outside the repo. CI points
-# SK_DEPS_ROOT at the runner's work area.
-SK_DEPS_ROOT="${SK_DEPS_ROOT:-$HOME/Development/SlicerKit-deps/orcaslicer}"
+# Everything the build makes stays in build/ (git-ignored): the fork checkout, Orca's
+# dependencies (relocatable, about 515 MB per slice), and the frameworks.
+BUILD="$ENGINE/build"
 
 # The fork, at the locked commit unless a checkout is given.
 if [ -z "$SOURCE" ]; then
-    SOURCE="$SK_DEPS_ROOT/sources/OrcaSlicer-fork"
+    SOURCE="$BUILD/orca-src"
     if [ ! -d "$SOURCE/.git" ]; then
         git clone --filter=blob:none --branch "$FORK_BRANCH" "https://github.com/$FORK_REPO.git" "$SOURCE"
     fi
@@ -69,12 +69,12 @@ for slice in "${SLICES[@]}"; do
         ios)           platform=device;    sysroot=iphoneos ;;
         ios-simulator) platform=simulator; sysroot=iphonesimulator ;;
     esac
-    prefix="$SK_DEPS_ROOT/fork-$TAG/$platform/deps/OrcaSlicer_dep/usr/local"
-    build="$ENGINE/build/$slice"
+    prefix="$BUILD/fork-$TAG/$platform/deps/OrcaSlicer_dep/usr/local"
+    build="$BUILD/$slice"
 
     if [ "$SKIP_DEPS" -eq 0 ]; then
         echo "── $slice: Orca's dependencies (the fork's build_release_ios.sh)"
-        "$SOURCE/build_release_ios.sh" -d -p "$platform" -t "$IOS_TARGET" -o "$SK_DEPS_ROOT/fork-$TAG"
+        "$SOURCE/build_release_ios.sh" -d -p "$platform" -t "$IOS_TARGET" -o "$BUILD/fork-$TAG"
     fi
     [ -d "$prefix" ] || { echo "No dependencies in $prefix." >&2; exit 1; }
 
@@ -86,7 +86,7 @@ for slice in "${SLICES[@]}"; do
         -DCMAKE_OSX_DEPLOYMENT_TARGET="$IOS_TARGET" \
         -DCMAKE_BUILD_TYPE=Release \
         -DORCA_SOURCE="$SOURCE" \
-        -DSK_RESOURCES_DIR="$ENGINE/build/OrcaResources" \
+        -DSK_RESOURCES_DIR="$BUILD/OrcaResources" \
         -DCMAKE_PREFIX_PATH="$prefix" \
         -DCMAKE_FIND_ROOT_PATH="$prefix" \
         -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=BOTH \
