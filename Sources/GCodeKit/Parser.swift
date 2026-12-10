@@ -2,19 +2,40 @@
 import Foundation
 
 extension GCodeDocument {
-    /// Consumes G-code one line at a time. Internal for now; the streaming reader in M1
-    /// feeds it chunks instead of a whole file.
+    /// Consumes G-code bytes a chunk at a time and builds a document.
+    ///
+    /// Works on raw bytes, not `String`: a full plate is tens of megabytes, and this path runs
+    /// once per line. Comments are only turned into strings when they aren't one of the
+    /// frequent per-move markers (`;TYPE:`, `;WIDTH:`, `;HEIGHT:`, layer markers).
     struct Parser {
         private var metadata = Metadata()
-        private var layers: [Layer] = []
-        /// Non-extruding moves since the last extrusion; they join the layer of the next one.
-        private var pending: [Move] = []
+        private var builder = Toolpath.Builder()
 
+        // Machine state. `position` is in the file's coordinates; `offset` undoes G92, so the
+        // nozzle is at `position + offset`.
         private var position = SIMD3<Double>(0, 0, 0)
+        private var offset = SIMD3<Double>(0, 0, 0)
         private var extruder = 0.0
-        private var feedRate: Double?
+        private var feedRate = Double.nan
         private var relativePositions = false
         private var relativeExtrusion = false
+        private var unitScale = 1.0
+        private var fan: UInt8 = 0
+        private var tool: UInt8 = 0
+        private var feature: UInt8
+        private var featureCache: [String: UInt8] = [:]
+        private var commentWidth: Float?
+        private var commentHeight: Float?
+        private var lineNumber: UInt32 = 0
+        private var carry: [UInt8] = []
+
+        // Layers two ways; `finish()` uses the slicer's markers if the file has any.
+        private struct LayerMark { var start: Int; var z: Double?; var height: Double? }
+        private var heightLayers: [LayerMark] = []
+        /// The first move after the last extrusion; travel before a new height joins that layer.
+        private var pendingStart = 0
+        private var markerLayers: [LayerMark] = []
+
         private var totalWeightSeen = false
         /// The thumbnail block being read, if inside one.
         private var thumbnail: (format: Thumbnail.Format, width: Int, height: Int, base64: String)?
@@ -22,117 +43,343 @@ extension GCodeDocument {
         /// Two heights closer than this are the same layer (slicers print three decimals).
         private static let zTolerance = 1e-4
 
-        mutating func consume(_ line: Substring) {
-            let code: Substring
-            if let semicolon = line.firstIndex(of: ";") {
-                code = line[..<semicolon]
-                readComment(line[line.index(after: semicolon)...].trimmingCharacters(in: .whitespaces))
-            } else {
-                code = line
+        init() {
+            feature = builder.featureNumber(.unknown)
+        }
+
+        mutating func reserve(forBytes count: Int) {
+            builder.reserve(count / 28)  // G-code moves average 25–40 bytes per line
+        }
+
+        // MARK: Lines
+
+        /// Consumes a chunk; a line cut at the end waits for the next chunk.
+        mutating func consume(_ bytes: UnsafeBufferPointer<UInt8>) {
+            guard let base = bytes.baseAddress, !bytes.isEmpty else { return }
+            var start = 0
+            while start < bytes.count {
+                guard let found = memchr(base + start, 0x0A, bytes.count - start) else { break }
+                let end = base.distance(to: UnsafePointer(found.assumingMemoryBound(to: UInt8.self)))
+                if carry.isEmpty {
+                    line(UnsafeBufferPointer(start: base + start, count: end - start))
+                } else {
+                    carry.append(contentsOf: UnsafeBufferPointer(start: base + start, count: end - start))
+                    let pending = carry
+                    carry.removeAll(keepingCapacity: true)
+                    pending.withUnsafeBufferPointer { line($0) }
+                }
+                start = end + 1
             }
-            let words = Self.words(in: code)
-            guard let (letter, number) = words.first else { return }
-            let parameters = Dictionary(words.dropFirst().map { ($0.letter, $0.value) }, uniquingKeysWith: { first, _ in first })
-            switch (letter, number) {
-            case ("G", 0), ("G", 1): move(parameters)
-            case ("G", 28): home(parameters)
-            case ("G", 90): relativePositions = false; relativeExtrusion = false
-            case ("G", 91): relativePositions = true; relativeExtrusion = true
-            case ("G", 92): setPosition(parameters)
-            case ("M", 82): relativeExtrusion = false
-            case ("M", 83): relativeExtrusion = true
-            default: break
+            if start < bytes.count {
+                carry.append(contentsOf: UnsafeBufferPointer(start: base + start, count: bytes.count - start))
             }
         }
 
-        func finish() -> GCodeDocument {
-            var layers = self.layers
-            if !pending.isEmpty, !layers.isEmpty {
-                layers[layers.count - 1].moves += pending  // trailing travel (park, lift)
+        /// Consumes one line (used by the header-only reader).
+        mutating func consume(_ text: Substring) {
+            var copy = String(text)
+            copy.withUTF8 { line($0) }
+        }
+
+        mutating func finish() -> GCodeDocument {
+            if !carry.isEmpty {
+                let pending = carry
+                carry.removeAll()
+                pending.withUnsafeBufferPointer { line($0) }
             }
-            return GCodeDocument(metadata: metadata, layers: layers)
+            let toolpath = builder.points.isEmpty ? Toolpath.empty : Toolpath(builder)
+            var marks = markerLayers.isEmpty ? heightLayers : markerLayers
+            if !markerLayers.isEmpty {
+                marks[0].start = 0  // start G-code joins the first layer
+                var below = 0.0
+                for index in marks.indices {
+                    let z = marks[index].z ?? below
+                    marks[index].z = z
+                    if marks[index].height == nil { marks[index].height = z - below }
+                    below = z
+                }
+            }
+            var layers: [Layer] = []
+            layers.reserveCapacity(marks.count)
+            for (index, mark) in marks.enumerated() {
+                let end = index + 1 < marks.count ? marks[index + 1].start : toolpath.count
+                let range = min(mark.start, end)..<end
+                layers.append(Layer(z: mark.z ?? 0, height: mark.height ?? 0, moves: Moves(toolpath, range)))
+            }
+            return GCodeDocument(metadata: metadata, layers: layers, toolpath: toolpath)
+        }
+
+        private mutating func line(_ raw: UnsafeBufferPointer<UInt8>) {
+            lineNumber &+= 1
+            var end = raw.count
+            while end > 0, raw[end - 1] == 0x0D || raw[end - 1] == 0x20 || raw[end - 1] == 0x09 { end -= 1 }
+            var i = 0
+            while i < end, raw[i] == 0x20 || raw[i] == 0x09 { i += 1 }
+            guard i < end else { return }
+            if raw[i] == UInt8(ascii: ";") {
+                comment(raw, from: i + 1, to: end)
+                return
+            }
+            guard let letter = Self.letter(raw[i]) else { return }
+            i += 1
+            guard let command = Self.number(raw, &i, end), command == command.rounded(), command >= 0 else { return }
+            var words = Words()
+            while i < end {
+                let byte = raw[i]
+                if byte == UInt8(ascii: ";") || byte == UInt8(ascii: "(") || byte == UInt8(ascii: "*") { break }
+                i += 1
+                if let parameter = Self.letter(byte), let value = Self.number(raw, &i, end) {
+                    words.set(parameter, value)
+                }
+            }
+            switch (letter, Int(command)) {
+            case (UInt8(ascii: "G"), 0), (UInt8(ascii: "G"), 1): linear(words)
+            case (UInt8(ascii: "G"), 2): arc(words, clockwise: true)
+            case (UInt8(ascii: "G"), 3): arc(words, clockwise: false)
+            case (UInt8(ascii: "G"), 20): unitScale = 25.4
+            case (UInt8(ascii: "G"), 21): unitScale = 1
+            case (UInt8(ascii: "G"), 28): home(words)
+            case (UInt8(ascii: "G"), 90): relativePositions = false; relativeExtrusion = false
+            case (UInt8(ascii: "G"), 91): relativePositions = true; relativeExtrusion = true
+            case (UInt8(ascii: "G"), 92): setPosition(words)
+            case (UInt8(ascii: "M"), 82): relativeExtrusion = false
+            case (UInt8(ascii: "M"), 83): relativeExtrusion = true
+            case (UInt8(ascii: "M"), 106):
+                if words.has(.p), words.p != 0 { break }  // another fan
+                fan = UInt8(clamping: Int((words.has(.s) ? words.s : 255).rounded()))
+            case (UInt8(ascii: "M"), 107):
+                if words.has(.p), words.p != 0 { break }
+                fan = 0
+            case (UInt8(ascii: "T"), let number):
+                tool = UInt8(clamping: number)
+            default:
+                break
+            }
         }
 
         // MARK: Moves
 
-        private mutating func move(_ parameters: [Character: Double]) {
-            if let f = parameters["F"] { feedRate = f }
-            var end = position
-            for (axis, index) in [("X", 0), ("Y", 1), ("Z", 2)] as [(Character, Int)] {
-                if let value = parameters[axis] {
-                    end[index] = relativePositions ? position[index] + value : value
+        private mutating func linear(_ words: Words) {
+            if words.has(.f) { feedRate = words.f * unitScale }
+            let end = target(words)
+            let extrusion = extrude(words)
+            emit(to: end, extrusion: extrusion)
+        }
+
+        private mutating func arc(_ words: Words, clockwise: Bool) {
+            if words.has(.f) { feedRate = words.f * unitScale }
+            let start = position
+            let end = target(words)
+            let extrusion = extrude(words)
+            let dx = end.x - start.x, dy = end.y - start.y
+            var center: SIMD2<Double>
+            if words.has(.r) {
+                let radius = words.r * unitScale
+                let chord = (dx * dx + dy * dy).squareRoot()
+                guard chord > 0, abs(radius) * 2 >= chord - 1e-9 else {
+                    emit(to: end, extrusion: extrusion)
+                    return
                 }
-            }
-            var extrusion = 0.0
-            if let e = parameters["E"] {
-                extrusion = relativeExtrusion ? e : e - extruder
-                extruder = relativeExtrusion ? extruder + e : e
-            }
-            let movesInPlane = end.x != position.x || end.y != position.y
-            let kind: Move.Kind
-            if extrusion > 0, movesInPlane {
-                kind = .extrusion
-            } else if extrusion != 0, !movesInPlane {
-                kind = .retraction
+                let rise = max(0, radius * radius - chord * chord / 4).squareRoot()
+                // The center lies left of the chord for a counter-clockwise arc with positive R.
+                let side: Double = (clockwise == (radius > 0)) ? -1 : 1
+                center = SIMD2(start.x + dx / 2 - side * rise * dy / chord, start.y + dy / 2 + side * rise * dx / chord)
             } else {
-                kind = .travel
+                center = SIMD2(start.x + (words.has(.i) ? words.i * unitScale : 0),
+                               start.y + (words.has(.j) ? words.j * unitScale : 0))
             }
-            guard end != position || extrusion != 0 else {
-                return  // a feed-rate-only line
-            }
-            let move = Move(kind: kind, start: position, end: end, extrusion: extrusion, feedRate: feedRate)
-            position = end
-            guard kind == .extrusion else {
-                pending.append(move)
+            let radius = ((start.x - center.x) * (start.x - center.x) + (start.y - center.y) * (start.y - center.y)).squareRoot()
+            guard radius > 1e-6 else {
+                emit(to: end, extrusion: extrusion)
                 return
             }
-            if let current = layers.last, abs(current.z - end.z) <= Self.zTolerance {
-                layers[layers.count - 1].moves += pending + [move]
+            let a0 = atan2(start.y - center.y, start.x - center.x)
+            let a1 = atan2(end.y - center.y, end.x - center.x)
+            var sweep = a1 - a0
+            if clockwise {
+                if sweep >= -1e-9 { sweep -= 2 * .pi }
             } else {
-                let below = layers.last?.z ?? 0
-                layers.append(Layer(z: end.z, height: end.z - below, moves: pending + [move]))
+                if sweep <= 1e-9 { sweep += 2 * .pi }
             }
-            pending.removeAll(keepingCapacity: true)
-        }
-
-        private mutating func home(_ parameters: [Character: Double]) {
-            let axes: [(Character, Int)] = [("X", 0), ("Y", 1), ("Z", 2)]
-            let named = axes.filter { parameters[$0.0] != nil }
-            for (_, index) in named.isEmpty ? axes : named {
-                position[index] = 0
-            }
-        }
-
-        private mutating func setPosition(_ parameters: [Character: Double]) {
-            for (axis, index) in [("X", 0), ("Y", 1), ("Z", 2)] as [(Character, Int)] {
-                if let value = parameters[axis] { position[index] = value }
-            }
-            if let e = parameters["E"] { extruder = e }
-        }
-
-        /// Splits a line's code part into letter-number words; tolerates missing spaces (`G1X10Y5`).
-        static func words(in code: Substring) -> [(letter: Character, value: Double)] {
-            var words: [(letter: Character, value: Double)] = []
-            var index = code.startIndex
-            while index < code.endIndex {
-                let character = code[index]
-                guard character.isLetter, character.isASCII else {
-                    index = code.index(after: index)
-                    continue
+            // Pieces of at most 7.5°, and no shorter than 0.1 mm on small arcs.
+            let byAngle = (abs(sweep) / (.pi / 24)).rounded(.up)
+            let byLength = (abs(sweep) * radius / 0.1).rounded(.up)
+            let pieces = Int(min(128, max(1, min(byAngle, byLength))))
+            for piece in 1...pieces {
+                let t = Double(piece) / Double(pieces)
+                let point: SIMD3<Double>
+                if piece == pieces {
+                    point = end
+                } else {
+                    let angle = a0 + sweep * t
+                    point = SIMD3(center.x + radius * cos(angle), center.y + radius * sin(angle),
+                                  start.z + (end.z - start.z) * t)
                 }
-                var end = code.index(after: index)
-                while end < code.endIndex, code[end].isNumber || "+-.".contains(code[end]) {
-                    end = code.index(after: end)
-                }
-                if let value = Double(code[code.index(after: index)..<end]) {
-                    words.append((Character(character.uppercased()), value))
-                }
-                index = end
+                emit(to: point, extrusion: extrusion / Double(pieces))
             }
-            return words
         }
 
-        // MARK: Header comments
+        private func target(_ words: Words) -> SIMD3<Double> {
+            var end = position
+            if words.has(.x) { end.x = relativePositions ? position.x + words.x * unitScale : words.x * unitScale }
+            if words.has(.y) { end.y = relativePositions ? position.y + words.y * unitScale : words.y * unitScale }
+            if words.has(.z) { end.z = relativePositions ? position.z + words.z * unitScale : words.z * unitScale }
+            return end
+        }
+
+        private mutating func extrude(_ words: Words) -> Double {
+            guard words.has(.e) else { return 0 }
+            let e = words.e * unitScale
+            let extrusion = relativeExtrusion ? e : e - extruder
+            extruder = relativeExtrusion ? extruder + e : e
+            return extrusion
+        }
+
+        private mutating func emit(to end: SIMD3<Double>, extrusion: Double) {
+            let movesInPlane = end.x != position.x || end.y != position.y
+            let kind: UInt8
+            if extrusion > 0, movesInPlane {
+                kind = Toolpath.extrusion
+            } else if extrusion != 0, !movesInPlane {
+                kind = Toolpath.retraction
+            } else {
+                kind = Toolpath.travel
+            }
+            guard end != position || extrusion != 0 else { return }  // a feed-rate-only line
+            let from = position + offset
+            let to = end + offset
+            position = end
+            append(kind: kind, from: from, to: to, extrusion: extrusion)
+        }
+
+        private mutating func append(kind: UInt8, from: SIMD3<Double>, to: SIMD3<Double>, extrusion: Double) {
+            let index = builder.count
+            var width: Float = 0
+            var height: Float = 0
+            if kind == Toolpath.extrusion {
+                startLayerIfNeeded(at: index, z: to.z)
+                pendingStart = index + 1
+                height = commentHeight ?? Float(currentLayerHeight)
+                width = commentWidth ?? Self.width(extrusion: extrusion, from: from, to: to, height: Double(height),
+                                                   filamentDiameter: metadata.filamentDiameter ?? 1.75)
+            }
+            builder.append(kind: kind, from: SIMD3<Float>(from), to: SIMD3<Float>(to), extrusion: Float(extrusion),
+                           feedRate: Float(feedRate), feature: feature, width: width, height: height, fan: fan,
+                           tool: tool, line: lineNumber)
+        }
+
+        /// Width of a line from the filament it used: the cross-section the slicers assume, a
+        /// rectangle with half-round sides, `area = (width - height) * height + π height² / 4`.
+        static func width(extrusion: Double, from: SIMD3<Double>, to: SIMD3<Double>, height: Double,
+                          filamentDiameter: Double) -> Float {
+            let d = to - from
+            let length = (d.x * d.x + d.y * d.y).squareRoot()
+            guard length > 0, height > 0 else { return 0 }
+            let area = extrusion * Double.pi * filamentDiameter * filamentDiameter / 4 / length
+            return Float(max(0, area / height + height * (1 - Double.pi / 4)))
+        }
+
+        private mutating func startLayerIfNeeded(at index: Int, z: Double) {
+            if heightLayers.last.map({ abs($0.z! - z) > Self.zTolerance }) ?? true {
+                let below = heightLayers.last?.z ?? 0
+                heightLayers.append(LayerMark(start: pendingStart, z: z, height: z - below))
+            }
+            if let last = markerLayers.indices.last, markerLayers[last].z == nil {
+                markerLayers[last].z = z
+            }
+        }
+
+        private var currentLayerHeight: Double {
+            if let last = markerLayers.last {
+                if let height = last.height { return height }
+                let below = markerLayers.count > 1 ? markerLayers[markerLayers.count - 2].z ?? 0 : 0
+                if let z = last.z, z > below { return z - below }
+            } else if let height = heightLayers.last?.height, height > 0 {
+                return height
+            }
+            return metadata.layerHeight ?? 0.2
+        }
+
+        private mutating func home(_ words: Words) {
+            let from = position + offset
+            let all = !words.has(.x) && !words.has(.y) && !words.has(.z)
+            if all || words.has(.x) { position.x = 0; offset.x = 0 }
+            if all || words.has(.y) { position.y = 0; offset.y = 0 }
+            if all || words.has(.z) { position.z = 0; offset.z = 0 }
+            let to = position + offset
+            if to != from { append(kind: Toolpath.travel, from: from, to: to, extrusion: 0) }
+        }
+
+        private mutating func setPosition(_ words: Words) {
+            // The nozzle stays put; only the coordinates the file uses change.
+            if words.has(.x) { let value = words.x * unitScale; offset.x += position.x - value; position.x = value }
+            if words.has(.y) { let value = words.y * unitScale; offset.y += position.y - value; position.y = value }
+            if words.has(.z) { let value = words.z * unitScale; offset.z += position.z - value; position.z = value }
+            if words.has(.e) { extruder = words.e * unitScale }
+        }
+
+        // MARK: Comments
+
+        private mutating func comment(_ raw: UnsafeBufferPointer<UInt8>, from start: Int, to end: Int) {
+            var i = start
+            while i < end, raw[i] == 0x20 || raw[i] == 0x09 { i += 1 }
+            guard i < end else { return }
+            if thumbnail == nil {
+                let text = UnsafeBufferPointer(rebasing: raw[i..<end])
+                if let value = Self.value(text, after: "TYPE:") ?? Self.value(text, after: "FEATURE:") {
+                    setFeature(String(decoding: value, as: UTF8.self))
+                    return
+                }
+                if let value = Self.value(text, after: "WIDTH:") ?? Self.value(text, after: "LINE_WIDTH:") {
+                    var j = 0
+                    if let width = Self.number(value, &j, value.count) { commentWidth = Float(width) }
+                    return
+                }
+                if let value = Self.value(text, after: "HEIGHT:") ?? Self.value(text, after: "LAYER_HEIGHT:") {
+                    var j = 0
+                    if let height = Self.number(value, &j, value.count) {
+                        commentHeight = Float(height)
+                        if let last = markerLayers.indices.last, markerLayers[last].height == nil {
+                            markerLayers[last].height = height
+                        }
+                    }
+                    return
+                }
+                if Self.value(text, after: "LAYER_CHANGE") != nil || Self.value(text, after: "CHANGE_LAYER") != nil
+                    || Self.value(text, after: "LAYER:") != nil {
+                    markerLayers.append(LayerMark(start: builder.count, z: nil, height: nil))
+                    commentHeight = nil
+                    return
+                }
+                if let value = Self.value(text, after: "Z:") ?? Self.value(text, after: "Z_HEIGHT:") {
+                    var j = 0
+                    if let z = Self.number(value, &j, value.count), let last = markerLayers.indices.last,
+                       markerLayers[last].z == nil {
+                        markerLayers[last].z = z
+                    }
+                    return
+                }
+            }
+            readComment(String(decoding: UnsafeBufferPointer(rebasing: raw[i..<end]), as: UTF8.self))
+        }
+
+        private mutating func setFeature(_ name: String) {
+            if let cached = featureCache[name] {
+                feature = cached
+            } else {
+                feature = builder.featureNumber(Feature(slicerName: name))
+                featureCache[name] = feature
+            }
+        }
+
+        /// The bytes after `prefix` with leading spaces dropped, if `text` starts with it.
+        private static func value(_ text: UnsafeBufferPointer<UInt8>, after prefix: StaticString) -> UnsafeBufferPointer<UInt8>? {
+            let count = prefix.utf8CodeUnitCount
+            guard text.count >= count, memcmp(text.baseAddress!, prefix.utf8Start, count) == 0 else { return nil }
+            var i = count
+            while i < text.count, text[i] == 0x20 { i += 1 }
+            return UnsafeBufferPointer(rebasing: text[i...])
+        }
 
         private mutating func readComment(_ text: String) {
             guard !text.isEmpty else { return }
@@ -177,6 +424,24 @@ extension GCodeDocument {
                 metadata.layerHeight = Double(value) ?? metadata.layerHeight
             case "total layer number", "layer_count":
                 metadata.layerCount = Int(value) ?? metadata.layerCount
+            case "filament_diameter":
+                metadata.filamentDiameter = Self.first(value) ?? metadata.filamentDiameter
+            case "nozzle_diameter":
+                metadata.nozzleDiameter = Self.first(value) ?? metadata.nozzleDiameter
+            case "printable_area", "bed_shape":
+                // "0x0,220x0,220x220,0x220"
+                let points = value.split(separator: ",").map { pair -> SIMD2<Double>? in
+                    let xy = pair.split(separator: "x").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+                    return xy.count == 2 ? SIMD2(xy[0], xy[1]) : nil
+                }
+                if points.count >= 3, points.allSatisfy({ $0 != nil }), key == "printable_area" || metadata.bedShape == nil {
+                    metadata.bedShape = points.map { $0! }
+                }
+            case "filament_colour":
+                let colors = value.split(whereSeparator: { $0 == ";" || $0 == "," })
+                    .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "\" ")) }
+                    .filter { $0.hasPrefix("#") }
+                if !colors.isEmpty { metadata.filamentColors = colors }
             case "flavor":
                 if metadata.dialect == .unknown { metadata.dialect = .cura }
             default:
@@ -235,11 +500,18 @@ extension GCodeDocument {
             }
         }
 
+        // MARK: Numbers
+
         /// "1.5, 2.25" → 3.75: slicers list one value per extruder.
         static func sum(_ list: String) -> Double? {
             let values = list.split(separator: ",").map { Double($0.trimmingCharacters(in: .whitespaces)) }
             guard !values.isEmpty, values.allSatisfy({ $0 != nil }) else { return nil }
             return values.reduce(0) { $0 + $1! }
+        }
+
+        /// "1.75,1.75" → 1.75: the first extruder's value.
+        static func first(_ list: String) -> Double? {
+            list.split(separator: ",").first.flatMap { Double($0.trimmingCharacters(in: .whitespaces)) }
         }
 
         /// "1d 2h 3m 4s", "52m 47s", "12s" → a duration.
@@ -258,6 +530,79 @@ extension GCodeDocument {
                 matched = true
             }
             return matched ? .seconds(seconds) : nil
+        }
+
+        /// An ASCII letter, uppercased.
+        private static func letter(_ byte: UInt8) -> UInt8? {
+            switch byte {
+            case UInt8(ascii: "A")...UInt8(ascii: "Z"): byte
+            case UInt8(ascii: "a")...UInt8(ascii: "z"): byte - 32
+            default: nil
+            }
+        }
+
+        private static let powersOfTen: [Double] = (0...18).map { pow(10, Double($0)) }
+
+        /// A decimal number (`-12.5`, `.4`, `7`) starting at `i`, which moves past it. No
+        /// exponents: in G-code an `E` after a number is the extruder axis (`X1E2`).
+        static func number(_ text: UnsafeBufferPointer<UInt8>, _ i: inout Int, _ end: Int) -> Double? {
+            while i < end, text[i] == 0x20 { i += 1 }
+            var negative = false
+            if i < end, text[i] == UInt8(ascii: "-") || text[i] == UInt8(ascii: "+") {
+                negative = text[i] == UInt8(ascii: "-")
+                i += 1
+            }
+            var mantissa: UInt64 = 0
+            var digits = 0
+            var fraction = 0
+            var seenPoint = false
+            while i < end {
+                let byte = text[i]
+                if byte >= 0x30, byte <= 0x39 {
+                    if digits < 18 {
+                        mantissa = mantissa * 10 + UInt64(byte - 0x30)
+                        digits += 1
+                        if seenPoint { fraction += 1 }
+                    } else if !seenPoint {
+                        return nil  // absurdly long; not a coordinate
+                    }
+                } else if byte == UInt8(ascii: "."), !seenPoint {
+                    seenPoint = true
+                } else {
+                    break
+                }
+                i += 1
+            }
+            guard digits > 0 else { return nil }
+            let value = Double(mantissa) / powersOfTen[fraction]
+            return negative ? -value : value
+        }
+    }
+
+    /// The parameters of one G-code line, by letter.
+    private struct Words {
+        enum Letter: UInt32 { case x, y, z, e, f, i, j, r, s, p }
+        private var mask: UInt32 = 0
+        var x = 0.0, y = 0.0, z = 0.0, e = 0.0, f = 0.0, i = 0.0, j = 0.0, r = 0.0, s = 0.0, p = 0.0
+
+        func has(_ letter: Letter) -> Bool { mask & (1 << letter.rawValue) != 0 }
+
+        mutating func set(_ byte: UInt8, _ value: Double) {
+            let letter: Letter
+            switch byte {
+            case UInt8(ascii: "X"): letter = .x; x = value
+            case UInt8(ascii: "Y"): letter = .y; y = value
+            case UInt8(ascii: "Z"): letter = .z; z = value
+            case UInt8(ascii: "E"): letter = .e; e = value
+            case UInt8(ascii: "F"): letter = .f; f = value
+            case UInt8(ascii: "I"): letter = .i; i = value
+            case UInt8(ascii: "J"): letter = .j; j = value
+            case UInt8(ascii: "R"): letter = .r; r = value
+            case UInt8(ascii: "S"): letter = .s; s = value
+            case UInt8(ascii: "P"): letter = .p; p = value
+            default: return
+            }
+            mask |= 1 << letter.rawValue
         }
     }
 }

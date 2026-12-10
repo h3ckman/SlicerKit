@@ -72,7 +72,7 @@ struct SlicingSessionTests {
         #expect(document.metadata.layerHeight == 0.2)
         let filament = try #require(document.metadata.filamentMillimeters)
         #expect(abs(filament - file.estimate.filamentMillimeters) < 0.01)
-        let extruded = document.layers.flatMap(\.moves).reduce(0) { $0 + $1.extrusion }
+        let extruded = document.moves.reduce(0.0) { $0 + Double($1.extrusion) }
         #expect(abs(extruded - file.estimate.filamentMillimeters) < 0.01)
     }
 
