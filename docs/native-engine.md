@@ -78,6 +78,14 @@ The engine must be quick on a wide range of hardware, from phones to browsers, n
 - **Measured on every commit:** the scoreboard (Forge D-41) records time and peak memory per stage and per device class (low-end Android, the iPhone floor, iPad, Mac, WebAssembly), with budgets that fail CI when exceeded.
 - **GPU only where it clearly wins:** for example distance fields or overhang detection through Metal or WebGPU compute, behind the same stage interface, with a CPU path always present.
 
+## Old and low-end hardware (2026-12-10)
+**The OS minimum doesn't filter the at-risk devices.** iOS 27 runs on the same iPhones as iOS 26: the iPhone 11 and the 2nd-generation SE (A13, 3–4 GB) and everything newer ([AppleInsider](https://appleinsider.com/articles/26/06/08/ios-27-keeps-iphone-11-and-newer-compatibility), June 2026). Forge's full-feature floor is A17 Pro / M1 with 8 GB (Forge D-26); everything between those, iPhone 11 to iPhone 15, has 3–6 GB, and Android and browsers go far lower. Those are the devices our engine should serve best, because libslic3r serves them worst.
+- **Memory is the wall, not the CPU.** iOS and Android kill apps well below the RAM on the box, and a 4 GB phone leaves a slice perhaps 1–1.5 GB (to be measured). Streaming a layer at a time with a per-device memory budget is what keeps them working; the engine reads the budget from the platform (`os_proc_available_memory` on iOS, `ActivityManager.MemoryInfo` on Android, the Wasm memory limit in browsers).
+- **Heat:** older chips throttle on long slices. Thread caps follow thermal state, and a long slice can drop to fewer threads rather than slow the whole phone.
+- **Degrade, never fail:** above the budget, the engine says what to do (fewer objects per plate, coarser preview, slice on the hub or a Mac) instead of being killed mid-slice. Previews use decimated meshes; G-code is written as it's produced.
+- **Fixtures per class:** the scoreboard (Forge D-41) runs the same plates on an iPhone 11-class device, a 4 GB Android phone and a browser, next to the floor devices, with budgets that fail CI.
+- **What else becomes the bottleneck when slicing is fast:** viewing big meshes (scans and minis at 1–5 M triangles; decimate for display, keep the full mesh for slicing), the G-code preview (millions of segments; GCodeKitUI's renderer), importing and repairing meshes (large STLs, 3MF unzip, broken scans), one memory budget shared by viewer, engine and preview, and I/O (iCloud downloads, Wi-Fi uploads). A Rust core could also own mesh import, repair, decimation and levels of detail, shared by every platform.
+
 ## Architecture
 A pipeline of replaceable stages over one intermediate representation (IR): layers → regions → paths, each path with width, height, speed, and feature type. Stages can be improved, swapped, and tested alone, and the IR is what GCodeKit's preview and Forge's Compare view already understand.
 
