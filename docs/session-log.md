@@ -2,6 +2,13 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-10: Orca's core for every platform; the fork is h3ckman/OrcaCore ([h3ckman/OrcaCore#4](https://github.com/h3ckman/OrcaCore/issues/4))
+- **Why:** Alex: more platforms will follow, so one source, one recipe and one release per Orca version with an archive per platform. He renamed the fork to OrcaCore (still a fork of OrcaSlicer).
+- **Fork:** `build_core.sh -P <platform>`, licences in the package, `core.yml` (tags `core-v<version>-r<n>`), branch `core/v2.5.3` as the default with a README in Orca's structure (fork notice, version parity), and a daily rebase check that opens an issue per new Orca release.
+- **Here:** the shim's CMake keeps its portable part apart from the Apple packaging (`de988ae`); the engine build, lock, release watch and docs follow the new names (`4a756cb`, `3873025`); `orca-fork.md` replaces `orca-ios-fork.md`; SK-21 revised; credits for other iOS ports removed where none of their code remains (`25b6da4`).
+- **Checked:** the simulator engine builds through `build_core.sh` and exports only `sk_orca_engine`. Not rerun: the smoke app and tests (the shim's C++ didn't change).
+- **Open:** `core-v2.5.3-r1` waits on GitHub's macOS runner capacity (the first attempt was never picked up); then the release-watch PR, the download path, the engine's notice file, and the first releases.
+
 ## 2026-12-10: Orca's core as a CMake package from the fork; the engine builds on it ([h3ckman/OrcaSlicer#3](https://github.com/h3ckman/OrcaSlicer/issues/3))
 **Context:** Alex asked for the fork to publish libslic3r through CI, so SlicerKit pulls it in instead of building Orca.
 
