@@ -260,7 +260,7 @@ struct HeaderReadingTests {
         let text = Self.orcaStyleFile(moves: 20_000)
         let url = try Self.write(text)
         defer { try? FileManager.default.removeItem(at: url) }
-        let quick = try await GCodeDocument.metadata(contentsOf: url, headBytes: 4096, tailBytes: 4096)
+        let quick = try GCodeDocument.metadata(contentsOf: url, headBytes: 4096, tailBytes: 4096)
         let full = GCodeDocument(string: text).metadata
         #expect(text.utf8.count > 8192, "the file must be bigger than head plus tail")
         #expect(quick == full)
@@ -274,7 +274,7 @@ struct HeaderReadingTests {
         let text = Self.orcaStyleFile(moves: 10)
         let url = try Self.write(text)
         defer { try? FileManager.default.removeItem(at: url) }
-        #expect(try await GCodeDocument.metadata(contentsOf: url) == GCodeDocument(string: text).metadata)
+        #expect(try GCodeDocument.metadata(contentsOf: url) == GCodeDocument(string: text).metadata)
     }
 
     @Test("A thumbnail cut off by the head limit is dropped, not corrupted")
@@ -282,7 +282,7 @@ struct HeaderReadingTests {
         let text = Self.orcaStyleFile(moves: 20_000)
         let url = try Self.write(text)
         defer { try? FileManager.default.removeItem(at: url) }
-        let quick = try await GCodeDocument.metadata(contentsOf: url, headBytes: 200, tailBytes: 4096)  // ends inside the base64
+        let quick = try GCodeDocument.metadata(contentsOf: url, headBytes: 200, tailBytes: 4096)  // ends inside the base64
         #expect(quick.thumbnails.isEmpty)
         #expect(quick.generator == "OrcaSlicer 2.4.2")
         #expect(quick.filamentGrams == 3.0)

@@ -42,12 +42,15 @@ public struct GCodeDocument: Sendable, Hashable {
     /// write a header (time, layers, thumbnails) and a footer (filament, settings); Cura
     /// writes everything at the top. Much faster than parsing the whole file, for lists.
     ///
+    /// Blocking file I/O: call it off the main actor. Synchronous so it can run inside a
+    /// file-coordination block (`NSFileCoordinator`), which iCloud-backed folders need.
+    ///
     /// - Returns: the same ``Metadata`` the full parse gives for files laid out that way.
     public static func metadata(
         contentsOf url: URL,
         headBytes: Int = 512 * 1024,
         tailBytes: Int = 256 * 1024
-    ) async throws -> Metadata {
+    ) throws -> Metadata {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
         let size = Int(try handle.seekToEnd())
