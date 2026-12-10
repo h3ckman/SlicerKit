@@ -290,7 +290,7 @@ Check in M0 that the manifest may test for the local file; otherwise switch on a
 ## Testing
 - **Core unit tests (Swift Testing)** run on Linux and the iOS Simulator against `SKTestEngine`, a tiny MIT engine in C that implements the ABI and writes deterministic fake G-code: request validation, schema and catalog decoding, common-setting mapping, cancellation, error mapping, profile hashing. No real engine needed, so they take seconds.
 - **Conformance** (`SlicerKitConformance`, `engines.md`): every engine package runs it in CI.
-- **Golden (per engine):** fixtures (`cube_20mm`, `d20_30mm`, a 28 mm mini, a decimated scan) × profiles (0.20 standard, 0.12 detail), sliced by the engine package and by the upstream desktop CLI **of the same version**. Normalize both (drop generator/date lines, thumbnail blocks, path-bearing config lines) and compare hashes; if exact matches aren't achievable (floating point, thread ordering), compare layer count, per-layer extrusion totals (±0.1%), and the time estimate (±1%). OrcaSlicer recipes: Forge's `docs/09-orca-cli.md`; PrusaSlicer's CLI has equivalent export options (M2).
+- **Golden (per engine):** fixtures (`cube_20mm`, `d20_30mm`, a 28 mm mini, a decimated scan) × profiles (0.20 standard, 0.12 detail), sliced by the engine package and by the upstream desktop CLI **of the same version**. Normalize both (drop generator/date lines, thumbnail blocks, path-bearing config lines) and compare hashes; if exact matches aren't achievable (floating point, thread ordering), compare layer count, per-layer extrusion totals (±0.1%), and the time estimate (±1%). OrcaSlicer recipes: Forge's `docs/guides/orca-cli.md`; PrusaSlicer's CLI has equivalent export options (M2).
 - **Cross-engine report (informational):** the same fixtures through every engine; time, filament, layers, and peak memory side by side in `benchmarks.md`. Differences are expected; regressions are not.
 - **Profile resolution:** each bundled combination's flattened config matches the engine's desktop export of resolved settings.
 - **Device performance:** XCTest performance tests and the sample's Benchmark screen on real devices, per engine, against `on-device.md`'s budgets.
@@ -323,10 +323,10 @@ A hidden Benchmark screen runs the fixtures through each linked engine. The DocC
 
 ## Working with an app day to day (Forge)
 - Keep the two repos side by side in `~/Development`: `forge` and `SlicerKit`. The folder name must match the package name so Xcode's local package overrides the GitHub dependency.
-- Forge's `Forge-dev.xcworkspace` holds the Forge project plus the local package checkouts, so changes in any of them build together immediately.
+- `Forge-dev.xcworkspace` (in the `forge-ios` app repo) holds the app project plus the local `forge` and SlicerKit checkouts, so changes in any of them build together immediately.
 - Forge's committed dependencies are **published versions** (`upToNextMinor` from 0.1.0), never `main` (Forge D-21). Finishing a cross-repo change means tagging SlicerKit, then moving Forge's version.
 - **Engine changes:** run the engine folder's `scripts/build-core.sh`; its manifest picks up the local binary; CI builds the release candidate; publish it.
-- **Claude Code:** start in the repo you're changing; add the others with `--add-dir`, and set `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` so their `CLAUDE.md` files load too. The cross-repo handoff lives in Forge's `docs/12-handoff.md`.
+- **Claude Code:** start in the repo you're changing; add the others with `--add-dir`, and set `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` so their `CLAUDE.md` files load too. The cross-repo handoff lives in Forge's `docs/guides/working-with-claude.md`.
 
 ## Updating an engine's upstream
 Mostly automated in each engine folder (its `docs/ci.md`); people make the judgment calls:

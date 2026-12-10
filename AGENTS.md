@@ -12,7 +12,7 @@ Read first: `docs/design.md` → `docs/engines.md` → `docs/kit-conventions.md`
 ## Start of every session
 1. Read the files above and the newest entries in `docs/session-log.md`.
 2. Before changing anything, write down your reading of the task, a short plan, and anything in the docs that looks wrong or out of date. Check claims about versions and tools against the real environment (`swift --version`, `xcodebuild -version`, the files on disk), not the docs. Plan mode is a good place for this.
-3. Keep to the order in `docs/roadmap.md` unless Alex says otherwise. The cross-repo plan and the handoff rules are in Forge's `docs/12-handoff.md`; `/kickoff` runs this checklist.
+3. Keep to the order in `docs/roadmap.md` unless Alex says otherwise. The cross-repo plan and the handoff rules are in Forge's `docs/guides/working-with-claude.md`; `/kickoff` runs this checklist.
 
 ## Layout
 | Path | What |
@@ -37,6 +37,7 @@ Read first: `docs/design.md` → `docs/engines.md` → `docs/kit-conventions.md`
 - **ABI changes** (`abi/sk_engine.h`): minor versions only append to the table; update the JSON Schemas and the conformance kit in the same change; note it in `docs/engines.md` and the session log; engines adopt it in their own repos.
 - **Apple's Kit pattern for every public API:** find the Apple API with the same shape and follow it; run the checklist in `docs/kit-conventions.md`.
 - **App-agnostic:** no printer networking, project folders, or app UI. SlicerKit never touches the network.
+- **Use as much or as little as you want (Forge D-36):** each product is usable alone: the core with any engine, an engine package without the others, `GCodeKit` without slicing (parse or preview any G-code), the `*UI` products optional. Never make one product require another that an app may not use.
 - **On-device limits are part of the feature:** anything that grows with model size gets an estimate, a budget, or a cancel path (`docs/on-device.md`).
 - **License boundary:** everything here is written from scratch for SlicerKit. Never paste code from AGPL sources (OrcaSlicer, PrusaSlicer, archived iOS ports) into this repo.
 - **Every public API change** gets a test, a DocC update, and a `CHANGELOG.md` line. SemVer 0.x: a breaking change bumps the minor version.
@@ -47,6 +48,7 @@ Read first: `docs/design.md` → `docs/engines.md` → `docs/kit-conventions.md`
 - **License:** MIT is proposed for this repo (SK-20); until Alex decides, treat it as AGPL-3.0. GCodeKit is MIT either way.
 - **Never commit** build outputs (`build/`, `.build/`, `*.xcframework`), downloaded sources, or secrets.
 - **CI:** GitHub-hosted runners only, never self-hosted (public repo); actions pinned by SHA; least-privilege `permissions`.
+- **Commits carry no Claude attribution:** no `Co-Authored-By: Claude` trailer or similar lines in commit messages or PR descriptions (Alex, 2026-12-09).
 - **Public-repo hygiene:** no secrets, no signing identity (the sample's Team ID goes in a gitignored local config), no personal paths. gitleaks runs pre-commit and in CI. Contributions carry a DCO sign-off.
 - **Concurrency:** Swift 6 language mode. `job_run` blocks: run it on its own thread, never on the cooperative pool or the main actor. Every public type is `Sendable`.
 - **Units:** millimeters, Z-up models. Converting USDZ (meters, Y-up) is the app's job.

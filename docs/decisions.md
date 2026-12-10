@@ -70,7 +70,7 @@ The core is tested against a small MIT C engine, so its tests run on Linux and t
 DocC catalogs with Getting Started, articles, an updates page, and later a tutorial; a sample project with an Apple-format README (`kit-conventions.md`).
 
 ### SK-11 · Versioning: Proposed (updated 2026-12-09)
-SemVer tags and a CHANGELOG per repo; 0.x while the API moves. Apps, Forge included, depend on published versions; local work happens through Xcode's local package overrides (Forge's `Forge-dev.xcworkspace`). No submodules. Engine packages depend on SlicerKit `from:` a minor version.
+SemVer tags and a CHANGELOG per repo; 0.x while the API moves. Apps, Forge included, depend on published versions; local work happens through Xcode's local package overrides (`Forge-dev.xcworkspace` in the `forge-ios` app repo). No submodules. Engine packages depend on SlicerKit `from:` a minor version.
 
 ### SK-12 · Licenses: Decided for engines
 OrcaSlicer and PrusaSlicer are AGPL-3.0, so their engine packages are too, and so is any app that links them. Adapted scripts and patches keep their origin's notice. `NOTICE.md` in each engine package covers the libraries in its binary. The core's license is SK-20.

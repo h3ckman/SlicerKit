@@ -28,6 +28,8 @@ flowchart LR
 ```
 Engines plug in like drivers: each one implements the same small C interface, and your app picks which to link. In the UI, people just see "slicers".
 
+**Use as much or as little as you want:** link one engine or several, use `GCodeKit` alone to parse and preview G-code from any slicer, or skip the UI products and draw your own.
+
 ```swift
 import SlicerKit
 import SlicerKitOrca

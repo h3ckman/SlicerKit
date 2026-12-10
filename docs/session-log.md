@@ -2,6 +2,19 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-09 (evening): Reality check from Claude Code
+**Context:** first Claude Code pass over the seed (commit `7cfdd32`), read-only, from the session that runs the printer. Full write-up: Forge `docs/reports/2026-12-09-reality-check.md`.
+
+**Findings:**
+- Two verified bugs stop the first build: `steps/09f_qhull.sh:26` clones `v2020.2` (the tag is `2020.2`, inherited from PalmSlice); `steps/14_orca_libslic3r.sh:68` expands an empty `ASSIMP_ARGS` under `set -u`, which macOS's bash 3.2 rejects. Also `09d_cgal.sh:42` needs `curl -f`.
+- The Mac has only Xcode-beta 26.0 (SDK 26.0), 43 GB free, and no ninja/automake/libtool. Install Xcode 27 and free disk before building.
+- `orca-release-watch.yml` would fire on day one (upstream v2.5.3 > lock v2.4.2) and fail at the patch step: keep it off until `patches/v2.5.3` exists.
+- Lost in the repo merge: `scripts/README.md`, `patches/README.md`. Stale names: `engine-build.yml` in `ci.md`, `docs/build-notes.md` in SK-03 and the patch header. No `LICENSE`/`NOTICE` files yet.
+- Verified fine: `bash -n` on all scripts, every pinned tag except Qhull's, v2.4.2/v2.5.3 commits match the lock, the patch equals PalmSlice's, the ABI header compiles.
+- New requirement from real prints: a retraction cap (OrcaSlicer 2.5.3 has none; Cura's fixed heat-creep jams on this printer). Fits GCodeKit as an engine-neutral post-process.
+
+**Next:** after Mac prep: the script fixes, then `build-core.sh --slice ios-simulator`. Track B can start any time.
+
 ## 2026-12-09 (late night): One repo
 **Context:** Alex prefers one clean name and created `github.com/h3ckman/SlicerKit`. He also asked that every repo keep all documentation in `docs/`, short and digestible, with root READMEs that give the overview and point onward.
 
@@ -70,7 +83,7 @@ Newest first. Each entry: context · what changed · findings · decisions touch
 **Changed:** `design.md` (golden generation with `--export-settings`, profile-resolution check, second reference for 2.5.x, open question 5), `decisions.md` (SK-02, SK-03), `roadmap.md` (M0 comparison, M2 engine update).
 
 **Findings:**
-- The CLI reference is current to OrcaSlicer 2.5.3; 2.5.0 added `--export-statistics`, `--strict`, `--repair`, `--inspect-mesh` and more, none of which exist in 2.4.2. Notes: Forge `docs/09-orca-cli.md`.
+- The CLI reference is current to OrcaSlicer 2.5.3; 2.5.0 added `--export-statistics`, `--strict`, `--repair`, `--inspect-mesh` and more, none of which exist in 2.4.2. Notes: Forge `docs/guides/orca-cli.md`.
 - `--export-settings` writes Orca's fully resolved config, a good oracle for `ProfileLibrary`.
 - **Orca Slicer Mobile** (SvenCarstensen, AGPL-3.0) runs OrcaSlicer 2.5.3 natively on iPad with a Flutter UI: upstream submodules pinned unchanged, iOS adjustments generated at build time, a C ABI/JSON bridge, serialized slicing. A second reference next to PalmSlice.
 
@@ -90,7 +103,7 @@ Newest first. Each entry: context · what changed · findings · decisions touch
 
 **Produced:** this seed (`CLAUDE.md`, `README.md`, `docs/design.md`, `docs/decisions.md`, `docs/roadmap.md`, this log).
 
-**Findings carried over from Forge's PalmSlice review** (`forge/docs/01-landscape.md`, section J):
+**Findings carried over from Forge's PalmSlice review** (`forge/docs/research/landscape.md`, section J):
 - PalmSlice moved from PrusaSlicer 2.9.6 to OrcaSlicer 2.4.2 on 2026-11-07 (driven by Snapmaker U1 support); its C bridge API stayed the same.
 - Its app target compiles the bridge against ~13 sysroot header paths with libslic3r's defines and links each static library by hand; `scripts/11_xcframework.sh` packages only `libslic3r.a`. SlicerKit folds all of it into one binary instead (SK-04).
 - `scripts/common.sh` hardcodes `$HOME/ios-sources` and `$HOME/ios-sysroot-{sim,dev}`, and `ORCA_TAG` pins the engine.

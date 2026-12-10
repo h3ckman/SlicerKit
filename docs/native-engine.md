@@ -94,7 +94,7 @@ Rough sizes, to be replaced by N0's numbers: N0 a few sessions; N1 a few weeks o
 
 They stack: 1 now, 3 as the first native payoff, 4 if the numbers say so.
 
-## Open questions (Forge `03-decisions.md`, question 15)
+## Open questions (Forge `docs/decisions/questions.md`, question 15)
 1. License: permissive and clean-room (recommended), or AGPL with ports?
 2. Timing: the spike right after G1, or after Forge 1.0?
 3. Name: `SlicerKitNative`, shown in apps as "Native (Beta)"?
