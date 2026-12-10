@@ -36,6 +36,7 @@ Goal: releases Forge and other apps can depend on.
 - [ ] **SlicerKit:** engine on its own thread; cancellation from `cancel()` and task cancellation; memory-pressure cancel; thread cap; signposts per stage; `Logger` subsystem; `Localizable.xcstrings` for errors and stage names
 - [ ] **SlicerKit:** `SlicerKitConformance` complete (`engines.md`), passing against the test engine
 - [ ] **GCodeKit** (MPL-2.0, from scratch): streaming parse, layers, moves by feature, Orca/PrusaSlicer/Cura dialects and metadata; **GCodeKitUI**: `GCodePreview`
+  - [x] Header-only metadata (`GCodeDocument.metadata(contentsOf:)`, head and tail only) and embedded thumbnails (PNG/JPG/QOI) ([h3ckman/SlicerKit#8](https://github.com/h3ckman/SlicerKit/issues/8))
 - [ ] **SlicerKitOrca:** the full shim (schema export from Orca's option registry with the common-setting mapping, catalog, validation, estimate, in-memory meshes, statistics, warnings); conformance passing
 - [ ] **SlicerKitOrca:** package the engine as a **dynamic framework** exporting only `sk_orca_engine` (SK-22; recipe in `docs/orca-build-notes.md`); verify with `nm` that nothing else is exported
 - [ ] **SlicerKitOrca:** bundled Creality profile subset (export script following `inherits`); golden tests (cube, d20, mini, decimated scan × 0.20/0.12) with the normalization rules; `scripts/ci/golden.sh` so CI runs them

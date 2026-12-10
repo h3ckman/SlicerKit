@@ -2,6 +2,15 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-10: GCodeKit reads headers and thumbnails without parsing moves ([h3ckman/SlicerKit#8](https://github.com/h3ckman/SlicerKit/issues/8))
+**Context:** Forge's Projects tab (h3ckman/forge-ios#5) lists hundreds of G-code files with time, filament, layer height and a preview; a full parse of each multi-MB file is far too slow.
+
+**Changed:** `GCodeDocument.metadata(contentsOf:headBytes:tailBytes:)` reads the comments in the first 512 KB and last 256 KB only (OrcaSlicer/PrusaSlicer: header plus footer; Cura: header). `Metadata.thumbnails` and `largestThumbnail` from `thumbnail begin … end` blocks (PNG; `thumbnail_JPG`, `thumbnail_QOI`), in both the full and the header-only parse. A thumbnail cut off by the head limit is dropped instead of swallowing the tail.
+
+**Checked:** 36 tests pass (5 new: thumbnails, formats, head/tail equals full parse, small files, cut-off thumbnail). On real files from Alex's folder (PrusaSlicer 2.2 and 2.7, Cura 5.13; 1–48 MB): correct time, filament and layer height, about 20 ms each once the file is local (the first touch of an iCloud-synced file costs a second or more).
+
+**Next:** unchanged; GCodeKit's streaming parse stays in M1.
+
 ## 2026-12-09 (night, 7): M0 track B: the package, the test engine, schemas, CI ([h3ckman/SlicerKit#6](https://github.com/h3ckman/SlicerKit/issues/6))
 **Changed:** root `Package.swift` (Swift tools 6.1+; iOS 17 / macOS 14): `SlicerKitABI` (target path `abi/`, so `sk_engine.h` stays canonical; `abi/sk_engine_check.c` holds compile-time checks because SwiftPM can't build a header-only C product), `SlicerKit` (`SlicingEngine`, `NativeEngine`, `EngineDescriptor`, capabilities, availability, `SlicingSession` with progress, cancel, one-call `slice`, `Plate`, `GCodeFile`, `PrintEstimate`, `SettingKey`; GCodeKit re-exported), `GCodeKit` (`GCodeDocument`: metadata and layers of G0/G1 moves; OrcaSlicer, PrusaSlicer, and Cura headers), `SKTestEngine` (C, MPL-2.0), 10 JSON Schemas in `abi/schemas/`, `.github/workflows/core.yml` (Linux in a digest-pinned `swift:6.4.3-noble`; macOS tests and a simulator build). 31 tests pass on macOS, also under Address and Thread Sanitizer; the simulator build passes. Linux: first checked by CI.
 

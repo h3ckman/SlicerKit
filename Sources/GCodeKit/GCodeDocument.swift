@@ -37,6 +37,44 @@ public struct GCodeDocument: Sendable, Hashable {
         self.init(string: String(decoding: data, as: UTF8.self))
     }
 
+    /// Reads only what a slicer writes about the file, not its moves: the comments in the
+    /// first `headBytes` and the last `tailBytes` of the file. OrcaSlicer and PrusaSlicer
+    /// write a header (time, layers, thumbnails) and a footer (filament, settings); Cura
+    /// writes everything at the top. Much faster than parsing the whole file, for lists.
+    ///
+    /// - Returns: the same ``Metadata`` the full parse gives for files laid out that way.
+    public static func metadata(
+        contentsOf url: URL,
+        headBytes: Int = 512 * 1024,
+        tailBytes: Int = 256 * 1024
+    ) async throws -> Metadata {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        let size = Int(try handle.seekToEnd())
+        try handle.seek(toOffset: 0)
+        var parser = Parser()
+        func feed(_ data: Data, dropFirstLine: Bool, dropLastLine: Bool) {
+            var lines = String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline)
+            if dropFirstLine, !lines.isEmpty { lines.removeFirst() }
+            if dropLastLine, !lines.isEmpty { lines.removeLast() }
+            for line in lines {
+                // Comments only: the moves in a slice of the file would be out of context.
+                guard let semicolon = line.firstIndex(of: ";"),
+                      line[..<semicolon].allSatisfy(\.isWhitespace) else { continue }
+                parser.consume(line[semicolon...])
+            }
+        }
+        if size <= headBytes + tailBytes {
+            feed(try handle.readToEnd() ?? Data(), dropFirstLine: false, dropLastLine: false)
+        } else {
+            feed(try handle.read(upToCount: headBytes) ?? Data(), dropFirstLine: false, dropLastLine: true)
+            parser.abandonThumbnail()  // one cut off by the head limit must not eat the tail
+            try handle.seek(toOffset: UInt64(size - tailBytes))
+            feed(try handle.readToEnd() ?? Data(), dropFirstLine: true, dropLastLine: false)
+        }
+        return parser.currentMetadata
+    }
+
     init(metadata: Metadata, layers: [Layer]) {
         self.metadata = metadata
         self.layers = layers
@@ -73,8 +111,35 @@ extension GCodeDocument {
         public var layerHeight: Double?
         /// The number of layers the slicer reports (``GCodeDocument/layers`` counts them itself).
         public var layerCount: Int?
+        /// Previews embedded by the slicer, in file order (often a small and a large one).
+        public var thumbnails: [Thumbnail] = []
+
+        /// The thumbnail with the most pixels, if any.
+        public var largestThumbnail: Thumbnail? { thumbnails.max { $0.width * $0.height < $1.width * $1.height } }
 
         public init() {}
+    }
+
+    /// A preview image a slicer embedded in the file's comments.
+    public struct Thumbnail: Sendable, Hashable {
+        public enum Format: String, Sendable, Hashable {
+            case png, jpeg
+            /// The "Quite OK Image" format; PrusaSlicer writes it for some printers.
+            case qoi
+        }
+
+        public var format: Format
+        public var width: Int
+        public var height: Int
+        /// The encoded image, as stored in the file.
+        public var data: Data
+
+        public init(format: Format, width: Int, height: Int, data: Data) {
+            self.format = format
+            self.width = width
+            self.height = height
+            self.data = data
+        }
     }
 
     /// The moves printed at one height.
