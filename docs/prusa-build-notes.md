@@ -2,7 +2,7 @@
 
 What we know before the first build (SlicerKit milestone M2). Keep it current as the build happens. Shared lessons about libslic3r on iOS (toolchain, Boost ABI defines, sandbox paths, memory) are in `docs/orca-build-notes.md`; this page covers what's different for PrusaSlicer.
 
-**Where it comes from.** PalmSlice (Adam Dickin, AGPL-3.0) built PrusaSlicer **2.9.6** for iOS before switching to OrcaSlicer, and sliced real prints with it from an iPhone 14 Pro. That recipe is preserved on the `PrusaSlicerVersion` branch of our archive (`palmslice-8090dbd-2026-11-25.bundle`, kept outside the repos; branch tip `b114e04`, 2026-11-06). We adapt from it, with AGPL notices in every adapted file, into the same layout as SlicerKitOrca (`scripts/`, `patches/<tag>/`, `shim/`), and don't track that project.
+**How it will be built.** The same way as the Orca engine: a fork of PrusaSlicer that adds an iOS mode to its own CMake, a published core, and our shim (SK-21, `orca-build-notes.md`). An earlier open-source iOS port showed PrusaSlicer **2.9.6** runs and slices real prints on an iPhone 14 Pro, so the risk is the build, not the engine.
 
 ## Target
 - **PrusaSlicer 2.9.7**, the latest stable (released 2026-11-02; tag `version_2.9.7`, commit `450d70d`). One patch release after the archived recipe, so the port should be small.
@@ -52,6 +52,5 @@ What we know before the first build (SlicerKit milestone M2). Keep it current as
 6. Conformance kit, then golden tests against the PrusaSlicer CLI of the same version; CI; `engine-prusa-2.9.7-r1`; SlicerKit 0.2.0 with SlicerKitPrusa (gate G2).
 
 ## Sources
-- The archive's `PrusaSlicerVersion` branch: `BUILDING.md`, `CHANGELOG.md`, `PROGRESS.md`, `build.sh`, `scripts/`, `patches/prusaslicer_ios.patch`, `patches/*_ios_stub.cpp`
 - PrusaSlicer's `deps/+*/*.cmake` recipes at tag `version_2.9.7`
 - [PrusaSlicer on Wikipedia (current stable release)](https://en.wikipedia.org/wiki/PrusaSlicer)

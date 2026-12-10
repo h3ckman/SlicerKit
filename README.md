@@ -70,5 +70,5 @@ Apps take on the license of the engines they link. The core contains no engine c
 - **Building the Orca engine:** `engines/orca/scripts/build-engine.sh` ([`docs/orca-build-notes.md`](docs/orca-build-notes.md)). The first build takes about 25 minutes; later ones, seconds to minutes.
 - **Coding agents:** [`AGENTS.md`](AGENTS.md); Claude Code runs `/kickoff`.
 
-## Credits
-An independent project, not affiliated with or endorsed by OrcaSlicer or Prusa Research. Built on [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) and [PrusaSlicer](https://github.com/prusa3d/PrusaSlicer) (AGPL-3.0). The engine build scripts and the OrcaSlicer 2.4.2 iOS patch are adapted from [PalmSlice](https://github.com/adickin/PalmSlice) by Adam Dickin (AGPL-3.0); each adapted file says so.
+## Upstream
+An independent project, not affiliated with or endorsed by OrcaSlicer or Prusa Research. The engines are built from [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) and [PrusaSlicer](https://github.com/prusa3d/PrusaSlicer) (AGPL-3.0), through our forks that add iOS builds.

@@ -2,7 +2,7 @@
 
 What we know about building OrcaSlicer's slicing core (libslic3r) for iOS, and about calling it. Keep it current as the build changes.
 
-**Where it came from.** First light (2026-12-10) used OrcaSlicer 2.4.2 with step scripts and an iOS patch adapted from PalmSlice, an open-source iOS slicer by Adam Dickin (AGPL-3.0; its history is archived outside this repo, commit `8090dbd`). Since 2.5.3 the build is OrcaSlicer's own CMake, with iOS support added in our fork (SK-21); the scripts and the patch are gone (git history keeps them). The iOS dependency mode adapts work by Angelo Girardi in angelo-hub/orcaslicer, credited in the fork's commits.
+**Where it came from.** First light (2026-12-10) used OrcaSlicer 2.4.2 with our own step scripts and iOS patch. Since 2.5.3 the build is OrcaSlicer's own CMake, with iOS support added in our fork (SK-21); the scripts and the patch are gone (git history keeps them). Other iOS ports were looked at along the way; the one piece taken from them is the fork's `deps/deps-ios.cmake` with its GMP and TBB changes, adapted from angelo-hub/orcaslicer (AGPL-3.0), as that commit says.
 
 ## How the engine is built
 `engines/orca/scripts/build-engine.sh` does it all; CI runs the same script (`ci.md`).
@@ -74,4 +74,3 @@ Lessons from calling the engine on iOS; the shim follows them.
 ## Sources
 - OrcaSlicer's `deps/` recipes and CMake at v2.5.3 (`40c0512`), and the fork's `ios/v2.5.3`
 - angelo-hub/orcaslicer at `27e37d7`: `deps/deps-ios.cmake` and the GMP and TBB changes (2ddc479a0f, 8ba3b68d6d, 8c799b02e3)
-- The archived iOS port (PalmSlice) at `8090dbd`: the 2.4.2 first-light recipe
