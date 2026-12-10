@@ -1,6 +1,7 @@
 name: Idea
 description: Something for later; goes to the backlog
 labels: ["type:idea"]
+projects: ["h3ckman/1"]
 body:
   - type: textarea
     id: idea

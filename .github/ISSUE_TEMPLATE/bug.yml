@@ -1,6 +1,7 @@
 name: Bug
 description: Something doesn't work as it should
 labels: ["type:bug"]
+projects: ["h3ckman/1"]
 body:
   - type: textarea
     id: happened

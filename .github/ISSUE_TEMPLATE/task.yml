@@ -1,6 +1,7 @@
 name: Task
 description: A chunk of work with a clear outcome
 labels: ["type:task"]
+projects: ["h3ckman/1"]
 body:
   - type: textarea
     id: what
@@ -19,3 +20,13 @@ body:
     attributes:
       label: Links
       description: Decisions (D-xx, SK-xx), roadmap line, related issues in any repo (h3ckman/<repo>#N).
+  - type: dropdown
+    id: size
+    attributes:
+      label: Rough size
+      description: Becomes the Project's Size (S=1, M=3, L=8) for the effort charts.
+      options:
+        - "S: a session or less"
+        - "M: a few sessions"
+        - "L: multi-week"
+        - "Not sure yet"
