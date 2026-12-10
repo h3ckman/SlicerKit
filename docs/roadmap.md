@@ -88,7 +88,7 @@ Starts right after G1, alongside M2 (Forge D-40). Nobody publishes either, and b
 ## Native track (exploratory, SK-29)
 Never blocks Forge or the official engines. Details: `native-engine.md`.
 - [x] Alex decides the license and the timing (2026-12-10: **MPL-2.0**, clean-room; spike right after the MVP; Forge D-32)
-- [ ] **Spike S15 = N0**, after G1: spiral vase mode and walls-only slicing in Swift through `SlicingEngine`; speed, memory, and size against Orca on the same fixtures, measured by the scoreboard; prints of a vase and a cube shell; go or no-go
+- [ ] **N0 (was spike S15)**, right after Forge's MVP; decided, no go/no-go (SK-29): spiral vase mode and walls-only slicing in Swift through `SlicingEngine`; speed, memory, and size against Orca on the same fixtures, measured by the scoreboard; prints of a vase and a cube shell; go or no-go
 - [ ] If go: a `SlicerKitNative` product in this repo (pure Swift, no C++ build); first where libslic3r can't follow: N1 draft previews while dragging a setting and quick time and filament estimates, then streaming slices with bounded memory; N2 everyday prints ("Native (Beta)" behind an experimental setting in apps); N3 quality; N4 tree supports
 
 ## Later

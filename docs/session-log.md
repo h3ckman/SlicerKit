@@ -2,6 +2,11 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-10 (late): our own engine is decided ([h3ckman/forge#19](https://github.com/h3ckman/forge/issues/19))
+- **Why:** Alex confirmed Forge's store path (D-38): ship Orca in the free App Store build now; our own engine, written from scratch, replaces it there once the scoreboard says its prints are good; then a paid store build.
+- **Changed:** SK-29 Decided (build it, MPL-2.0, the apps' store engine); N0 (was spike S15) measures scope and pace, no go/no-go; `native-engine.md` status and `roadmap.md` follow.
+- **Open:** Forge question 19, whether contributions to our own engine take a CLA.
+
 ## 2026-12-10: Engines for every platform right after 0.1.0; the scoreboard; the native engine is MPL-2.0 ([h3ckman/SlicerKit#12](https://github.com/h3ckman/SlicerKit/issues/12))
 - **Why:** Alex's decisions in Forge today: D-40 (engine distribution), D-41 (scoreboard), D-43 (launch early), and D-32's update (native engine MPL-2.0), from the strategy review's P2, P3, P4 and P8. Docs only.
 - **Roadmap:** M4 is now Android (AAR, Kotlin API, Maven Central) and WebAssembly (npm, JS/TS API) packages plus the core on the Swift SDK for Android, starting right after G1 alongside M2; macOS stays in M1 as the next platform; the public scoreboard joins M1; a new *Right after G1* section publishes `sk_engine.h` as a versioned spec (with `SlicerKitConformance` as its test) and, with Alex's OK, invites OrcaPad, Orca Slicer Mobile and SliceBeam to use it. The native track's licence box is ticked.

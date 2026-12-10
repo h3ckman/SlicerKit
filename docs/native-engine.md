@@ -1,6 +1,6 @@
 # A native engine (exploratory)
 
-_Status: planned (SK-29, Alex's direction 2026-12-09): OrcaSlicer carries Forge's first end-to-end version; our own engine follows right after it. License **MPL-2.0**, written clean-room (Alex, 2026-12-10, Forge D-32); it's also the cleanest route to an App Store release (Forge D-38)._
+_Status: **decided** (SK-29; Alex, 2026-12-10): we write our own engine from scratch, and it becomes the Forge apps' on-device engine in the App Store once the scoreboard says its prints are good enough (Forge D-32, D-38); until then OrcaSlicer carries the apps, and N0 starts right after Forge's end-to-end MVP. License **MPL-2.0**, written clean-room (Alex, 2026-12-10, Forge D-32); it's also the cleanest route to an App Store release (Forge D-38)._
 
 ## The idea
 Alex's question: with AI writing much of the code, why keep depending on other projects' slicer builds? Build our own slicing engine, natively, for every platform, starting with iOS, taking the best of the open-source slicers. It would be SlicerKit's third flavor, **Native (Beta)**, beside the OrcaSlicer and PrusaSlicer engine packages. The engine-neutral design already makes room for it: a native engine is one more package that implements `SlicingEngine`.
@@ -71,7 +71,7 @@ It implements `SlicingEngine` directly in Swift (no C ABI needed on Apple platfo
 ## Milestones: each ends with real prints
 | | Goal | Prints that must pass |
 |---|---|---|
-| **N0** (spike S15) | Spiral vase mode and walls-only slicing in Swift through `SlicingEngine`; speed, memory, and binary size against Orca on the same fixtures; go or no-go | A vase; a 20 mm cube shell |
+| **N0** (was spike S15) | Spiral vase mode and walls-only slicing in Swift through `SlicingEngine`; speed, memory, and binary size against Orca on the same fixtures; sets scope and pace (no longer a go/no-go) | A vase; a 20 mm cube shell |
 | **N1** Draft | Instant draft previews (layer outlines, walls and infill, rough time and filament) for Forge's live split, while Orca or Prusa makes the final G-code | None: output is labeled as a draft |
 | **N2** Everyday | Walls, top/bottom, rectilinear/grid/gyroid infill, skirt and brim, retraction, travel, cooling, Klipper G-code, time estimate. Appears in Forge as *Native (Beta)* behind Settings › Experimental | Calibration cube, retraction test, a box with a lid |
 | **N3** Quality | Seams, overhangs, bridges, ironing, adaptive layers, normal supports, variable-width walls | Overhang and bridge tests; a 0.12 mm mini that needs no supports |
@@ -92,7 +92,7 @@ Rough sizes, to be replaced by N0's numbers: N0 a few sessions; N1 a few weeks o
 ## When (Alex, 2026-12-09)
 - **Orca first, for the end-to-end MVP:** scan or import → slice on device → print, working in the app (Forge Phase 2b on SlicerKit 0.1.0). Native first would hold that back by months and ship a weaker slicer.
 - **Learn along the way:** while integrating libslic3r, write down what we'd do differently (below), so the native engine's design comes from real use.
-- **Then follow quickly:** spike S15 right after the MVP, then N1 (draft previews) and N2 (everyday prints) as *Native (Beta)*. With AI writing most of the code, the limit isn't typing: it's validation with real prints, so each milestone ends with prints (above).
+- **Then follow quickly:** N0 right after the MVP, then N1 (draft previews) and N2 (everyday prints) as *Native (Beta)*. With AI writing most of the code, the limit isn't typing: it's validation with real prints, so each milestone ends with prints (above).
 - **Maintenance is the unknown:** how hard it is to keep our own slicer going for years (bug reports from many printers, features people expect, keeping pace with Orca and Prusa) isn't known yet. S15 measures it before any go: effort per feature, the test and print-validation rig, and how a narrow scope (FDM, common printers, PLA/PETG first) keeps it small. Orca stays supported behind the ABI, so a no-go costs only the spike.
 - **Pivot completely?** No. The product is the all-in-one app; the engine is a part behind SlicerKit's ABI, so a better engine slots in without a rewrite. PrusaSlicer as a second upstream engine (G2) becomes optional once the native engine is on its way.
 
