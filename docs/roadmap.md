@@ -38,7 +38,7 @@ Goal: releases Forge and other apps can depend on.
 - [ ] **GCodeKit** (MPL-2.0, from scratch): streaming parse, layers, moves by feature, Orca/PrusaSlicer/Cura dialects and metadata; **GCodeKitUI**: `GCodePreview`
   - [x] Header-only metadata (`GCodeDocument.metadata(contentsOf:)`, head and tail only) and embedded thumbnails (PNG/JPG/QOI) ([h3ckman/SlicerKit#8](https://github.com/h3ckman/SlicerKit/issues/8))
 - [ ] **SlicerKitOrca:** the full shim (schema export from Orca's option registry with the common-setting mapping, catalog, validation, estimate, in-memory meshes, statistics, warnings); conformance passing
-- [ ] **SlicerKitOrca:** package the engine as a **dynamic framework** exporting only `sk_orca_engine` (SK-22; recipe in `docs/orca-build-notes.md`); verify with `nm` that nothing else is exported
+- [x] **SlicerKitOrca:** package the engine as a **dynamic framework** exporting only `sk_orca_engine` (SK-22; recipe in `docs/orca-build-notes.md`); verify with `nm` that nothing else is exported
 - [ ] **SlicerKitOrca:** bundled Creality profile subset (export script following `inherits`); golden tests (cube, d20, mini, decimated scan × 0.20/0.12) with the normalization rules; `scripts/ci/golden.sh` so CI runs them
 - [ ] macOS slices for both packages; `swift test` on the Mac
 - [ ] C ABI tests in Catch2 on the Mac for the shim (desktop libslic3r), also under AddressSanitizer/UBSan; malformed-input cases
@@ -50,7 +50,7 @@ Goal: releases Forge and other apps can depend on.
 **Exit (G1):** a fresh Xcode project adds SlicerKit and SlicerKitOrca from GitHub and slices an STL on the iPhone and the iPad.
 
 ## M2: The second engine, and what Forge's slice screen needs → gate G2 (M/L)
-- [ ] **SlicerKitPrusa:** create `engines/prusa` from the `engines/orca` template (`engines.md` › *Adding an engine*); adapt the archived PrusaSlicer 2.9.6 recipe (`docs/prusa-build-notes.md`, there) to 2.9.7 in a PrusaSlicer fork workshop; first light on device and simulator
+- [ ] **SlicerKitPrusa:** create `engines/prusa` from the `engines/orca` template (`engines.md` › *Adding an engine*); add an iOS mode to PrusaSlicer 2.9.7's own build in a PrusaSlicer fork, as for Orca (`docs/prusa-build-notes.md`); first light on device and simulator
 - [ ] **SlicerKitPrusa:** shim (schema from PrusaSlicer's option registry, INI vendor bundles, ASCII G-code with object labels for Klipper), conformance, golden tests against the PrusaSlicer CLI of the same version, dynamic framework exporting only `sk_prusa_engine`, CI, `engine-prusa-2.9.7-r1`
 - [ ] **Two engines in one app:** the sample links both; slicing alternately with each works; `nm` shows only the two entry symbols; record the app-size cost
 - [ ] Cross-engine report: the fixtures through both engines on the floor device and Alex's iPad (time, filament, layers, peak memory) in `docs/benchmarks.md`
