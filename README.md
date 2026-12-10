@@ -2,7 +2,7 @@
 
 Slice 3D models into G-code on iPhone and iPad: on device, private, with real slicer engines behind one Swift API.
 
-> **Status: planned.** The engine interface and the OrcaSlicer build scripts are here; the Swift package isn't yet. First release (0.1.0) = this API + the OrcaSlicer engine.
+> **Status (2026-12-10): working, not yet released.** The Swift API, GCodeKit, and the OrcaSlicer 2.5.3 engine slice on the iPhone Simulator (all tests pass); CI builds and publishes releases, the first of which is next. First release (0.1.0) = this API + the OrcaSlicer engine. How SlicerKit fits with the Forge app and our OrcaSlicer fork: [Forge in one page](https://github.com/h3ckman/forge/blob/main/docs/summary.md).
 
 ## The big picture, kept focused
 SlicerKit aims to be *the* way Apple-platform apps slice, and later Android and the web too. That's a big goal, so it moves in gated steps and each one ships something usable:
@@ -26,7 +26,7 @@ flowchart LR
   ORCA --> OBIN["OrcaSlicer engine<br/>prebuilt binary"]
   PRUSA --> PBIN["PrusaSlicer engine<br/>prebuilt binary"]
 ```
-Engines plug in like drivers: each one implements the same small C interface, and your app picks which to link. In the UI, people just see "slicers".
+Engines plug in like drivers: each one implements the same small C interface, and your app picks which to link. In the UI, people just see "slicers". The OrcaSlicer engine is built from a prebuilt Orca core that our fork, [h3ckman/OrcaSlicer](https://github.com/h3ckman/OrcaSlicer), publishes for iOS; apps get it ready-made in SlicerKit's releases.
 
 **Use as much or as little as you want:** link one engine or several, use `GCodeKit` alone to parse and preview G-code from any slicer, or skip the UI products and draw your own.
 
@@ -48,8 +48,8 @@ print(file.estimate.duration, file.layerCount)
 ## Products
 | Product | Engine | License | Status |
 |---|---|---|---|
-| `SlicerKit`, `GCodeKit`, `GCodeKitUI` | None (API, G-code parsing and preview) | MPL-2.0 | Planned |
-| `SlicerKitOrca` | OrcaSlicer 2.5.x | AGPL-3.0 | Planned: first |
+| `SlicerKit`, `GCodeKit`, `GCodeKitUI` | None (API, G-code parsing and preview) | MPL-2.0 | `SlicerKit` and `GCodeKit` working; `GCodeKitUI` planned |
+| `SlicerKitOrca` | OrcaSlicer 2.5.x | AGPL-3.0 | Working on the simulator; first release next |
 | `SlicerKitPrusa` | PrusaSlicer 2.9.x | AGPL-3.0 | Planned: second |
 | `SlicerKitNative` | Our own, in Swift | Open (Forge question 15) | Exploratory |
 
@@ -59,7 +59,7 @@ Apps take on the license of the engines they link. The core contains no engine c
 | Path | What |
 |---|---|
 | `abi/` | The engine interface every engine implements |
-| `engines/orca/`, `engines/prusa/` | One folder per engine: lock file, C++ shim, patches, build scripts |
+| `engines/orca/`, `engines/prusa/` | One folder per engine: lock file, C++ shim, build scripts |
 | `docs/` | All documentation ([start here](docs/README.md)) |
 | `.github/workflows/` | One build and one release watch per engine |
 
