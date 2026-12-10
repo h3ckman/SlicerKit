@@ -37,6 +37,7 @@ _Revision 3 (2026-12-09, later): SlicerKit becomes the engine-neutral core; each
 | SK-28 | Vocabulary: **engine** in code and docs, **slicer** in app UI; "driver" only as the analogy (it means stepper drivers in 3D printing) | Proposed | 2026-12-09 |
 | SK-30 | **One repo for the core and every engine** (`github.com/h3ckman/SlicerKit`): one root `Package.swift`, engines in `engines/<id>/` with their own license, lock file, CI, and binary releases; split an engine out only if binary downloads ever become a problem | **Decided** (Alex) | 2026-12-09 |
 | SK-29 | **A native engine right after the MVP** (`SlicerKitNative`, shown as "Native (Beta)"): Swift, built for phones, **MPL-2.0**, written clean-room; first targets draft previews while dragging, quick estimates, bounded-memory streaming slices; the scoreboard is its oracle; N0 right after Forge's end-to-end MVP (Phase 2b), never on the critical path (`native-engine.md`) | **Decided** (Alex, 2026-12-10): build it, MPL-2.0; the Forge apps' store engine once the scoreboard says so (Forge D-32, D-38) | 2026-12-10 |
+| SK-31 | **GCodePreview draws with a hand-written Metal renderer**, not RealityKit's `LowLevelMesh` (SceneKit is out): moves go to the GPU once, 28 bytes each, and the vertex shader expands each into a bead; scrubbing and recoloring change only the draw range and uniforms | Proposed (measured on the simulator 2026-12-10, [#13](https://github.com/h3ckman/SlicerKit/issues/13)); device numbers pending | 2026-12-10 |
 
 ---
 
@@ -130,3 +131,29 @@ Alex asked why we'd keep depending on other projects' slicer builds once AI writ
 
 ### SK-30 · One repo: Decided (Alex, 2026-12-09)
 Alex prefers one clean name and one place: `SlicerKit` (now at `github.com/h3ckman/SlicerKit`). The three-repo split (rev 3) mostly guarded against SwiftPM cloning huge histories, which only applies to forks of the slicers; our repo holds Swift, scripts, patches, and docs, while engine binaries live on releases. So: one root manifest with every product (SwiftPM reads only a root `Package.swift` for URL dependencies); `engines/orca`, `engines/prusa` folders with their own AGPL license, lock file, CI workflow (path-filtered), and releases (`engine-<id>-<version>-r<n>`); one SemVer for the package. Cost: an app may download every engine binary even if it links one (measure in M0; package traits may help). Upstream forks stay separate, as workshops (SK-21). Supersedes the repo split in SK-01 and SK-19; the engine model itself is unchanged.
+
+### SK-31 · GCodePreview's renderer: Metal, Proposed (2026-12-10)
+The task allowed two renderers, both measured in a time box ([#13](https://github.com/h3ckman/SlicerKit/issues/13)). SceneKit was ruled out from the start (soft-deprecated). The test plates repeat a 28 mm mini (OrcaSlicer 2.5.3, 0.20 mm, tree supports) on the bed, layer by layer. The sample's benchmark screen produced the numbers below (Release build, iPhone 18 Pro simulator on an M-series Mac).
+- **Hand-written Metal:** GCodeKit already stores each move's end point as 12 packed bytes, which become the GPU's position buffer with one copy. A 16-byte record per move holds width, height, speed, line type, tool and fan. An instanced draw of a 10-vertex bead per move expands each move in the vertex shader: a diamond cross-section with normals pointing away from the axis, plus pointed ends that close corners. Moves that are hidden or don't extrude collapse to nothing.
+  - Scrubbing layers or moves changes only the first move and the instance count.
+  - Recoloring by speed, fan, height, width, flow or tool changes one uniform.
+  - Travel moves are a second instanced line draw over the same buffers.
+  - Requires iOS 17, the package's floor.
+- **RealityKit `LowLevelMesh`:** no material can expand a bead from per-move data, so each move needs its own vertices: 10 vertices of 28 bytes and 48 32-bit indices, 472 bytes per move. Scrubbing works by changing the mesh part's index count. Recoloring means rewriting vertex colors, or a ShaderGraph lookup from a vertex attribute. Requires iOS 18.
+- **Measured, 16 minis (1.28 M moves, 51 MB of G-code, parsed in 174 ms):**
+  - Metal: first frame after 100 ms, 34 MB of GPU buffers.
+  - LowLevelMesh: mesh built in 269 ms, **525 MB** of mesh buffers, all of it counted in the app's footprint.
+  - Frame intervals while scrubbing a layer per frame: both 16.7 ms median, at the simulator's 60 Hz cap. Metal p95 19.1 ms, LowLevelMesh 17.3 ms.
+- **Measured, 60 minis (4.79 M moves, 192 MB of G-code, parsed in 972 ms):**
+  - Metal: first frame after 618 ms, 128 MB of GPU buffers.
+  - Scrubbing: 18.3 ms median, 41 ms p95.
+  - Orbiting with every layer showing: 38 ms median, which is vertex-bound.
+  - LowLevelMesh: built in 1.1 s, **1.92 GB** of mesh buffers. Scrubbing: 18.1 ms median, 50 ms p95. A phone would end the app at that size (about 6 GB per app on iPhones, usually less).
+- **Decision:** Metal. Memory decides it. On a phone, the app's limit binds before the GPU does (`on-device.md`): a full plate at fine layers in RealityKit would take gigabytes, where Metal takes about 28 bytes per move. Metal also keeps scrubbing and recoloring free and stays on iOS 17. RealityKit wins on lighting and integration, which a toolpath preview barely uses. Forge's plate canvas stays in RealityKit (models, gizmos), with the same camera conventions.
+- **Needs a real device:**
+  - Frame time. The simulator renders with the Mac's GPU, caps at 60 Hz, and reports no GPU timestamps.
+  - Thermal behaviour on long scrubs.
+  - The memory limit with a 5-million-move plate on a 6 GB and an 8 GB iPhone.
+  - Whether MSAA 4× stays affordable.
+  - Run the benchmark screen on the floor device (iPhone 15 Pro) and an M-series iPad, then move this to Decided.
+- **Not tried in the time box:** feeding beads to `LowLevelMesh` through per-instance vertex layouts (the 27 SDK's `Layout.stepFunction`). Unless a RealityKit material can place vertices from per-instance attributes, the beads would still be expanded per vertex.

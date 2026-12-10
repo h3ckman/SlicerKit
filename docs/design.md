@@ -211,15 +211,21 @@ public struct SettingKey: RawRepresentable, Hashable, Sendable, ExpressibleByStr
 public struct SettingsSchema: Sendable { public var groups: [Group] }   // labels, limits, modes, common mapping
 
 // GCodeKit (MPL-2.0, portable):
-public struct GCodeDocument: Sendable {
-    public init(contentsOf url: URL) async throws             // streams; Orca, PrusaSlicer, and Cura dialects
-    public var layers: [Layer]                                // z, height, moves grouped by feature type
-    public var metadata: Metadata                             // time, filament, generator
+public struct GCodeDocument: Sendable, Hashable {
+    public init(contentsOf url: URL) async throws             // streams in 1 MB chunks, cancellable; Orca, Bambu, Prusa, Cura
+    public var layers: [Layer]                                // z, height, moves (from the slicer's layer markers)
+    public var moves: Moves                                   // every move in compact columns, ~40 bytes each
+    public var metadata: Metadata                             // time, filament, generator, bed shape, filament colors
 }
-// GCodeKitUI (MPL-2.0, Apple platforms):
+// Move: kind, start, end (SIMD3<Float>), extrusion, feedRate, feature, width, height, fanSpeed, tool, line
+// Feature: .outerWall, .innerWall, .sparseInfill, .support, … (slicer names mapped onto one set)
+
+// GCodeKitUI (MPL-2.0, Apple platforms; Metal, SK-31):
 public struct GCodePreview: View {
-    public init(document: GCodeDocument, layers: ClosedRange<Int>? = nil)
+    public init(document: GCodeDocument, layers: Binding<ClosedRange<Int>>? = nil, move: Binding<Int?>? = nil,
+                options: Binding<Options>? = nil, camera: Binding<Camera?>? = nil)
 }
+// .gcodePreviewPalette(_:)  (apps' feature-color tokens), .gcodePreviewControls(.hidden)
 ```
 
 **Concurrency:** the ABI's `job_run` blocks, so the session runs it on its own thread (never Swift's cooperative pool or the main actor) and feeds `outputs` from there. `cancel()` and task cancellation both call `job_cancel`. One request runs at a time per session. Two engines never slice at the same time in one app: each has its own thread pool, and memory is the limit.

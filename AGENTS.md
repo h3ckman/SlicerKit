@@ -23,10 +23,10 @@ Read first: `docs/design.md` → `docs/engines.md` → `docs/kit-conventions.md`
 | `Sources/GCodeKit/`, `Sources/GCodeKitUI/` | G-code parsing (portable) and the SwiftUI preview. **MPL-2.0, no AGPL-derived code** |
 | `Sources/SlicerKitConformance/` | The test suite every engine runs, with its fixtures |
 | `Tests/TestEngine/` | `SKTestEngine`: a tiny MPL-2.0 engine in C for tests (deterministic fake G-code) |
-| `Tests/` | Swift Testing for the core and GCodeKit |
+| `Tests/` | Swift Testing for the core, GCodeKit, and GCodeKitUI (Apple only) |
 | `engines/<id>/` | One folder per engine: `engine.lock.json` (upstream release, fork commit, published binary), `shim/` (the C++ ABI shim and its CMake project, which includes the fork's build), `Sources/` (the Swift adapter), `Tests/`, `scripts/` (build, package, smoke test, CI helpers). Docs: `orca-build-notes.md`, `orca-fork.md`, `prusa-build-notes.md` |
 | `.github/workflows/` | One build workflow and one release watch per engine, triggered only by changes in its folder (`docs/ci.md`) |
-| `Examples/` | Apple-style sample project; depends on this package by relative path |
+| `Examples/SlicingModels/` | Apple-style sample project (*Slicing models on iPhone and iPad*); depends on this package by relative path; has a preview benchmark screen |
 | `docs/` | `design.md`, `engines.md`, `kit-conventions.md`, `on-device.md`, `upstream.md`, `native-engine.md` (design as it stands); `decisions.md`, `roadmap.md`, `session-log.md`, `benchmarks.md` (working notes) |
 
 ## Working agreements
@@ -62,7 +62,7 @@ _Fill these in as they become real._
 - On the simulator: `xcodebuild test -scheme SlicerKit-Package -destination 'platform=iOS Simulator,name=<current iPhone sim>' ARCHS=arm64` (the engine's simulator slice is arm64 only). With `engines/orca/build/OrcaEngineCore.xcframework` present, this also runs `SlicerKitOrcaTests` against the real engine
 - Build the Orca engine: `engines/orca/scripts/build-engine.sh` (both slices and the XCFramework, on the Orca core release in `engine.lock.json`, about a minute; `--slice ios-simulator` for one; `--source <fork checkout>` builds Orca's core from a local fork, about 25 minutes the first time)
 - Try the Orca engine on the simulator without the Swift layer: `engines/orca/scripts/smoke/build-smoke.sh` (`docs/orca-build-notes.md`)
-- Against a real engine: open the sample; it uses `engines/orca/build/OrcaEngineCore.xcframework` when it exists
+- The sample: open `Examples/SlicingModels/SlicingModels.xcodeproj` (G-code preview for now; slicing with SlicerKitOrca joins it in M1)
 - Docs: `xcodebuild docbuild -scheme SlicerKit -destination 'generic/platform=iOS'`, then `docc process-archive transform-for-static-hosting`
 
 ## Definition of done
