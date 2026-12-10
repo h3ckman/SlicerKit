@@ -1,5 +1,6 @@
-# Checks once a day whether OrcaSlicer published a new stable release. If so, it
-# starts an engine candidate build (orca-engine-build.yml) and opens a tracking issue.
+# Checks once a day whether OrcaSlicer published a new stable release. If so, it opens a
+# tracking issue: the fork's iOS commits get rebased onto the new tag as ios/<tag>, then
+# engine.lock.json moves to it and the Engine build makes a candidate (docs/ci.md).
 # GitHub can't trigger on another repository's releases, so this polls.
 # Note: GitHub disables scheduled workflows in public repos after 60 days without
 # repository activity; re-enable it from the Actions tab if that happens.
@@ -12,10 +13,8 @@ on:
 
 permissions:
   contents: read
-  actions: write   # start orca-engine-build.yml (workflow_dispatch works with GITHUB_TOKEN)
   issues: write    # open the tracking issue
 
-# An explicit shell gives `bash -eo pipefail`, so a failing command before a pipe fails the step.
 defaults:
   run:
     shell: bash
@@ -35,48 +34,41 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: bash scripts/ci/latest-upstream-release.sh | tee -a "$GITHUB_OUTPUT"
 
-      - name: Start a candidate build
+      - name: Open a tracking issue
         if: steps.orca.outputs.newer == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           LATEST: ${{ steps.orca.outputs.latest }}
           CURRENT: ${{ steps.orca.outputs.current }}
-          COMMIT: ${{ steps.orca.outputs.commit }}
         run: |
-          title="Engine candidate for OrcaSlicer $LATEST"
+          title="Move the Orca engine to OrcaSlicer $LATEST"
           existing=$(gh issue list --state all --search "\"$title\" in:title" --json number --jq 'length')
           if [ "$existing" != "0" ]; then
             echo "Already tracked in an issue; nothing to do."
             exit 0
           fi
 
-          # Orca's dependency recipes that changed between the two releases, for the
-          # issue body. Fetches only the two tagged trees (no file contents), so the
-          # list is complete however big the release is.
+          fork=$(jq -r .fork.repo engine.lock.json)
           orca="$RUNNER_TEMP/orca"
           compared=false
           if git init -q "$orca" \
              && git -C "$orca" fetch -q --depth=1 --filter=blob:none https://github.com/OrcaSlicer/OrcaSlicer.git \
                   "refs/tags/$CURRENT:refs/tags/$CURRENT" "refs/tags/$LATEST:refs/tags/$LATEST"; then
-            # One line per dependency folder (deps/Boost, deps/CGAL, ...), not per file
             deps=$(git -C "$orca" diff --no-renames --name-only "$CURRENT" "$LATEST" -- deps/ \
                      | awk -F/ 'NF > 2 { print $1 "/" $2; next } { print }' | sort -u) && compared=true
           fi
 
-          gh workflow run orca-engine-build.yml -f upstream_tag="$LATEST" -f upstream_commit="$COMMIT" -f release=true
-
-          # shellcheck disable=SC2016  # the backticks below are Markdown, not command substitution
           {
-            echo "OrcaSlicer [$LATEST](https://github.com/OrcaSlicer/OrcaSlicer/releases/tag/$LATEST) is out; SlicerKit is on $CURRENT."
+            echo "OrcaSlicer [$LATEST](https://github.com/OrcaSlicer/OrcaSlicer/releases/tag/$LATEST) is out; SlicerKit's engine is on $CURRENT."
             echo
-            echo "A candidate engine build started (Actions › Engine build). If it passes, it leaves a **draft release** and a PR for review; publishing stays manual."
+            echo "1. In [$fork](https://github.com/$fork): rebase the iOS commits of \`ios/$CURRENT\` onto \`$LATEST\` as \`ios/$LATEST\`, and build it with \`build_release_ios.sh\`."
+            echo "2. Here: point \`engines/orca/engine.lock.json\` at OrcaSlicer $LATEST and the new fork commit, build with \`scripts/build-engine.sh\`, fix the shim if Orca's API changed."
+            echo "3. Run the Engine build with release=true; review and publish its draft release; merge its PR; tag a SlicerKit version."
             echo
-            echo "Dependency recipes Orca changed (check these against engine.lock.json):"
+            echo "Dependency recipes Orca changed (they're rebuilt, and may need iOS fixes in the fork):"
             if [ "$compared" != true ]; then echo "- (couldn't compare the two releases; check Orca's deps/ folder by hand)"
             elif [ -n "$deps" ]; then echo "$deps" | sed 's/^/- `/; s/$/`/'
             else echo "- none"; fi
-            echo
-            echo "If the build fails at step 2, the iOS patch series needs porting (patches/README.md)."
           } > body.md
           gh issue create --title "$title" --body-file body.md

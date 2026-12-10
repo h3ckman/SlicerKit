@@ -1,42 +1,50 @@
-# Engine builds in CI
+# Engine builds and releases in CI
 
-> **Changing (SK-21):** once the OrcaSlicer fork builds iOS through Orca's own CMake, this workflow checks out the fork's `ios/<tag>` commit instead of upstream + `patches/`, and the fork gets its own small `ios.yml`. What changes and why: `orca-ios-fork.md` › *CI*.
+SlicerKitOrca's engine binary is built by the same script locally and in CI (`engines/orca/scripts/build-engine.sh`, `orca-build-notes.md`), from the OrcaSlicer fork commit pinned in `engines/orca/engine.lock.json`. Engine workflows run with `working-directory: engines/orca`, trigger only on changes there or in `abi/`, and name releases `engine-orca-<version>-r<n>`. People decide what ships (SK-16): CI builds, tests and drafts; a person publishes.
 
-SlicerKitOrca's engine binary is built by the same script locally and in CI (`engines/orca/scripts/build-core.sh`); workflows run with `working-directory: engines/orca`, trigger only on changes there or in `abi/`, and tag releases `engine-orca-<version>-r<n>`. Other engine folders copy these workflows; only the engine-specific names change. CI adds two things: every change to engine inputs gets built and tested, and **every stable OrcaSlicer release gets a candidate binary automatically**. People still decide what ships (SK-16).
-
-## Local first
-Run the first build on the Mac before turning CI on (roadmap M0). It finds the toolchain problems faster than a CI loop, it fills `~/Development/SlicerKit-deps/orcaslicer`, and every later local engine change rebuilds in minutes.
+## From a change to an app
+```
+engine change (shim, fork commit, Orca version)
+  → Engine build, release=true   draft release engine-orca-2.5.3-rN + PR updating engine.lock.json
+  → a person publishes the draft and merges the PR
+  → Release workflow             tags SlicerKit X.Y.Z (checks the engine release is published and matches)
+  → apps (Forge)                 follow SlicerKit versions only: an update PR, then their own CI
+```
+`Package.swift` reads the engine binary's URL and checksum from `engine.lock.json`, so a tagged SlicerKit version always names one published binary, and an app never builds C++.
 
 ## Workflows
+### `orca-engine-build.yml`: build, test, and draft a release
+Runs on pull requests that touch `engines/orca/` or `abi/`, and on demand (input `release`).
+
+**`lock`** (pull requests only; seconds, on Linux) recomputes `scripts/ci/inputs-hash.sh` and fails when it no longer matches `engine.lock.json`'s `binary.inputs_hash`: the engine's inputs changed, but SlicerKit still points at the old binary. Fix it by running the workflow with `release=true` on that branch and merging the PR it opens (or undo the change). Skipped until the first engine release exists.
+
+1. **`slice` (matrix: `ios`, `ios-simulator`)** on a GitHub-hosted macOS runner: checks out the fork at the locked commit, restores the dependency prefix from the cache (key: slice, Xcode version, deployment target, and the fork's `deps/` and `build_release_ios.sh`), runs `build-engine.sh --slice <slice>` (with `--skip-deps` on a cache hit), saves a fresh prefix on a miss, and uploads the framework.
+2. **`package`** creates the XCFramework, zip and checksum, then runs the Swift tests on an iOS Simulator; `Package.swift` picks up the new binary, so `SlicerKitOrcaTests` slice with it.
+3. **`release`** (only with `release=true`) creates a **draft** GitHub release with the zip and checksum, and opens a PR that points `engine.lock.json` at it (revision, URL, checksum, inputs hash).
+
+### `release.yml`: tag a SlicerKit version
+Started by hand with a version (`0.1.0`). It refuses an existing tag, checks that every engine release a lock file names is published and that its zip matches the recorded checksum, then tags the commit and creates the GitHub release with generated notes.
+
 ### `orca-release-watch.yml`: notice new OrcaSlicer releases
-GitHub Actions can't trigger on releases in someone else's repository, so a scheduled job polls once a day.
-1. `scripts/ci/latest-upstream-release.sh` asks GitHub for OrcaSlicer's latest release (which excludes drafts and pre-releases) and compares it with `engine.lock.json`.
-2. If it's newer and no tracking issue exists, the job starts `engine-build.yml` with that tag, its commit, and `release=true`, then opens an issue listing which of Orca's dependency recipes changed.
+GitHub Actions can't trigger on releases in someone else's repository, so a scheduled job polls once a day (`scripts/ci/latest-upstream-release.sh`). For a newer stable release it opens an issue: rebase the fork's iOS commits onto the new tag as `ios/<tag>`, move `engine.lock.json` to it, build, then release as above. The issue lists the dependency recipes Orca changed.
 
-Workflows started with `workflow_dispatch` run even when triggered by the built-in `GITHUB_TOKEN`, so no personal token is needed.
-
-### `engine-build.yml`: build, test, and draft a release
-Runs on pull requests that touch `engine.lock.json`, `patches/`, `scripts/`, `abi/`, or `shim/`, and on demand (inputs `upstream_tag`, `upstream_commit`, `release`).
-
-**`lock`** (pull requests only; seconds, on Linux) recomputes `hash-inputs.py engine` and fails when it no longer matches `engine.lock.json`'s `binary.inputs_hash`: the engine inputs changed, but `Package.swift` still points at the old binary. To fix it, run the workflow with `release=true` on that branch and merge the PR it opens (or undo the engine change). Notes, docs, and the CI helpers in `scripts/ci/` aren't inputs. The job is skipped until the first engine release exists.
-
-1. **`slice` (matrix: `ios`, `ios-simulator`)** on a GitHub-hosted macOS runner. For a new Orca tag, `scripts/ci/use-upstream-version.sh` points the lock file at it and starts from the newest patch series. The dependency sysroot is restored from the cache (key: slice + Xcode version + `hash-inputs.py deps`), then `scripts/build-core.sh --slice <slice>` builds whatever is missing. On a cache miss the fresh sysroot is saved. The merged `libOrcaEngineCore.a` is uploaded.
-2. **`package`** creates the XCFramework, zip, and checksum, then runs Swift tests on an iOS Simulator (once `Package.swift` exists) and the golden comparison against desktop OrcaSlicer's CLI of the same version (once `scripts/ci/golden.sh` exists).
-3. **`release`** (only with `release=true`) creates a **draft** GitHub release `engine-<orca>-r<n>` with the zip and checksum, updates `engine.lock.json` and `Package.swift` on a branch, and opens a PR. A person reviews the golden results, publishes the draft, and merges.
+### `core.yml`: the Swift package
+Linux, and macOS plus an iOS Simulator build (arm64 only: engine binaries have no Intel simulator slice).
 
 ## One-time setup
 - **Settings › Actions › General › Workflow permissions:** turn on *Allow GitHub Actions to create and approve pull requests*. The `release` job opens its PR with `GITHUB_TOKEN`.
 - **Repository variables (optional):** `CORE_RUNNER` (runner image) and `XCODE_VERSION` (which installed Xcode to select).
 - **Executable scripts:** commit `scripts/**/*.sh` with the executable bit (`git ls-files -s scripts` shows `100755`). The workflows call them with `bash`, so CI works either way.
+- **The fork is public**, so the engine build checks it out without a token.
 
 ## Fitting GitHub's limits
 | Limit (public repo, standard runner) | Value | How we fit |
 |---|---|---|
 | Price | Free and unlimited | Standard runners only; no larger runners |
 | macOS arm64 runner | 3 cores (M1), 7 GB RAM, 14 GB disk | One slice per job; delete build trees after install if disk runs short |
-| Job time | 6 hours | Slices build in parallel jobs; dependencies cached; a cold build is the worst case (Boost 20–40 min per slice) |
+| Job time | 6 hours | Slices build in parallel jobs; dependencies cached; a cold build is the worst case (about 10 min per slice on an M-series Mac, longer on 3 cores) |
 | Concurrent macOS jobs (Free plan) | 5 | Two slice jobs at a time |
-| Cache | 10 GB per repo free; entries unused for 7 days are evicted | Cache only the shared sysroots, not per-tag libslic3r (record their size in M0) |
+| Cache | 10 GB per repo free; entries unused for 7 days are evicted | Only the installed dependency prefix is cached, about 515 MB per slice |
 | Scheduled workflows | Disabled after 60 days without repository activity | GitHub emails before; re-enable in the Actions tab. If it becomes a nuisance, use Renovate's GitHub-releases datasource to open the bump PR instead |
 | PRs opened with `GITHUB_TOKEN` | Their CI runs wait for approval | Fine: the candidate was already built and tested in the same run |
 
@@ -48,9 +56,9 @@ Runner image: `macos-26` by default; the `CORE_RUNNER` repository variable switc
 - Fork pull requests get no secrets. A signing identity, when there is one, lives in a protected environment that requires Alex's approval.
 
 ## What stays human
-- Porting a patch series that no longer applies (`docs/orca-patches.md`).
-- Updating a pinned dependency when Orca's recipe changed it.
-- Reviewing golden diffs, publishing the draft release, merging the PR, moving Forge's pin.
+- Rebasing the fork's iOS commits onto a new OrcaSlicer release, and fixing the shim when Orca's API changes.
+- Publishing a draft engine release, merging its PR, and tagging a SlicerKit version.
+- Merging an app's update PR.
 
 ## Sources
 - [GitHub-hosted runners: specifications and free use in public repositories](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)

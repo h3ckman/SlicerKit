@@ -68,10 +68,12 @@ jobs:
 
       # A generic destination needs no booted simulator. Tests on a simulator come with
       # SlicerKitConformance (M1); `swift test` above already runs them on macOS.
+      # arm64 only: engine binaries have no Intel simulator slice.
       - name: Build for the iOS Simulator
         run: |
           xcodebuild build \
             -scheme SlicerKit-Package \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            ARCHS=arm64 \
             CODE_SIGNING_ALLOWED=NO

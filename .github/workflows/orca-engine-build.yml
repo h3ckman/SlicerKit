@@ -1,24 +1,16 @@
 # Builds SlicerKitOrca's engine binary (OrcaEngineCore.xcframework) on GitHub-hosted macOS
-# runners with the same scripts used locally (scripts/build-core.sh).
+# runners with the same script used locally (engines/orca/scripts/build-engine.sh), from
+# the OrcaSlicer fork commit in engines/orca/engine.lock.json.
 #
-# Runs on pull requests that touch engine inputs, and on demand: the release watch
-# starts it with a new OrcaSlicer tag and release=true, which ends in a DRAFT
-# release plus a PR. Publishing the release stays a human step.
-# Standard runners are free for public repositories. Each job has 6 hours, so
-# every slice builds in its own job and dependency sysroots are cached.
+# Runs on pull requests that touch engine inputs, and on demand. With release=true it ends
+# in a DRAFT release plus a PR that points engine.lock.json (and so Package.swift) at it.
+# Publishing the release and merging stay human steps (docs/ci.md).
+# Standard runners are free for public repositories.
 name: Engine build
 
 on:
   workflow_dispatch:
     inputs:
-      upstream_tag:
-        description: "OrcaSlicer tag to build (empty: the one in engine.lock.json)"
-        required: false
-        default: ""
-      upstream_commit:
-        description: "Commit the tag must resolve to (optional safety check)"
-        required: false
-        default: ""
       release:
         description: "Create a draft release and a PR with the new binary"
         type: boolean
@@ -33,26 +25,23 @@ permissions:
   contents: read
 
 concurrency:
-  group: engine-build-${{ github.ref }}-${{ inputs.upstream_tag || 'lock' }}
+  group: engine-build-${{ github.ref }}
   cancel-in-progress: true
 
-# Runner image: macos-26 unless the CORE_RUNNER repository variable names another
-# (for example a newer image once it's generally available).
+# Runner image: macos-26 unless the CORE_RUNNER repository variable names another.
 env:
   SK_DEPS_ROOT: /Users/runner/sk-deps
   XCODE_VERSION: ${{ vars.XCODE_VERSION }}   # e.g. "27.1"; empty = the image default
 
-# An explicit shell gives `bash -eo pipefail`, so a failing command before a pipe fails the step.
-# Scripts are called through bash, so a lost executable bit can't break a run.
 defaults:
   run:
     shell: bash
-    working-directory: engines/orca   # every run step; action paths below are repo-relative
+    working-directory: engines/orca
 
 jobs:
-  # Fails a pull request whose engine inputs no longer match the binary that
-  # Package.swift points at. Fix: run this workflow with release=true on the branch
-  # and merge its PR (docs/ci.md). Skipped until the first engine release exists.
+  # Fails a pull request whose engine inputs no longer match the binary engine.lock.json
+  # names. Fix: run this workflow with release=true on the branch and merge its PR.
+  # Skipped until the first engine release exists.
   lock:
     name: Lock file matches the engine inputs
     if: github.event_name == 'pull_request'
@@ -69,9 +58,9 @@ jobs:
             echo "No engine release recorded yet; nothing to compare."
             exit 0
           fi
-          current=$(python3 -I scripts/ci/hash-inputs.py engine)
+          current=$(bash scripts/ci/inputs-hash.sh)
           if [ "$current" != "$recorded" ]; then
-            echo "::error file=engine.lock.json::Engine inputs changed since $release. Run the Engine build with release=true on this branch (or undo the engine change) so Package.swift points at a matching binary."
+            echo "::error file=engines/orca/engine.lock.json::Engine inputs changed since $release. Run the Engine build with release=true on this branch (or undo the engine change)."
             exit 1
           fi
           echo "Engine inputs match $release."
@@ -83,51 +72,73 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        slice: [ios, ios-simulator]
+        include:
+          - slice: ios
+            platform: device
+          - slice: ios-simulator
+            platform: simulator
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Select Xcode
+      - name: Read the lock file
+        id: lock
+        run: |
+          {
+            echo "fork=$(jq -r .fork.repo engine.lock.json)"
+            echo "commit=$(jq -r .fork.commit engine.lock.json)"
+            echo "tag=$(jq -r .upstream.tag engine.lock.json)"
+            echo "ios=$(jq -r .toolchain.deployment_target.ios engine.lock.json)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check out the OrcaSlicer fork
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.lock.outputs.fork }}
+          ref: ${{ steps.lock.outputs.commit }}
+          path: orca-src
+
+      - name: Select Xcode and install build tools
         run: |
           if [ -n "$XCODE_VERSION" ]; then sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"; fi
           xcodebuild -version
+          brew install ninja autoconf automake libtool
 
-      - name: Use the requested OrcaSlicer release
-        if: inputs.upstream_tag != ''
-        run: bash scripts/ci/use-upstream-version.sh "${{ inputs.upstream_tag }}" "${{ inputs.upstream_commit }}"
-
+      # The dependencies change only with the fork's deps/ recipes, its iOS driver, the
+      # deployment target and Xcode, so those make the key.
       - name: Dependency cache key
         id: key
         run: |
+          src="$GITHUB_WORKSPACE/orca-src"
           xcode=$(xcodebuild -version | head -1 | tr ' ' '-')
-          echo "deps=sk-deps-${{ matrix.slice }}-$xcode-$(python3 -I scripts/ci/hash-inputs.py deps)" >> "$GITHUB_OUTPUT"
+          recipes=$(git -C "$src" rev-parse HEAD:deps HEAD:build_release_ios.sh | shasum -a 256 | cut -c1-16)
+          echo "deps=orca-deps-${{ matrix.slice }}-$xcode-ios${{ steps.lock.outputs.ios }}-$recipes" >> "$GITHUB_OUTPUT"
+          echo "prefix=$SK_DEPS_ROOT/fork-${{ steps.lock.outputs.tag }}/${{ matrix.platform }}/deps/OrcaSlicer_dep" >> "$GITHUB_OUTPUT"
 
-      - name: Restore dependency sysroot
+      - name: Restore the dependencies
         id: restore
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           key: ${{ steps.key.outputs.deps }}
-          path: |
-            ${{ env.SK_DEPS_ROOT }}/sysroot-${{ matrix.slice }}
-            !${{ env.SK_DEPS_ROOT }}/sysroot-${{ matrix.slice }}/orca-*
+          path: ${{ steps.key.outputs.prefix }}
 
       - name: Build the engine for ${{ matrix.slice }}
-        run: bash scripts/build-core.sh --slice ${{ matrix.slice }}
+        run: |
+          args=(--slice "${{ matrix.slice }}" --source "$GITHUB_WORKSPACE/orca-src")
+          [ "${{ steps.restore.outputs.cache-hit }}" = "true" ] && args+=(--skip-deps)
+          bash scripts/build-engine.sh "${args[@]}"
 
-      - name: Save dependency sysroot
+      - name: Save the dependencies
         if: steps.restore.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           key: ${{ steps.key.outputs.deps }}
-          path: |
-            ${{ env.SK_DEPS_ROOT }}/sysroot-${{ matrix.slice }}
-            !${{ env.SK_DEPS_ROOT }}/sysroot-${{ matrix.slice }}/orca-*
+          path: ${{ steps.key.outputs.prefix }}
 
-      - name: Upload the merged library
+      - name: Upload the framework
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: slice-${{ matrix.slice }}
-          path: engines/orca/build/slices/${{ matrix.slice }}/libOrcaEngineCore.a
+          name: framework-${{ matrix.slice }}
+          path: engines/orca/build/${{ matrix.slice }}/OrcaEngineCore.framework
           if-no-files-found: error
           retention-days: 14
 
@@ -141,22 +152,24 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Use the requested OrcaSlicer release
-        if: inputs.upstream_tag != ''
-        run: bash scripts/ci/use-upstream-version.sh "${{ inputs.upstream_tag }}" "${{ inputs.upstream_commit }}"
+      - name: Select Xcode
+        run: |
+          if [ -n "$XCODE_VERSION" ]; then sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"; fi
+          xcodebuild -version
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: slice-*
-          path: engines/orca/artifacts
+          name: framework-ios
+          path: engines/orca/build/ios/OrcaEngineCore.framework
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: framework-ios-simulator
+          path: engines/orca/build/ios-simulator/OrcaEngineCore.framework
 
       - name: Create the XCFramework
         id: pack
         run: |
-          for slice in ios ios-simulator; do
-            mkdir -p "build/slices/$slice"
-            mv "artifacts/slice-$slice/libOrcaEngineCore.a" "build/slices/$slice/"
-          done
           bash scripts/package-xcframework.sh | tee pack.log
           echo "checksum=$(cat build/OrcaEngineCore.xcframework.zip.sha256)" >> "$GITHUB_OUTPUT"
           {
@@ -166,20 +179,14 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # Turns on once the Swift package exists (roadmap M0/M1).
+      # Package.swift picks up build/OrcaEngineCore.xcframework, so this runs the core tests
+      # and SlicerKitOrcaTests against the binary just built.
       - name: Swift tests on the iOS Simulator
-        if: hashFiles('Package.swift') != ''
         working-directory: .
         run: |
           sim=$(xcrun simctl list devices available -j \
                 | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
-          xcodebuild test -scheme SlicerKit -destination "id=$sim"
-
-      # Turns on once the golden harness exists (roadmap M1): slices the fixtures with
-      # this binary and with desktop OrcaSlicer's CLI of the same version, then compares.
-      - name: Golden comparison with desktop OrcaSlicer
-        if: hashFiles('engines/orca/scripts/ci/golden.sh') != ''
-        run: bash scripts/ci/golden.sh
+          xcodebuild test -scheme SlicerKit-Package -destination "id=$sim" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -207,45 +214,43 @@ jobs:
           name: OrcaEngineCore.xcframework
           path: engines/orca/build
 
+      # Package.swift reads the binary's URL and checksum from engine.lock.json, so the PR
+      # changes only the lock file.
       - name: Draft the release and open a PR
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.upstream_tag }}
-          COMMIT: ${{ inputs.upstream_commit }}
           CHECKSUM: ${{ needs.package.outputs.checksum }}
         run: |
-          prev_tag=$(jq -r .upstream.tag engine.lock.json)
-          prev_rev=$(jq -r .binary.revision engine.lock.json)
+          tag=$(jq -r .upstream.tag engine.lock.json)
           prefix=$(jq -r '.upstream.tag_prefix // ""' engine.lock.json)
-          if [ -z "$TAG" ] || [ "$TAG" = "$prev_tag" ]; then
-            TAG="$prev_tag"; REV=$((prev_rev + 1))
-          else
-            REV=1
-          fi
-          [ -n "$TAG" ] && bash scripts/ci/use-upstream-version.sh "$TAG" "$COMMIT"
-          RELEASE="engine-orca-${TAG#"$prefix"}-r$REV"
-          URL="https://github.com/${{ github.repository }}/releases/download/$RELEASE/OrcaEngineCore.xcframework.zip"
+          fork=$(jq -r .fork.repo engine.lock.json)
+          commit=$(jq -r .fork.commit engine.lock.json)
+          prev_tag=$(jq -r '.binary.release // ""' engine.lock.json)
+          rev=$(jq -r .binary.revision engine.lock.json)
+          # A new OrcaSlicer release starts again at r1.
+          case "$prev_tag" in engine-orca-"${tag#"$prefix"}"-r*) rev=$((rev + 1)) ;; *) rev=1 ;; esac
+          release="engine-orca-${tag#"$prefix"}-r$rev"
+          url="https://github.com/${{ github.repository }}/releases/download/$release/OrcaEngineCore.xcframework.zip"
 
-          gh release create "$RELEASE" --draft --target "${{ github.sha }}" \
-            --title "Engine $RELEASE (OrcaSlicer $TAG)" \
-            --notes "Engine binary built by run ${{ github.run_id }}. Checksum: \`$CHECKSUM\`. Review the golden results before publishing." \
+          gh release create "$release" --draft --target "${{ github.sha }}" \
+            --title "Engine $release (OrcaSlicer $tag)" \
+            --notes "OrcaSlicer $tag from $fork@${commit:0:10}, built by run ${{ github.run_id }}. Checksum: \`$CHECKSUM\`." \
             build/OrcaEngineCore.xcframework.zip build/OrcaEngineCore.xcframework.zip.sha256
 
-          inputs_hash=$(python3 -I scripts/ci/hash-inputs.py engine)
           tmp=$(mktemp)
-          jq --argjson rev "$REV" --arg rel "$RELEASE" --arg url "$URL" --arg sum "$CHECKSUM" --arg h "$inputs_hash" \
-             '.binary.revision = $rev | .binary.release = $rel | .binary.url = $url | .binary.checksum = $sum | .binary.inputs_hash = $h | del(.upstream.note)' \
+          jq --argjson rev "$rev" --arg rel "$release" --arg url "$url" --arg sum "$CHECKSUM" \
+             '.binary.revision = $rev | .binary.release = $rel | .binary.url = $url | .binary.checksum = $sum' \
              engine.lock.json > "$tmp" && mv "$tmp" engine.lock.json
-          if [ -f ../../Package.swift ]; then
-            perl -pi -e "s|releases/download/engine-[^/]+/OrcaEngineCore.xcframework.zip|releases/download/$RELEASE/OrcaEngineCore.xcframework.zip|; s|(checksum: \")[0-9a-f]{64}|\${1}$CHECKSUM|" ../../Package.swift
-          fi
+          # The hash covers the lock file without its binary block, so it can be taken now.
+          inputs_hash=$(bash scripts/ci/inputs-hash.sh)
+          jq --arg h "$inputs_hash" '.binary.inputs_hash = $h' engine.lock.json > "$tmp" && mv "$tmp" engine.lock.json
 
-          branch="engine/$RELEASE"
+          branch="engine/$release"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          git add -A engine.lock.json patches scripts/lib ../../Package.swift 2>/dev/null || git add -A engine.lock.json patches scripts/lib
-          git commit -m "Engine $RELEASE (OrcaSlicer $TAG)"
+          git add engine.lock.json
+          git commit -m "Engine $release (OrcaSlicer $tag)"
           git push -u origin "$branch"
-          gh pr create --head "$branch" --title "Engine $RELEASE (OrcaSlicer $TAG)" \
-            --body "Points SlicerKit at the draft release **$RELEASE**. Before merging: check the golden results in the run, publish the draft release, then merge."
+          gh pr create --head "$branch" --title "Engine $release (OrcaSlicer $tag)" \
+            --body "Points SlicerKit at the draft release **$release** (OrcaSlicer $tag, $fork@${commit:0:10}). Before merging: publish the draft release. Then tag a SlicerKit version so apps pick it up (docs/ci.md)."

@@ -1,0 +1,61 @@
+# Tags a SlicerKit version (SemVer, for SwiftPM) and creates its GitHub release. Started by
+# hand: publishing a version is a person's decision. Apps such as Forge follow published
+# versions only, so this is the step that hands a new engine or API to them.
+#
+# Before tagging it checks that every engine binary engine.lock.json names is a published
+# (not draft) release whose zip matches the recorded checksum, so a tag can never point
+# SwiftPM at a missing or different binary.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "SlicerKit version to tag, without a v (for example 0.1.0)"
+        required: true
+
+permissions:
+  contents: write   # tag and release
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the version
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$VERSION isn't MAJOR.MINOR.PATCH"; exit 1; }
+          if git ls-remote --exit-code --tags origin "refs/tags/$VERSION" >/dev/null; then
+            echo "::error::$VERSION is already tagged"; exit 1
+          fi
+
+      - name: Check the engine binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for lock in engines/*/engine.lock.json; do
+            release=$(jq -r '.binary.release // empty' "$lock")
+            [ -n "$release" ] || { echo "$lock: no engine release yet; its product is left out."; continue; }
+            url=$(jq -r .binary.url "$lock"); checksum=$(jq -r .binary.checksum "$lock")
+            draft=$(gh release view "$release" --json isDraft --jq .isDraft)
+            [ "$draft" = "false" ] || { echo "::error file=$lock::$release is still a draft; publish it first."; exit 1; }
+            actual=$(curl -fsSL "$url" | shasum -a 256 | cut -d' ' -f1)
+            [ "$actual" = "$checksum" ] || { echo "::error file=$lock::$release's zip doesn't match the recorded checksum."; exit 1; }
+            echo "$lock: $release is published and matches."
+          done
+
+      - name: Tag and release
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$VERSION" --target "${{ github.sha }}" --title "SlicerKit $VERSION" --generate-notes
