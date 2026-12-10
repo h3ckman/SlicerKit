@@ -1,8 +1,10 @@
 # Patches against OrcaSlicer
 
+> **Interim (SK-21):** the topics below become commits on the fork's `ios/<tag>` branches (`orca-ios-fork.md`); this folder goes once the fork build replaces the scripts.
+
 Everything SlicerKitOrca changes in OrcaSlicer's source lives in `engines/orca/patches/`, one folder per Orca release: `<tag>/NNNN-<topic>.patch`, applied in order by `scripts/steps/02_orcaslicer.sh`, plus `<tag>/shims/` (new files copied into `src/libslic3r/ios_shims/`).
 
-**Where patches come from (SK-21):** they're authored in our fork of OrcaSlicer, on a `slicerkit/<tag>` branch with one commit per topic, and exported here with `git format-patch --zero-commit --no-signature <tag>..slicerkit/<tag> -o patches/<tag>/`. To port to a new release, rebase that branch onto the new tag with git's tools, then export again. Upstream PRs are opened from the topic commits.
+**Where they're going (SK-21):** from 2.5.3 on, these topics are commits on the fork's `ios/<tag>` branch and the engine builds from the fork directly; this folder only serves the interim script build. To port to a new release, rebase that branch onto the new tag with git's tools.
 
 ## Rules
 - **One topic per patch**, guarded so desktop builds are unaffected (`SLIC3R_IOS` or CMake `if(IOS)`).

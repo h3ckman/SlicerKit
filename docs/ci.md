@@ -1,5 +1,7 @@
 # Engine builds in CI
 
+> **Changing (SK-21):** once the OrcaSlicer fork builds iOS through Orca's own CMake, this workflow checks out the fork's `ios/<tag>` commit instead of upstream + `patches/`, and the fork gets its own small `ios.yml`. What changes and why: `orca-ios-fork.md` › *CI*.
+
 SlicerKitOrca's engine binary is built by the same script locally and in CI (`engines/orca/scripts/build-core.sh`); workflows run with `working-directory: engines/orca`, trigger only on changes there or in `abi/`, and tag releases `engine-orca-<version>-r<n>`. Other engine folders copy these workflows; only the engine-specific names change. CI adds two things: every change to engine inputs gets built and tested, and **every stable OrcaSlicer release gets a candidate binary automatically**. People still decide what ships (SK-16).
 
 ## Local first

@@ -117,12 +117,14 @@ Engines declare what they support, and apps hide what isn't there: `cancel`, `es
 
 On Apple platforms a separate dynamic framework per engine is what keeps two libslic3r forks apart: each image binds its own internal symbols, and only the uniquely named entry point is visible. The fallback, if a framework ever doesn't fit, is a single-object prelink (`ld -r` with an exported-symbols list) of each engine's static libraries. Linking two engines' plain static libraries into one app fails with duplicate `Slic3r` symbols, which is why an earlier iOS port ruled out shipping both.
 
-## Engine sources: forks as workshops, patches as the record
-Each official engine keeps its changes to the upstream slicer as a **patch series** in its package repo (`patches/<tag>/NNNN-topic.patch`), and CI builds *upstream tag + patches*. The patches are authored in a **GitHub fork** of the upstream project, used as a workshop (SK-21):
-1. In the fork, branch `slicerkit/<upstream-tag>` from the upstream tag; one commit per topic (build option, shims, platform, correctness, robustness), each guarded so desktop builds are unaffected.
-2. Export with `git format-patch --zero-commit --no-signature <tag>..slicerkit/<tag>` into the engine folder's `patches/<tag>/`.
-3. On a new upstream release, rebase the branch with git's tools (conflict markers, `rerere`) instead of hand-editing patch files, then export again.
-4. Upstream contributions are pull requests straight from a topic branch in the fork, which is exactly the shape OrcaSlicer's contributing guide asks for.
+## Engine sources: a fork with the upstream's own iOS build (SK-21)
+Each official engine builds from a **GitHub fork** of its upstream slicer that adds iOS support **to the upstream's own build system** (an opt-in iOS mode), not from SlicerKit-side scripts:
+1. In the fork, branch `ios/<upstream-tag>` from the upstream tag; one commit per topic (iOS build mode, shims, platform, correctness, robustness), each guarded so desktop builds are unaffected.
+2. The engine folder's `engine.lock.json` records the fork, branch, and commit; CI checks it out, runs the fork's iOS build, then builds the ABI shim and packages the framework here.
+3. On a new upstream release, rebase the topic commits onto the new tag with git's tools (`rerere` helps) as `ios/<new-tag>`.
+4. Upstream contributions are pull requests from a topic branch rebased on the upstream's `main`: the iOS build mode as one offer, bug fixes as their own small PRs.
+
+Orca's details, the CI changes, and what the interim step scripts taught: `orca-ios-fork.md`. Until the fork build matches the scripts, `engines/orca` keeps its scripts and `patches/` as the reference build.
 
 Why not make the engine package itself a fork: Swift Package Manager clones a package's whole repository, so a package repo that carries a slicer's full history would make every app download it; GitHub leaves forks out of repository search by default; and one repo can't fork two parents. The forks still show up in each upstream's fork network, and the upstream PRs are the visibility that counts.
 

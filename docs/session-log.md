@@ -2,6 +2,13 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-09 (night, 3): The fork becomes the build source (SK-21)
+**Context:** Alex prefers putting iOS support into OrcaSlicer's own CMake in a fork (`h3ckman/OrcaSlicer`, created the same evening), keeping the step scripts only until the first build proves the recipe, and offering the result upstream.
+
+**Changed:** SK-21 rewritten and decided; new `orca-ios-fork.md` (split of pieces between fork and SlicerKit, `ios/<tag>` branches, keep-it-targeted rule, CI in the fork and here, the learnings checklist, order); roadmap M0 items replaced; `engines.md`, `ci.md`, `orca-scripts.md`, `orca-patches.md`, and the docs index point to it. Also fixed two old step names in `orca-patches.md` that the rename missed.
+
+**Next:** first light with the scripts (Alex's build is running); then `ios/v2.5.3` in the fork.
+
 ## 2026-12-09 (night, 2): Step files renumbered to match the steps
 **Context:** Alex found the step files confusing: the build printed "Step 13" for `09f_qhull.sh` (PalmSlice's numbering).
 

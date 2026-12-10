@@ -1,5 +1,7 @@
 # Engine build scripts
 
+> **Interim (SK-21):** these scripts are the reference build until the OrcaSlicer fork builds iOS through Orca's own CMake (`orca-ios-fork.md`); then they're deleted. Fixes found while running them go into `orca-build-notes.md` too, so the fork gets them.
+
 `build-core.sh` builds SlicerKitOrca's engine binary from source on a Mac with Xcode: dependencies → OrcaSlicer's libslic3r with our patches → the SlicerKit ABI shim → one merged `libOrcaEngineCore.a` per slice → `build/OrcaEngineCore.xcframework` (+ zip and checksum). CI runs the same script (`ci.md`). The layout is the template for other engine folders (SlicerKit's `docs/engines.md`).
 
 ```bash

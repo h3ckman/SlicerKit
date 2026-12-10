@@ -9,7 +9,7 @@ SlicerKit and its engines are independent, but they're shaped so the slicer proj
 - So the realistic pitch to either project is "nothing for you to build or maintain": we keep the iOS ports healthy and send upstream only small changes that also help desktop.
 
 ## Forks as workshops, not products
-Each upstream gets a GitHub fork, used to author and rebase our changes (SK-21): `slicerkit/<tag>` branches, one commit per topic, exported as the patch series the engine folder builds from. Upstream PRs come straight from those topic branches. The product repos (SlicerKit, SlicerKitOrca, SlicerKitPrusa) aren't forks: Swift Package Manager clones a package's whole repo, GitHub leaves forks out of repository search by default, and one repo can't fork two parents. Merged upstream PRs and a credit in release notes are the visibility worth having; the fork list is incidental.
+Each upstream gets a GitHub fork that adds iOS support to the upstream's own build (SK-21, `orca-ios-fork.md`): `ios/<tag>` branches, one commit per topic, which the engine folder builds from. The same commits rebased on upstream `main` are the upstream offer: a Discussion first, then a PR if they want it; bug fixes as their own small PRs. The product repos (SlicerKit, SlicerKitOrca, SlicerKitPrusa) aren't forks: Swift Package Manager clones a package's whole repo, GitHub leaves forks out of repository search by default, and one repo can't fork two parents. Merged upstream PRs and a credit in release notes are the visibility worth having; the fork list is incidental.
 
 ## Mirror each upstream's conventions
 | Area | OrcaSlicer | SlicerKitOrca |

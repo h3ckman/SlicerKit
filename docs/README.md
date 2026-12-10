@@ -13,6 +13,7 @@ Every doc in one place. Read top to bottom the first time; after that, jump to w
 ## Building and shipping engines
 | Doc | Read it for |
 |---|---|
+| [`orca-ios-fork.md`](orca-ios-fork.md) | The preferred Orca build: iOS support in an OrcaSlicer fork's own CMake; branch model, CI, what the scripts taught |
 | [`orca-scripts.md`](orca-scripts.md) | Running `engines/orca/scripts/build-core.sh`: steps, flags, where outputs go |
 | [`orca-build-notes.md`](orca-build-notes.md) | Everything learned about building OrcaSlicer for iOS |
 | [`orca-patches.md`](orca-patches.md) | The patch series and the fork workflow |

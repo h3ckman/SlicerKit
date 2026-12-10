@@ -14,7 +14,9 @@ Two tracks that run in parallel: the engine build takes hours, and the core does
 - [ ] First light on 2.4.2: both slices build; `scripts/package-xcframework.sh` produces `build/OrcaEngineCore.xcframework` (static for now); record the zipped size
 - [ ] Minimal shim in `shim/` implementing the ABI subset needed to slice: `info_json`, `create`, `load_profiles`, `resolve_profiles`, `job_create`, `job_run` with progress, `job_cancel`, `job_result_json`, `last_error` (`docs/orca-build-notes.md` › *Using libslic3r*)
 - [ ] Slice `cube_20mm.stl` from a Swift test through SlicerKit's `NativeEngine` (local packages); measure time and peak memory for the cube and a 0.12 mm mini on the iPhone 18 Pro; start SlicerKit's `docs/benchmarks.md`
-- [ ] **Port to 2.5.3** in the fork workshop (SK-21): fork OrcaSlicer, branch `slicerkit/v2.5.3`, one commit per topic (1–5), export to `patches/v2.5.3/`; CGAL 6.2.1, Assimp 5.4.3, `scripts/lib/libs-v2.5.3.txt` (`patches/README.md`); switch `engine.lock.json`
+- [ ] **Port to 2.5.3 in the fork** (SK-21, `orca-ios-fork.md`): `h3ckman/OrcaSlicer`, branch `ios/v2.5.3`, topics 1–5 as commits plus Orca's own CMake iOS mode (`deps/` and main `CMakeLists.txt`, `build_release_ios.sh`); lock file CGAL 6.2.1, Assimp 5.4.3; compare with the script build (libraries, symbols, a cube slice)
+- [ ] Fork CI: disable Orca's own workflows in the fork, then `.github/workflows/ios.yml` on `ios/**` (macOS runner, simulator + device, cached deps)
+- [ ] `engines/orca` builds from the fork's commit (lock file records fork, branch, commit); shim + link + package stay here; `orca-engine-build.yml` and `ci/hash-inputs.py` follow; delete `scripts/steps/` and `patches/` once outputs match
 - [ ] Compare the G-code with desktop OrcaSlicer 2.5.3 using the same profiles; note differences
 - [ ] Check the binary's symbols for required-reason APIs; `PrivacyInfo.xcprivacy`; `NOTICE.md` from what's linked
 - [ ] Turn on CI: `engine-build.yml` on a PR, then a manual run with `release=true` that leaves a draft release; enable `orca-release-watch.yml` (`docs/ci.md`)
@@ -61,8 +63,8 @@ Goal: releases Forge and other apps can depend on.
 - [ ] DocC tutorial (step by step, Apple style)
 - [ ] `SlicerKitUI` (later product): `SettingsForm` rendered from any engine's schema, `ProfilePicker`, engine picker; only if Forge and the sample both want them
 - [ ] *Adding an engine* proven by following it from scratch (a third engine spike, e.g. Bambu Studio, or a dry run)
-- [ ] Re-express the Orca build in OrcaSlicer's CMake (`deps-ios.cmake`, iOS toolchain, `SLIC3R_GUI=OFF`, `SLIC3R_STATIC=ON`); every Orca change a guarded, one-topic patch with upstream status
-- [ ] With Alex's OK: small upstream PRs from the forks' topic branches (Orca topics 4 and 5 are candidates; PrusaSlicer per its contribution rules), then a GitHub Discussion with the OrcaSlicer maintainers (`upstream.md`)
+- [ ] (Done by the fork plan above: the iOS build lives in OrcaSlicer's own CMake, SK-21)
+- [ ] With Alex's OK, once the fork builds cleanly: a GitHub Discussion on OrcaSlicer offering iOS build support, then a PR from `ios-build-support` if they want it; topics 4 and 5 as their own small PRs. PrusaSlicer the same way after G2
 
 ## M4: Cross-platform proofs (no apps) (M)
 Proves the boundaries hold before any Android or web app work (Forge D-29).
