@@ -3,36 +3,28 @@
 # OrcaEngineCore: OrcaSlicer's slicing core plus SlicerKit's ABI shim, as one dynamic
 # framework per Apple platform slice that exports only sk_orca_engine (SK-22).
 #
-# Orca's own build is included from the fork named in engine.lock.json (SK-21), so the
-# shim compiles with libslic3r's exact settings and links everything libslic3r links.
-# scripts/build-engine.sh drives it; by hand, per slice:
+# It links the OrcaCore package (libslic3r and its dependencies, installed by the fork named
+# in engine.lock.json, SK-21), so the shim compiles with libslic3r's exact settings and links
+# everything libslic3r links. scripts/build-engine.sh drives it; by hand, per slice:
 #
 #   cmake -S engines/orca/shim -B <build> -G Ninja -DCMAKE_SYSTEM_NAME=iOS \
 #         -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64 \
-#         -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 -DORCA_SOURCE=<fork checkout> \
-#         -DCMAKE_PREFIX_PATH=<the fork's dependency prefix for this slice>
-#   cmake --build <build> --target OrcaEngineCore
+#         -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 -DCMAKE_PREFIX_PATH=<Orca core prefix>
+#   cmake --build <build>
 cmake_minimum_required(VERSION 3.24)
 project(OrcaEngineCore LANGUAGES C CXX)
 
-set(ORCA_SOURCE "" CACHE PATH "Checkout of the OrcaSlicer fork named in engine.lock.json")
-set(SK_RESOURCES_DIR "" CACHE PATH "Profiles and data files to bundle in the framework (scripts/export-profiles.sh)")
-if (NOT EXISTS "${ORCA_SOURCE}/src/libslic3r/CMakeLists.txt")
-    message(FATAL_ERROR "ORCA_SOURCE must point at a checkout of the OrcaSlicer fork (got '${ORCA_SOURCE}')")
-endif ()
+# The vendor bundles the framework carries (OrcaFilamentLibrary is always added: other
+# vendors' filaments inherit from it).
+set(SK_BUNDLED_VENDORS "Creality" CACHE STRING "Profile vendors to bundle")
+
+find_package(OrcaCore CONFIG REQUIRED)
 
 # Version and provenance, from the lock file, for info_json.
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/../engine.lock.json" _lock)
 string(JSON SK_ORCA_TAG GET "${_lock}" upstream tag)
 string(JSON SK_ORCA_COMMIT GET "${_lock}" upstream commit)
 string(JSON SK_ORCA_REVISION GET "${_lock}" binary revision)
-
-# Orca's slicing core alone: no GUI, Design tab, tests or precompiled headers.
-set(ORCA_CORE_ONLY ON CACHE BOOL "" FORCE)
-set(SLIC3R_CAD OFF CACHE BOOL "" FORCE)
-set(SLIC3R_PCH OFF CACHE BOOL "" FORCE)
-set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
-add_subdirectory("${ORCA_SOURCE}" orca EXCLUDE_FROM_ALL)
 
 add_library(OrcaEngineCore SHARED
     engine.cpp
@@ -50,17 +42,7 @@ target_compile_definitions(OrcaEngineCore PRIVATE
     SK_ORCA_COMMIT="${SK_ORCA_COMMIT}"
     SK_ORCA_REVISION=${SK_ORCA_REVISION}
 )
-target_link_libraries(OrcaEngineCore PRIVATE libslic3r)
-# Orca also sets include paths, defines (SLIC3R_CAD among them, which changes what its
-# headers declare) and options for whole directories rather than on the libslic3r target.
-# Take them from libslic3r's directory, so the shim sees Orca's headers exactly as
-# libslic3r was compiled.
-foreach (_property INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS)
-    get_property(_orca_${_property} DIRECTORY "${ORCA_SOURCE}/src/libslic3r" PROPERTY ${_property})
-endforeach ()
-target_include_directories(OrcaEngineCore SYSTEM PRIVATE ${_orca_INCLUDE_DIRECTORIES})
-target_compile_definitions(OrcaEngineCore PRIVATE ${_orca_COMPILE_DEFINITIONS})
-target_compile_options(OrcaEngineCore PRIVATE ${_orca_COMPILE_OPTIONS})
+target_link_libraries(OrcaEngineCore PRIVATE OrcaCore::libslic3r)
 # Only the entry point is visible, so several engines (two libslic3r forks with the same
 # C++ symbols) can live in one app.
 target_link_options(OrcaEngineCore PRIVATE
@@ -94,13 +76,20 @@ add_custom_command(TARGET OrcaEngineCore POST_BUILD
             "$<TARGET_BUNDLE_CONTENT_DIR:OrcaEngineCore>/Modules/module.modulemap"
     VERBATIM
 )
-# The bundled profiles and the data files libslic3r reads while slicing, inside the
-# framework, so the engine and its data ship as one artifact.
-if (SK_RESOURCES_DIR)
-    add_custom_command(TARGET OrcaEngineCore POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E rm -rf "$<TARGET_BUNDLE_CONTENT_DIR:OrcaEngineCore>/OrcaResources"
-        COMMAND ${CMAKE_COMMAND} -E copy_directory "${SK_RESOURCES_DIR}"
-                "$<TARGET_BUNDLE_CONTENT_DIR:OrcaEngineCore>/OrcaResources"
-        VERBATIM
-    )
-endif ()
+# The data files libslic3r reads while slicing and the bundled profiles, from the OrcaCore
+# package, inside the framework: the engine and its data ship as one artifact.
+set(_resources "$<TARGET_BUNDLE_CONTENT_DIR:OrcaEngineCore>/OrcaResources")
+set(_copy_vendors "")
+foreach (_vendor IN LISTS SK_BUNDLED_VENDORS ITEMS OrcaFilamentLibrary)
+    list(APPEND _copy_vendors
+        COMMAND ${CMAKE_COMMAND} -E copy "${OrcaCore_DATA_DIR}/profiles/${_vendor}.json" "${_resources}/profiles/"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${OrcaCore_DATA_DIR}/profiles/${_vendor}" "${_resources}/profiles/${_vendor}")
+endforeach ()
+add_custom_command(TARGET OrcaEngineCore POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E rm -rf "${_resources}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${_resources}/profiles"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${OrcaCore_DATA_DIR}/info" "${_resources}/info"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${OrcaCore_DATA_DIR}/flush" "${_resources}/flush"
+    ${_copy_vendors}
+    VERBATIM
+)

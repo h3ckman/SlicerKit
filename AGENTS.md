@@ -60,7 +60,7 @@ Read first: `docs/design.md` → `docs/engines.md` → `docs/kit-conventions.md`
 _Fill these in as they become real._
 - Core tests on Linux or the Mac: `swift test`
 - On the simulator: `xcodebuild test -scheme SlicerKit-Package -destination 'platform=iOS Simulator,name=<current iPhone sim>' ARCHS=arm64` (the engine's simulator slice is arm64 only). With `engines/orca/build/OrcaEngineCore.xcframework` present, this also runs `SlicerKitOrcaTests` against the real engine
-- Build the Orca engine (first run about 25 minutes; never two builds at once): `engines/orca/scripts/build-engine.sh` (both slices and the XCFramework; `--slice ios-simulator` for one; `--source <fork checkout>` to use a local fork)
+- Build the Orca engine: `engines/orca/scripts/build-engine.sh` (both slices and the XCFramework, on the Orca core release in `engine.lock.json`, about a minute; `--slice ios-simulator` for one; `--source <fork checkout>` builds Orca's core from a local fork, about 25 minutes the first time)
 - Try the Orca engine on the simulator without the Swift layer: `engines/orca/scripts/smoke/build-smoke.sh` (`docs/orca-build-notes.md`)
 - Against a real engine: open the sample; it uses `engines/orca/build/OrcaEngineCore.xcframework` when it exists
 - Docs: `xcodebuild docbuild -scheme SlicerKit -destination 'generic/platform=iOS'`, then `docc process-archive transform-for-static-hosting`

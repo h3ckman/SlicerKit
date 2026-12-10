@@ -7,8 +7,8 @@ What we know about building OrcaSlicer's slicing core (libslic3r) for iOS, and a
 ## How the engine is built
 `engines/orca/scripts/build-engine.sh` does it all; CI runs the same script (`ci.md`).
 
-1. **Orca's dependencies**, per slice, by the fork's `build_release_ios.sh -d`: Orca's own `deps/` recipes with an iOS mode (`deps/deps-ios.cmake`) and `DEPS_CORE_ONLY` (only what libslic3r links). They install into `engines/orca/build/fork-<tag>/<device|simulator>/deps/OrcaSlicer_dep/usr/local`, about 515 MB per slice, built once (8–11 minutes per slice on an M-series Mac). The folder is relocatable (it can be moved or cached and still used), and like everything the build makes it lives in the git-ignored `build/`; `git clean -x` means rebuilding it.
-2. **The framework**, per slice: CMake configures `engines/orca/shim/CMakeLists.txt`, which includes Orca's build (`add_subdirectory`, with `ORCA_CORE_ONLY`) and links the shim to the `libslic3r` target. Linking to the target carries libslic3r's settings and its whole link set (about 70 libraries); the directory-level settings Orca sets outside the target (include paths, defines such as `SLIC3R_CAD`, options) are copied from libslic3r's directory. The result is `build/<slice>/OrcaEngineCore.framework`: one exported symbol (`_sk_orca_engine`), `-dead_strip`, with the bundled profiles inside (`OrcaResources/`).
+1. **The Orca core**, per slice: libslic3r and every library it needs, installed as the **OrcaCore** CMake package in one relocatable prefix. By default it's downloaded from the fork's release named in `engine.lock.json` (`fork.core`: `ios-core-v<version>-r<n>`, one `OrcaCore-<version>-ios-<device|simulator>.tar.xz` per slice) and checked against its SHA-256. With `--source <fork checkout>`, or before a release is recorded, the fork's own `build_release_ios.sh` builds it: Orca's `deps/` recipes with the iOS mode and `DEPS_CORE_ONLY` (8–11 minutes per slice the first time), then libslic3r with `ORCA_CORE_ONLY`, installed into the same prefix. Everything lands in the git-ignored `engines/orca/build/`.
+2. **The framework**, per slice: `engines/orca/shim/CMakeLists.txt` calls `find_package(OrcaCore)` and links the shim to `OrcaCore::libslic3r`, which carries libslic3r's settings (including the directory-level defines Orca sets outside the target) and its whole link set. The result is `build/<slice>/OrcaEngineCore.framework`: one exported symbol (`_sk_orca_engine`), `-dead_strip`, with the data files and the bundled vendors' profiles (`SK_BUNDLED_VENDORS`, Creality by default, plus OrcaFilamentLibrary) copied from the package into `OrcaResources/`. From a downloaded core, this takes seconds.
 3. **The XCFramework**: `scripts/package-xcframework.sh` combines the two frameworks, zips, and records the SwiftPM checksum.
 
 `Package.swift` uses `build/OrcaEngineCore.xcframework` when it exists, otherwise the published release `engine.lock.json` names.
@@ -29,7 +29,10 @@ One topic per commit, each guarded so desktop builds are unchanged:
 8. **`build_release_ios.sh`**, shaped like `build_release_macos.sh`.
 9. **NanoSVG in core-only builds:** the GUI normally compiles its parser.
 10. **Usable as a subproject:** `PROJECT_SOURCE_DIR` instead of `CMAKE_SOURCE_DIR`.
-11. **A relocatable dependency prefix:** OpenCV's installed CMake file named libjpeg, libpng and the SDK's zlib by absolute path; a step after its install makes them relative. It was the only installed CMake file with absolute paths. (pkg-config, libtool and helper-script files still hold the build path; nothing in this build reads them.)
+11. **Relocatable dependency packages:** OpenCV's, assimp's and OCCT's installed CMake files named libraries by absolute path (the prefix, the SDK). `orcaslicer_relocate_package()` rewrites them after install: relative to the file, SDK libraries and frameworks by name. (pkg-config, libtool and helper-script files still hold the build path; nothing here reads them.)
+12. **The OrcaCore package** (`cmake/modules/OrcaCorePackage.cmake`, `OrcaCoreConfig.cmake.in`): `cmake --install` of a core-only build installs libslic3r and its deps_src libraries, their headers (under `include/orca`), Orca's find modules, and the data libslic3r reads (profiles as JSON, `info`, `flush`, under `share/OrcaSlicer`). Paths are rewritten for the installed copy only; directory-level includes, defines and options are passed on, except warning flags.
+13. **`build_release_ios.sh` installs the core** into the dependency prefix; `-a` packs it with its SHA-256.
+14. **`.github/workflows/ios-core.yml`**: pushing a tag `ios-core-v<version>-r<n>` on `ios/<tag>` builds both slices on GitHub's macOS runners and publishes the release.
 
 **Not carried over from 2.4.2's patch:** the uninitialized `Print` members and the legacy-config robustness fix; check whether 2.5.3 still needs them (the shim sets the plate origin and the Bambu flag itself). PrusaSlicer import extras and colour mixing were features of the archived app.
 
@@ -42,7 +45,8 @@ One topic per commit, each guarded so desktop builds are unchanged:
 | OCCT's patch step fails with a path that leaves the repo | Old deps build asked git about the shell's directory | Fixed in the fork (commit 4) |
 | `mpfr.info` and `makeinfo: not found` | autoreconf makes the manual stale | Fixed in the fork (commit 5) |
 | Undefined `nsvgParse…` at link | Core-only build without the GUI | Fixed in the fork (commit 9) |
-| `libslic3r/…hpp` not found, or crashes from mismatched headers in the shim | Orca sets includes and defines per directory, not on the target | The shim's CMake copies libslic3r's directory properties |
+| `libslic3r/…hpp` not found, or crashes from mismatched headers in the shim | Orca sets includes and defines per directory, not on the target | The OrcaCore package passes libslic3r's directory properties on |
+| An installed package names a folder that doesn't exist (`src/libigl`) | Orca's build adds it as an include path | The package drops include folders that don't exist |
 | The engine links UIKit or IOKit | OpenCV and OCCT's visualization toolkits | `-dead_strip_dylibs` |
 | Generic simulator builds fail to link | The engine has no x86_64 simulator slice | `ARCHS=arm64` |
 | Errors after an Xcode update; a stray Mac Catalyst slice | A CMake cache points at an SDK that no longer exists | Delete that build directory |

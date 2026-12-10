@@ -2,6 +2,19 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-10: Orca's core as a CMake package from the fork; the engine builds on it ([h3ckman/OrcaSlicer#3](https://github.com/h3ckman/OrcaSlicer/issues/3))
+**Context:** Alex asked for the fork to publish libslic3r through CI, so SlicerKit pulls it in instead of building Orca.
+
+**The fork** (`bd66cd7`, pushed): `cmake --install` of a core-only build installs **OrcaCore**, a relocatable CMake package (libslic3r and its deps_src libraries, headers under `include/orca`, Orca's find modules, profiles and data under `share/OrcaSlicer`); `build_release_ios.sh` installs it into the dependency prefix and `-a` packs `OrcaCore-<version>-ios-<slice>.tar.xz`; `.github/workflows/ios-core.yml` publishes them when a tag `ios-core-v<version>-r<n>` is pushed. assimp's and OCCT's installed packages are now relocatable too (a shared helper).
+
+**Here:** the shim's CMake project is `find_package(OrcaCore)` and `OrcaCore::libslic3r`; profiles come from `OrcaCore_DATA_DIR` (`SK_BUNDLED_VENDORS`), so `export-profiles.sh` is gone. `build-engine.sh` downloads the core release `engine.lock.json` names (`fork.core`: release, URL and SHA-256 per slice) or, with `--source` or before a release exists, builds it with the fork's script. The Engine build workflow is one `build-engine.sh` call per slice; the release watch opens a PR when the fork publishes a newer core.
+
+**Checked:** an installed core moved to another folder builds the engine in 11 s (shim compile and link); the full source build of both slices from the fork (deps, core, package, framework) on Alex's Mac; smoke app 19/19 and `xcodebuild test` 47/47 on the iPhone 18 Pro simulator; frameworks link only public system libraries.
+
+**Found and fixed:** the first relocation pattern also consumed the start of a generator expression in assimp's package (`$<LINK_ONLY:…libz.tbd>` became `z>`); on Ninja's link line the stray `>` redirected the linker's output into `libexpat.a`, emptying it. Paths are now matched without `$ < > :`. Orca's build names a non-existent include folder (`src/libigl`), which the package drops; Orca's warning flags (`-Werror`) aren't passed on.
+
+**Not done:** Orca's own workflows in the fork (issue and PR bots, shellcheck) are still enabled and acting on the fork's issues; disabling them was refused to Claude, so Alex disables them in the fork's Actions tab. The first core release isn't published yet.
+
 ## 2026-12-10: A relocatable dependency prefix; everything inside `engines/orca/build/` ([h3ckman/OrcaSlicer#3](https://github.com/h3ckman/OrcaSlicer/issues/3))
 **Context:** first step towards the fork publishing a prebuilt core: a dependency prefix built on one machine has to work on another. Alex also asked whether `~/Development/SlicerKit-deps` could go.
 

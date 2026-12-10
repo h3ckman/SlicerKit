@@ -16,7 +16,18 @@
   "fork": {
     "repo": "h3ckman/OrcaSlicer",
     "branch": "ios/v2.5.3",
-    "commit": "7b91dab7235ecb82ec54a50da4c99e4a40ea0054"
+    "commit": "bd66cd7d8dea2deb0a48641bab7ebf736f1e6490",
+    "core": {
+      "release": null,
+      "ios": {
+        "url": null,
+        "sha256": null
+      },
+      "ios-simulator": {
+        "url": null,
+        "sha256": null
+      }
+    }
   },
   "toolchain": {
     "deployment_target": {

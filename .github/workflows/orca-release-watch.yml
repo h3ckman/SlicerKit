@@ -1,6 +1,7 @@
-# Checks once a day whether OrcaSlicer published a new stable release. If so, it opens a
-# tracking issue: the fork's iOS commits get rebased onto the new tag as ios/<tag>, then
-# engine.lock.json moves to it and the Engine build makes a candidate (docs/ci.md).
+# Checks once a day (1) whether OrcaSlicer published a new stable release: if so, it opens a
+# tracking issue, since the fork's iOS commits get rebased onto the new tag as ios/<tag>;
+# and (2) whether the fork published a newer Orca core for iOS: if so, it opens a PR that
+# points engine.lock.json at it (docs/ci.md).
 # GitHub can't trigger on another repository's releases, so this polls.
 # Note: GitHub disables scheduled workflows in public repos after 60 days without
 # repository activity; re-enable it from the Actions tab if that happens.
@@ -13,7 +14,6 @@ on:
 
 permissions:
   contents: read
-  issues: write    # open the tracking issue
 
 defaults:
   run:
@@ -23,6 +23,9 @@ defaults:
 jobs:
   check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write    # the tracking issue
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -72,3 +75,50 @@ jobs:
             else echo "- none"; fi
           } > body.md
           gh issue create --title "$title" --body-file body.md
+
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write        # the branch
+      pull-requests: write   # the PR
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Point engine.lock.json at the fork's newest core release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          fork=$(jq -r .fork.repo engine.lock.json)
+          branch=$(jq -r .fork.branch engine.lock.json)
+          current=$(jq -r '.fork.core.release // ""' engine.lock.json)
+          version=$(jq -r .upstream.tag engine.lock.json); version=${version#v}
+          latest=$(gh release list --repo "$fork" --exclude-drafts --exclude-pre-releases --limit 50 \
+                     --json tagName --jq ".[].tagName | select(startswith(\"ios-core-v$version-r\"))" \
+                   | sort -V | tail -1)
+          if [ -z "$latest" ] || [ "$latest" = "$current" ]; then
+            echo "Orca core: ${current:-none} recorded, ${latest:-none} published; nothing to do."
+            exit 0
+          fi
+          if gh pr list --head "orca-core/$latest" --state all --json number --jq 'length' | grep -qv '^0$'; then
+            echo "A PR for $latest already exists."; exit 0
+          fi
+          commit=$(gh api "repos/$fork/commits/$latest" --jq .sha)
+          tmp=$(mktemp)
+          cp engine.lock.json "$tmp"
+          jq --arg rel "$latest" --arg commit "$commit" '.fork.commit = $commit | .fork.core.release = $rel' "$tmp" > engine.lock.json
+          for slice in ios:device ios-simulator:simulator; do
+            name="OrcaCore-$version-ios-${slice#*:}.tar.xz"
+            url="https://github.com/$fork/releases/download/$latest/$name"
+            sha=$(curl -fsSL "$url.sha256")
+            cp engine.lock.json "$tmp"
+            jq --arg s "${slice%%:*}" --arg url "$url" --arg sha "$sha" \
+               '.fork.core[$s] = {url: $url, sha256: $sha}' "$tmp" > engine.lock.json
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "orca-core/$latest"
+          git commit -am "Use the Orca core $latest"
+          git push -u origin "orca-core/$latest"
+          gh pr create --head "orca-core/$latest" --title "Use the Orca core $latest" --body \
+            "Points engine.lock.json at [$latest](https://github.com/$fork/releases/tag/$latest) from \`$branch\` (\`${commit:0:10}\`), with the archives' SHA-256. Run the Engine build with release=true on this branch, publish its draft release, then merge."

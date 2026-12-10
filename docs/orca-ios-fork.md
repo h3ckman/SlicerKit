@@ -43,9 +43,8 @@ The release watch opens an issue (`ci.md`). Then:
 3. Release as in `ci.md`.
 
 ## CI
-- **SlicerKit's Engine build** checks the fork out at the locked commit and builds it; that is what proves a fork commit works.
-- **The fork's own workflow** (`.github/workflows/ios.yml`, on `ios/**`) is optional and not written yet. GitHub forks start with Actions disabled; before enabling them, **disable Orca's own workflows** in the fork (Actions › each workflow › Disable): they build desktop releases, need secrets we don't have, and would spend runner time on every push.
-- **Next idea (issue in the fork):** publish a prebuilt "Orca core for iOS" per fork commit (libslic3r plus dependencies, headers, an installed CMake package), so SlicerKit's engine build only compiles the shim. It needs install and export rules for libslic3r in the fork.
+- **The fork publishes Orca's core for iOS** (`.github/workflows/ios-core.yml`): push a tag `ios-core-v<version>-r<n>` on `ios/<tag>`; GitHub's macOS runners build both slices and publish a release with one relocatable OrcaCore archive per slice. SlicerKit's release watch notices it and opens a PR for `engine.lock.json` (`ci.md`).
+- **Orca's own workflows stay disabled in the fork** (Actions › each workflow › Disable): issue and PR bots that would act on the fork's issues, and desktop builds that need secrets we don't have.
 
 ## Working in the fork
 Alex's clone is `~/Development/OrcaSlicer(h3ckman)`, with `origin` (the fork) and `upstream` (OrcaSlicer). Keep `main` in sync with GitHub's "Sync fork" button; nothing of ours goes on `main`, only `ios/<tag>` branches. Build directories go outside the clone (`build_release_ios.sh -o`), which also keeps the parentheses in its path away from the autotools recipes. Switch branches from a normal terminal: Claude's sandbox can't write the `.claude/` files Orca ships, and a switch from there leaves them behind.
