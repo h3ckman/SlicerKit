@@ -2,6 +2,15 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-09 (night): Script fixes before the first engine build
+**Context:** Alex is about to start `engines/orca/scripts/build-core.sh --slice ios-simulator` (Xcode 27.2 installed and selected; 41 GB free, less than the ~100 GB planned).
+
+**Changed:** `steps/09f_qhull.sh` clones tag `2020.2` (checked with `git ls-remote`: `v2020.2` doesn't exist; `2020.2` and `v8.0.2` are the same commit). `steps/14_orca_libslic3r.sh` passes `ASSIMP_ARGS` with `${ASSIMP_ARGS[@]+"${ASSIMP_ARGS[@]}"}`, which macOS's bash 3.2 accepts under `set -u` when the list is empty (tested). `steps/09d_cgal.sh` downloads with `curl -f` to a `.part` file, so an HTTP error or an interrupted download can't pass as the zip.
+
+**Findings:** the other array expansions are never empty (or guarded, like the patch list). With no `shim/*.cpp` yet, step 17 warns and skips, so the first run ends with dependencies and libslic3r built: first light, before the minimal shim (M0 track A).
+
+**Next:** Alex runs the simulator slice; record each failure and fix here.
+
 ## 2026-12-09 (evening): Reality check from Claude Code
 **Context:** first Claude Code pass over the seed (commit `7cfdd32`), read-only, from the session that runs the printer. Full write-up: Forge `docs/reports/2026-12-09-reality-check.md`.
 

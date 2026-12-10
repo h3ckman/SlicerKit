@@ -15,7 +15,7 @@ SENTINEL="$IOS_SYSROOT/lib/libqhullstatic_r.a"
 already_done "$SENTINEL" && exit 0
 
 QHULL_SRC="$IOS_SOURCES/qhull"
-QHULL_VER="$(dep_version qhull)"  # tag v2020.2 = Qhull 8.0.2
+QHULL_VER="$(dep_version qhull)"  # Qhull tags releases "2020.2" (= v8.0.2); there is no "v2020.2"
 WRAPPER_SRC="$IOS_SOURCES/qhull-ios-wrapper"
 BUILD="$WRAPPER_SRC/build-$BUILD_SUFFIX"
 
@@ -24,7 +24,7 @@ log_step "Building Qhull $QHULL_VER for $SK_SLICE"
 # ── Clone Qhull source ────────────────────────────────────────────────────
 if [ ! -d "$QHULL_SRC/.git" ]; then
     log_step "Cloning Qhull"
-    git clone --depth 1 --branch "v$QHULL_VER" \
+    git clone --depth 1 --branch "$QHULL_VER" \
         https://github.com/qhull/qhull.git "$QHULL_SRC"
 fi
 

@@ -66,7 +66,7 @@ cmake -S "$ORCA_SRC" -B "$BUILD" \
     -DEXPAT_ROOT="$IOS_SYSROOT" \
     -DTBB_DIR="$IOS_SYSROOT/lib/cmake/TBB" \
     -DCGAL_DIR="$IOS_SYSROOT/lib/cmake/CGAL" \
-    "${ASSIMP_ARGS[@]}" \
+    ${ASSIMP_ARGS[@]+"${ASSIMP_ARGS[@]}"} \
     > "$LOG"_cmake.log 2>&1 || { grep -B2 -A12 'CMake Error' "$LOG"_cmake.log | head -60; exit 1; }
 
 log_step "Compiling libslic3r (this takes several minutes)..."

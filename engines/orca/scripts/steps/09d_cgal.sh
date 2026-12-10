@@ -40,9 +40,12 @@ CGAL_ZIP="$IOS_SOURCES/cgal-${CGAL_VER}.zip"
 log_step "Downloading CGAL $CGAL_VER source"
 if [ ! -d "$CGAL_SRC" ]; then
     if [ ! -f "$CGAL_ZIP" ]; then
-        curl -L \
+        # -f: fail on HTTP errors instead of saving the error page as the zip;
+        # download to a temp name so an interrupted download isn't mistaken for a finished one.
+        curl -fL \
             "https://github.com/CGAL/cgal/releases/download/v${CGAL_VER}/CGAL-${CGAL_VER}.zip" \
-            -o "$CGAL_ZIP"
+            -o "$CGAL_ZIP.part"
+        mv "$CGAL_ZIP.part" "$CGAL_ZIP"
     fi
     log_step "Extracting CGAL $CGAL_VER"
     cd "$IOS_SOURCES"
