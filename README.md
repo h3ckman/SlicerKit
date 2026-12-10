@@ -2,15 +2,15 @@
 
 Slice 3D models into G-code on iPhone and iPad: on device, private, with real slicer engines behind one Swift API.
 
-> **Status (2026-12-10): working, not yet released.** The Swift API, GCodeKit, and the OrcaSlicer 2.5.3 engine slice on the iPhone Simulator (all tests pass); CI builds and publishes releases, the first of which is next. First release (0.1.0) = this API + the OrcaSlicer engine. How SlicerKit fits with the Forge app and our OrcaSlicer fork: [Forge in one page](https://github.com/h3ckman/forge/blob/main/docs/summary.md).
+> **Status (2026-12-10): working, not yet released.** The Swift API, GCodeKit, and the OrcaSlicer 2.5.3 engine slice on the iPhone Simulator (all tests pass); CI builds and publishes releases. The first, **0.0.1**, proves the release chain end to end (OrcaCore's core → the engine binary → a tagged SlicerKit) so apps can build on releases; **0.1.0** is the first one we'll announce: the full API, `GCodeKitUI`, DocC, the sample app. How SlicerKit fits with the Forge app and our OrcaSlicer fork: [Forge in one page](https://github.com/h3ckman/forge/blob/main/docs/summary.md).
 
 ## The big picture, kept focused
 SlicerKit aims to be *the* way Apple-platform apps slice, and later Android and the web too. That's a big goal, so it moves in gated steps and each one ships something usable:
 
-1. **0.1.0: one engine, done properly.** OrcaSlicer on iPhone and iPad, Apple-style API, tests, docs, sample app.
+1. **0.1.0: one engine, done properly.** OrcaSlicer on iPhone, iPad and Mac, Apple-style API, tests, docs, sample app, and a public scoreboard of each engine's results.
 2. **0.2: a second engine.** PrusaSlicer, so apps can offer a choice.
-3. **Right after 0.1.0: more reach.** The same engines for macOS (SwiftPM), Android (an AAR with a Kotlin API on Maven Central) and the web (WebAssembly with a JS/TS API on npm); our fork publishes the raw cores ([`docs/engines.md`](docs/engines.md) › *Packaging per platform*).
-4. **Exploratory: our own engine** in Swift ([`docs/native-engine.md`](docs/native-engine.md)), only if a spike says it's worth it.
+3. **Right after 0.1.0: more reach.** The same engines for Android (an AAR with a Kotlin API on Maven Central) and the web (WebAssembly with a JS/TS API on npm); our fork publishes the raw cores ([`docs/engines.md`](docs/engines.md) › *Packaging per platform*).
+4. **Our own engine** in Swift, written from scratch, MPL-2.0 ([`docs/native-engine.md`](docs/native-engine.md)): decided, starting right after Forge's first end-to-end version on OrcaSlicer.
 
 Anything not on that path waits.
 
@@ -51,7 +51,7 @@ print(file.estimate.duration, file.layerCount)
 | `SlicerKit`, `GCodeKit`, `GCodeKitUI` | None (API, G-code parsing and preview) | MPL-2.0 | `SlicerKit` and `GCodeKit` working; `GCodeKitUI` planned |
 | `SlicerKitOrca` | OrcaSlicer 2.5.x | AGPL-3.0 | Working on the simulator; first release next |
 | `SlicerKitPrusa` | PrusaSlicer 2.9.x | AGPL-3.0 | Planned: second |
-| `SlicerKitNative` | Our own, in Swift | MPL-2.0 | Exploratory |
+| `SlicerKitNative` | Our own, in Swift | MPL-2.0 | Planned (decided); contributions take the Forge CLA |
 
 Apps take on the license of the engines they link. The core contains no engine code. License files: [`LICENSE`](LICENSE) (MPL-2.0) at the root, and `LICENSE` (AGPL-3.0) in each engine folder. Each engine binary carries its third-party notices ([`engines/orca/NOTICE.md`](engines/orca/NOTICE.md)); apps pass them on. MPL-2.0 lets any app use the core and GCodeKit, closed apps included; changes to these files are shared back.
 
@@ -71,4 +71,7 @@ Apps take on the license of the engines they link. The core contains no engine c
 - **Coding agents:** [`AGENTS.md`](AGENTS.md); Claude Code runs `/kickoff`.
 
 ## Upstream
-An independent project, not affiliated with or endorsed by OrcaSlicer or Prusa Research. The engines are built from [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) and [PrusaSlicer](https://github.com/prusa3d/PrusaSlicer) (AGPL-3.0), through our forks that add iOS builds.
+An independent project, not affiliated with or endorsed by OrcaSlicer or Prusa Research. The engines are built from [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) (through our fork [h3ckman/OrcaCore](https://github.com/h3ckman/OrcaCore), which adds a core-only build per platform and offers it upstream) and, next, [PrusaSlicer](https://github.com/prusa3d/PrusaSlicer) the same way (both AGPL-3.0).
+
+## Contributing
+Issues and pull requests are welcome; commits take a DCO sign-off (`git commit -s`). See [`CONTRIBUTING.md`](CONTRIBUTING.md).

@@ -33,6 +33,7 @@ Two tracks that run in parallel: the engine build takes hours, and the core does
 
 ## M1: 0.1.0 → gate G1 (M/L)
 Goal: releases Forge and other apps can depend on.
+- [ ] **0.0.1 first** (Alex approves): today's API and the OrcaSlicer 2.5.3 engine through the whole release chain (OrcaCore `core-v2.5.3-r1` → engine release → `release.yml` tag), so Forge builds on releases (h3ckman/forge-ios#6). Not announced; 0.1.0 is the launch (Forge D-43)
 - [ ] **SlicerKit:** the API per `design.md` and `kit-conventions.md`: `SlicingEngine`, `EngineDescriptor`, `availability`, `SlicingSession` (`process(requests:)`, `outputs`, `progress`, `estimate()`, `cancel()`, one-call `slice`), `Plate` (files and in-memory meshes), `GCodeFile` (`Transferable`), profile hashes, `CommonSetting`, `SettingsSchema`, `Configuration.carried(to:)`, `SlicingSession.Error`
 - [ ] **SlicerKit:** engine on its own thread; cancellation from `cancel()` and task cancellation; memory-pressure cancel; thread cap; signposts per stage; `Logger` subsystem; `Localizable.xcstrings` for errors and stage names
 - [ ] **SlicerKit:** `SlicerKitConformance` complete (`engines.md`), passing against the test engine
