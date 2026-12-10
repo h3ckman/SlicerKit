@@ -98,9 +98,10 @@ Starts right after G1, alongside M2 (Forge D-40). Nobody publishes either, and b
 
 ## Native track (exploratory, SK-29)
 Never blocks Forge or the official engines. Details: `native-engine.md`.
-- [x] Alex decides the license and the timing (2026-12-10: **MPL-2.0**, clean-room; spike right after the MVP; Forge D-32)
-- [ ] **N0 (was spike S15)**, right after Forge's MVP; decided, no go/no-go (SK-29): spiral vase mode and walls-only slicing in Swift through `SlicingEngine`; speed, memory, and size against Orca on the same fixtures, measured by the scoreboard; prints of a vase and a cube shell; go or no-go
-- [ ] If go: a `SlicerKitNative` product in this repo (pure Swift, no C++ build); first where libslic3r can't follow: N1 draft previews while dragging a setting and quick time and filament estimates, then streaming slices with bounded memory; N2 everyday prints ("Native (Beta)" behind an experimental setting in apps); N3 quality; N4 tree supports
+- [x] Alex decides the license and the timing (2026-12-10: **MPL-2.0**, clean-room; start now, in parallel; Forge D-32)
+- [ ] **GCodeKit G-code guard** (engine-neutral, MPL-2.0): bounds, temperatures, heating before extruding, extrusion and speed limits, complete start/end; checks every file before it's sent, Orca's included ([`native-engine.md`](native-engine.md) › *The safety net*)
+- [ ] **N0 starts now, in parallel** (Alex, 2026-12-10; SK-29): the Rust library and CLI with `sk_engine.h`; mesh → layers → walls; spiral vase and walls-only modes; Klipper and Marlin G-code; a quick Swift-vs-Rust check for showstoppers; prints of a vase and a cube shell
+- [ ] **N1 Everyday:** walls, top/bottom, rectilinear/grid/gyroid infill, skirt and brim, retraction, travel, cooling, pressure advance, estimates; the **default engine** for every plate whose settings it supports, Orca slicing the rest automatically; then N2 quality and N3 advanced (`native-engine.md` › Milestones). Where its code lives (own repo or `engines/native`) is Alex's call before N0's first commit
 
 ## Later
 - Spike: OrcaSlicer 2.5's Design-tab CAD kernel (`SLIC3R_CAD`: OCCT + SolveSpace) for iOS; size and memory; if it fits, a separate product of SlicerKitOrca for Orca-compatible parametric models on device

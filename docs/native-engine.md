@@ -1,6 +1,6 @@
-# A native engine (exploratory)
+# Our own engine
 
-_Status: **decided** (SK-29; Alex, 2026-12-10): we write our own engine from scratch, and it becomes the Forge apps' on-device engine in the App Store once the scoreboard says its prints are good enough (Forge D-32, D-38); until then OrcaSlicer carries the apps, and N0 starts right after Forge's end-to-end MVP. License **MPL-2.0**, written clean-room (Alex, 2026-12-10, Forge D-32); it's also the cleanest route to an App Store release (Forge D-38)._
+_Status: **decided** (SK-29; Alex, 2026-12-10): we write our own engine from scratch and **start now**, in parallel with SlicerKit 0.1 and Forge's beta. It becomes the default engine for every plate whose settings it supports as soon as N1 lands, with a G-code guard and Orca as the automatic fallback, and then the Forge apps' on-device engine in the App Store (Forge D-32, D-38). License **MPL-2.0**, written clean-room (Alex, 2026-12-10, Forge D-32); it's also the cleanest route to an App Store release (Forge D-38)._
 
 **Contributions and location (Alex, 2026-12-10):** outside contributions to our engine take the **Forge CLA** (a licence grant, no assignment; Forge D-23, D-32), unlike the rest of SlicerKit, which keeps the DCO. Where its code lives, its own repo or a folder here, is decided before N0. Either way the CLA boundary must be obvious to contributors and to the signing bot.
 
@@ -36,11 +36,10 @@ A rewrite of libslic3r in another language would be a younger libslic3r. A nativ
 If the engine ends up AGPL anyway (because it ports upstream code), most of these shrink to "small and incremental", and improving the upstream shims would be the better investment.
 
 ## First targets: where libslic3r can't follow (Forge D-32)
-1. **Instant draft previews while dragging a setting** (N1), while Orca makes the final G-code.
-2. **Quick time and filament estimates**, e.g. for Discover's "fits your printer".
-3. **Streaming slices with bounded memory** for huge models on phones.
-
-Final G-code stays with Orca until the scoreboard (Forge D-41) shows the native engine matching it on the shared fixtures.
+1. **Our engine makes the final G-code early,** for every plate whose settings it supports (N1), with Orca as an automatic fallback for the rest (below). No long "drafts only" phase.
+2. **Instant previews while dragging a setting,** from the same engine that makes the final G-code, so the preview is the print.
+3. **Quick time and filament estimates**, e.g. for Discover's "fits your printer".
+4. **Streaming slices with bounded memory** for huge models on phones.
 
 ## License: MPL-2.0, clean-room (decided)
 Alex, 2026-12-10 (Forge D-32): MPL-2.0 rather than MIT or Apache-2.0. It matches SlicerKit's core, includes a patent grant, keeps improvements to our files shared, still lets closed apps and App Store builds embed it, and contains no AGPL code.
@@ -74,7 +73,7 @@ The engine sits behind the same C interface as the C++ engines (`sk_engine.h`), 
 
 **Why Rust is favoured:** the engine's whole job is hot loops, it must run well on low-end Android phones and in browsers (where Rust is strongest and Swift youngest), it ships as a small C-ABI library exactly like today's engines, and the same core can later serve mesh work (import, repair, decimation) on every platform. **What Swift would keep:** one language with the rest of SlicerKit, and the best Apple tooling.
 
-**N0 decides with numbers:** the same kernels in both languages (slice a 1M-triangle mesh into 0.2 mm layers; offset walls; generate gyroid infill; order paths), measured for time per stage, peak memory, binary size and cold start on a low-end Android phone, an iPhone at the device floor, an M-series iPad and a browser. Rust becomes the language unless Swift is within ~15% on every kernel and its Android and Wasm builds are within 2× of Rust's size. Algorithms and the incremental design matter more than the language; the benchmark keeps that honest.
+**N0 checks for a showstopper (it no longer gates the choice):** the same kernels in both languages (slice a 1M-triangle mesh into 0.2 mm layers; offset walls; generate gyroid infill; order paths), measured for time per stage, peak memory, binary size and cold start on a low-end Android phone, an iPhone at the device floor, an M-series iPad and a browser. Rust is the plan; it changes only if the check finds a real showstopper. Algorithms and the incremental design matter more than the language; the benchmark keeps that honest.
 
 ## Fast everywhere: never the bottleneck (Alex, 2026-12-10)
 The engine must be quick on a wide range of hardware, from phones to browsers, not only on the newest iPad. What we want from day one:
@@ -110,20 +109,27 @@ A pipeline of replaceable stages over one intermediate representation (IR): laye
 
 In Rust, it exports `sk_engine.h`'s C entry point like the C++ engines (one library per platform: an XCFramework for Apple, `.so` files in an AAR for Android, a Wasm module for the web), so SlicerKit loads it like any engine, with no Boost or CMake involved. In Swift, it would implement `SlicingEngine` directly on Apple platforms and export the same C entry point elsewhere. Either way it ships as `SlicerKitNative`; where its code lives is decided before N0 (Forge question 19).
 
-## Milestones: each ends with real prints
-| | Goal | Prints that must pass |
-|---|---|---|
-| **N0** (was spike S15) | The language benchmark (above), then spiral vase mode and walls-only slicing through `SlicingEngine`; speed, memory, and binary size against Orca on the same fixtures; sets scope and pace (no longer a go/no-go) | A vase; a 20 mm cube shell |
-| **N1** Draft | Instant draft previews (layer outlines, walls and infill, rough time and filament) for Forge's live split, while Orca or Prusa makes the final G-code | None: output is labeled as a draft |
-| **N2** Everyday | Walls, top/bottom, rectilinear/grid/gyroid infill, skirt and brim, retraction, travel, cooling, Klipper G-code, time estimate. Appears in Forge as *Native (Beta)* behind Settings › Experimental | Calibration cube, retraction test, a box with a lid |
-| **N3** Quality | Seams, overhangs, bridges, ironing, adaptive layers, normal supports, variable-width walls | Overhang and bridge tests; a 0.12 mm mini that needs no supports |
-| **N4** Supports | Tree supports; printer import for more machines | Minis with tree supports |
+## Milestones: fast, with a safety net (Alex, 2026-12-10: "swing for the fences")
+| | Goal | In Forge | Prints that confirm it |
+|---|---|---|---|
+| **N0** (days) | The Rust library and CLI, `sk_engine.h`, mesh → layers → walls; spiral vase and walls-only modes; Klipper and Marlin G-code; a quick Swift-vs-Rust check that only looks for a showstopper | Selectable engine for vase and shell prints | A vase; a 20 mm cube shell |
+| **N1** Everyday (weeks) | Walls, top/bottom, rectilinear/grid/gyroid infill, skirt and brim, retraction and z-hop, travel that avoids crossing walls, cooling and fan, pressure advance, time and filament estimates | **The default engine** for every plate whose settings it supports; Orca slices the rest, automatically and labelled | Calibration cube, retraction test, a box with a lid, a boat-style benchmark of our own |
+| **N2** Quality | Seams (including scarf), overhang slowdown, bridges, ironing, adaptive layers, normal supports, arc fitting | Default for more plates | Overhang and bridge tests; a 0.12 mm mini without supports |
+| **N3** Advanced | Variable-width walls, tree supports, multi-material, more printers | Orca needed only for what's left | Minis with tree supports |
 
-Rough sizes, to be replaced by N0's numbers: N0 a few sessions; N1 a few weeks of part-time sessions; N2 one to three months; N3 several months; N4 open-ended. Matching Orca on every feature isn't the goal. "Good enough for most prints, plus the advantages above" is.
+Rough sizes, to be replaced by N0's numbers: N0 days, N1 weeks, N2 a month or two, N3 open-ended. "Good on everyday prints, with the advantages above" ships first; full parity with Orca isn't the bar for being the default.
+
+## The safety net: fallback, not a waiting room
+What lets our engine be the default early, safely:
+1. **A G-code guard** (in GCodeKit, MPL-2.0, engine-neutral) checks every file before it's sent, ours or Orca's: inside the bed and build volume, no move below the current layer while printing, temperatures within the machine's and material's limits, heating before extruding, extrusion per millimetre within sane bounds, speeds and accelerations within the machine's limits, a complete start and end, no malformed numbers. A failure blocks sending, says why, and offers the fallback.
+2. **Automatic fallback:** each engine publishes the settings and features it supports. A plate using anything ours doesn't support is sliced by Orca instead, labelled so you know; "Slice with Orca instead" is always one tap away.
+3. **What good G-code looks like** comes from the settings → G-code study ([`profiles.md`](profiles.md)): per setting, the instructions the established engines produce. Our engine is tested against that spec and the guard's limits come from it.
+4. **Shadow comparison** (opt-in, early months): now and then the same plate is also sliced by Orca in the background and compared by GCodeKit (volume per layer, wall coverage, travel, time); a large divergence is flagged with the plate so we can fix it.
+5. **Troubleshooting:** every print record names the engine and version (Forge's `slice.json`), so a failed print can be re-sliced with Orca in one tap and compared.
 
 ## Validation
 - **Prints** on the Ender, recorded through Forge's own print records (photos, outcome, notes); a fixed test-print set per milestone.
-- **The scoreboard is the oracle** (Forge D-41): native against Orca on the same fixtures, measured by CI on every commit and published with each release.
+- **The scoreboard tracks it** (Forge D-41): native against Orca on the same fixtures, measured by CI on every commit and published with each release. It informs which plates our engine handles by default; it doesn't hold the engine back from shipping.
 - **Differential checks** against Orca and Prusa on the shared fixtures: SlicerKit's conformance kit, plus metrics computed by GCodeKit (extruded volume against model volume per layer, wall coverage of each slice outline, overhang angles, travel and retraction counts, time and filament). Forge's Compare view shows the same plate from two engines side by side.
 - **Robustness:** mesh fuzzing; budgets on the floor device.
 
@@ -131,12 +137,10 @@ Rough sizes, to be replaced by N0's numbers: N0 a few sessions; N1 a few weeks o
 - SlicerKit's common settings are the engine's native settings; every extra setting is added on purpose, with a schema entry.
 - Printer definitions import from Orca and Prusa profiles through the common mapping (bed, limits, retraction). Start and end G-code use each slicer's own template language, so they need a translator, or Klipper macros (`START_PRINT` with parameters) that sidestep most of it.
 
-## When (Alex, 2026-12-09)
-- **Orca first, for the end-to-end MVP:** scan or import → slice on device → print, working in the app (Forge Phase 2b on SlicerKit 0.1.0). Native first would hold that back by months and ship a weaker slicer.
-- **Learn along the way:** while integrating libslic3r, write down what we'd do differently (below), so the native engine's design comes from real use.
-- **Then follow quickly:** N0 right after the MVP, then N1 (draft previews) and N2 (everyday prints) as *Native (Beta)*. With AI writing most of the code, the limit isn't typing: it's validation with real prints, so each milestone ends with prints (above).
-- **Maintenance is the unknown:** how hard it is to keep our own slicer going for years (bug reports from many printers, features people expect, keeping pace with Orca and Prusa) isn't known yet. S15 measures it before any go: effort per feature, the test and print-validation rig, and how a narrow scope (FDM, common printers, PLA/PETG first) keeps it small. Orca stays supported behind the ABI, so a no-go costs only the spike.
-- **Pivot completely?** No. The product is the all-in-one app; the engine is a part behind SlicerKit's ABI, so a better engine slots in without a rewrite. PrusaSlicer as a second upstream engine (G2) becomes optional once the native engine is on its way.
+## When: start now, in parallel (Alex, 2026-12-10)
+- **Not after the MVP any more.** N0 starts now, beside SlicerKit 0.1 and Forge's beta, in its own sessions. It never blocks either: Orca carries the beta, and our engine becomes the default for supported plates as soon as N1 lands.
+- **The limit isn't typing.** Claude writes the code; the speed limits are the guard, the fallback and real prints, which is why they come first and stay.
+- **Pivot completely?** No: the engine sits behind SlicerKit's ABI, so it slots in without touching the app. Orca stays as the fallback and for comparison; PrusaSlicer as a second upstream engine (G2) becomes optional.
 
 ## What we'd do differently (filled in while integrating Orca)
 _One line per lesson, with the date: memory peaks, slow stages, settings that confuse, features nobody uses on a phone, APIs we wished libslic3r had._

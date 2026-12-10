@@ -10,7 +10,7 @@ SlicerKit aims to be *the* way Apple-platform apps slice, and later Android and 
 1. **0.1.0: one engine, done properly.** OrcaSlicer on iPhone, iPad and Mac, Apple-style API, tests, docs, sample app, and a public scoreboard of each engine's results.
 2. **0.2: a second engine.** PrusaSlicer, so apps can offer a choice.
 3. **Right after 0.1.0: more reach.** The same engines for Android (an AAR with a Kotlin API on Maven Central) and the web (WebAssembly with a JS/TS API on npm); our fork publishes the raw cores ([`docs/engines.md`](docs/engines.md) › *Packaging per platform*).
-4. **Our own engine** in Swift, written from scratch, MPL-2.0 ([`docs/native-engine.md`](docs/native-engine.md)): decided, starting right after Forge's first end-to-end version on OrcaSlicer.
+4. **Our own engine,** written from scratch in Rust, MPL-2.0 ([`docs/native-engine.md`](docs/native-engine.md)): starting now, in parallel; the default engine for supported plates as soon as its everyday milestone lands, with OrcaSlicer as the fallback.
 
 Anything not on that path waits.
 
@@ -51,7 +51,7 @@ print(file.estimate.duration, file.layerCount)
 | `SlicerKit`, `GCodeKit`, `GCodeKitUI` | None (API, G-code parsing and preview) | MPL-2.0 | `SlicerKit` and `GCodeKit` working; `GCodeKitUI` planned |
 | `SlicerKitOrca` | OrcaSlicer 2.5.x | AGPL-3.0 | Working on the simulator; first release next |
 | `SlicerKitPrusa` | PrusaSlicer 2.9.x | AGPL-3.0 | Planned: second |
-| `SlicerKitNative` | Our own, in Swift | MPL-2.0 | Planned (decided); contributions take the Forge CLA |
+| `SlicerKitNative` | Our own, in Rust | MPL-2.0 | Starting now; default for supported plates from N1, with a G-code guard and Orca as fallback; contributions take the Forge CLA |
 
 Apps take on the license of the engines they link. The core contains no engine code. License files: [`LICENSE`](LICENSE) (MPL-2.0) at the root, and `LICENSE` (AGPL-3.0) in each engine folder. Each engine binary carries its third-party notices ([`engines/orca/NOTICE.md`](engines/orca/NOTICE.md)); apps pass them on. MPL-2.0 lets any app use the core and GCodeKit, closed apps included; changes to these files are shared back.
 
