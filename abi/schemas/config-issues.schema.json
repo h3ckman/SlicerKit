@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:slicerkit:abi:1:config-issues",
+  "$comment": "SPDX-License-Identifier: MPL-2.0",
+  "title": "Configuration issues (validate_config)",
+  "description": "validate_config never fails just because issues exist.",
+  "type": "object",
+  "required": ["issues"],
+  "properties": {
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["key", "severity", "message"],
+        "properties": {
+          "key": { "type": ["string", "null"], "description": "The setting concerned, or null for the configuration as a whole." },
+          "severity": { "type": "string", "enum": ["error", "warning", "info"] },
+          "message": { "type": "string" }
+        }
+      }
+    }
+  }
+}

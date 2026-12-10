@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: MPL-2.0
+import Foundation
+
+// The JSON documents that cross the engine ABI (docs/engines.md › Documents at the boundary).
+// Their schemas live in abi/schemas/; the keys here must match them.
+
+/// `create`'s options (abi/schemas/create-options.schema.json).
+struct CreateOptionsDocument: Codable, Equatable {
+    var resourcesDirectory: String
+    var temporaryDirectory: String
+    var maximumThreadCount: Int
+    var logLevel: String
+
+    enum CodingKeys: String, CodingKey {
+        case resourcesDirectory = "resources_dir"
+        case temporaryDirectory = "temp_dir"
+        case maximumThreadCount = "max_threads"
+        case logLevel = "log_level"
+    }
+}
+
+/// `job_create`'s job (abi/schemas/job.schema.json).
+struct JobDocument: Codable, Equatable {
+    struct Object: Codable, Equatable {
+        var name: String
+        var path: String
+        var copies: Int
+        // TODO(M1): "mesh" (in-memory meshes), "transform", per-object "overrides".
+    }
+
+    struct Outputs: Codable, Equatable {
+        var gcodePath: String
+        // TODO(M1): "resolved_settings", "preview_data".
+
+        enum CodingKeys: String, CodingKey {
+            case gcodePath = "gcode_path"
+        }
+    }
+
+    struct Thumbnail: Codable, Equatable {
+        var width: Int
+        var height: Int
+        var format: String
+    }
+
+    struct Options: Codable, Equatable {
+        var labelObjects: Bool
+        var thumbnails: [Thumbnail]  // TODO(M1): from Configuration.thumbnails
+        var maximumThreadCount: Int
+
+        enum CodingKeys: String, CodingKey {
+            case labelObjects = "label_objects"
+            case thumbnails
+            case maximumThreadCount = "max_threads"
+        }
+    }
+
+    /// The flattened engine configuration. Until resolve_profiles is wired up (M1) this is
+    /// just the configuration's overrides.
+    var config: [String: String]
+    var objects: [Object]
+    var outputs: Outputs
+    var options: Options
+}
+
+/// `job_result_json` (abi/schemas/job-result.schema.json).
+struct JobResultDocument: Codable, Equatable {
+    struct Statistics: Codable, Equatable {
+        var durationSeconds: Double
+        var filamentMillimeters: Double
+        var filamentGrams: Double
+        var layers: Int
+
+        enum CodingKeys: String, CodingKey {
+            case durationSeconds = "duration_s"
+            case filamentMillimeters = "filament_mm"
+            case filamentGrams = "filament_g"
+            case layers
+        }
+    }
+
+    struct Warning: Codable, Equatable {
+        var code: String
+        var message: String
+        var objects: [String]?
+    }
+
+    var gcodePath: String
+    var statistics: Statistics
+    var warnings: [Warning]
+    var resolvedSettingsSHA256: String?
+    var previewDataPath: String?
+
+    enum CodingKeys: String, CodingKey {
+        case gcodePath = "gcode_path"
+        case statistics, warnings
+        case resolvedSettingsSHA256 = "resolved_settings_sha256"
+        case previewDataPath = "preview_data_path"
+    }
+}
+
+enum ABIJSON {
+    static func encode(_ value: some Encodable) throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return String(decoding: try encoder.encode(value), as: UTF8.self)
+    }
+
+    static func decode<T: Decodable>(_ type: T.Type, from json: String) throws -> T {
+        try JSONDecoder().decode(type, from: Data(json.utf8))
+    }
+}

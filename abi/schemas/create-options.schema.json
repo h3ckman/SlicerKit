@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:slicerkit:abi:1:create-options",
+  "$comment": "SPDX-License-Identifier: MPL-2.0",
+  "title": "Engine options (create)",
+  "description": "Sent by SlicerKit when it creates an sk_engine.",
+  "type": "object",
+  "required": ["resources_dir", "temp_dir", "max_threads", "log_level"],
+  "properties": {
+    "resources_dir": { "type": "string", "description": "Read-only: the engine package's bundled data." },
+    "temp_dir": { "type": "string", "minLength": 1, "description": "The only place the engine may write besides a job's output paths." },
+    "max_threads": { "type": "integer", "minimum": 1 },
+    "log_level": { "type": "string", "enum": ["debug", "info", "warning", "error"], "description": "The least severe sk_log_level the engine should report." }
+  }
+}

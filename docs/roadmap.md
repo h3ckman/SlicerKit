@@ -23,7 +23,7 @@ Two tracks that run in parallel: the engine build takes hours, and the core does
 
 **Track B, SlicerKit core (no engine needed):**
 - [ ] Create `~/Development/SlicerKit` from the seed; public repo (license per SK-20), gitleaks, `CONTRIBUTING.md`, `SECURITY.md`, code of conduct
-- [ ] `Package.swift` with `SlicerKitABI` (the header), `SlicerKit`, `GCodeKit`, and `SKTestEngine`, a small MPL-2.0 C engine that implements the ABI and writes deterministic fake G-code ([h3ckman/SlicerKit#6](https://github.com/h3ckman/SlicerKit/issues/6))
+- [x] `Package.swift` with `SlicerKitABI` (the header), `SlicerKit`, `GCodeKit`, and `SKTestEngine`, a small MPL-2.0 C engine that implements the ABI and writes deterministic fake G-code ([h3ckman/SlicerKit#6](https://github.com/h3ckman/SlicerKit/issues/6))
 - [ ] JSON Schemas for the ABI documents in `abi/schemas/`; decoding them in Swift
 - [ ] `NativeEngine` + `SlicingSession` skeleton (engine thread, outputs, progress, cancel) passing tests against the test engine
 - [ ] CI: `swift build` + `swift test` on Linux and on an iOS Simulator for every PR

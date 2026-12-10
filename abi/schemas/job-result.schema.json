@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:slicerkit:abi:1:job-result",
+  "$comment": "SPDX-License-Identifier: MPL-2.0",
+  "title": "Job result (job_result_json)",
+  "type": "object",
+  "required": ["gcode_path", "statistics", "warnings", "resolved_settings_sha256", "preview_data_path"],
+  "properties": {
+    "gcode_path": { "type": "string", "minLength": 1 },
+    "statistics": {
+      "type": "object",
+      "required": ["duration_s", "filament_mm", "filament_g", "layers"],
+      "properties": {
+        "duration_s": { "type": "number", "minimum": 0 },
+        "filament_mm": { "type": "number", "minimum": 0 },
+        "filament_g": { "type": "number", "minimum": 0 },
+        "layers": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "string", "minLength": 1 },
+          "message": { "type": "string" },
+          "objects": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "resolved_settings_sha256": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Lowercase hex SHA-256 of the resolved configuration, or null if the engine didn't resolve one."
+    },
+    "preview_data_path": { "type": ["string", "null"], "description": "Set when outputs.preview_data was requested." }
+  }
+}

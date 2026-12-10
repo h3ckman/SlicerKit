@@ -2,6 +2,15 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-09 (night, 7): M0 track B: the package, the test engine, schemas, CI ([h3ckman/SlicerKit#6](https://github.com/h3ckman/SlicerKit/issues/6))
+**Changed:** root `Package.swift` (Swift tools 6.1+; iOS 17 / macOS 14): `SlicerKitABI` (target path `abi/`, so `sk_engine.h` stays canonical; `abi/sk_engine_check.c` holds compile-time checks because SwiftPM can't build a header-only C product), `SlicerKit` (`SlicingEngine`, `NativeEngine`, `EngineDescriptor`, capabilities, availability, `SlicingSession` with progress, cancel, one-call `slice`, `Plate`, `GCodeFile`, `PrintEstimate`, `SettingKey`; GCodeKit re-exported), `GCodeKit` (`GCodeDocument`: metadata and layers of G0/G1 moves; OrcaSlicer, PrusaSlicer, and Cura headers), `SKTestEngine` (C, MPL-2.0), 10 JSON Schemas in `abi/schemas/`, `.github/workflows/core.yml` (Linux in a digest-pinned `swift:6.4.3-noble`; macOS tests and a simulator build). 31 tests pass on macOS, also under Address and Thread Sanitizer; the simulator build passes. Linux: first checked by CI.
+
+**Deviations from `design.md` (to fold back in M1):** `SlicingEngine` exposes `descriptor`, `availability`, and `nativeEngine` (how a session reaches the engine wasn't specified); the adapter one-liner in `design.md` doesn't compile when the vtable is visible, the working form is `NativeEngine(entryPoint: { OpaquePointer(sk_orca_engine($0)) }, …)`; added `Reason.invalidDescriptor`, `EngineDescriptor.upstream`/`.profileFormat`, `Error.alreadyProcessing` (and `Equatable`); `Configuration()` without profiles; one `sk_engine` per session for now.
+
+**Open questions for the ABI:** who hashes the resolved settings (`engines.md` says SlicerKit, `job_result_json` carries the engine's `resolved_settings_sha256`)? `category` is in the header's setting fields but not in `engines.md`. May the progress and log callbacks be NULL? Errors don't say which object failed. Choices made in the schemas: `log_level` a string; `outputs.resolved_settings`/`preview_data` booleans; `transform` 16 numbers, column-major; thumbnails `{width, height, format}`; catalog compatibility as `compatible_printers` ids plus a printer `model`.
+
+**Inside Claude's sandbox:** `swift build|test --disable-sandbox`; `xcodebuild … -IDEPackageSupportDisableManifestSandbox=YES -IDEPackageSupportDisablePluginExecutionSandbox=YES 'OTHER_SWIFT_FLAGS=$(inherited) -disable-sandbox'`. Not needed in CI or a normal terminal.
+
 ## 2026-12-09 (night, 6): The native engine's maintenance cost is the open question
 **Changed:** `native-engine.md`: spike S15 measures what keeping our own slicer going would cost (effort per feature, validation rig, scope) before any go; OrcaSlicer stays supported behind the ABI. Forge D-32 and D-38 updated the same way.
 

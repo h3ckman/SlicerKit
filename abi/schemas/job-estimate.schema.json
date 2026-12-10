@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:slicerkit:abi:1:job-estimate",
+  "$comment": "SPDX-License-Identifier: MPL-2.0",
+  "title": "Job estimate (job_estimate)",
+  "description": "Before running; feeds SlicingSession.estimate().",
+  "type": "object",
+  "required": ["triangles", "objects", "peak_bytes_estimate", "notes"],
+  "properties": {
+    "triangles": { "type": "integer", "minimum": 0 },
+    "objects": { "type": "integer", "minimum": 0 },
+    "peak_bytes_estimate": { "type": "integer", "minimum": 0 },
+    "notes": { "type": "array", "items": { "type": "string" } }
+  }
+}

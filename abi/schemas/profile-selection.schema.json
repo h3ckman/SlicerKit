@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:slicerkit:abi:1:profile-selection",
+  "$comment": "SPDX-License-Identifier: MPL-2.0",
+  "title": "Profile selection (resolve_profiles input)",
+  "type": "object",
+  "required": ["printer", "process", "filaments"],
+  "properties": {
+    "printer": { "type": "string", "description": "A printer id from the catalog." },
+    "process": { "type": "string", "description": "A process id from the catalog." },
+    "filaments": { "type": "array", "items": { "type": "string" }, "description": "Filament ids, one per extruder." },
+    "overrides": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "description": "Engine-native keys and values applied last. An unknown key is an error."
+    }
+  }
+}

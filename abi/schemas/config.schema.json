@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:slicerkit:abi:1:config",
+  "$comment": "SPDX-License-Identifier: MPL-2.0",
+  "title": "Flat configuration (resolve_profiles output; a job's config; validate_config input)",
+  "description": "Every engine-native key with inheritance applied. Values are the engine's own serialization, as strings.",
+  "type": "object",
+  "additionalProperties": { "type": "string" }
+}

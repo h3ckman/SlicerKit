@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:slicerkit:abi:1:job",
+  "$comment": "SPDX-License-Identifier: MPL-2.0",
+  "title": "Slicing job (job_create)",
+  "type": "object",
+  "required": ["config", "objects", "outputs"],
+  "properties": {
+    "config": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "description": "The flat configuration (config.schema.json)."
+    },
+    "objects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "oneOf": [
+          { "required": ["path"] },
+          { "required": ["mesh"] }
+        ],
+        "properties": {
+          "name": { "type": "string", "description": "Shown in object labels and warnings." },
+          "path": { "type": "string", "description": "A model file the engine can read (see the input:* capabilities)." },
+          "mesh": { "type": "string", "description": "Names an in-memory mesh passed with job_add_mesh (capability mesh_input)." },
+          "transform": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 16,
+            "maxItems": 16,
+            "description": "4x4 affine transform in millimeters, column-major (simd order). Identity when absent."
+          },
+          "overrides": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Per-object engine-native settings." },
+          "copies": { "type": "integer", "minimum": 1, "description": "Instances of the object; sliced once, placed several times." }
+        }
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "required": ["gcode_path"],
+      "properties": {
+        "gcode_path": { "type": "string", "minLength": 1 },
+        "resolved_settings": { "type": "boolean", "description": "Also report the resolved settings." },
+        "preview_data": { "type": "boolean", "description": "Also write preview data into temp_dir (capability preview_data)." }
+      }
+    },
+    "options": {
+      "type": "object",
+      "properties": {
+        "label_objects": { "type": "boolean", "description": "Object labels for Klipper's exclude_object (capability object_labels)." },
+        "thumbnails": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["width", "height", "format"],
+            "properties": {
+              "width": { "type": "integer", "minimum": 1 },
+              "height": { "type": "integer", "minimum": 1 },
+              "format": { "type": "string", "enum": ["png", "jpg", "qoi"] }
+            }
+          }
+        },
+        "max_threads": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

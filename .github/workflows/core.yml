@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# Builds and tests SlicerKit's core (SlicerKit, SlicerKitABI, GCodeKit, the test engine)
+# on Linux and macOS, and builds the package for the iOS Simulator. No engine binary is
+# involved: the tests drive SKTestEngine, so a run takes minutes. Engine builds have their
+# own workflows (orca-*.yml), triggered by their own folders.
+name: Core
+
+on:
+  pull_request:
+    paths:
+      - "Package.swift"
+      - "Sources/**"
+      - "Tests/**"
+      - "abi/**"
+      - ".github/workflows/core.yml"
+  push:
+    branches: [main]
+    paths:
+      - "Package.swift"
+      - "Sources/**"
+      - "Tests/**"
+      - "abi/**"
+      - ".github/workflows/core.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: core-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Keeps the core portable (SK-25): Foundation only, no Apple frameworks.
+  linux:
+    name: Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Official Swift image, pinned by digest (tag 6.4.3-noble).
+    container: swift:6.4.3-noble@sha256:2bc2056cd84d930f86b8a292858f7696b0e469e95d06cd74f4a542666dd32222
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: swift --version
+      - run: swift build
+      - run: swift test
+
+  macos:
+    name: macOS and iOS Simulator
+    runs-on: ${{ vars.CORE_RUNNER || 'macos-26' }}
+    timeout-minutes: 30
+    env:
+      XCODE_VERSION: ${{ vars.XCODE_VERSION }}   # e.g. "27.1"; empty = the image default
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select Xcode
+        run: |
+          if [ -n "$XCODE_VERSION" ]; then sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"; fi
+          xcodebuild -version
+          swift --version
+
+      - run: swift test
+
+      # A generic destination needs no booted simulator. Tests on a simulator come with
+      # SlicerKitConformance (M1); `swift test` above already runs them on macOS.
+      - name: Build for the iOS Simulator
+        run: |
+          xcodebuild build \
+            -scheme SlicerKit-Package \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO

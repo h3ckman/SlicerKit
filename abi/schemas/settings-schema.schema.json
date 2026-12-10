@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:slicerkit:abi:1:settings-schema",
+  "$comment": "SPDX-License-Identifier: MPL-2.0",
+  "title": "Engine settings (settings_schema_json)",
+  "description": "Generated from the engine's own option registry, so labels and limits are the engine's.",
+  "type": "object",
+  "required": ["version", "groups"],
+  "properties": {
+    "version": { "type": "string", "description": "Changes whenever the engine's settings change." },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "settings"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "settings": { "type": "array", "items": { "$ref": "#/$defs/setting" } }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "setting": {
+      "type": "object",
+      "required": ["key", "type", "label", "mode"],
+      "properties": {
+        "key": { "type": "string", "minLength": 1, "description": "Engine-native key, for example \"sparse_infill_density\"." },
+        "type": { "type": "string", "enum": ["bool", "int", "float", "percent", "float_or_percent", "string", "enum", "point", "points", "bools", "ints", "floats", "strings"] },
+        "unit": { "type": ["string", "null"], "description": "Display unit, for example \"mm\" or \"%\"." },
+        "default": { "description": "Default value in the engine's own string or JSON form." },
+        "min": { "type": ["number", "null"] },
+        "max": { "type": ["number", "null"] },
+        "enum": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "required": ["value", "label"],
+            "properties": { "value": { "type": "string" }, "label": { "type": "string" } }
+          }
+        },
+        "label": { "type": "string" },
+        "tooltip": { "type": ["string", "null"] },
+        "category": { "type": ["string", "null"], "description": "The engine's own category, if it has one (sk_engine.h lists it)." },
+        "mode": { "type": "string", "enum": ["simple", "advanced", "expert"] },
+        "common": { "type": ["string", "null"], "description": "The SlicerKit common setting this key maps to, for example \"infill_density\"." }
+      }
+    }
+  }
+}

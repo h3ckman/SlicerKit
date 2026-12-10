@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:slicerkit:abi:1:catalog",
+  "$comment": "SPDX-License-Identifier: MPL-2.0",
+  "title": "Profile catalog (load_profiles)",
+  "description": "The engine indexes a folder in its own profile format and lists what it found.",
+  "type": "object",
+  "required": ["printers", "processes", "filaments"],
+  "properties": {
+    "printers": { "type": "array", "items": { "$ref": "#/$defs/printer" } },
+    "processes": { "type": "array", "items": { "$ref": "#/$defs/profile" } },
+    "filaments": { "type": "array", "items": { "$ref": "#/$defs/profile" } }
+  },
+  "$defs": {
+    "printer": {
+      "type": "object",
+      "required": ["id", "name", "vendor"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "Stable within this catalog; used in profile selections." },
+        "name": { "type": "string" },
+        "vendor": { "type": "string" },
+        "model": { "type": ["string", "null"], "description": "Printer model, for matching printers across engines by vendor and model." },
+        "nozzle_diameter": { "type": ["number", "null"] }
+      }
+    },
+    "profile": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "vendor": { "type": ["string", "null"] },
+        "compatible_printers": {
+          "type": ["array", "null"],
+          "items": { "type": "string" },
+          "description": "Printer ids this profile applies to; null or absent means every printer."
+        }
+      }
+    }
+  }
+}
