@@ -15,7 +15,7 @@ What we know about building OrcaSlicer's slicing core for iOS, and about calling
 |---|---|---|---|
 | zlib | pinned in lock | same | Static target only (`zlibstatic`); the examples can't link on iOS |
 | libpng | 1.6.43 | same (Orca uses 1.6.59) | |
-| Boost | 1.84.0 | same | Built with b2 and a generated `user-config.jam`; libraries: atomic, chrono, date_time, filesystem, iostreams, log, program_options, regex, system, thread; nowide built separately with CMake. No bzip2 or zstd. **ABI defines below** |
+| Boost | 1.84.0 | same | Built with b2 and a generated `user-config.jam`; libraries: atomic, chrono, date_time, filesystem, iostreams, locale (ICU off), log, nowide, program_options, regex, system, thread, each with its CMake config. No bzip2 or zstd. **ABI defines below** |
 | oneTBB | 2021.9.0 | same | `TBB_DISABLE_IMPLICIT_TASK_ARENA_CREATION=ON`; never link `tbbmalloc_proxy` |
 | expat | 2.5.0 | same (Orca uses 2.10.0) | |
 | GMP | 6.3.0 | same | `--disable-assembly --enable-cxx` (portable C, C++ bindings) |
@@ -62,6 +62,7 @@ Fallback if a framework ever doesn't fit: a single-object prelink per slice (`ld
 | Symptom | Cause | Fix |
 |---|---|---|
 | Boost takes 20–40 min | It's big | Let it run once; the sentinel skips it afterwards; CI caches the sysroot |
+| `Could not find a package configuration file provided by "boost_locale"` at libslic3r configure | Orca finds Boost through BoostConfig (CMP0167), which needs a config for every component; the PalmSlice recipe built neither locale nor nowide through b2 | `--with-locale --with-nowide boost.locale.icu=off` in the Boost step; it checks all 13 configs |
 | `cmake_minimum_required < 3.5` error | CMake 4 | `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` |
 | CGAL compile errors | Wrong CGAL major for the Orca version | The CGAL step installs the version in `engine.lock.json` and replaces a different one |
 | Errors after an Xcode update; a duplicate `ios-arm64-maccatalyst` slice | A CMake cache points at an SDK that no longer exists, and clang silently targets Mac Catalyst | Delete that build directory; libslic3r's step always configures fresh |

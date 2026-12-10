@@ -5,6 +5,7 @@
 # commit 8090dbd, AGPL-3.0). Modified for SlicerKit on 2026-12-09; changes are
 # listed in scripts/README.md. Licensed AGPL-3.0, like the original.
 # Build boost::nowide from the already-downloaded Boost source tree.
+# Normally a no-op now: 05_boost.sh builds nowide with b2 (with its CMake config).
 # nowide uses only POSIX APIs so it builds cleanly on iOS.
 # Must run AFTER 05_boost.sh (needs the Boost headers in sysroot).
 # shellcheck source=../lib/common.sh
