@@ -11,6 +11,11 @@ bumps the minor version. Each engine package notes its engine version and binary
   renderer and its G-code layer, built from the ViewportKit commit in `viewportkit.lock.json`
   (`scripts/build-viewportkit-render.sh`, `build/ViewportKitRenderFFI.xcframework`); Metal stays
   the default. GCodeKit's move buffer follows ViewportKit's spec and is tested against its vectors.
+- **GCodePreview draws at up to 120 Hz** on ProMotion screens: both renderers take their frames from
+  a display link that asks for the display's full rate while something changes and pauses when
+  idle. On iPhone the app needs `CADisableMinimumFrameDurationOnPhone` (the sample sets it). The
+  sample's Preview Benchmark steps at the display's rate and reports frames a second and the
+  display's maximum.
 
 ### Added
 - **SlicerKit, the rest of the 0.1 API** ([#19](https://github.com/h3ckman/SlicerKit/issues/19)):

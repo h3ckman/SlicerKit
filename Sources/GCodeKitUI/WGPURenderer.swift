@@ -235,9 +235,7 @@ final class WGPUPreviewRenderer: NSObject, MTKViewDelegate, CanvasRenderer {
 
     private weak var view: MTKView?
     private var target: WGPUTarget?
-    /// Set up and invalidated on the main thread (the renderer is released there by SwiftUI).
-    private nonisolated(unsafe) var displayLink: CADisplayLink?
-    private var needsDraw = false
+    private var frameLink: FrameLink?
     private var palette = VKRGCodePalette()
     private var paletteSource: PaletteSource?
 
@@ -264,35 +262,16 @@ final class WGPUPreviewRenderer: NSObject, MTKViewDelegate, CanvasRenderer {
         view.isPaused = true
         view.enableSetNeedsDisplay = false
         view.delegate = self
-        let proxy = DisplayLinkProxy(owner: self)
-        #if canImport(UIKit)
-        let link = CADisplayLink(target: proxy, selector: #selector(DisplayLinkProxy.step(_:)))
-        link.add(to: .main, forMode: .common)
-        #else
-        let link = view.displayLink(target: proxy, selector: #selector(DisplayLinkProxy.step(_:)))
-        link.add(to: .main, forMode: .common)
-        #endif
-        link.isPaused = true
-        displayLink = link
+        frameLink = FrameLink(view: view) { [weak self] in self?.drawFrame() }
     }
 
     func requestDraw() {
-        needsDraw = true
-        displayLink?.isPaused = false
+        frameLink?.request()
     }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { requestDraw() }
 
     func draw(in view: MTKView) {}
-
-    fileprivate func step(_ link: CADisplayLink) {
-        guard needsDraw else {
-            link.isPaused = true
-            return
-        }
-        needsDraw = false
-        drawFrame()
-    }
 
     private func drawFrame() {
         guard let view, view.window != nil, let layer = view.layer as? CAMetalLayer else { return }
@@ -322,28 +301,6 @@ final class WGPUPreviewRenderer: NSObject, MTKViewDelegate, CanvasRenderer {
             Logger.preview.error("The wgpu renderer couldn't draw: \(String(describing: error))")
         }
     }
-
-    deinit {
-        displayLink?.invalidate()
-    }
 }
 
-/// Holds the renderer weakly, so the display link (which retains its target) doesn't keep
-/// it alive. The link runs on the main run loop.
-@MainActor
-private final class DisplayLinkProxy: NSObject {
-    weak var owner: WGPUPreviewRenderer?
-
-    init(owner: WGPUPreviewRenderer) {
-        self.owner = owner
-    }
-
-    @objc func step(_ link: CADisplayLink) {
-        guard let owner else {
-            link.invalidate()
-            return
-        }
-        owner.step(link)
-    }
-}
 #endif
