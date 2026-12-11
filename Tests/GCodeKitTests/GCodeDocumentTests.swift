@@ -69,6 +69,13 @@ struct MetadataTests {
         #expect(document.metadata.layerCount == 7)
     }
 
+    @Test("The printable height, from OrcaSlicer's and PrusaSlicer's keys")
+    func printableHeight() {
+        #expect(GCodeDocument(string: "; printable_height = 250\n").metadata.printableHeight == 250)
+        #expect(GCodeDocument(string: "; max_print_height = 210\n").metadata.printableHeight == 210)
+        #expect(GCodeDocument(string: "; printable_height = tall\n").metadata.printableHeight == nil)
+    }
+
     @Test("Files without known comments have empty metadata")
     func unknown() {
         let document = GCodeDocument(string: "; just a comment\nG28\nG1 X1 Y1\n")
