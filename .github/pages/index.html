@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- The landing page of SlicerKit's documentation site; docs.yml copies it to the site's root. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SlicerKit Documentation</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      font: 17px/1.5 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+      max-width: 44rem; margin: 3rem auto; padding: 0 1.25rem;
+    }
+    h1 { font-size: 2rem; margin-bottom: 0.25rem; }
+    p.abstract { color: GrayText; margin-top: 0; }
+    ul { list-style: none; padding: 0; }
+    li { padding: 0.75rem 0; border-top: 1px solid color-mix(in srgb, CanvasText 15%, transparent); }
+    a { font-weight: 600; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    li span { display: block; }
+  </style>
+</head>
+<body>
+  <h1>SlicerKit</h1>
+  <p class="abstract">Slice 3D models into G-code on iPhone and iPad, with the slicer engine of your choice.</p>
+  <ul>
+    <li><a href="slicerkit/documentation/slicerkit/">SlicerKit</a>
+      <span>Slicing sessions, engines, profiles, settings, and results.</span></li>
+    <li><a href="gcodekit/documentation/gcodekit/">GCodeKit</a>
+      <span>Read G-code from any slicer: layers, moves, and metadata.</span></li>
+    <li><a href="gcodekitui/documentation/gcodekitui/">GCodeKitUI</a>
+      <span>Show G-code in 3D with SwiftUI and Metal.</span></li>
+    <li><a href="slicerkitconformance/documentation/slicerkitconformance/">SlicerKitConformance</a>
+      <span>Check that a slicer engine keeps SlicerKit's engine contract.</span></li>
+    <li><a href="scoreboard/">Engine scoreboard</a>
+      <span>How each engine does on the conformance kit, version by version.</span></li>
+  </ul>
+  <p><a href="https://github.com/h3ckman/SlicerKit">Source on GitHub</a></p>
+</body>
+</html>
