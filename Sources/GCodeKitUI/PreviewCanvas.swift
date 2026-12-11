@@ -2,10 +2,10 @@
 import MetalKit
 import SwiftUI
 
-/// The Metal view inside `GCodePreview`, with the gestures, pointer, and keys of Forge's
-/// 3D-canvas table.
+/// The view inside `GCodePreview`, with the gestures, pointer, and keys of Forge's 3D-canvas
+/// table. Either renderer draws into it (an `MTKView`, whose layer is a `CAMetalLayer`).
 struct PreviewCanvas {
-    let scene: GPUScene
+    let scene: LoadedScene
     let frame: FrameState
     let camera: GCodePreview.Camera?
     let setCamera: (GCodePreview.Camera?) -> Void
@@ -16,7 +16,7 @@ struct PreviewCanvas {
 
     @MainActor
     func makeController() -> CanvasController {
-        CanvasController(renderer: PreviewRenderer(gpu: PreviewGPU.shared!))
+        CanvasController(renderer: scene.makeRenderer())
     }
 
     @MainActor
@@ -26,18 +26,14 @@ struct PreviewCanvas {
         controller.reduceMotion = reduceMotion
         let renderer = controller.renderer
         renderer.onFrameTime = onFrameTime
-        var changed = false
-        if renderer.scene !== scene {
-            renderer.scene = scene
-            changed = true
-        }
+        var changed = renderer.show(scene)
         if renderer.frame != frame {
             renderer.frame = frame
             changed = true
         }
         controller.show(camera)
         controller.handle(request)
-        if changed { view.requestDraw() }
+        if changed { renderer.requestDraw() }
     }
 }
 

@@ -189,22 +189,58 @@ private struct Uniforms {
     var pad2: Float = 0
 }
 
+/// The camera's matrices for a frame, shared by both renderers so they draw the same view.
+struct FrameCamera {
+    var camera: GCodePreview.Camera
+    var view: simd_float4x4
+    var projection: simd_float4x4
+
+    /// From `camera` (nil: the home view of `scene`) into a drawable of `size`.
+    init(scene: PreviewScene, camera: GCodePreview.Camera?, size: CGSize) {
+        let aspect = Float(size.width / max(size.height, 1))
+        let camera = camera ?? .fitting(scene.bounds, aspectRatio: aspect)
+        let radius = max(simd_length(scene.bounds.size) / 2, 10)
+        let near = max(camera.distance * 0.01, 0.05)
+        let far = camera.distance * 4 + radius * 8
+        self.camera = camera
+        view = camera.viewMatrix
+        projection = camera.projectionMatrix(aspectRatio: aspect, near: near, far: far)
+    }
+
+    /// The tool marker's tip and size for the frame's current move (w = 0: none).
+    func marker(scene: PreviewScene, frame: FrameState) -> SIMD4<Float> {
+        guard let current = frame.currentMove else { return .zero }
+        let point = scene.toolpath.points[current + 1]
+        return SIMD4(point.x, point.y, point.z, min(max(camera.distance * 0.03, 0.6), 12))
+    }
+}
+
 /// Draws one preview into an `MTKView`.
 @MainActor
-final class PreviewRenderer: NSObject, MTKViewDelegate {
+final class PreviewRenderer: NSObject, MTKViewDelegate, CanvasRenderer {
     let gpu: PreviewGPU
     var scene: GPUScene?
     var frame = FrameState()
-    /// The camera to draw from; nil frames the print from the default angle.
     var camera: GCodePreview.Camera?
-    /// Called with each frame's GPU time in seconds (for benchmarks).
     var onFrameTime: (@MainActor (Double) -> Void)?
+    private weak var view: MTKView?
 
     init(gpu: PreviewGPU) {
         self.gpu = gpu
     }
 
+    var bounds: GCodePreview.Bounds? { scene?.scene.bounds }
+
+    func show(_ loaded: LoadedScene) -> Bool {
+        guard case .metal(let scene) = loaded, scene !== self.scene else { return false }
+        self.scene = scene
+        return true
+    }
+
+    func requestDraw() { view?.requestDraw() }
+
     func configure(_ view: MTKView) {
+        self.view = view
         view.device = gpu.device
         view.colorPixelFormat = PreviewGPU.colorFormat
         view.depthStencilPixelFormat = PreviewGPU.depthFormat
@@ -212,12 +248,6 @@ final class PreviewRenderer: NSObject, MTKViewDelegate {
         view.isPaused = true
         view.enableSetNeedsDisplay = true
         view.delegate = self
-    }
-
-    /// The camera that frames the print in a view of this aspect ratio.
-    func homeCamera(aspectRatio: Float) -> GCodePreview.Camera {
-        guard let scene else { return GCodePreview.Camera(target: .zero, distance: 100) }
-        return .fitting(scene.scene.bounds, aspectRatio: aspectRatio)
     }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
@@ -245,22 +275,14 @@ final class PreviewRenderer: NSObject, MTKViewDelegate {
         defer { encoder.endEncoding() }
         guard let scene, let colors = frame.colors else { return }
 
-        let aspect = Float(size.width / max(size.height, 1))
-        let camera = self.camera ?? homeCamera(aspectRatio: aspect)
-        let radius = max(simd_length(scene.scene.bounds.size) / 2, 10)
-        let near = max(camera.distance * 0.01, 0.05)
-        let far = camera.distance * 4 + radius * 8
-        let viewProjection = camera.projectionMatrix(aspectRatio: aspect, near: near, far: far) * camera.viewMatrix
+        let frameCamera = FrameCamera(scene: scene.scene, camera: camera, size: size)
+        let camera = frameCamera.camera
         let eye = camera.position
         let back = simd_normalize(eye - camera.target)
         let range = scene.scene.ranges[frame.coloring] ?? 0...1
-        var marker = SIMD4<Float>(0, 0, 0, 0)
-        if let current = frame.currentMove {
-            let point = scene.scene.toolpath.points[current + 1]
-            marker = SIMD4(point.x, point.y, point.z, min(max(camera.distance * 0.03, 0.6), 12))
-        }
+        let marker = frameCamera.marker(scene: scene.scene, frame: frame)
         var uniforms = Uniforms(
-            viewProjection: viewProjection,
+            viewProjection: frameCamera.projection * frameCamera.view,
             eye: SIMD4(eye, 1),
             light: SIMD4(simd_normalize(back + SIMD3(0, 0, 1.2)), 0),
             travelColor: colors.travel,
