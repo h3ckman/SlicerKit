@@ -18,6 +18,19 @@ _2026-12-10, [#13](https://github.com/h3ckman/SlicerKit/issues/13): Release buil
 - The document took about 74 bytes per move in these runs, because the parser reserved columns for the file size. It now trims them after parsing; expect about 40 bytes per move.
 - With every layer of the 60-mini plate in view, orbiting is vertex-bound: 4.8 M beads of 10 vertices. If devices confirm it, simpler beads or culling while orbiting are the levers.
 
+### Metal and wgpu on the same machine (SK-32)
+
+_2026-12-11, [#40](https://github.com/h3ckman/SlicerKit/issues/40): `PreviewBenchmarkTests` (Release, `SK_PREVIEW_BENCHMARK=16`) on GitHub's macOS runner (Apple Paravirtual device, Metal), in CI's `gpu.yml`. The plate is the sample's 16-mini plate. Offscreen at 1800×1800 with 4× MSAA; every frame is waited for, so a frame's time is its CPU and GPU time together, not a display interval. Two runs; the scoreboard keeps each one._
+
+| Renderer | First frame | GPU buffers | Scrub, median / p95 | Orbit, all layers, median / p95 |
+|---|---|---|---|---|
+| Metal (SK-31) | 250 ms; 241 ms | 35 MB | 11.9 / 21.9 ms; 12.2 / 24.3 ms | 24.1 / 26.1 ms; 23.3 / 25.0 ms |
+| wgpu 26.0.1 (shader bounds checks on; off) | 167 ms; 188 ms | 35 MB | 18.3 / 27.5 ms; 19.6 / 35.1 ms | 28.7 / 37.1 ms; 29.1 / 38.0 ms |
+
+- The pictures are identical (GCodeKitUITests' parity snapshots, mean difference 0.00/255).
+- wgpu is not yet "no worse" (D-53's gate): Metal stays the default. The gap is near-constant per frame; part of it is wgpu-hal's Metal fence wait (1 ms sleeps), which only this offscreen measurement pays.
+- Not run yet: the sample's Preview Benchmark with both renderers on the iPhone 18 Pro simulator and on devices (it now measures Metal, then wgpu, when the app links the XCFramework).
+
 ## Our own engine against OrcaSlicer (N0)
 
 _2026-12-10, [#7](https://github.com/h3ckman/SlicerKit/issues/7): `sk-native bench --compare-orca` on an M3 Max (macOS 26.6), Release build, best of five; OrcaSlicer 2.5.3's CLI on the same model and settings (its time includes starting the app). Ender-3 Pro on Klipper, 0.20 mm, PLA. Raw results: `engines/native/bench/results/`._

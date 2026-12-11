@@ -133,20 +133,19 @@ struct BenchmarkStage: View {
     @State private var gpuTimes: [Double] = []
     @State private var frameStamps: [ContinuousClock.Instant] = []
     @State private var recording = false
-    @State private var renderer = RendererChoice.metal
-
-    enum RendererChoice { case metal, done }
+    @State private var renderer: GCodePreview.Renderer? = .metal
 
     var body: some View {
         ZStack {
             if let document {
-                switch renderer {
-                case .metal:
+                if let renderer {
                     GCodePreview(document: document, layers: $layers, camera: $camera)
                         .onFrameRendered { seconds in frameRendered(seconds) }
                         .gcodePreviewControls(.hidden)
-                        .task { await runMetal(document) }
-                case .done:
+                        .gcodePreviewRenderer(renderer)
+                        .id(renderer)
+                        .task(id: renderer) { await run(renderer, document) }
+                } else {
                     Color.clear.onAppear { finish(report) }
                 }
             } else {
@@ -181,12 +180,21 @@ struct BenchmarkStage: View {
         }
     }
 
-    private func runMetal(_ document: GCodeDocument) async {
+    /// Measures one renderer, then moves on to the next: Metal, then wgpu when this build
+    /// has it.
+    private func run(_ renderer: GCodePreview.Renderer, _ document: GCodeDocument) async {
+        let name = renderer == .metal ? "Metal" : "wgpu"
+        firstFrame = nil
+        let before = Memory.footprint()
+        started = .now
         while firstFrame == nil { try? await Task.sleep(for: .milliseconds(5)) }
         let afterLoad = Memory.footprint()
-        report.append("Metal: first frame \(Format.ms(firstFrame!)), +\(Format.bytes(afterLoad - footprintBefore)) total footprint, GPU buffers \(Format.bytes(document.moves.count * 28))")
+        let device = renderer.deviceDescription ?? "?"
+        report.append("\(name) (\(device)): first frame \(Format.ms(firstFrame!)), +\(Format.bytes(afterLoad - (renderer == .metal ? footprintBefore : before))) footprint, GPU buffers \(Format.bytes(document.moves.count * 28))")
         let count = document.layers.count
         // Scrub the top layer down and up, one layer per display frame.
+        layers = 0...(count - 1)
+        camera = nil
         recording = true
         for step in 0..<240 {
             let phase = step % (2 * count)
@@ -195,7 +203,7 @@ struct BenchmarkStage: View {
             try? await Task.sleep(for: .milliseconds(16))
         }
         recording = false
-        report.append("Metal scrub: " + Format.stats(gpu: gpuTimes, stamps: frameStamps))
+        report.append("\(name) scrub: " + Format.stats(gpu: gpuTimes, stamps: frameStamps))
         gpuTimes.removeAll()
         frameStamps.removeAll()
         layers = 0...(count - 1)
@@ -208,8 +216,10 @@ struct BenchmarkStage: View {
             try? await Task.sleep(for: .milliseconds(16))
         }
         recording = false
-        report.append("Metal orbit, all layers: " + Format.stats(gpu: gpuTimes, stamps: frameStamps))
-        renderer = .done
+        report.append("\(name) orbit, all layers: " + Format.stats(gpu: gpuTimes, stamps: frameStamps))
+        gpuTimes.removeAll()
+        frameStamps.removeAll()
+        self.renderer = renderer == .metal && GCodePreview.Renderer.wgpu.isAvailable ? .wgpu : nil
     }
 }
 

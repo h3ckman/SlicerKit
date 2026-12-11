@@ -42,11 +42,12 @@ public struct GCodePreview: View {
     @State private var ownMove: Int?
     @State private var ownOptions = Options()
     @State private var ownCamera: Camera?
-    @State private var loaded: GPUScene?
+    @State private var loaded: (key: LoadKey, scene: LoadedScene)?
     @State private var cameraRequest: CameraRequest?
 
     @Environment(\.gcodePreviewPalette) private var palette
     @Environment(\.gcodePreviewControls) private var controls
+    @Environment(\.gcodePreviewRenderer) private var requestedRenderer
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.self) private var environment
 
@@ -72,27 +73,35 @@ public struct GCodePreview: View {
     }
 
     public var body: some View {
+        let key = LoadKey(toolpath: ObjectIdentifier(document.toolpath), renderer: requestedRenderer.effective)
         ZStack {
-            if PreviewGPU.shared == nil {
+            if !key.renderer.isAvailable {
                 ContentUnavailableView(String(localized: "Preview Unavailable", bundle: .module, comment: "No Metal"),
                                        systemImage: "cube.transparent")
             } else if document.layers.isEmpty {
                 ContentUnavailableView(String(localized: "No Toolpath", bundle: .module, comment: "Empty G-code"),
                                        systemImage: "cube.transparent")
-            } else if let loaded, loaded.scene.toolpath === document.toolpath {
-                content(loaded)
+            } else if let loaded, loaded.key == key {
+                content(loaded.scene)
             } else {
                 ProgressView()
             }
         }
-        .task(id: ObjectIdentifier(document.toolpath)) {
-            guard let gpu = PreviewGPU.shared, loaded?.scene.toolpath !== document.toolpath else { return }
+        .task(id: key) {
+            guard key.renderer.isAvailable, loaded?.key != key else { return }
             let document = self.document
             let scene = await Task.detached(priority: .userInitiated) {
-                GPUScene(scene: PreviewScene(document: document), gpu: gpu)
+                // A scene the wgpu renderer refuses (too large for its buffers) is drawn with Metal.
+                LoadedScene.load(document, renderer: key.renderer) ?? (key.renderer == .metal ? nil : LoadedScene.load(document, renderer: .metal))
             }.value
-            if !Task.isCancelled { loaded = scene }
+            if !Task.isCancelled, let scene { loaded = (key, scene) }
         }
+    }
+
+    /// What a loaded scene was made for: a document and a renderer.
+    private struct LoadKey: Hashable {
+        var toolpath: ObjectIdentifier
+        var renderer: Renderer
     }
 
     // MARK: State, from bindings or the preview's own
@@ -116,7 +125,7 @@ public struct GCodePreview: View {
     // MARK: Content
 
     @ViewBuilder
-    private func content(_ loaded: GPUScene) -> some View {
+    private func content(_ loaded: LoadedScene) -> some View {
         let scene = loaded.scene
         let visibleLayers = scene.clamp(layers.wrappedValue)
         let canvas = PreviewCanvas(
@@ -129,6 +138,7 @@ public struct GCodePreview: View {
             request: cameraRequest,
             onFrameTime: onFrameTime
         )
+        .id(loaded.renderer)  // a new canvas, with its own renderer, when the renderer changes
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "G-code preview", bundle: .module, comment: "Accessibility label"))
         .accessibilityValue(scene.accessibilitySummary(layers: visibleLayers, move: move.wrappedValue))
