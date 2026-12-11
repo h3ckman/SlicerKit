@@ -150,6 +150,12 @@ Why not make the engine package itself a fork: Swift Package Manager clones a pa
 
 Checks for capabilities an engine doesn't claim are skipped, not failed. A tiny MPL-2.0 **test engine** in plain C (`Tests/TestEngine`, fake G-code, deterministic) implements the whole table and passes with no skips, so SlicerKit's own tests run on Linux and in seconds without a real engine.
 
+**One standard for every engine (Forge D-41).** The bar is set once, here, and applies to every engine the day it's added: Orca, Prusa, Cura, our own, or anyone's.
+- **No engine ships without passing.** A release of any engine needs a clean report (every check for its claimed capabilities passing, nothing failing), golden tests against its own upstream, and its report on the scoreboard. Our own engine gets no exemption, and Orca none for being first.
+- **Reports go to the scoreboard automatically.** Every engine's CI runs the kit on main and on releases and uploads the report (artifact `scoreboard-results`), so each new engine shows up beside the others with no extra setup.
+- **The bar only rises.** A new check is added to the kit once and applies to every engine at the same time; an engine that fails it is fixed or the check is marked skipped for that engine's version with an issue, never quietly dropped.
+- **Claiming less is honest, not a loophole.** An engine that lacks a capability doesn't claim it; the scoreboard shows what each engine claims and skips, so users compare like with like.
+
 ## Adding an engine
 1. **Check the license.** The app that links the engine takes on its license; say so in the package README.
 2. **Start from an official engine folder** (`engines/orca` is the template): copy it to `engines/<id>/` with a new `engine.lock.json` (`engine` and `upstream` blocks), and copy its two workflows. Outside this repo, vendor `abi/` and keep the same layout.

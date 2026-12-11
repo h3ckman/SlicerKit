@@ -69,4 +69,4 @@ _Fill these in as they become real._
 - Our own engine (`engines/native`, Rust): `cargo test --workspace` there; `scripts/abi-smoke.sh` for the C ABI; `target/release/sk-native slice|bench|check …` (`engines/native/README.md`)
 
 ## Definition of done
-Tests pass on Linux and the simulator · the conformance kit passes against the test engine · DocC + CHANGELOG updated · the sample still builds against SlicerKitOrca · no build outputs or secrets in the diff · ABI changes reflected in schemas, conformance, and `engines.md`.
+Tests pass on Linux and the simulator · the conformance kit passes against the test engine and every engine whose inputs changed (one standard for all engines, `docs/engines.md`) · DocC + CHANGELOG updated · the sample still builds against SlicerKitOrca · no build outputs or secrets in the diff · ABI changes reflected in schemas, conformance, and `engines.md`.
