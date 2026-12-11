@@ -16,16 +16,16 @@
   "fork": {
     "repo": "h3ckman/OrcaCore",
     "branch": "core/v2.5.3",
-    "commit": "9fc102edc9f47311ed9b73050a12e2e7659e799a",
+    "commit": "96cade1cb2463c6b1816343b02c2e46d798d3afa",
     "core": {
-      "release": null,
+      "release": "core-v2.5.3-r2",
       "ios": {
-        "url": null,
-        "sha256": null
+        "url": "https://github.com/h3ckman/OrcaCore/releases/download/core-v2.5.3-r2/OrcaCore-2.5.3-ios-device.tar.xz",
+        "sha256": "14e78f24c429d63c4c300cf5e55f05771a427f1c6b318704795c9e7f7f82f88d"
       },
       "ios-simulator": {
-        "url": null,
-        "sha256": null
+        "url": "https://github.com/h3ckman/OrcaCore/releases/download/core-v2.5.3-r2/OrcaCore-2.5.3-ios-simulator.tar.xz",
+        "sha256": "84758da802a40f7b9aa5ecf991a8b7850762cfa659a61a7a7e32a35ddb60a6b5"
       }
     }
   },
@@ -36,10 +36,10 @@
     }
   },
   "binary": {
-    "revision": 3,
-    "release": "engine-orca-2.5.3-r3",
-    "url": "https://github.com/h3ckman/SlicerKit/releases/download/engine-orca-2.5.3-r3/OrcaEngineCore.xcframework.zip",
-    "checksum": "8fdece4a9ca7495b8349a42884d6526814c0ca3428d45945664a881efc2e7db7",
-    "inputs_hash": "55f9477f7069cc513958cf4909e75d7a3298927c0869429407cf3d7e0f3c7097"
+    "revision": 4,
+    "release": "engine-orca-2.5.3-r4",
+    "url": "https://github.com/h3ckman/SlicerKit/releases/download/engine-orca-2.5.3-r4/OrcaEngineCore.xcframework.zip",
+    "checksum": "b1f67cebc96ec1ed082917eb4629ce11d07713e53f5d34b5db68e942c145a026",
+    "inputs_hash": "5c93265221b3c9a5acd82be04149d6c7636a76122e89a6b8103ee8363cf942f1"
   }
 }
