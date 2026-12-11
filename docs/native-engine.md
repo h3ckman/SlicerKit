@@ -1,8 +1,8 @@
 # Our own engine
 
-_Status: **decided** (SK-29; Alex, 2026-12-10): we write our own engine from scratch and **start now**, in parallel with SlicerKit 0.1 and Forge's beta. It becomes the default engine for every plate whose settings it supports as soon as N1 lands, with a G-code guard and Orca as the automatic fallback, and then the Forge apps' on-device engine in the App Store (Forge D-32, D-38). License **MPL-2.0**, written clean-room (Alex, 2026-12-10, Forge D-32); it's also the cleanest route to an App Store release (Forge D-38)._
+_Status: **decided** (SK-29; Alex, 2026-12-10): we write our own engine from scratch and **start now**, in parallel with SlicerKit 0.1 and Forge's beta. It becomes the default engine for every plate whose settings it supports as soon as N1 lands, with a G-code guard and Orca as the automatic fallback, and then the Forge apps' on-device engine in the App Store (Forge D-32, D-38). License **AGPL-3.0 or commercial** (dual licensing), written clean-room (Alex, 2026-12-10, Forge D-32); the project holds the rights, so it's also the cleanest route to App Store and paid builds (Forge D-38)._
 
-**Contributions and location (Alex, 2026-12-10):** the code lives in **`engines/native/`** in this repo, with its own `LICENSE` (MPL-2.0) and README calling out the difference: outside contributions there take the **Forge CLA** (a licence grant, no assignment; Forge D-23, D-32), while the rest of SlicerKit keeps the DCO. The CLA bot checks only pull requests that touch that folder. Because contributors grant the rights, the licence of future versions can change later without moving any code; released versions stay MPL-2.0.
+**Contributions and location (Alex, 2026-12-10):** the code lives in **`engines/native/`** in this repo, with its own `LICENSE` (AGPL-3.0, with the commercial option) and README calling out the difference: outside contributions there take the **Forge CLA** (a licence grant, no assignment; Forge D-23, D-32), while the rest of SlicerKit keeps the DCO. The CLA bot checks only pull requests that touch that folder. Because contributors grant the rights, the licence of future versions can change later without moving any code; released versions keep the licence they were released with.
 
 ## The idea
 Alex's question: with AI writing much of the code, why keep depending on other projects' slicer builds? Build our own slicing engine, natively, for every platform, starting with iOS, taking the best of the open-source slicers. It would be SlicerKit's third flavor, **Native (Beta)**, beside the OrcaSlicer and PrusaSlicer engine packages. The engine-neutral design already makes room for it: a native engine is one more package that implements `SlicingEngine`.
@@ -25,7 +25,7 @@ A rewrite of libslic3r in another language would be a younger libslic3r. A nativ
 
 | | Upstream engines (Orca, Prusa) | Native engine |
 |---|---|---|
-| License | AGPL-3.0, passed on to every app that links them | MPL-2.0, written clean-room: any app can embed it, closed apps and App Store builds included |
+| License | AGPL-3.0, passed on to every app that links them, held by hundreds of authors | AGPL-3.0 or commercial, held by the Forge project: our own builds and paying licensees aren't bound by the AGPL |
 | Size and build | Tens of MB; Boost, CGAL, TBB; hours to build | One language (Rust favoured, or Swift) plus a few permissive libraries; minutes to build |
 | Platforms | Ported per platform, with patches | One codebase built natively for Apple platforms, Android, and the web (WebAssembly) |
 | Memory | The whole print in memory | Built for phones: layer at a time, streaming, bounded memory |
@@ -41,16 +41,16 @@ If the engine ends up AGPL anyway (because it ports upstream code), most of thes
 3. **Quick time and filament estimates**, e.g. for Discover's "fits your printer".
 4. **Streaming slices with bounded memory** for huge models on phones.
 
-## License: MPL-2.0, clean-room (decided)
-Alex, 2026-12-10 (Forge D-32): MPL-2.0 rather than MIT or Apache-2.0. It matches SlicerKit's core, includes a patent grant, keeps improvements to our files shared, still lets closed apps and App Store builds embed it, and contains no AGPL code.
+## License: AGPL-3.0 or commercial, clean-room (decided)
+**Alex, 2026-12-10 (Forge D-32), replacing the earlier MPL-2.0 choice:** the engine is **AGPL-3.0 for everyone, or a commercial licence from the Forge project** (dual licensing, like Qt or MySQL). Open-source apps use it freely; closed apps and printer makers buy a licence; Forge's own App Store and paid builds use it under the project's own rights (every contribution comes in under the CLA, and the code is written clean-room with no third-party copyleft code). It restricts others more than SlicerKit's MPL core does, on purpose: this is where the sauce is. Our engine has its own copyright, so being AGPL like Orca brings none of Orca's App Store issue for our builds.
 - **Clean-room.** Implement from published papers, documented behavior, and permissively licensed sources: Clipper2 for polygon clipping and offsetting (Boost Software License), Manifold for mesh booleans and cross-sections (Apache-2.0), Kiri:Moto as a reference (MIT, with attribution). **The line (Alex, 2026-12-10): never copy, translate or port AGPL code into our engine.** Getting close is fine as long as we don't cross it. Allowed: papers, documentation, how slicers behave, their settings and profiles as facts, and the G-code they produce (see [`profiles.md`](profiles.md) › *Settings → G-code*); reading upstream code to understand a behaviour. Not allowed: pasting, line-by-line translation, porting a function, or keeping AGPL code open beside the file being written. Practical guard: write the algorithm's spec first (in words, with its source), then the code from the spec. The hard parts have published methods: variable-width walls (Kuipers et al., 2020, the paper behind Arachne), tree-like supports (Vaněk et al., "Clever Support", 2014), gyroid and other minimal-surface infills (closed-form math).
 - **Not chosen: AGPL, porting freely.** Translating proven upstream algorithms would reach good prints faster, but the engine would be AGPL like the others, and the table above mostly collapses.
 - Models are trained on public code, so "clean-room" with AI means provenance discipline (a written spec per algorithm with its paper, reviews for similarity to upstream code), not a guarantee. Not legal advice.
 
 ## Goals, IP and shape (Alex, 2026-12-10)
 - **What "different in kind" means here:** much smaller and much faster than libslic3r, on every platform, with the same or better features. Parity comes in order: everyday prints first (walls, infill, supports, seams for PLA and PETG); Orca keeps carrying the apps behind the same interface until the scoreboard says ours matches it.
-- **Copyright versus patents:** copyright protects code, not ideas; clean-room (the line above) handles that. Patents can cover a technique however it's written, for every slicer alike: implementing from published papers and long-established methods (prior art), dated design notes per algorithm, MPL's and the CLA's patent grants, and a lawyer's patent check on headline features before anything is sold.
-- **Where the "sauce" lives:** the engine stays open (MPL-2.0) and the CLA keeps relicensing possible. What's ours alone: the apps' polish, the tuned profile library and the print-records data behind it, hosted services, the brand, and speed. Work can be developed privately and published at release.
+- **Copyright versus patents:** copyright protects code, not ideas; clean-room (the line above) handles that. Patents can cover a technique however it's written, for every slicer alike: implementing from published papers and long-established methods (prior art), dated design notes per algorithm, the AGPL's and the CLA's patent grants, and a lawyer's patent check on headline features before anything is sold.
+- **Where the "sauce" lives:** the engine is open source (AGPL-3.0) but closed use needs a paid licence, and the CLA keeps the rights with the project. What's ours alone: the apps' polish, the tuned profile library and the print-records data behind it, hosted services, the brand, and speed. Work can be developed privately and published at release.
 - **Native:** Rust compiles through LLVM to native ARM64 code like Swift and C++, with no virtual machine and less runtime than Swift; it ships as an XCFramework, as Firefox, 1Password and Signal do on the App Store. "Native" for the UI stays SwiftUI and Compose; the engine is the shared core underneath (Forge D-29).
 - **Shape: library and CLI first.** A library crate plus a command-line tool (benchmarks, CI, the scoreboard, and later the hub instead of Orca's CLI), then `sk_engine.h` for SlicerKit, then a package per platform. Other shared compute pieces (mesh import, repair, decimation, G-code analysis) can join the same core when they're needed; everything platform-specific stays Swift or Kotlin.
 
@@ -168,6 +168,6 @@ _One line per lesson, with the date: memory peaks, slow stages, settings that co
 They stack: 1 now, 3 as the first native payoff, 4 if the numbers say so.
 
 ## Open questions (Forge `docs/decisions/questions.md`, question 15)
-1. ~~License~~: MPL-2.0, clean-room (2026-12-10).
+1. ~~License~~: AGPL-3.0 or commercial, clean-room (2026-12-10; was MPL-2.0 earlier the same day).
 2. ~~Timing~~: the spike right after the MVP (2026-12-09).
 3. Name: `SlicerKitNative`, shown in apps as "Native (Beta)"?

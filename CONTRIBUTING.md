@@ -11,4 +11,4 @@ SlicerKit is an open-source slicing library: an engine-neutral Swift API (MPL-2.
 ## Sign-off (DCO)
 Contributions come in under the licence of the files they touch, with a **Developer Certificate of Origin** sign-off on every commit (`git commit -s`), which certifies you have the right to submit the work (https://developercertificate.org). No CLA: SlicerKit is never sold.
 
-**One exception:** our own slicing engine (SK-29, Forge D-32), wherever its code ends up, takes contributions under the Forge CLA ([`CLA.md` in h3ckman/forge](https://github.com/h3ckman/forge/blob/main/CLA.md)), so it can also be offered under other terms later while staying MPL-2.0 for everyone.
+**One exception:** our own slicing engine (SK-29, Forge D-32), wherever its code ends up, takes contributions under the Forge CLA ([`CLA.md` in h3ckman/forge](https://github.com/h3ckman/forge/blob/main/CLA.md)), which is licensed AGPL-3.0 or commercially.
