@@ -26,8 +26,11 @@ _2026-12-11, [#40](https://github.com/h3ckman/SlicerKit/issues/40): `PreviewBenc
 |---|---|---|---|---|
 | Metal (SK-31) | 250 ms; 241 ms | 35 MB | 11.9 / 21.9 ms; 12.2 / 24.3 ms | 24.1 / 26.1 ms; 23.3 / 25.0 ms |
 | wgpu 26.0.1 (shader bounds checks on; off) | 167 ms; 188 ms | 35 MB | 18.3 / 27.5 ms; 19.6 / 35.1 ms | 28.7 / 37.1 ms; 29.1 / 38.0 ms |
+| Metal, 2026-12-11, [#52](https://github.com/h3ckman/SlicerKit/issues/52) | 410 ms | 35 MB | 12.7 / 22.9 ms | 23.4 / 25.9 ms |
+| ViewportKit's G-code layer (wgpu 26.0.1, shared pass), same run | 347 ms | 35 MB | 19.8 / 33.0 ms | 29.9 / 36.2 ms |
 
-- The pictures are identical (GCodeKitUITests' parity snapshots, mean difference 0.00/255).
+- The pictures are identical (GCodeKitUITests' parity snapshots, mean difference 0.00/255), and stay so with ViewportKit's G-code layer drawing into its shared pass (#52: six frames, 0 pixels off).
+- Moving into ViewportKit's renderer kept the same shape: wgpu's first frame is faster, memory is equal, and scrub and orbit are about 6–7 ms a frame slower.
 - wgpu is not yet "no worse" (D-53's gate): Metal stays the default. The gap is near-constant per frame; part of it is wgpu-hal's Metal fence wait (1 ms sleeps), which only this offscreen measurement pays.
 - Not run yet: the sample's Preview Benchmark with both renderers on the iPhone 18 Pro simulator and on devices (it now measures Metal, then wgpu, when the app links the XCFramework).
 
