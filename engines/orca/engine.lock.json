@@ -36,10 +36,10 @@
     }
   },
   "binary": {
-    "revision": 0,
-    "release": null,
-    "url": null,
-    "checksum": null,
-    "inputs_hash": null
+    "revision": 1,
+    "release": "engine-orca-2.5.3-r1",
+    "url": "https://github.com/h3ckman/SlicerKit/releases/download/engine-orca-2.5.3-r1/OrcaEngineCore.xcframework.zip",
+    "checksum": "7f31659a0bbd57fda1ff12b84603cefc3db804c33c55542d317dcd83074c0865",
+    "inputs_hash": "3643a4702f952823e550f96dc80ab59be16e49761c1a3d170c59ac4bbc7e8b10"
   }
 }
