@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import GCodeKit
-import GCodeKitUI
+@_spi(Benchmarks) import GCodeKitUI
 import SwiftUI
 
 /// Reads a G-code file off the main actor and shows it in a `GCodePreview`.
@@ -9,11 +9,15 @@ struct PreviewScreen: View {
 
     @State private var document: GCodeDocument?
     @State private var failure: String?
+    /// Metal, or ViewportKit's wgpu G-code layer when this build links it (forge D-56).
+    @State private var renderer = GCodePreview.Renderer.metal
 
     var body: some View {
         Group {
             if let document {
                 GCodePreview(document: document)
+                    .gcodePreviewRenderer(renderer)
+                    .id(renderer)
                     .ignoresSafeArea(edges: .bottom)
             } else if let failure {
                 ContentUnavailableView("Can't Read the File", systemImage: "exclamationmark.triangle",
@@ -25,6 +29,15 @@ struct PreviewScreen: View {
         .navigationTitle(source.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if GCodePreview.Renderer.wgpu.isAvailable {
+                ToolbarItem(placement: .primaryAction) {
+                    Picker("Renderer", selection: $renderer) {
+                        Text("Metal").tag(GCodePreview.Renderer.metal)
+                        Text("wgpu").tag(GCodePreview.Renderer.wgpu)
+                    }
+                    .pickerStyle(.menu)
+                }
+            }
             ToolbarItem(placement: .principal) {
                 VStack(spacing: 0) {
                     Text(source.name).font(.headline).lineLimit(1)
