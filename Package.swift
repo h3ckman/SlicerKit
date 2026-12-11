@@ -36,7 +36,7 @@ func engine(_ folder: String, binary: String, product: String) -> (products: [Pr
                 dependencies: ["SlicerKit", .target(name: binary, condition: .when(platforms: [.iOS]))],
                 path: "\(folder)/Sources/\(product)"
             ),
-            .testTarget(name: "\(product)Tests", dependencies: [.target(name: product), "SlicerKit", "GCodeKit"],
+            .testTarget(name: "\(product)Tests", dependencies: [.target(name: product), "SlicerKit", "GCodeKit", "SlicerKitConformance"],
                         path: "\(folder)/Tests/\(product)Tests"),
         ]
     )
@@ -79,7 +79,7 @@ let package = Package(
         .library(name: "SlicerKit", targets: ["SlicerKit"]),
         .library(name: "SlicerKitABI", targets: ["SlicerKitABI"]),  // for engine authors
         .library(name: "GCodeKit", targets: ["GCodeKit"]),
-        // TODO(M1): SlicerKitConformance (the kit every engine runs).
+        .library(name: "SlicerKitConformance", targets: ["SlicerKitConformance"]),  // for engine test targets
     ] + ui.products + orca.products,
     targets: [
         // The engine ABI. abi/sk_engine.h is the canonical header (engines vendor abi/ as is);
@@ -101,6 +101,14 @@ let package = Package(
                 exclude: appleResources ? [] : ["Resources"],
                 resources: appleResources ? [.process("Resources")] : []),
 
+        // The conformance kit every engine's tests run (docs/engines.md). Schemas is a link
+        // to abi/schemas, bundled so the kit works wherever the tests run.
+        .target(
+            name: "SlicerKitConformance",
+            dependencies: ["SlicerKit", "SlicerKitABI", "GCodeKit"],
+            resources: [.copy("Schemas")]
+        ),
+
         // Engine products (SlicerKitOrca now, SlicerKitPrusa in M2) come from engine(_:binary:product:) above.
 
         // A tiny MPL-2.0 C engine with deterministic fake G-code, for tests (not a product).
@@ -111,7 +119,9 @@ let package = Package(
             linkerSettings: [.linkedLibrary("m", .when(platforms: [.linux]))]
         ),
         .testTarget(name: "SlicerKitTests", dependencies: ["SlicerKit", "SKTestEngine"]),
-        .testTarget(name: "SlicerKitABITests", dependencies: ["SlicerKit", "SlicerKitABI", "SKTestEngine"]),
+        .testTarget(name: "SlicerKitABITests",
+                    dependencies: ["SlicerKit", "SlicerKitABI", "SKTestEngine", "SlicerKitConformance"]),
+        .testTarget(name: "SlicerKitConformanceTests", dependencies: ["SlicerKitConformance", "SlicerKit", "SKTestEngine"]),
         .testTarget(name: "GCodeKitTests", dependencies: ["GCodeKit"]),
     ] + ui.targets + orca.targets,
     cLanguageStandard: .c11

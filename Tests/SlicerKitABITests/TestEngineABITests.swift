@@ -3,6 +3,7 @@ import Foundation
 import SKTestEngine
 import SlicerKitABI
 @testable import SlicerKit
+@testable import SlicerKitConformance
 import Testing
 
 /// Drives SKTestEngine through the raw C table, the way the conformance kit will drive

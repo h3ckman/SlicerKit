@@ -186,19 +186,26 @@ struct SchemaValidator {
     }
 }
 
-/// The ABI schemas in abi/schemas/, found from this file's path (the tests run from the
-/// package checkout on macOS and Linux).
+/// The ABI's JSON Schemas (abi/schemas/), bundled with the conformance kit.
 enum ABISchemas {
-    static let directory = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent()  // SlicerKitABITests
-        .deletingLastPathComponent()  // Tests
-        .deletingLastPathComponent()  // package root
-        .appendingPathComponent("abi/schemas", isDirectory: true)
+    static var directory: URL {
+        Bundle.module.url(forResource: "Schemas", withExtension: nil)
+            ?? Bundle.module.bundleURL.appendingPathComponent("Schemas", isDirectory: true)
+    }
 
     static let names = ["info", "create-options", "settings-schema", "catalog", "profile-selection", "config",
                         "config-issues", "job", "job-estimate", "job-result"]
 
     static func validator(_ name: String) throws -> SchemaValidator {
         SchemaValidator(root: try JSONValue(contentsOf: directory.appendingPathComponent("\(name).schema.json")))
+    }
+
+    /// The problems with a document, or one problem if it isn't JSON at all.
+    static func problems(_ json: String, against name: String) -> [String] {
+        do {
+            return try validator(name).validate(JSONValue(json: json))
+        } catch {
+            return ["\(name): \(error)"]
+        }
     }
 }

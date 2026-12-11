@@ -28,7 +28,7 @@ public struct NativeEngine: SlicingEngine {
     /// when it is. The closure captures nothing, so it is still a C function pointer.
     public typealias EntryPoint = @convention(c) (UInt32) -> OpaquePointer?
 
-    let library: NativeLibrary
+    package let library: NativeLibrary
 
     public init(entryPoint: EntryPoint, resources: Bundle) {
         // A flat bundle (a plain executable on Linux) may have no resourceURL; its folder is it.
@@ -97,15 +97,17 @@ enum EngineThread {
 
 /// What SlicerKit knows about one engine binary: its checked table and descriptor.
 /// Immutable after init; the table is static data in the engine binary.
-final class NativeLibrary: @unchecked Sendable {
+package final class NativeLibrary: @unchecked Sendable {
     static let supportedMajorVersions: ClosedRange<UInt32> = SK_ABI_VERSION_MAJOR...SK_ABI_VERSION_MAJOR
 
     let table: UnsafePointer<sk_engine_vtable>?
     let descriptor: EngineDescriptor
     let availability: EngineAvailability
-    let resourcesDirectory: URL?
+    package let resourcesDirectory: URL?
+    /// The binary's entry point, for the conformance kit's ABI checks.
+    package let entryPoint: NativeEngine.EntryPoint
     /// The raw `info_json`, kept for tests and the conformance kit.
-    let infoJSON: String?
+    package let infoJSON: String?
 
     private let schemaLock = NSLock()
     private var schema: SettingsSchema?
@@ -133,6 +135,7 @@ final class NativeLibrary: @unchecked Sendable {
 
     init(entryPoint: NativeEngine.EntryPoint, resourcesDirectory: URL?) {
         self.resourcesDirectory = resourcesDirectory
+        self.entryPoint = entryPoint
         let placeholder = EngineDescriptor(id: "", name: "Unavailable engine", version: "", revision: 0,
                                            license: "", capabilities: [])
         switch Self.checkedTable(entryPoint(SK_ABI_VERSION_MAJOR)) {

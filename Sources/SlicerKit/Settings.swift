@@ -313,7 +313,7 @@ extension SettingsSchema.Setting {
     }
 
     /// Checks an engine-native value against the setting's kind and limits.
-    func check(_ value: String) throws(SlicingSession.Error) {
+    package func check(_ value: String) throws(SlicingSession.Error) {
         func number(_ text: Substring) throws(SlicingSession.Error) -> Double {
             guard let number = Double(text.trimmingCharacters(in: .whitespaces)), number.isFinite else {
                 throw .invalidSetting(key, reason: Localized.string("reason.notANumber", default: "“%@” isn’t a number.", value))
@@ -358,7 +358,7 @@ extension SettingsSchema.Setting {
 
     /// The engine-native value for a common setting's value, or `nil` when this key doesn't
     /// take part (an enumeration with no matching choice, when another key handles it).
-    func engineValue(for value: SettingValue) throws(SlicingSession.Error) -> String? {
+    package func engineValue(for value: SettingValue) throws(SlicingSession.Error) -> String? {
         let mismatch = SlicingSession.Error.invalidSetting(
             key, reason: Localized.string("reason.wrongKind", default: "The value doesn’t fit a setting of this kind (%@).", kind.rawValue))
         switch (kind, value) {
