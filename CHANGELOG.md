@@ -36,6 +36,15 @@ bumps the minor version. Each engine package notes its engine version and binary
   (supports as `enable_support` + `support_type`, temperatures for every bed plate and the
   first layer), `validate_config`, and `job_estimate` (capability `estimate`); the conformance
   kit runs in its tests. Needs engine binary revision 2.
+- **SlicerKitOrca: OBJ and 3MF files, and thumbnails** ([#44](https://github.com/h3ckman/SlicerKit/issues/44)):
+  capabilities `input:obj`, `input:3mf`, and `thumbnails`. The engine draws the thumbnails
+  itself (a three-quarter view in the filament's color, on a transparent background), since
+  the desktop's OpenGL renderer isn't there on a phone. Each object in a 3MF is placed like a
+  model of its own. Needs engine binary revision 3.
+- **Conformance kit:** `jobs.objInput`, `jobs.threeMFInput` (each slices like the same STL), and
+  `jobs.thumbnails` (the sizes asked for, as PNGs), for engines that claim those capabilities.
+  SKTestEngine claims them: it counts an OBJ's faces and a stored 3MF's triangles, and writes
+  blank PNG thumbnails.
 - **ABI:** a settings schema's enum choices may say which common value they mean (`common`).
 - **SKTestEngine** implements the whole ABI: a settings schema, built-in and folder profiles,
   resolution, validation, meshes, transforms, copies, and estimates.

@@ -157,3 +157,101 @@ enum STL {
         return data
     }
 }
+
+/// Wavefront OBJ files from meshes: vertices, then faces with 1-based indices.
+enum OBJ {
+    static func text(_ mesh: Plate.Mesh, name: String) -> Data {
+        var text = "# SlicerKit conformance fixture \(name)\no \(name)\n"
+        for vertex in mesh.vertices { text += "v \(vertex.x) \(vertex.y) \(vertex.z)\n" }
+        for t in 0..<mesh.triangleCount {
+            text += "f \(mesh.indices[3 * t] + 1) \(mesh.indices[3 * t + 1] + 1) \(mesh.indices[3 * t + 2] + 1)\n"
+        }
+        return Data(text.utf8)
+    }
+}
+
+/// 3MF files from meshes: a ZIP package (stored, not compressed) with the content types,
+/// the relationship to the model part, and one object in millimeters.
+enum ThreeMF {
+    static func archive(_ mesh: Plate.Mesh, name: String) -> Data {
+        var model = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+         <resources>
+          <object id="1" type="model" name="\(name)">
+           <mesh>
+            <vertices>
+
+        """
+        for vertex in mesh.vertices { model += "     <vertex x=\"\(vertex.x)\" y=\"\(vertex.y)\" z=\"\(vertex.z)\"/>\n" }
+        model += "    </vertices>\n    <triangles>\n"
+        for t in 0..<mesh.triangleCount {
+            model += "     <triangle v1=\"\(mesh.indices[3 * t])\" v2=\"\(mesh.indices[3 * t + 1])\" v3=\"\(mesh.indices[3 * t + 2])\"/>\n"
+        }
+        model += "    </triangles>\n   </mesh>\n  </object>\n </resources>\n <build>\n  <item objectid=\"1\"/>\n </build>\n</model>\n"
+        let contentTypes = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+         <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+         <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>
+        </Types>
+
+        """
+        let relationships = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+         <Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>
+        </Relationships>
+
+        """
+        return ZIP.stored([("[Content_Types].xml", Data(contentTypes.utf8)), ("_rels/.rels", Data(relationships.utf8)),
+                           ("3D/3dmodel.model", Data(model.utf8))])
+    }
+}
+
+/// ZIP archives whose entries are stored as they are (method 0), enough for a 3MF package.
+enum ZIP {
+    static func stored(_ entries: [(name: String, data: Data)]) -> Data {
+        var archive = Data(), directory = Data()
+        func append16(_ value: Int, to data: inout Data) { withUnsafeBytes(of: UInt16(value).littleEndian) { data.append(contentsOf: $0) } }
+        func append32(_ value: UInt32, to data: inout Data) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
+        let date = 0x21  // 1980-01-01, the earliest a ZIP can say
+        for (name, data) in entries {
+            let offset = UInt32(archive.count), crc = crc32(data), size = UInt32(data.count)
+            let nameBytes = Data(name.utf8)
+            append32(0x0403_4b50, to: &archive)
+            for value in [20, 0, 0, 0, date] { append16(value, to: &archive) }
+            for value in [crc, size, size] { append32(value, to: &archive) }
+            append16(nameBytes.count, to: &archive)
+            append16(0, to: &archive)
+            archive.append(nameBytes)
+            archive.append(data)
+
+            append32(0x0201_4b50, to: &directory)
+            for value in [20, 20, 0, 0, 0, date] { append16(value, to: &directory) }
+            for value in [crc, size, size] { append32(value, to: &directory) }
+            for value in [nameBytes.count, 0, 0, 0, 0] { append16(value, to: &directory) }
+            append32(0, to: &directory)
+            append32(offset, to: &directory)
+            directory.append(nameBytes)
+        }
+        let directoryOffset = UInt32(archive.count)
+        archive.append(directory)
+        append32(0x0605_4b50, to: &archive)
+        for value in [0, 0, entries.count, entries.count] { append16(value, to: &archive) }
+        append32(UInt32(directory.count), to: &archive)
+        append32(directoryOffset, to: &archive)
+        append16(0, to: &archive)
+        return archive
+    }
+
+    /// CRC-32 as ZIP uses it (the IEEE polynomial, reflected).
+    static func crc32(_ data: Data) -> UInt32 {
+        var crc: UInt32 = 0xFFFF_FFFF
+        for byte in data {
+            crc ^= UInt32(byte)
+            for _ in 0..<8 { crc = crc & 1 == 1 ? (crc >> 1) ^ 0xEDB8_8320 : crc >> 1 }
+        }
+        return ~crc
+    }
+}

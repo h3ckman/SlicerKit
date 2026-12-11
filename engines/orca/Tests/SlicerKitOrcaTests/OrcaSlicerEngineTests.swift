@@ -5,6 +5,9 @@ import SlicerKit
 import SlicerKitConformance
 import SlicerKitOrca
 import Testing
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// OrcaSlicer through SlicerKit's Swift API, the way an app uses it. Runs where the engine
 /// binary exists (iOS, the iOS Simulator); skipped elsewhere.
@@ -73,12 +76,41 @@ struct OrcaSlicerEngineTests {
         #expect(values["textured_plate_temp"] == "65")
     }
 
+    #if canImport(UIKit)
+    @Test("Thumbnails show the model: opaque in the middle, transparent at the corners")
+    func thumbnailsShowTheModel() async throws {
+        var configuration = try await configuration()
+        configuration.thumbnails = [.init(width: 96, height: 96)]
+        let folder = try folder()
+        let file = try await SlicingSession.slice(Plate(modelsAt: [try writeCube(size: 20, in: folder)]), with: engine,
+                                                  configuration: configuration, to: folder.appendingPathComponent("t.gcode"))
+        let thumbnail = try #require(file.thumbnails.first)
+        let image = try #require(UIImage(data: thumbnail.data)?.cgImage)
+        #expect(image.width == 96 && image.height == 96)
+
+        var pixels = [UInt8](repeating: 0, count: 96 * 96 * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: 96, height: 96, bitsPerComponent: 8,
+                                          bytesPerRow: 96 * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: 96, height: 96))
+            return true
+        }
+        #expect(drawn)
+        func alpha(_ x: Int, _ y: Int) -> UInt8 { pixels[(y * 96 + x) * 4 + 3] }
+        #expect(alpha(48, 48) == 255, "the middle is the model")
+        #expect(alpha(0, 0) == 0 && alpha(95, 95) == 0, "the corners are background")
+        let opaque = stride(from: 3, to: pixels.count, by: 4).filter { pixels[$0] > 0 }.count
+        #expect(opaque > 96 * 96 / 5 && opaque < 96 * 96 * 9 / 10, "the model covers \(opaque) of \(96 * 96) pixels")
+    }
+    #endif
+
     @Test("The engine describes itself")
     func descriptor() {
         #expect(engine.descriptor.id == "orcaslicer")
         #expect(engine.descriptor.name == "OrcaSlicer")
         #expect(engine.descriptor.license == "AGPL-3.0-only")
-        #expect(engine.descriptor.capabilities.isSuperset(of: [.cancel, .progress, .stlInput]))
+        #expect(engine.descriptor.capabilities.isSuperset(of: [.cancel, .progress, .stlInput, .objInput, .threeMFInput, .thumbnails]))
     }
 
     @Test("The bundled profiles include the Ender-3 Pro with matching processes and filaments")

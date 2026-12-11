@@ -4,7 +4,8 @@
  *
  * job_create reads the job document, builds libslic3r's config from the flat config
  * (libslic3r's defaults first, so a partial config works), and reads every model file,
- * so an unreadable model fails early. job_run assembles the plate, places objects that
+ * so an unreadable model fails early (STL, OBJ, and 3MF, through Model::read_from_file; each
+ * object in a 3MF is placed like a model of its own). job_run assembles the plate, places objects that
  * have no transform in a row centered on the bed (a transform is relative to the bed's center), then runs Print::process and
  * Print::export_gcode on the caller's thread with libslic3r's worker threads capped.
  *
@@ -15,6 +16,7 @@
 #include <libslic3r/BoundingBox.hpp>
 #include <libslic3r/Exception.hpp>
 #include <libslic3r/GCode/GCodeProcessor.hpp>
+#include <libslic3r/GCode/ThumbnailData.hpp>
 #include <libslic3r/Model.hpp>
 #include <libslic3r/Print.hpp>
 #include <libslic3r/PrintBase.hpp>
@@ -60,6 +62,7 @@ struct sk_job {
     std::map<std::string, TriangleMesh> meshes;
     std::string gcode_path;
     bool label_objects = true;
+    std::string thumbnails;               // Orca's "thumbnails" value, such as "96x96/PNG"; empty for none
     int max_threads = 1;
 
     std::atomic<bool> cancelled{false};
@@ -246,6 +249,17 @@ sk_status job_create(sk_engine *engine, const char *job_json, sk_job **out_job) 
         const json options = document.value("options", json::object());
         job->label_objects = options.value("label_objects", true);
         job->max_threads = std::max(1, options.value("max_threads", engine->max_threads));
+        for (const json &thumbnail : options.value("thumbnails", json::array())) {
+            const int width = thumbnail.value("width", 0), height = thumbnail.value("height", 0);
+            const std::string format = thumbnail.value("format", std::string("png"));
+            static const std::map<std::string, std::string> formats = {{"png", "PNG"}, {"jpg", "JPG"}, {"qoi", "QOI"}};
+            auto orca_format = formats.find(format);
+            // Orca's own limit: each side under 1000 pixels.
+            if (width < 1 || width > 999 || height < 1 || height > 999 || orca_format == formats.end())
+                return fail(SK_ERR_INVALID_ARGUMENT, "job_create: thumbnails are 1 to 999 pixels a side, in png, jpg, or qoi");
+            if (!job->thumbnails.empty()) job->thumbnails += ",";
+            job->thumbnails += std::to_string(width) + "x" + std::to_string(height) + "/" + orca_format->second;
+        }
 
         sk_status status = read_config(document["config"], job->config);
         if (status != SK_OK) return status;
@@ -389,10 +403,10 @@ sk_status job_run(sk_job *job, sk_progress_fn progress, sk_log_fn log, void *con
     try {
         report(0, "prepare");
         DynamicPrintConfig config = job->config;
-        // Desktop-only output features: no post-processing scripts on a phone, and no
-        // thumbnails until the app supplies images (capability "thumbnails").
+        // No post-processing scripts on a phone; thumbnails only as the job asks for them,
+        // drawn by render_thumbnails instead of the desktop's OpenGL view.
         set_if_defined(config, "post_process", new ConfigOptionStrings());
-        set_if_defined(config, "thumbnails", new ConfigOptionString(""));
+        set_if_defined(config, "thumbnails", new ConfigOptionString(job->thumbnails));
         set_if_defined(config, "gcode_label_objects", new ConfigOptionBool(job->label_objects));
         set_if_defined(config, "exclude_object", new ConfigOptionBool(job->label_objects));
 
@@ -473,7 +487,14 @@ sk_status job_run(sk_job *job, sk_progress_fn progress, sk_log_fn log, void *con
 
         GCodeProcessorResult result;
         wrote_file = true;
-        print.export_gcode(job->gcode_path, &result, nullptr);
+        const ConfigOptionStrings *colors = config.option<ConfigOptionStrings>("filament_colour");
+        const std::string filament_color = colors && !colors->values.empty() ? colors->values.front() : std::string();
+        ThumbnailsGeneratorCallback thumbnails = nullptr;
+        if (!job->thumbnails.empty())
+            thumbnails = [&model, &filament_color](const ThumbnailsParams &params) {
+                return render_thumbnails(model, filament_color, params);
+            };
+        print.export_gcode(job->gcode_path, &result, thumbnails);
 
         // Statistics.
         const auto normal = size_t(PrintEstimatedStatistics::ETimeMode::Normal);

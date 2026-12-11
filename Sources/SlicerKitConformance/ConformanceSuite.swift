@@ -579,6 +579,39 @@ final class Runner: @unchecked Sendable {
             let ratio = mesh.file.estimate.filamentMillimeters / max(file.file.estimate.filamentMillimeters, 1e-9)
             try require(abs(ratio - 1) < 0.02, "the mesh uses \(ratio)× the filament of the file")
         }
+        for (capability, format) in [(EngineCapability.objInput, ModelFileFormat.obj), (.threeMFInput, .threeMF)] {
+            await check("jobs.\(format.checkName)", "A \(format.rawValue.uppercased()) file slices like the same STL") {
+                guard capabilities.contains(capability) else { throw ConformanceSkip(reason: "no \(capability.rawValue) capability") }
+                let folder = try folder(format.checkName)
+                let fixture = ConformanceFixture.cube
+                let stl = try await slice(try fixture.plate(writingFilesTo: folder), into: folder, name: "stl.gcode")
+                let url = folder.appendingPathComponent("\(fixture.id).\(format.rawValue)")
+                try format.file(fixture.parts[0].mesh, name: fixture.id).write(to: url)
+                let other = try await slice(Plate(models: [.init(url: url, name: fixture.id)]), into: folder,
+                                            name: "\(format.rawValue).gcode")
+                try require(other.file.layerCount == stl.file.layerCount,
+                            "\(other.file.layerCount) layers from the \(format.rawValue) file, \(stl.file.layerCount) from the STL")
+                let ratio = other.file.estimate.filamentMillimeters / max(stl.file.estimate.filamentMillimeters, 1e-9)
+                try require(abs(ratio - 1) < 0.02, "the \(format.rawValue) file uses \(ratio)× the filament of the STL")
+            }
+        }
+        await check("jobs.thumbnails", "Requested thumbnails are in the G-code, at their sizes and formats") {
+            guard capabilities.contains(.thumbnails) else { throw ConformanceSkip(reason: "no thumbnails capability") }
+            let folder = try folder("thumbnails")
+            var configuration = baseConfiguration
+            configuration.thumbnails = [.init(width: 48, height: 48), .init(width: 300, height: 240)]
+            let slice = try await slice(try ConformanceFixture.d20.plate(writingFilesTo: folder), into: folder,
+                                        configuration: configuration)
+            let sizes = slice.file.thumbnails.map { "\($0.width)x\($0.height)" }.sorted()
+            try require(sizes == ["300x240", "48x48"], "thumbnails: \(sizes)")
+            for thumbnail in slice.file.thumbnails {
+                try require(thumbnail.format == .png, "a \(thumbnail.width)x\(thumbnail.height) thumbnail is \(thumbnail.format), not PNG")
+                let header = PNGHeader(thumbnail.data)
+                try require(header != nil, "the \(thumbnail.width)x\(thumbnail.height) thumbnail isn't a PNG")
+                try require(header?.width == thumbnail.width && header?.height == thumbnail.height,
+                            "the \(thumbnail.width)x\(thumbnail.height) thumbnail's PNG is \(header?.width ?? 0)x\(header?.height ?? 0)")
+            }
+        }
         await check("jobs.estimate", "estimate() counts the triangles and instances") {
             guard capabilities.contains(.estimate) else { throw ConformanceSkip(reason: "no estimate capability") }
             let folder = try folder("estimate")
@@ -719,5 +752,40 @@ final class Runner: @unchecked Sendable {
                 try require(object == "cube_c", "named \"\(object)\"")
             }
         }
+    }
+}
+
+/// The model file formats the kit writes besides STL.
+enum ModelFileFormat: String {
+    case obj
+    case threeMF = "3mf"
+
+    var checkName: String { self == .obj ? "objInput" : "threeMFInput" }
+
+    func file(_ mesh: Plate.Mesh, name: String) -> Data {
+        switch self {
+        case .obj: OBJ.text(mesh, name: name)
+        case .threeMF: ThreeMF.archive(mesh, name: name)
+        }
+    }
+}
+
+/// The width and height a PNG's IHDR chunk states, or nil for data that isn't a PNG.
+struct PNGHeader: Equatable {
+    var width: Int
+    var height: Int
+
+    init(width: Int, height: Int) {
+        self.width = width
+        self.height = height
+    }
+
+    init?(_ data: Data) {
+        let bytes = [UInt8](data.prefix(24))
+        guard bytes.count == 24, bytes[0..<8].elementsEqual([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
+              bytes[12..<16].elementsEqual(Array("IHDR".utf8)) else { return nil }
+        func integer(_ offset: Int) -> Int { bytes[offset..<offset + 4].reduce(0) { $0 << 8 | Int($1) } }
+        width = integer(16)
+        height = integer(20)
     }
 }

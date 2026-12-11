@@ -30,7 +30,7 @@
 #define SK_ORCA_REVISION 0
 #endif
 
-namespace Slic3r { class DynamicPrintConfig; }
+namespace Slic3r { class DynamicPrintConfig; class Model; struct ThumbnailData; struct ThumbnailsParams; }
 
 namespace sk_orca {
 
@@ -102,6 +102,10 @@ sk_status job_run(sk_job *job, sk_progress_fn progress, sk_log_fn log, void *con
 void job_cancel(sk_job *job);
 sk_status job_result_json(sk_job *job, const char **out_json);
 void job_destroy(sk_job *job);
+
+// thumbnails.cpp: the G-code's preview images, drawn on the CPU in the filament's color.
+std::vector<Slic3r::ThumbnailData> render_thumbnails(const Slic3r::Model &model, const std::string &filament_color,
+                                                     const Slic3r::ThumbnailsParams &params);
 
 } // namespace sk_orca
 

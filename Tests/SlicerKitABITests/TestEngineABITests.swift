@@ -44,7 +44,7 @@ struct TestEngineABITests {
         #expect(descriptor.id == "sktest")
         #expect(descriptor.license == "MPL-2.0")
         #expect(descriptor.upstream?.repository == "h3ckman/SlicerKit")
-        #expect(descriptor.capabilities == [.cancel, .progress, .estimate, .meshInput, .stlInput])
+        #expect(descriptor.capabilities == [.cancel, .progress, .estimate, .meshInput, .stlInput, .objInput, .threeMFInput, .thumbnails])
     }
 
     @Test("SlicerKit's create options and job documents match their schemas")

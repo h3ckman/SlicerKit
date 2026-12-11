@@ -45,9 +45,21 @@ struct PlateAndRequestTests {
         }
     }
 
+    /// The test engine without OBJ input or thumbnails.
+    struct STLOnlyEngine: SlicingEngine {
+        let nativeEngine: NativeEngine
+        var descriptor: EngineDescriptor {
+            var descriptor = nativeEngine.descriptor
+            descriptor.capabilities.subtract([.objInput, .threeMFInput, .thumbnails])
+            return descriptor
+        }
+        var availability: EngineAvailability { nativeEngine.availability }
+    }
+
     @Test("A plate the engine can't read is refused up front")
     func unsupportedInput() throws {
         let fixture = try Fixture()
+        let engine = STLOnlyEngine(nativeEngine: engine)
         let obj = fixture.folder.appendingPathComponent("model.obj")
         #expect(throws: SlicingSession.Error.unsupported(.objInput)) {
             _ = try SlicingSession(engine: engine, plate: Plate(modelsAt: [obj]), configuration: .init())
