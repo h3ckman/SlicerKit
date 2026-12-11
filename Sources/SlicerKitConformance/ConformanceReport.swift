@@ -74,7 +74,7 @@ public struct ConformanceReport: Sendable, Hashable, Codable {
         public var filamentGrams: Double
         public var estimatedSeconds: Double
         public var gcodeBytes: Int
-        /// SHA-256 of the normalized G-code (``ConformanceSuite/normalized(_:)``).
+        /// SHA-256 of the normalized G-code (``ConformanceSuite/normalized(_:removing:)``).
         public var normalizedSHA256: String
 
         public init(fixture: String, profile: String?, triangles: Int, sliceSeconds: Double, layers: Int, moves: Int,

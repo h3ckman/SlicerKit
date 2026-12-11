@@ -62,6 +62,10 @@ bumps the minor version. Each engine package notes its engine version and binary
   - Layers follow the slicer's layer markers (`;LAYER_CHANGE`, `; CHANGE_LAYER`, `;LAYER:`).
   - Arcs (`G2`/`G3`) are split into short moves, and inch units (`G20`) are read.
   - `G92` offsets are undone, so moves are where the nozzle really goes.
+- **Documentation:** DocC catalogs for SlicerKit (Getting Started, choosing an engine, profiles,
+  common settings, previewing G-code, memory, background slicing, and an updates page),
+  GCodeKit, and SlicerKitConformance (testing an engine), published with GCodeKitUI's to
+  GitHub Pages by `docs.yml` ([#21](https://github.com/h3ckman/SlicerKit/issues/21)).
 - The sample project *Slicing models on iPhone and iPad* (`Examples/SlicingModels`), with a
   preview benchmark screen.
 
