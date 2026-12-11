@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+[package]
+name = "sk-native"
+description = "Our own slicing engine: mesh to layers to walls to G-code"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+sk-gcode = { workspace = true }
+i_overlay = { workspace = true }
+rayon = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }
+tempfile = { workspace = true }
+
+[lints]
+workspace = true
