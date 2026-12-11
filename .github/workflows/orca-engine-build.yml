@@ -93,7 +93,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: framework-${{ matrix.slice }}
-          path: engines/orca/build/${{ matrix.slice }}/OrcaEngineCore.framework
+          path: |
+            engines/orca/build/${{ matrix.slice }}/OrcaEngineCore.framework
+            engines/orca/build/${{ matrix.slice }}/OrcaEngineCore.framework.dSYM
           if-no-files-found: error
           retention-days: 14
 
@@ -115,12 +117,12 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: framework-ios
-          path: engines/orca/build/ios/OrcaEngineCore.framework
+          path: engines/orca/build/ios
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: framework-ios-simulator
-          path: engines/orca/build/ios-simulator/OrcaEngineCore.framework
+          path: engines/orca/build/ios-simulator
 
       - name: Create the XCFramework
         id: pack

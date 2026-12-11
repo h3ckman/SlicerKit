@@ -57,8 +57,8 @@ const char *info_json() {
             {"upstream", upstream},
             {"profile_format", "orca-json"},
             // Only what the shim implements and has been tried.
-            {"capabilities", {"cancel", "progress", "estimate", "mesh_input", "input:stl", "object_labels",
-                              "tree_supports", "organic_supports", "arachne_walls"}},
+            {"capabilities", {"cancel", "progress", "estimate", "mesh_input", "input:stl", "input:3mf", "input:obj",
+                              "object_labels", "thumbnails", "tree_supports", "organic_supports", "arachne_walls"}},
         };
         return document.dump();
     }();

@@ -75,8 +75,9 @@ Each check has a stable identifier, which the report and the scoreboard use:
   matches its schema, and a selection resolves to the same settings every time.
 - **Jobs** (`jobs.*`): each fixture slices with steady progress into G-code that parses and
   agrees with what the engine reported; the same inputs give the same G-code after
-  ``ConformanceSuite/normalized(_:removing:)``; copies become instances; an in-memory mesh
-  slices like its file; `SlicingSession.estimate()` counts triangles and
+  ``ConformanceSuite/normalized(_:removing:)``; copies become instances; an in-memory mesh,
+  an OBJ file, and a 3MF file slice like the same STL; requested thumbnails are in the G-code
+  as PNGs of the sizes asked for; `SlicingSession.estimate()` counts triangles and
   instances; and `SlicingSession.cancel()` ends a slice within 500 ms and leaves
   no file.
 - **Errors** (`errors.*`): an unreadable model and an object off the bed fail with

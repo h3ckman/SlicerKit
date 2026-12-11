@@ -20,6 +20,10 @@ for slice in ios ios-simulator; do
         exit 1
     fi
     ARGS+=(-framework "$framework")
+    # The symbols build-engine.sh stripped from the binary, for crash reports.
+    if [ -d "$BUILD/$slice/OrcaEngineCore.framework.dSYM" ]; then
+        ARGS+=(-debug-symbols "$BUILD/$slice/OrcaEngineCore.framework.dSYM")
+    fi
 done
 
 rm -rf "$XCFW" "$ZIP"

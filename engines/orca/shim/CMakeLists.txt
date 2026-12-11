@@ -36,6 +36,7 @@ add_library(OrcaEngineCore SHARED
     job.cpp
     profiles.cpp
     settings.cpp
+    thumbnails.cpp
     shim.hpp
     include/sk_orca_engine.h
 )
@@ -80,6 +81,15 @@ set_target_properties(OrcaEngineCore PROPERTIES
     INSTALL_NAME_DIR "@rpath"
     BUILD_WITH_INSTALL_NAME_DIR ON
     XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED NO
+)
+# Ship the binary without its local symbols (about a quarter of its size) and keep them in a
+# dSYM beside the framework, so apps are smaller and crash reports still symbolicate
+# (package-xcframework.sh puts the dSYM in the XCFramework). Runs after every link, so the
+# dSYM always comes from the binary before it's stripped.
+add_custom_command(TARGET OrcaEngineCore POST_BUILD
+    COMMAND xcrun dsymutil "$<TARGET_FILE:OrcaEngineCore>" -o "${CMAKE_BINARY_DIR}/OrcaEngineCore.framework.dSYM"
+    COMMAND xcrun strip -x "$<TARGET_FILE:OrcaEngineCore>"
+    VERBATIM
 )
 # A module map, so Swift can import the entry point (`import OrcaEngineCore`).
 add_custom_command(TARGET OrcaEngineCore POST_BUILD

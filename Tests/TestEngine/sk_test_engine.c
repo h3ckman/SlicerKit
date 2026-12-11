@@ -18,9 +18,11 @@
 #include <math.h>
 #include <stdarg.h>
 #include <stdatomic.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <time.h>
 
 #define SKTEST_VERSION "1.0.0"
@@ -138,7 +140,8 @@ static const char *sktest_info_json(void) {
            "\"license\":\"MPL-2.0\","
            "\"upstream\":{\"repo\":\"h3ckman/SlicerKit\",\"tag\":null,\"commit\":null},"
            "\"profile_format\":\"sktest-json\","
-           "\"capabilities\":[\"cancel\",\"progress\",\"estimate\",\"mesh_input\",\"input:stl\"]}";
+           "\"capabilities\":[\"cancel\",\"progress\",\"estimate\",\"mesh_input\",\"input:stl\",\"input:obj\",\"input:3mf\","
+           "\"thumbnails\"]}";
 }
 
 /* ---------------------------------------------------------------- settings */
@@ -641,8 +644,12 @@ typedef struct sktest_object {
     int copies;
 } sktest_object;
 
+#define SKTEST_MAX_THUMBNAILS 8
+
 struct sk_job {
     sk_engine *engine;
+    int thumbnail_sizes[SKTEST_MAX_THUMBNAILS][2]; /* width, height; PNG only */
+    size_t thumbnail_count;
     char *gcode_path;
     sktest_object *objects;
     size_t object_count;
@@ -690,6 +697,41 @@ static sk_status sktest_read_setting(const tj_value *config, const char *key, do
         return sktest_fail(SK_ERR_INVALID_CONFIG, "job_create: \"%s\": %s", key, text ? reason : "not a value");
     }
     return SK_OK;
+}
+
+/* Triangles in an OBJ file: one per face line (the kit writes triangles). */
+static long sktest_count_obj_triangles(FILE *model) {
+    long faces = 0;
+    char line[256];
+    while (fgets(line, sizeof line, model) != NULL) {
+        if (line[0] == 'f' && line[1] == ' ') faces++;
+    }
+    return faces;
+}
+
+/* Triangles in a 3MF package whose model part is stored uncompressed, as the kit writes it:
+ * the <triangle elements in the raw bytes. */
+static long sktest_count_3mf_triangles(FILE *model) {
+    static const char tag[] = "<triangle ";
+    size_t matched = 0;
+    long count = 0;
+    int c;
+    while ((c = fgetc(model)) != EOF) {
+        if (c == tag[matched]) {
+            if (++matched == sizeof tag - 1) {
+                count++;
+                matched = 0;
+            }
+        } else {
+            matched = c == tag[0] ? 1 : 0;
+        }
+    }
+    return count;
+}
+
+static int sktest_has_suffix(const char *text, const char *suffix) {
+    size_t a = strlen(text), b = strlen(suffix);
+    return a >= b && strcasecmp(text + a - b, suffix) == 0;
 }
 
 /* Triangles in an STL file: binary when the size matches its triangle count, else ASCII facets. */
@@ -768,7 +810,13 @@ static sk_status sktest_read_object(const tj_value *item, size_t index, double b
         if (model == NULL) {
             return sktest_fail(SK_ERR_UNREADABLE_MODEL, "job_create: can't read model at %s", path);
         }
-        object->triangles = sktest_count_triangles(model);
+        if (sktest_has_suffix(path, ".obj")) {
+            object->triangles = sktest_count_obj_triangles(model);
+        } else if (sktest_has_suffix(path, ".3mf")) {
+            object->triangles = sktest_count_3mf_triangles(model);
+        } else {
+            object->triangles = sktest_count_triangles(model);
+        }
         fclose(model);
     }
     /* Copies sit side by side along X, 5 mm apart. Every instance must fit on the bed. */
@@ -818,6 +866,28 @@ static sk_status sktest_job_create(sk_engine *engine, const char *job_json, sk_j
         status = sktest_fail(SK_ERR_INVALID_ARGUMENT, "job_create: \"outputs\" needs a \"gcode_path\"");
     } else if (objects->count == 0) {
         status = sktest_fail(SK_ERR_EMPTY_PLATE, "job_create: the plate has no objects");
+    }
+    const tj_value *thumbnails = tj_get(tj_get(&document, "options"), "thumbnails");
+    if (status == SK_OK && thumbnails != NULL) {
+        if (thumbnails->type != TJ_ARRAY || thumbnails->count > SKTEST_MAX_THUMBNAILS) {
+            status = sktest_fail(SK_ERR_INVALID_ARGUMENT, "job_create: \"thumbnails\" is an array of up to %d sizes",
+                                 SKTEST_MAX_THUMBNAILS);
+        }
+        for (size_t i = 0; status == SK_OK && i < thumbnails->count; i++) {
+            double width = 0, height = 0;
+            const char *format = tj_string(tj_get(&thumbnails->items[i], "format"));
+            if (tj_number(tj_get(&thumbnails->items[i], "width"), &width) != 0 ||
+                tj_number(tj_get(&thumbnails->items[i], "height"), &height) != 0 ||
+                width < 1 || width > 1024 || height < 1 || height > 1024) {
+                status = sktest_fail(SK_ERR_INVALID_ARGUMENT, "job_create: a thumbnail is 1 to 1024 pixels a side");
+            } else if (format != NULL && strcmp(format, "png") != 0) {
+                status = sktest_fail(SK_ERR_UNSUPPORTED, "job_create: thumbnails are PNG only");
+            } else {
+                job->thumbnail_sizes[i][0] = (int)width;
+                job->thumbnail_sizes[i][1] = (int)height;
+                job->thumbnail_count = i + 1;
+            }
+        }
     }
     if (status == SK_OK) status = sktest_read_setting(config, "layer_height", &job->layer_height);
     if (status == SK_OK) status = sktest_read_setting(config, "sktest_cube_size", &job->cube_size);
@@ -1013,6 +1083,113 @@ static void sktest_sleep_ms(double milliseconds) {
     nanosleep(&delay, NULL);
 }
 
+/* ---------------------------------------------------------------- thumbnails */
+
+static uint32_t sktest_crc32(uint32_t crc, const unsigned char *bytes, size_t count) {
+    crc = ~crc;
+    for (size_t i = 0; i < count; i++) {
+        crc ^= bytes[i];
+        for (int k = 0; k < 8; k++) crc = (crc & 1) ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
+    }
+    return ~crc;
+}
+
+static void sktest_put32(unsigned char *out, uint32_t value) {
+    out[0] = (unsigned char)(value >> 24);
+    out[1] = (unsigned char)(value >> 16);
+    out[2] = (unsigned char)(value >> 8);
+    out[3] = (unsigned char)value;
+}
+
+/* Appends a PNG chunk: length, type, data, CRC over type and data. */
+static void sktest_png_chunk(unsigned char *png, size_t *size, const char *type, const unsigned char *data, size_t count) {
+    sktest_put32(png + *size, (uint32_t)count);
+    memcpy(png + *size + 4, type, 4);
+    if (count > 0) memcpy(png + *size + 8, data, count);
+    sktest_put32(png + *size + 8 + count, sktest_crc32(0, png + *size + 4, count + 4));
+    *size += 12 + count;
+}
+
+/* A blank 1-bit grayscale PNG of the size given, with its image data in stored deflate
+ * blocks, so it needs no compressor. Returns its size, or 0 when out of memory. */
+static size_t sktest_png(int width, int height, unsigned char **out) {
+    size_t row = 1 + ((size_t)width + 7) / 8; /* filter byte + bits */
+    size_t raw = row * (size_t)height;
+    size_t blocks = raw / 65535 + 1;
+    size_t zlib = 2 + raw + blocks * 5 + 4;
+    unsigned char *png = malloc(8 + 25 + 12 + zlib + 12);
+    unsigned char *stream = malloc(zlib);
+    if (png == NULL || stream == NULL) {
+        free(png);
+        free(stream);
+        return 0;
+    }
+    static const unsigned char signature[8] = { 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A };
+    memcpy(png, signature, 8);
+    size_t size = 8;
+    unsigned char header[13] = { 0 };
+    sktest_put32(header, (uint32_t)width);
+    sktest_put32(header + 4, (uint32_t)height);
+    header[8] = 1; /* bit depth; color type 0 (gray), the rest zero */
+    sktest_png_chunk(png, &size, "IHDR", header, sizeof header);
+
+    size_t at = 0;
+    stream[at++] = 0x78;
+    stream[at++] = 0x01;
+    uint32_t a = 1, b = 0; /* Adler-32 of the raw bytes, all zero */
+    for (size_t left = raw; ; ) {
+        size_t count = left < 65535 ? left : 65535;
+        left -= count;
+        stream[at++] = left == 0 ? 1 : 0;
+        stream[at++] = (unsigned char)count;
+        stream[at++] = (unsigned char)(count >> 8);
+        stream[at++] = (unsigned char)~count;
+        stream[at++] = (unsigned char)(~count >> 8);
+        memset(stream + at, 0, count);
+        at += count;
+        for (size_t i = 0; i < count; i++) b = (b + a) % 65521;
+        if (left == 0) break;
+    }
+    sktest_put32(stream + at, (b << 16) | a);
+    at += 4;
+    sktest_png_chunk(png, &size, "IDAT", stream, at);
+    sktest_png_chunk(png, &size, "IEND", NULL, 0);
+    free(stream);
+    *out = png;
+    return size;
+}
+
+/* Writes the thumbnails the job asked for, as OrcaSlicer and PrusaSlicer lay them out. */
+static int sktest_write_thumbnails(FILE *file, const sk_job *job) {
+    static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    for (size_t i = 0; i < job->thumbnail_count; i++) {
+        unsigned char *png = NULL;
+        size_t size = sktest_png(job->thumbnail_sizes[i][0], job->thumbnail_sizes[i][1], &png);
+        if (size == 0) return -1;
+        size_t encoded = 4 * ((size + 2) / 3);
+        fprintf(file, ";\n; thumbnail begin %dx%d %zu\n", job->thumbnail_sizes[i][0], job->thumbnail_sizes[i][1], encoded);
+        size_t column = 0;
+        for (size_t at = 0; at < size; at += 3) {
+            uint32_t group = (uint32_t)png[at] << 16;
+            if (at + 1 < size) group |= (uint32_t)png[at + 1] << 8;
+            if (at + 2 < size) group |= png[at + 2];
+            char quad[5] = { alphabet[(group >> 18) & 63], alphabet[(group >> 12) & 63],
+                             at + 1 < size ? alphabet[(group >> 6) & 63] : '=', at + 2 < size ? alphabet[group & 63] : '=', 0 };
+            if (column == 0) fputs("; ", file);
+            fputs(quad, file);
+            column += 4;
+            if (column >= 76) {
+                fputc('\n', file);
+                column = 0;
+            }
+        }
+        if (column > 0) fputc('\n', file);
+        fputs("; thumbnail end\n;\n", file);
+        free(png);
+    }
+    return 0;
+}
+
 static sk_status sktest_job_run(sk_job *job, sk_progress_fn progress, sk_log_fn log, void *context) {
     if (job == NULL) {
         return sktest_fail(SK_ERR_INVALID_ARGUMENT, "job_run: job is NULL");
@@ -1048,6 +1225,11 @@ static sk_status sktest_job_run(sk_job *job, sk_progress_fn progress, sk_log_fn 
     }
     char duration[64];
     sktest_format_duration(measure.duration_s, duration, sizeof duration);
+    if (sktest_write_thumbnails(file, job) != 0) {
+        fclose(file);
+        remove(job->gcode_path);
+        return sktest_fail(SK_ERR_OUT_OF_MEMORY, "job_run: out of memory for thumbnails");
+    }
     fprintf(file,
             "; generated by SKTestEngine " SKTEST_VERSION " (fake G-code for tests; do not print)\n"
             "; estimated printing time (normal mode) = %s\n"
