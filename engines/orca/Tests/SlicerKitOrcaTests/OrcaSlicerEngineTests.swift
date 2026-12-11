@@ -53,6 +53,7 @@ struct OrcaSlicerEngineTests {
     @Test("Common settings reach Orca's keys, supports included")
     func commonSettings() async throws {
         var configuration = try await configuration()
+        configuration.overrides["sparse_infill_density"] = nil  // an override would win over the common setting
         configuration.common[.supports] = .choice("tree")
         configuration.common[.infillDensity] = .percent(25)
         configuration.common[.bedTemperature] = .celsius(65)

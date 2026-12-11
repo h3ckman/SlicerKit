@@ -5,7 +5,7 @@
  * job_create reads the job document, builds libslic3r's config from the flat config
  * (libslic3r's defaults first, so a partial config works), and reads every model file,
  * so an unreadable model fails early. job_run assembles the plate, places objects that
- * have no transform in a row centered on the bed, then runs Print::process and
+ * have no transform in a row centered on the bed (a transform is relative to the bed's center), then runs Print::process and
  * Print::export_gcode on the caller's thread with libslic3r's worker threads capped.
  *
  * Written for SlicerKit. Part of SlicerKitOrca (AGPL-3.0-only).
@@ -396,7 +396,9 @@ sk_status job_run(sk_job *job, sk_progress_fn progress, sk_log_fn log, void *con
         set_if_defined(config, "gcode_label_objects", new ConfigOptionBool(job->label_objects));
         set_if_defined(config, "exclude_object", new ConfigOptionBool(job->label_objects));
 
-        // The plate.
+        // The plate. A caller's transform places a model relative to the bed's center
+        // (sk_engine.h), so apps needn't know where a printer's origin is.
+        const BoundingBoxf bed = bed_box(config);
         Model model;
         std::vector<bool> placed_by_caller;
         for (const ObjectSpec &spec : job->objects) {
@@ -419,12 +421,16 @@ sk_status job_run(sk_job *job, sk_progress_fn progress, sk_log_fn log, void *con
                 if (!spec.has_transform) object->center_around_origin();
                 for (int copy = 0; copy < spec.copies; ++copy) {
                     ModelInstance *instance = object->add_instance();
-                    if (spec.has_transform) instance->set_transformation(Geometry::Transformation(spec.transform));
+                    if (spec.has_transform) {
+                        Geometry::Transformation transformation(spec.transform);
+                        transformation.set_offset(transformation.get_offset() +
+                                                  Vec3d(bed.center().x(), bed.center().y(), 0));
+                        instance->set_transformation(transformation);
+                    }
                 }
                 placed_by_caller.push_back(spec.has_transform);
             }
         }
-        const BoundingBoxf bed = bed_box(config);
         place_on_bed(model, placed_by_caller, bed);
         for (ModelObject *object : model.objects) object->ensure_on_bed();
         std::string outside = first_outside(model, bed, printable_height(config));

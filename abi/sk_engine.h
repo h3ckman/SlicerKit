@@ -106,7 +106,9 @@ typedef struct sk_engine_vtable {
     sk_status (*validate_config)(sk_engine *engine, const char *config_json,
                                  const char **out_issues_json);
 
-    /* Jobs. job_json: {"config", "objects": [{"name", "path" | "mesh", "transform",
+    /* Jobs. job_json: {"config", "objects": [{"name", "path" | "mesh", "transform" (4x4,
+     * column-major, mm; moves the model as authored relative to the bed's center; an object
+     * without one is placed by the engine),
      * "overrides", "copies"}], "outputs": {"gcode_path", "resolved_settings",
      * "preview_data"}, "options": {"label_objects", "thumbnails", "max_threads"}}. */
     sk_status (*job_create)(sk_engine *engine, const char *job_json, sk_job **out_job);
