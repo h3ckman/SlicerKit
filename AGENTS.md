@@ -5,6 +5,8 @@ Instructions for coding agents in this repo (Claude Code reads them through `CLA
 ## What this is
 **SlicerKit** is the engine-neutral core of a family of Swift packages that slice 3D models into G-code on iPhone and iPad (Mac next), on device. It defines the Swift API, the C ABI every slicer engine implements (`abi/sk_engine.h`), G-code parsing and preview, and the conformance kit. **The core contains no slicer engine.** Engines live in this same repo under `engines/<id>/` (OrcaSlicer in `engines/orca`, PrusaSlicer in `engines/prusa`) and ship as their own products (`SlicerKitOrca`, `SlicerKitPrusa`), each with its own license, lock file, scripts, and binary release (`docs/engines.md`).
 
+**Scope (Alex, 2026-12-11):** slicing, and the G-code that comes out of it: engines and their ABI, profiles and settings, G-code reading, checking (GCodeGuard) and previewing (GCodeKitUI), conformance and the scoreboard. `Viewport` is here only because the G-code preview needs it, so it stays minimal: camera, input, a renderer protocol and overlays, with no model rendering, editing, RealityKit or AR (those stay in the apps). Anything that isn't about slicing or G-code goes elsewhere; if `Viewport` grows beyond what the preview needs, it moves to its own package with the same module name.
+
 It's shaped like an Apple framework (`docs/kit-conventions.md`), independent of the OrcaSlicer project and Prusa Research, and built so those projects could adopt pieces of it (`docs/upstream.md`).
 
 Read first: `docs/design.md` → `docs/api.md` → `docs/engines.md` → `docs/kit-conventions.md` → `docs/decisions.md` → `docs/roadmap.md`.
