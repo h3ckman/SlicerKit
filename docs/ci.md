@@ -28,7 +28,12 @@ Runs on pull requests that touch `engines/orca/` or `abi/`, and on demand (input
 3. **`release`** (only with `release=true`) creates a **draft** GitHub release with the zip and checksum, and opens a PR that points `engine.lock.json` at it (revision, URL, checksum, inputs hash).
 
 ### `release.yml`: tag a SlicerKit version
-Started by hand with a version (`0.1.0`). It refuses an existing tag, checks that every engine release a lock file names is published and that its zip matches the recorded checksum, then tags the commit and creates the GitHub release with generated notes.
+Started by hand with a version (`0.1.0`). It refuses an existing tag, checks that every engine release a lock file names is published and that its zip matches the recorded checksum, then tags the commit and creates the GitHub release. The notes come from the **Release note** in each pull request merged since the last version (forge D-57, `tools/release/notes.py` in forge), grouped as New, Improved, Fixed and Under the hood, with an optional hand-written `intro`; GitHub's generated notes (grouped by `.github/release.yml`) are only the fallback for a first version.
+
+**Before running it**, add the version's entry to `CHANGELOG.md` in the release PR: `python3 ../forge/tools/release/notes.py assemble SlicerKit <last version> main --version <X.Y.Z> --write-changelog CHANGELOG.md --format changelog` turns a hand-written `## Unreleased` section into the version's entry, or writes one from the pull requests' notes.
+
+### `pr-release-note.yml`: the release note in every pull request
+forge's reusable check (D-57), required on `main`: the PR description's `release-note` block holds one line per change (`New:`, `Improved:`, `Fixed:` or `Under the hood:`) or `none`, and the PR gets the matching `note:` label. Pull requests opened by `orca-release-watch.yml` and `orca-engine-build.yml` write their own note and post the check's status, since the built-in token starts no workflows.
 
 ### `orca-release-watch.yml`: notice new OrcaSlicer releases and Orca core releases
 GitHub Actions can't trigger on releases in another repository, so a scheduled job polls once a day.

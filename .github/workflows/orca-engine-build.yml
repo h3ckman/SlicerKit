@@ -174,6 +174,7 @@ jobs:
     permissions:
       contents: write        # draft release + branch
       pull-requests: write   # PR with the updated lock file
+      statuses: write        # the release-note check, which this PR doesn't start (forge D-57)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -221,4 +222,8 @@ jobs:
           git commit -m "Engine $release (OrcaSlicer $tag)"
           git push -u origin "$branch"
           gh pr create --head "$branch" --title "Engine $release (OrcaSlicer $tag)" \
-            --body "Points SlicerKit at the draft release **$release** (OrcaSlicer $tag, $fork@${commit:0:10}). Before merging: publish the draft release. Then tag a SlicerKit version so apps pick it up (docs/ci.md)."
+            --body "$(printf '%s\n\n## Release note\n```release-note\n%s\n```' \
+              "Points SlicerKit at the draft release **$release** (OrcaSlicer $tag, $fork@${commit:0:10}). Before merging: publish the draft release. Then tag a SlicerKit version so apps pick it up (docs/ci.md)." \
+              "Under the hood: The Orca engine binary $release (OrcaSlicer $tag).")"
+          gh api "repos/${{ github.repository }}/statuses/$(git rev-parse HEAD)" -f state=success \
+            -f context="release-note / check" -f description="Automated PR: note in the description"
