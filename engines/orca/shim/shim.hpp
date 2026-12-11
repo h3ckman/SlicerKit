@@ -85,6 +85,10 @@ struct sk_engine {
 
 namespace sk_orca {
 
+// settings.cpp
+sk_status settings_schema_json(sk_engine *engine, const char **out_json);
+sk_status validate_config(sk_engine *engine, const char *config_json, const char **out_issues_json);
+
 // profiles.cpp
 sk_status load_profiles(sk_engine *engine, const char *folder_path, const char **out_catalog_json);
 sk_status resolve_profiles(sk_engine *engine, const char *selection_json, const char **out_config_json);

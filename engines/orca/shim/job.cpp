@@ -323,9 +323,41 @@ sk_status job_add_mesh(sk_job *job, const char *mesh_name, const float *vertices
     }
 }
 
-sk_status job_estimate(sk_job *, const char **out_estimate_json) {
-    if (out_estimate_json) *out_estimate_json = nullptr;
-    return fail(SK_ERR_UNSUPPORTED, "job_estimate: not implemented yet (SlicerKit M1)");
+// A first cost model, to be calibrated on devices (docs/on-device.md): a fixed working
+// set for libslic3r and its tables, plus a per-triangle cost; supports cost more.
+sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
+    if (job == nullptr || out_estimate_json == nullptr)
+        return fail(SK_ERR_INVALID_ARGUMENT, "job_estimate: job or out_estimate_json is NULL");
+    *out_estimate_json = nullptr;
+    try {
+        size_t triangles = 0, instances = 0;
+        json notes = json::array();
+        for (const ObjectSpec &spec : job->objects) {
+            instances += size_t(spec.copies);
+            if (spec.model) {
+                for (const ModelObject *object : spec.model->objects) triangles += object->facets_count();
+            } else if (auto mesh = job->meshes.find(spec.mesh); mesh != job->meshes.end()) {
+                triangles += mesh->second.facets_count();
+            } else {
+                notes.push_back("The mesh \"" + spec.mesh + "\" hasn't been added yet.");
+            }
+        }
+        double peak = 150.0 * 1024 * 1024 + double(triangles) * 2048.0;
+        const auto *supports = job->config.option<ConfigOptionBool>("enable_support");
+        if (supports && supports->value) {
+            peak *= 1.5;
+            notes.push_back("Supports raise the estimate by half.");
+        }
+        job->out_json = json({{"triangles", triangles}, {"objects", instances},
+                              {"peak_bytes_estimate", int64_t(peak)}, {"notes", notes}}).dump();
+        *out_estimate_json = job->out_json.c_str();
+        clear_error();
+        return SK_OK;
+    } catch (const std::bad_alloc &) {
+        return fail(SK_ERR_OUT_OF_MEMORY, "job_estimate: out of memory");
+    } catch (const std::exception &error) {
+        return fail(SK_ERR_INTERNAL, std::string("job_estimate: ") + error.what());
+    }
 }
 
 void job_cancel(sk_job *job) {

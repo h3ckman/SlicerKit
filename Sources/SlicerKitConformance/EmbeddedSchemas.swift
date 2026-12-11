@@ -327,7 +327,11 @@ extension ABISchemas {
                   "items": {
                     "type": "object",
                     "required": ["value", "label"],
-                    "properties": { "value": { "type": "string" }, "label": { "type": "string" } }
+                    "properties": {
+                      "value": { "type": "string" },
+                      "label": { "type": "string" },
+                      "common": { "type": ["string", "null"], "description": "The SlicerKit common value this choice means, for example \"tree\" for the supports setting." }
+                    }
                   }
                 },
                 "label": { "type": "string" },

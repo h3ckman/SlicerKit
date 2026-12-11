@@ -2,6 +2,7 @@
 import Foundation
 import GCodeKit
 import SlicerKit
+import SlicerKitConformance
 import SlicerKitOrca
 import Testing
 
@@ -47,6 +48,28 @@ struct OrcaSlicerEngineTests {
         let url = folder.appendingPathComponent("cube_\(Int(size))mm.stl")
         try text.write(to: url, atomically: true, encoding: .utf8)
         return url
+    }
+
+    @Test("Common settings reach Orca's keys, supports included")
+    func commonSettings() async throws {
+        var configuration = try await configuration()
+        configuration.common[.supports] = .choice("tree")
+        configuration.common[.infillDensity] = .percent(25)
+        configuration.common[.bedTemperature] = .celsius(65)
+        let folder = try folder()
+        let session = try SlicingSession(engine: engine, plate: Plate(modelsAt: [try writeCube(size: 20, in: folder)]),
+                                         configuration: configuration)
+        try session.process(requests: [.resolvedSettings])
+        var values: [SettingKey: String] = [:]
+        for try await output in session.outputs {
+            if case .requestComplete(_, .resolvedSettings(let settings)) = output { values = settings.values }
+            if case .requestError(_, let error) = output { throw error }
+            if case .processingComplete = output { break }
+        }
+        #expect(values["enable_support"] == "1")
+        #expect(values["support_type"] == "tree(auto)")
+        #expect(values["sparse_infill_density"] == "25%")
+        #expect(values["textured_plate_temp"] == "65")
     }
 
     @Test("The engine describes itself")
@@ -141,15 +164,37 @@ struct OrcaSlicerEngineTests {
         #expect(cancelled)
     }
 
-    @Test("An unknown override fails the request with the engine's message")
+    @Test("An unknown override fails with unknownSetting")
     func unknownOverride() async throws {
         let folder = try folder()
         var configuration = try await configuration()
         configuration.overrides["no_such_setting"] = "1"
-        await #expect(throws: SlicingSession.Error.self) {
+        await #expect(throws: SlicingSession.Error.unknownSetting("no_such_setting")) {
             _ = try await SlicingSession.slice(Plate(modelsAt: [try writeCube(size: 20, in: folder)]), with: engine,
                                                configuration: configuration, to: folder.appendingPathComponent("x.gcode"))
         }
+    }
+}
+
+/// SlicerKit's conformance kit against OrcaSlicer. The report goes where SLICERKIT_RESULTS
+/// points (TEST_RUNNER_SLICERKIT_RESULTS under xcodebuild), for the scoreboard.
+@Suite("OrcaSlicer conformance", .enabled(if: OrcaSlicerEngine().availability == .available))
+struct OrcaConformanceTests {
+    @Test("OrcaSlicer passes the conformance kit")
+    func conformance() async throws {
+        var options = ConformanceSuite.Options()
+        options.printer = OrcaSlicerEngineTests.printerName
+        options.process = OrcaSlicerEngineTests.processName
+        options.filament = OrcaSlicerEngineTests.filamentName
+        options.overrides = ["curr_bed_type": "Textured PEI Plate"]
+        let report = await ConformanceSuite(engine: OrcaSlicerEngine(), options: options).run()
+        for check in report.checks where check.outcome != .passed {
+            print("conformance \(check.outcome.rawValue): \(check.id): \(check.detail ?? "")")
+        }
+        for check in report.failures {
+            Issue.record("\(check.id): \(check.detail ?? "")")
+        }
+        try report.writeIfRequested()
     }
 }
 
