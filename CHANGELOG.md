@@ -41,9 +41,9 @@ bumps the minor version. Each engine package notes its engine version and binary
   itself (a three-quarter view in the filament's color, on a transparent background), since
   the desktop's OpenGL renderer isn't there on a phone. Each object in a 3MF is placed like a
   model of its own. Needs engine binary revision 3.
-- **SlicerKitOrca's binary is smaller:** the engine ships without its local symbols (about 5 MB
-  less per slice) and the XCFramework carries a dSYM for each slice, so crash reports still
-  symbolicate.
+- **SlicerKitOrca's engine is smaller in an app:** it ships without its local symbols (about
+  5.5 MB less per slice), and the XCFramework carries a dSYM for each slice, so crash reports
+  still symbolicate. The download stays about the same size, since the dSYMs are in it.
 - **Conformance kit:** `jobs.objInput`, `jobs.threeMFInput` (each slices like the same STL), and
   `jobs.thumbnails` (the sizes asked for, as PNGs), for engines that claim those capabilities.
   SKTestEngine claims them: it counts an OBJ's faces and a stored 3MF's triangles, and writes
