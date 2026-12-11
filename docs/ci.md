@@ -46,8 +46,16 @@ Every run of the conformance kit leaves one JSON report (`ConformanceReport`, wr
 ### `core.yml`: the Swift package
 Linux, and macOS plus an iOS Simulator build (arm64 only: engine binaries have no Intel simulator slice).
 
+## Documentation
+`docs.yml` builds the DocC documentation of `SlicerKit`, `GCodeKit`, `GCodeKitUI` and `SlicerKitConformance` and publishes it as one GitHub Pages site, `https://h3ckman.github.io/SlicerKit/`. It runs on pushes to `main` that touch `Sources/`, `.github/pages/` or the workflow, and on demand.
+- **`build`** (macOS, `CORE_RUNNER` and `XCODE_VERSION` as in `core.yml`): `xcodebuild docbuild` per module for a generic iOS destination, then `docc process-archive transform-for-static-hosting` into `site/<module>` (lowercased) with the hosting base path `SlicerKit/<module>`. `.github/pages/index.html` becomes the site's root page, linking the four modules and `scoreboard/`. It uploads `site/` with `actions/upload-pages-artifact`.
+- **`deploy`** (Linux) publishes it with `actions/deploy-pages`; it's the only job with `pages: write` and `id-token: write`. `concurrency: pages` keeps one deployment at a time.
+
+Each deployment replaces the whole site, so anything else on it (the scoreboard) is built in the same workflow. Build the documentation locally with `xcodebuild docbuild -scheme <module> -destination 'generic/platform=iOS'`; the catalogs are `Sources/<module>/<module>.docc`.
+
 ## One-time setup
 - **Settings › Actions › General › Workflow permissions:** turn on *Allow GitHub Actions to create and approve pull requests*. The `release` job opens its PR with `GITHUB_TOKEN`.
+- **Settings › Pages › Build and deployment › Source:** *GitHub Actions*, for `docs.yml`.
 - **Repository variables (optional):** `CORE_RUNNER` (runner image) and `XCODE_VERSION` (which installed Xcode to select).
 - **Executable scripts:** commit `scripts/**/*.sh` with the executable bit (`git ls-files -s scripts` shows `100755`). The workflows call them with `bash`, so CI works either way.
 - **The fork is public**, so the engine build checks it out without a token.
