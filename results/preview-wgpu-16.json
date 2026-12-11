@@ -1,0 +1,19 @@
+{
+  "date" : "2026-12-11T09:51:55Z",
+  "device" : "Apple Paravirtual device (Metal)",
+  "firstFrameMilliseconds" : 234.305042,
+  "gpuBytes" : 35755292,
+  "moves" : 1276928,
+  "orbit" : {
+    "frames" : 120,
+    "medianMilliseconds" : 29.608042,
+    "p95Milliseconds" : 36.1495
+  },
+  "pixels" : 3240000,
+  "renderer" : "wgpu",
+  "scrub" : {
+    "frames" : 240,
+    "medianMilliseconds" : 18.634834,
+    "p95Milliseconds" : 33.50475
+  }
+}
