@@ -15,8 +15,10 @@ for (const name of ["setScene", "setColoring", "setFeatureColors", "resize", "dr
   if (typeof GCodeRenderer.prototype[name] !== "function") throw new Error(`GCodeRenderer.prototype.${name} is missing`);
 }
 
-// Node has no window or WebGPU: look like a browser without navigator.gpu.
-globalThis.window ??= globalThis;
+// Node has no window or WebGPU: look like a browser without navigator.gpu (wgpu checks for
+// the global Window constructor, then reads navigator.gpu).
+globalThis.Window ??= class Window {};
+globalThis.navigator ??= {};
 try {
   await GCodeRenderer.create({ width: 8, height: 8 });
   throw new Error("created a renderer without WebGPU");

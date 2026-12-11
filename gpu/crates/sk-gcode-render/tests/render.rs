@@ -66,7 +66,8 @@ fn camera(target: [f32; 3], yaw: f32, pitch: f32, distance: f32, aspect: f32) ->
     (view, projection)
 }
 
-const SIZE: u32 = 64;
+/// Big enough that a 0.45 mm bead 60 mm away covers more than a pixel.
+const SIZE: u32 = 256;
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 const GREEN: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
 const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
@@ -102,10 +103,11 @@ fn draw(context: &Context, scene: Option<&Scene>, frame: &FrameInput, palette: &
     assert_eq!(pixels.len(), (SIZE * SIZE * 4) as usize);
     let mut counts = Counts { red: 0, green: 0, blue: 0 };
     for p in pixels.chunks_exact(4) {
-        if p[0] > 100 && p[2] < 60 && p[1] < 60 {
+        // Edges blend with the background under MSAA: count a colour where it dominates.
+        if p[0] > 80 && p[0] > 2 * p[2] && p[1] < 60 {
             counts.red += 1;
         }
-        if p[1] > 100 && p[0] < 60 && p[2] < 60 {
+        if p[1] > 80 && p[1] > 2 * p[2] && p[0] < 60 {
             counts.green += 1;
         }
         if p[2] > 200 && p[0] < 60 && p[1] < 60 {
