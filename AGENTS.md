@@ -50,7 +50,8 @@ Read first: `docs/design.md` → `docs/api.md` → `docs/engines.md` → `docs/k
 - **License boundary:** everything here is written from scratch for SlicerKit. Never paste code from AGPL sources (OrcaSlicer, PrusaSlicer, archived iOS ports) into this repo.
 - **Every public API change** gets a test, a DocC update, and a `CHANGELOG.md` line. SemVer 0.x: a breaking change bumps the minor version.
 - **Apps consume published versions** (Forge pins releases, SK-11, SK-26), so keep `main` releasable and tag when a change is done.
-- **Ask Alex before** publishing a release, contacting the OrcaSlicer or PrusaSlicer maintainers, or changing licenses or public API names after 0.1.0.
+- **Releases (Alex, 2026-12-11):** library and asset releases are routine: SlicerKit, ViewportKit, OrcaCore cores, engine and Rust binaries, the AI model and other GitHub release assets. Publish them without asking once their tests pass. Ask Alex before anything that ships an app to the public: App Store, TestFlight or Google Play builds and submissions, store listings, public app downloads, and announcements.
+- **Ask Alex before** contacting the OrcaSlicer or PrusaSlicer maintainers, or changing licenses or public API names after 0.1.0.
 
 ## Hard constraints
 - **License (SK-20, Forge D-23):** this repo is **MPL-2.0** (core, `abi/`, GCodeKit, GCodeKitUI, the test engine); each engine folder is **AGPL-3.0** with its own `LICENSE`. Every source file starts with its SPDX line. MPL code never contains AGPL-derived code. Check the license of every new dependency, snippet, or asset against Forge D-23 before it lands.
