@@ -103,6 +103,7 @@ fn draw(context: &Context, scene: Option<&Scene>, frame: &FrameInput, palette: &
     assert_eq!(pixels.len(), (SIZE * SIZE * 4) as usize);
     let mut counts = Counts { red: 0, green: 0, blue: 0 };
     for p in pixels.chunks_exact(4) {
+        let p = [u16::from(p[0]), u16::from(p[1]), u16::from(p[2])];
         // Edges blend with the background under MSAA: count a colour where it dominates.
         if p[0] > 80 && p[0] > 2 * p[2] && p[1] < 60 {
             counts.red += 1;
