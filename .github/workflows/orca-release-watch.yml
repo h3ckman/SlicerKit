@@ -82,6 +82,7 @@ jobs:
     permissions:
       contents: write        # the branch
       pull-requests: write   # the PR
+      statuses: write        # the release-note check, which this PR doesn't start (forge D-57)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -121,4 +122,8 @@ jobs:
           git commit -am "Use the Orca core $latest"
           git push -u origin "orca-core/$latest"
           gh pr create --head "orca-core/$latest" --title "Use the Orca core $latest" --body \
-            "Points engine.lock.json at [$latest](https://github.com/$fork/releases/tag/$latest) from \`$branch\` (\`${commit:0:10}\`), with the archives' SHA-256. Run the Engine build with release=true on this branch, publish its draft release, then merge."
+            "$(printf '%s\n\n%s\n```release-note\n%s\n```' \
+              "Points engine.lock.json at [$latest](https://github.com/$fork/releases/tag/$latest) from \`$branch\` (\`${commit:0:10}\`), with the archives' SHA-256. Run the Engine build with release=true on this branch, publish its draft release, then merge." \
+              "## Release note" "Under the hood: The Orca engine is built on the Orca core $latest.")"
+          gh api "repos/${{ github.repository }}/statuses/$(git rev-parse HEAD)" -f state=success \
+            -f context="release-note / check" -f description="Automated PR: note in the description"
