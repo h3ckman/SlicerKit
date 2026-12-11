@@ -75,7 +75,7 @@ int main(void) {
     CHECK(skgr_target_read_pixels(context, target, pixels, sizeof pixels) == SKGR_OK);
     int red = 0;
     for (int i = 0; i < 32 * 32; i++) {
-        if (pixels[i * 4] > 100 && pixels[i * 4 + 2] < 60) red++;
+        if (pixels[i * 4] > pixels[i * 4 + 2] + 60) red++; /* red dominates (the highlight adds white) */
     }
     CHECK(red > 0);
     frame.move_count = 2;

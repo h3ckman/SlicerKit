@@ -70,7 +70,8 @@ fn camera(target: [f32; 3], yaw: f32, pitch: f32, distance: f32, aspect: f32) ->
 const SIZE: u32 = 256;
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 const GREEN: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
-const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+/// Near black, so lines and edges that blend with it keep their hue.
+const BACKGROUND: [f32; 4] = [0.0, 0.0, 0.004, 1.0];
 
 fn palette() -> Palette {
     Palette {
@@ -80,7 +81,7 @@ fn palette() -> Palette {
         travel: GREEN,
         marker: GREEN,
         bed: [0.0, 0.0, 0.0, 1.0],
-        background: BLUE,
+        background: BACKGROUND,
         visible: [1; 256],
     }
 }
@@ -93,7 +94,7 @@ fn top_down(moves: u32) -> FrameInput {
 struct Counts {
     red: usize,
     green: usize,
-    blue: usize,
+    background: usize,
 }
 
 fn draw(context: &Context, scene: Option<&Scene>, frame: &FrameInput, palette: &Palette) -> Counts {
@@ -101,18 +102,19 @@ fn draw(context: &Context, scene: Option<&Scene>, frame: &FrameInput, palette: &
     target.draw(context, scene, frame, palette).expect("draw");
     let pixels = target.read_pixels(context).expect("pixels");
     assert_eq!(pixels.len(), (SIZE * SIZE * 4) as usize);
-    let mut counts = Counts { red: 0, green: 0, blue: 0 };
+    let mut counts = Counts { red: 0, green: 0, background: 0 };
     for p in pixels.chunks_exact(4) {
-        let p = [u16::from(p[0]), u16::from(p[1]), u16::from(p[2])];
-        // Edges blend with the background under MSAA: count a colour where it dominates.
-        if p[0] > 80 && p[0] > 2 * p[2] && p[1] < 60 {
+        let [r, g, b] = [i32::from(p[0]), i32::from(p[1]), i32::from(p[2])];
+        // A colour counts where it dominates: edges blend with the background under MSAA,
+        // and the specular highlight adds a little white.
+        if r > g + 60 && r > b + 60 {
             counts.red += 1;
         }
-        if p[1] > 80 && p[1] > 2 * p[2] && p[0] < 60 {
+        if g > r + 60 && g > b + 60 {
             counts.green += 1;
         }
-        if p[2] > 200 && p[0] < 60 && p[1] < 60 {
-            counts.blue += 1;
+        if r < 40 && g < 40 && b < 40 {
+            counts.background += 1;
         }
     }
     counts
@@ -127,10 +129,10 @@ fn a_frame_draws_the_print_over_the_background() {
 
     let counts = draw(&context, Some(&scene), &top_down(segments.len() as u32), &palette());
     assert!(counts.red > 20, "the square's walls are drawn ({} red pixels)", counts.red);
-    assert!(counts.blue > (SIZE * SIZE / 2) as usize, "most of the frame is background ({} blue)", counts.blue);
+    assert!(counts.background > (SIZE * SIZE / 2) as usize, "most of the frame is background ({})", counts.background);
 
     let empty = draw(&context, None, &top_down(0), &palette());
-    assert_eq!(empty.blue, (SIZE * SIZE) as usize, "no scene: only the background");
+    assert_eq!(empty.background, (SIZE * SIZE) as usize, "no scene: only the background");
 }
 
 #[test]
