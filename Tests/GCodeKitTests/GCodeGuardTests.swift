@@ -783,3 +783,17 @@ struct GuardFileTests {
         #expect(configuration.maximumHotendTemperature == GCodeGuard.Configuration().maximumHotendTemperature)
     }
 }
+
+@Suite("G-code guard: commands with text arguments")
+struct GuardTextArgumentTests {
+    @Test("Bare-axis homing, object labels, and messages aren't malformed numbers")
+    func textArguments() {
+        let report = check("G28 X Y\nG28 Z\nM190 S60\nM109 S200\nM83\nM486 T1\nM486 S0 A\"Part 1\"\nM486 AMyPart\n"
+                           + "M117 Printing 50% of E3\nM118 E1 X-only text\n;LAYER_CHANGE\n;Z:0.2\n"
+                           + "G1 X10 Y10 Z0.2 F1800\nG1 X20 Y10 E0.4\nM104 S0\nM140 S0\n") {
+            $0.bedShape = [[0, 0], [220, 0], [220, 220], [0, 220]]
+            $0.maximumZ = 250
+        }
+        #expect(report.issues.isEmpty, "\(report.issues.map(\.message))")
+    }
+}

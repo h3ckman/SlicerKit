@@ -8,7 +8,8 @@
 #
 # Sources of reports:
 #   - the test engine, on Linux and macOS, on every push to main that touches the core;
-#   - each engine, from its Engine build's simulator tests (artifact "scoreboard-results"),
+#   - each engine, from its Engine build's simulator tests or the Native engine workflow
+#     (artifact "scoreboard-results"),
 #     when that build runs on main or for a release.
 name: Scoreboard
 
@@ -23,7 +24,7 @@ on:
       - "scripts/scoreboard/**"
       - ".github/workflows/scoreboard.yml"
   workflow_run:
-    workflows: ["Engine build"]
+    workflows: ["Engine build", "Native engine"]
     types: [completed]
   workflow_dispatch:
 
