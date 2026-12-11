@@ -148,7 +148,7 @@ impl FrameUniforms {
             marker: input.marker,
             first_move: input.first_move,
             coloring: input.coloring,
-            tool_count: input.tool_count.clamp(1, 16),
+            tool_count: crate::bounds::uploaded_tool_count(input.tool_count),
             pad0: 0,
             range_min: input.range_min,
             range_max: input.range_max,
@@ -272,12 +272,10 @@ impl Context {
             .await
             .map_err(|e| Error::Unavailable(e.to_string()))?;
 
-        // SAFETY: the shader is ours and has no loops, and every index it computes is in range
-        // by construction: `Target::draw` rejects move ranges past the scene's end (so `m + 1`
-        // is a point), features and tools are 8-bit fields (the palette has 256 entries, 16 tool
-        // slots indexed through `min(tool, tool_count - 1)` with tool_count clamped to 1…16),
-        // and the gradient index is capped at 3. Without the checks naga would otherwise add to
-        // every storage and uniform read, the vertex stage is as cheap as the Metal renderer's.
+        // SAFETY: the shader is ours and has no loops, and no input can make it index outside
+        // a buffer: `crate::bounds` mirrors its index arithmetic, `Scene::new` and
+        // `Target::draw` enforce `check_scene` and `check_draw` before anything reaches the
+        // GPU, and its tests and the fuzz target (gpu/fuzz) check every accepted input (SK-32).
         let module = unsafe {
             device.create_shader_module_trusted(
                 wgpu::ShaderModuleDescriptor { label: Some("gcode.wgsl"), source: wgpu::ShaderSource::Wgsl(crate::SHADER_SOURCE.into()) },
@@ -341,7 +339,7 @@ impl Context {
     pub fn max_moves(&self) -> u64 {
         let limits = self.device.limits();
         let binding = u64::from(limits.max_storage_buffer_binding_size).min(limits.max_buffer_size);
-        (binding / std::mem::size_of::<Segment>() as u64).min(binding / 12 - 1)
+        (binding / std::mem::size_of::<Segment>() as u64).min(binding / 12 - 1).min(crate::bounds::MAX_MOVES)
     }
 
     fn sample_count(&self, format: wgpu::TextureFormat) -> u32 {
@@ -454,9 +452,7 @@ impl Scene {
     /// from point `m` to point `m + 1`. `grid` holds line-list vertices for the bed, packed
     /// the same way, and may be empty.
     pub fn new(context: &Context, points: &[f32], segments: &[Segment], grid: &[f32]) -> Result<Scene, Error> {
-        if segments.is_empty() {
-            return Err(Error::InvalidArgument("a scene needs at least one move".into()));
-        }
+        crate::bounds::check_scene(segments.len() as u64, context.max_moves())?;
         if points.len() != (segments.len() + 1) * 3 {
             return Err(Error::InvalidArgument(format!(
                 "{} moves need {} point floats, not {}",
@@ -467,10 +463,6 @@ impl Scene {
         }
         if grid.len() % 6 != 0 {
             return Err(Error::InvalidArgument("grid vertices come in pairs of three floats".into()));
-        }
-        let max = context.max_moves();
-        if segments.len() as u64 > max || segments.len() > u32::MAX as usize - 1 {
-            return Err(Error::OutOfMemory(format!("{} moves; this device's buffers hold at most {max}", segments.len())));
         }
         let storage = wgpu::BufferUsages::STORAGE;
         let (points, segments_buffer, grid_buffer) = context.checked(|| {
@@ -670,10 +662,8 @@ impl Target {
     /// background.
     pub fn draw(&mut self, context: &Context, scene: Option<&Scene>, frame: &FrameInput, palette: &Palette) -> Result<(), Error> {
         if let Some(scene) = scene {
-            let end = u64::from(frame.first_move) + u64::from(frame.move_count);
-            if end > u64::from(scene.move_count) {
-                return Err(Error::InvalidArgument(format!("moves {}..{end} of {}", frame.first_move, scene.move_count)));
-            }
+            // The shader runs without injected bounds checks; this is what keeps it in bounds.
+            crate::bounds::check_draw(scene.move_count, frame.first_move, frame.move_count)?;
         }
         let surface_texture = match &mut self.output {
             Output::Surface { surface, config } => match surface.get_current_texture() {

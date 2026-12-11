@@ -29,5 +29,6 @@ Build-time only (procedural macros and build scripts, not in the binary): `proc-
 `autocfg`, `cfg_aliases` (MIT OR Apache-2.0, `cfg_aliases`: MIT), `unicode-ident` ((MIT OR
 Apache-2.0) AND Unicode-3.0).
 
-Tests only: `naga` with its MSL and SPIR-V back ends (above). CI tools, not linked:
+Tests only: `naga` with its MSL and SPIR-V back ends (above). Fuzzing only (`fuzz/`):
+`libfuzzer-sys` (MIT OR Apache-2.0, with LLVM's libFuzzer under Apache-2.0 WITH LLVM-exception). CI tools, not linked:
 `cargo-ndk` 3.5.4 and `wasm-bindgen-cli` (MIT OR Apache-2.0).

@@ -14,6 +14,7 @@
 //! The C ABI (`include/sk_gcode_render.h`) wraps these for Swift and Kotlin; `web` wraps them
 //! for JavaScript.
 
+pub mod bounds;
 mod gpu;
 mod math;
 
