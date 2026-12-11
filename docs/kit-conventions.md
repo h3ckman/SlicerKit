@@ -1,6 +1,6 @@
 # Following Apple's Kit pattern
 
-SlicerKit should read like an Apple framework: one `import`, a capability check, a session object that does the long work and reports through an async sequence, value types for what goes in and comes out, nested types for options and errors, SwiftUI views beside the model API, and DocC with articles and a sample project. When you add API, find the Apple framework that already solved the same shape of problem and copy its shape. This page is the reference; `design.md` has the full API sketch.
+SlicerKit should read like an Apple framework: one `import`, a capability check, a session object that does the long work and reports through an async sequence, value types for what goes in and comes out, nested types for options and errors, SwiftUI views beside the model API, and DocC with articles and a sample project. When you add API, find the Apple framework that already solved the same shape of problem and copy its shape. This page is the reference; `api.md` has the full API sketch.
 
 ## The closest models
 - **RealityKit's `PhotogrammetrySession`** is the template for `SlicingSession`. Both turn input files into an output file with long on-device processing and progress. Its shape: a static `isSupported`, `init(input:configuration:)`, `process(requests:)`, an `outputs` async sequence of an `Output` enum, and nested `Request`, `Result`, `Configuration`, and `Error` types.

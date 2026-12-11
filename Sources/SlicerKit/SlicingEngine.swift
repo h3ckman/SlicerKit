@@ -9,7 +9,7 @@ import Foundation
 /// and forwards to it.
 ///
 /// TODO(M1): `settingsSchema`
-/// (design.md › Swift API), once `SettingsSchema` exists.
+/// (docs/api.md), once `SettingsSchema` exists.
 public protocol SlicingEngine: Sendable {
     /// Identity, version, license, and capabilities.
     var descriptor: EngineDescriptor { get }

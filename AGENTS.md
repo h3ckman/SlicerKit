@@ -7,7 +7,7 @@ Instructions for coding agents in this repo (Claude Code reads them through `CLA
 
 It's shaped like an Apple framework (`docs/kit-conventions.md`), independent of the OrcaSlicer project and Prusa Research, and built so those projects could adopt pieces of it (`docs/upstream.md`).
 
-Read first: `docs/design.md` → `docs/engines.md` → `docs/kit-conventions.md` → `docs/decisions.md` → `docs/roadmap.md`.
+Read first: `docs/design.md` → `docs/api.md` → `docs/engines.md` → `docs/kit-conventions.md` → `docs/decisions.md` → `docs/roadmap.md`.
 
 ## Start of every session
 1. Read the files above and the newest entries in `docs/session-log.md`.

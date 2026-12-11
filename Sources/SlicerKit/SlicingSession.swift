@@ -130,7 +130,7 @@ extension SlicingSession {
     /// What to slice with: a printer, process, and filament from one engine's
     /// ``ProfileLibrary``, plus engine-native overrides.
     ///
-    /// TODO(M1): `common` settings, `thumbnails`, and `carried(to:)` (design.md › Swift API).
+    /// TODO(M1): `common` settings, `thumbnails`, and `carried(to:)` (docs/api.md).
     public struct Configuration: Sendable, Hashable {
         /// The printer, process, and filament. All three or none: without profiles (an
         /// engine with no profile format, such as the test engine) the overrides are the
