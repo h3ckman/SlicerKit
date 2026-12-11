@@ -18,7 +18,10 @@ extension GCodeDocument {
         private var extruder = 0.0
         private var feedRate = Double.nan
         private var relativePositions = false
-        private var relativeExtrusion = false
+        /// M83 is in effect. E is relative when this is set or coordinates are relative
+        /// (G91), as Klipper and Marlin read it: G90 and G91 never change M82/M83.
+        private var relativeExtrusionMode = false
+        private var relativeExtrusion: Bool { relativePositions || relativeExtrusionMode }
         private var unitScale = 1.0
         private var fan: UInt8 = 0
         private var tool: UInt8 = 0
@@ -139,11 +142,11 @@ extension GCodeDocument {
             case (UInt8(ascii: "G"), 20): unitScale = 25.4
             case (UInt8(ascii: "G"), 21): unitScale = 1
             case (UInt8(ascii: "G"), 28): home(words)
-            case (UInt8(ascii: "G"), 90): relativePositions = false; relativeExtrusion = false
-            case (UInt8(ascii: "G"), 91): relativePositions = true; relativeExtrusion = true
+            case (UInt8(ascii: "G"), 90): relativePositions = false
+            case (UInt8(ascii: "G"), 91): relativePositions = true
             case (UInt8(ascii: "G"), 92): setPosition(words)
-            case (UInt8(ascii: "M"), 82): relativeExtrusion = false
-            case (UInt8(ascii: "M"), 83): relativeExtrusion = true
+            case (UInt8(ascii: "M"), 82): relativeExtrusionMode = false
+            case (UInt8(ascii: "M"), 83): relativeExtrusionMode = true
             case (UInt8(ascii: "M"), 106):
                 if words.has(.p), words.p != 0 { break }  // another fan
                 fan = UInt8(clamping: Int((words.has(.s) ? words.s : 255).rounded()))

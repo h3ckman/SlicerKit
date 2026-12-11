@@ -65,6 +65,10 @@ bumps the minor version. Each engine package notes its engine version and binary
 - The sample project *Slicing models on iPhone and iPad* (`Examples/SlicingModels`), with a
   preview benchmark screen.
 
+### Fixed
+- GCodeKit: `G90` no longer turns off relative extrusion (`M83`); E is relative under `G91` or
+  `M83`, as Klipper and Marlin read it.
+
 ### Changed (breaking)
 - `Plate.Model.url` is optional (a model may be a mesh); its geometry is `source`.
 - `GCodeFile` gains `settingsHash` and `thumbnails` in its initializer.
