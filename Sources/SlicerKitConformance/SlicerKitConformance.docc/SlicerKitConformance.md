@@ -44,6 +44,11 @@ framework, and the same report feeds the engines' scoreboard. Apps don't link it
 - ``ConformanceReport/Check``
 - ``ConformanceReport/FixtureResult``
 
+### Comparing with the desktop app
+
+- ``GoldenComparison``
+- ``GCodeStatistics``
+
 ### Fixtures
 
 - ``ConformanceFixture``

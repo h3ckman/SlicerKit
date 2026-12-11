@@ -104,6 +104,8 @@ let package = Package(
         // The conformance kit every engine's tests run (docs/engines.md). It carries the
         // ABI's JSON Schemas in code (scripts/embed-abi-schemas.py), so it needs no resources.
         .target(name: "SlicerKitConformance", dependencies: ["SlicerKit", "SlicerKitABI", "GCodeKit"]),
+        // Writes the fixtures as STL files for tools outside Swift (not a product).
+        .executableTarget(name: "conformance-fixtures", dependencies: ["SlicerKitConformance"]),
 
         // Engine products (SlicerKitOrca now, SlicerKitPrusa in M2) come from engine(_:binary:product:) above.
 
