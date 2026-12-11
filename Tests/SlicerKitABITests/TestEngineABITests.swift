@@ -129,10 +129,18 @@ struct TestEngineABITests {
 
     @Test("Every schema is well formed and uses only keywords the validator checks")
     func schemasAreUsable() throws {
-        let files = try FileManager.default.contentsOfDirectory(atPath: ABISchemas.directory.path)
+        let directory = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("abi/schemas", isDirectory: true)
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
             .filter { $0.hasSuffix(".schema.json") }
             .map { String($0.dropLast(".schema.json".count)) }
         #expect(Set(files) == Set(ABISchemas.names))
+        for name in files {
+            let onDisk = try String(contentsOf: directory.appendingPathComponent("\(name).schema.json"), encoding: .utf8)
+            #expect(ABISchemas.text[name] == onDisk.trimmingCharacters(in: .newlines),
+                    "\(name): run scripts/embed-abi-schemas.py")
+        }
         for name in ABISchemas.names {
             let validator = try ABISchemas.validator(name)
             #expect(validator.root["$schema"] == .string("https://json-schema.org/draft/2020-12/schema"), "\(name)")
