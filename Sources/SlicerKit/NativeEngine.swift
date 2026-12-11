@@ -28,7 +28,7 @@ public struct NativeEngine: SlicingEngine {
     /// when it is. The closure captures nothing, so it is still a C function pointer.
     public typealias EntryPoint = @convention(c) (UInt32) -> OpaquePointer?
 
-    let library: NativeLibrary
+    package let library: NativeLibrary
 
     public init(entryPoint: EntryPoint, resources: Bundle) {
         // A flat bundle (a plain executable on Linux) may have no resourceURL; its folder is it.
@@ -48,6 +48,21 @@ public struct NativeEngine: SlicingEngine {
     public var descriptor: EngineDescriptor { library.descriptor }
     public var availability: EngineAvailability { library.availability }
     public var nativeEngine: NativeEngine { self }
+
+    /// The engine's settings, read once per engine binary and kept.
+    public var settingsSchema: SettingsSchema {
+        get async throws {
+            if case .unavailable(let reason) = availability {
+                throw SlicingSession.Error.engineUnavailable(reason)
+            }
+            let library = self.library
+            if let schema = library.cachedSchema { return schema }
+            return try await EngineThread.run(named: "SlicerKit settings (\(library.descriptor.id))") {
+                let instance = try EngineInstance(library: library, maximumThreadCount: 1)
+                return try instance.settingsSchema()
+            }
+        }
+    }
 
     /// Asks the engine to read the profiles in `folder` (`nil`: its bundled profiles).
     /// Runs on an engine thread; indexing a large library can take seconds.
@@ -82,18 +97,45 @@ enum EngineThread {
 
 /// What SlicerKit knows about one engine binary: its checked table and descriptor.
 /// Immutable after init; the table is static data in the engine binary.
-final class NativeLibrary: @unchecked Sendable {
+package final class NativeLibrary: @unchecked Sendable {
     static let supportedMajorVersions: ClosedRange<UInt32> = SK_ABI_VERSION_MAJOR...SK_ABI_VERSION_MAJOR
 
     let table: UnsafePointer<sk_engine_vtable>?
     let descriptor: EngineDescriptor
     let availability: EngineAvailability
-    let resourcesDirectory: URL?
+    package let resourcesDirectory: URL?
+    /// The binary's entry point, for the conformance kit's ABI checks.
+    package let entryPoint: NativeEngine.EntryPoint
     /// The raw `info_json`, kept for tests and the conformance kit.
-    let infoJSON: String?
+    package let infoJSON: String?
+
+    private let schemaLock = NSLock()
+    private var schema: SettingsSchema?
+    private var schemaUnsupported = false
+
+    /// The schema, once an instance has read it.
+    var cachedSchema: SettingsSchema? {
+        schemaLock.lock()
+        defer { schemaLock.unlock() }
+        return schema
+    }
+
+    /// Whether the engine said it has no schema (SK_ERR_UNSUPPORTED).
+    var hasNoSchema: Bool {
+        schemaLock.lock()
+        defer { schemaLock.unlock() }
+        return schemaUnsupported
+    }
+
+    func remember(schema: SettingsSchema?) {
+        schemaLock.lock()
+        defer { schemaLock.unlock() }
+        if let schema { self.schema = schema } else { schemaUnsupported = true }
+    }
 
     init(entryPoint: NativeEngine.EntryPoint, resourcesDirectory: URL?) {
         self.resourcesDirectory = resourcesDirectory
+        self.entryPoint = entryPoint
         let placeholder = EngineDescriptor(id: "", name: "Unavailable engine", version: "", revision: 0,
                                            license: "", capabilities: [])
         switch Self.checkedTable(entryPoint(SK_ABI_VERSION_MAJOR)) {
@@ -132,8 +174,8 @@ final class NativeLibrary: @unchecked Sendable {
             return .failure(.abiMismatch(engine: major, supported: supportedMajorVersions))
         }
         // Minor versions only append fields, so a table at least as large as the 1.0 table
-        // has every field SlicerKit calls. TODO: when 1.1 appends fields, freeze this at the
-        // 1.0 size and check each new field's offset against struct_size before using it.
+        // has every field SlicerKit calls. Fields a later minor version appends must be
+        // checked against struct_size before use.
         let sizeOffset = MemoryLayout<sk_engine_vtable>.offset(of: \.struct_size)!
         let size = base.load(fromByteOffset: sizeOffset, as: Int.self)
         guard size >= MemoryLayout<sk_engine_vtable>.size else {
@@ -154,10 +196,8 @@ final class NativeLibrary: @unchecked Sendable {
     }
 }
 
-/// One `sk_engine`: created per session, used by one thread at a time, destroyed with it.
-///
-/// TODO(M1): share one instance per NativeEngine (profiles and caches live in it), on a
-/// serial engine thread, once profile loading exists.
+/// One `sk_engine`: created per session (and for one-off calls such as reading profiles),
+/// used by one thread at a time, destroyed with it.
 final class EngineInstance: @unchecked Sendable {
     let library: NativeLibrary
     let table: UnsafePointer<sk_engine_vtable>
@@ -253,12 +293,68 @@ final class EngineInstance: @unchecked Sendable {
     }
 }
 
+extension EngineInstance {
+    /// The engine's settings schema (cached per binary), or `nil` when the engine has none.
+    func settingsSchemaIfAvailable() throws(SlicingSession.Error) -> SettingsSchema? {
+        if let schema = library.cachedSchema { return schema }
+        if library.hasNoSchema { return nil }
+        guard let function = table.pointee.settings_schema_json else { return nil }
+        var output: UnsafePointer<CChar>?
+        let status = function(handle, &output)
+        if status == SK_ERR_UNSUPPORTED {
+            library.remember(schema: nil)
+            return nil
+        }
+        guard status == SK_OK, let output else {
+            throw .engine(message: library.lastError() ?? "The engine couldn’t describe its settings (status \(status.rawValue)).")
+        }
+        do {
+            let schema = try ABIJSON.decode(SettingsSchema.self, from: String(cString: output))
+            library.remember(schema: schema)
+            return schema
+        } catch {
+            throw .engine(message: "The engine returned an invalid settings schema: \(error)")
+        }
+    }
+
+    func settingsSchema() throws(SlicingSession.Error) -> SettingsSchema {
+        guard let schema = try settingsSchemaIfAvailable() else {
+            throw .engine(message: library.lastError() ?? "The engine doesn’t describe its settings.")
+        }
+        return schema
+    }
+
+    /// The engine's issues with a flat configuration, or `nil` when it doesn't validate.
+    func validate(_ config: [String: String]) throws(SlicingSession.Error) -> [ConfigIssuesDocument.Issue]? {
+        guard let function = table.pointee.validate_config else { return nil }
+        let json: String
+        do {
+            json = try ABIJSON.encode(config)
+        } catch {
+            throw .engine(message: "Couldn’t encode the configuration: \(error)")
+        }
+        var output: UnsafePointer<CChar>?
+        let status = function(handle, json, &output)
+        if status == SK_ERR_UNSUPPORTED { return nil }
+        guard status == SK_OK, let output else {
+            throw .engine(message: library.lastError() ?? "The engine couldn’t check the configuration (status \(status.rawValue)).")
+        }
+        do {
+            return try ABIJSON.decode(ConfigIssuesDocument.self, from: String(cString: output)).issues
+        } catch {
+            throw .engine(message: "The engine returned invalid configuration issues: \(error)")
+        }
+    }
+}
+
 /// The C callbacks for `job_run`. `context` is an unretained `JobObserver`, kept alive by
 /// the thread that calls `job_run` for as long as the call lasts.
 final class JobObserver: Sendable {
+    let engineID: String
     let onProgress: @Sendable (Double, String?) -> Void
 
-    init(onProgress: @escaping @Sendable (Double, String?) -> Void) {
+    init(engineID: String, onProgress: @escaping @Sendable (Double, String?) -> Void) {
+        self.engineID = engineID
         self.onProgress = onProgress
     }
 
@@ -268,8 +364,18 @@ final class JobObserver: Sendable {
         observer.onProgress(fraction, stage.map { String(cString: $0) })
     }
 
-    // TODO(M1): route engine logs to Logger (subsystem "SlicerKit") where available.
-    static let logCallback: sk_log_fn = { _, _, _ in }
+    /// Engine messages go to the unified log (subsystem `SlicerKit`, category `Engine`).
+    static let logCallback: sk_log_fn = { context, level, message in
+        guard let context, let message else { return }
+        let observer = Unmanaged<JobObserver>.fromOpaque(context).takeUnretainedValue()
+        let mapped: Instrumentation.Level = switch level {
+        case SK_LOG_DEBUG: .debug
+        case SK_LOG_WARNING: .warning
+        case SK_LOG_ERROR: .error
+        default: .info
+        }
+        Instrumentation.engine(mapped, String(cString: message), engine: observer.engineID)
+    }
 }
 
 /// How a job ended, from the engine thread's point of view.
@@ -279,23 +385,75 @@ enum JobOutcome {
     case failed(SlicingSession.Error)
 }
 
+/// What memory a failure may report: the estimate SlicerKit made and what was free.
+struct MemoryFigures: Sendable {
+    var estimated: Int64
+    var available: Int64
+}
+
 extension EngineInstance {
-    /// Creates, runs, and destroys one job. Blocks: call it on the session's engine thread.
-    /// `register` hands the live job to the session so `cancel()` can reach it; it returns
-    /// false if a cancel arrived first. `unregister` runs before the job is destroyed.
-    func runJob(_ json: String, plate: Plate, observer: JobObserver,
-                register: (OpaquePointer) -> Bool, unregister: () -> Void) -> JobOutcome {
+    /// Creates a job and hands it the plate's in-memory meshes. The caller destroys it.
+    func createJob(_ json: String, plate: Plate, memory: MemoryFigures?) -> Result<OpaquePointer, SlicingSession.Error> {
         let functions = table.pointee
-        guard let jobCreate = functions.job_create, let jobRun = functions.job_run,
-              let jobResult = functions.job_result_json, let jobDestroy = functions.job_destroy else {
-            return .failed(.engine(message: "The engine's ABI table is missing job functions."))
+        guard let jobCreate = functions.job_create, let jobDestroy = functions.job_destroy else {
+            return .failure(.engine(message: "The engine’s ABI table is missing job functions."))
         }
         var job: OpaquePointer?
         let created = jobCreate(handle, json, &job)
         guard created == SK_OK, let job else {
-            return .failed(mapFailure(created, plate: plate))
+            return .failure(mapFailure(created, plate: plate, memory: memory))
         }
-        defer { jobDestroy(job) }
+        for (index, model) in plate.models.enumerated() {
+            guard case .mesh(let mesh) = model.source else { continue }
+            guard let addMesh = functions.job_add_mesh else {
+                jobDestroy(job)
+                return .failure(.unsupported(.meshInput))
+            }
+            // SIMD3<Float> is padded to 16 bytes; the ABI takes packed xyz triples.
+            let packed = mesh.vertices.flatMap { [$0.x, $0.y, $0.z] }
+            let status = packed.withUnsafeBufferPointer { floats in
+                mesh.indices.withUnsafeBufferPointer { indices in
+                    addMesh(job, Self.meshName(index), floats.baseAddress, mesh.vertices.count,
+                            indices.baseAddress, mesh.indices.count)
+                }
+            }
+            guard status == SK_OK else {
+                let error = mapFailure(status, plate: plate, memory: memory)
+                jobDestroy(job)
+                return .failure(error)
+            }
+        }
+        return .success(job)
+    }
+
+    /// The name a model's mesh goes by in the job document.
+    static func meshName(_ index: Int) -> String { "mesh-\(index)" }
+
+    /// The engine's estimate for a job, or `nil` when it doesn't estimate.
+    func estimate(_ job: OpaquePointer) throws(SlicingSession.Error) -> JobEstimateDocument? {
+        guard let function = table.pointee.job_estimate else { return nil }
+        var output: UnsafePointer<CChar>?
+        let status = function(job, &output)
+        if status == SK_ERR_UNSUPPORTED { return nil }
+        guard status == SK_OK, let output else {
+            throw .engine(message: library.lastError() ?? "The engine couldn’t estimate the job (status \(status.rawValue)).")
+        }
+        do {
+            return try ABIJSON.decode(JobEstimateDocument.self, from: String(cString: output))
+        } catch {
+            throw .engine(message: "The engine returned an invalid estimate: \(error)")
+        }
+    }
+
+    /// Runs a created job and fetches its result. Blocks: call it on the session's engine
+    /// thread. `register` hands the live job to the session so `cancel()` can reach it; it
+    /// returns false if a cancel arrived first. `unregister` runs when the job is done.
+    func runJob(_ job: OpaquePointer, plate: Plate, observer: JobObserver, memory: MemoryFigures?,
+                register: (OpaquePointer) -> Bool, unregister: () -> Void) -> JobOutcome {
+        let functions = table.pointee
+        guard let jobRun = functions.job_run, let jobResult = functions.job_result_json else {
+            return .failed(.engine(message: "The engine’s ABI table is missing job functions."))
+        }
         guard register(job) else {
             unregister()
             return .cancelled
@@ -309,12 +467,12 @@ extension EngineInstance {
             return .cancelled
         }
         guard status == SK_OK else {
-            return .failed(mapFailure(status, plate: plate))
+            return .failed(mapFailure(status, plate: plate, memory: memory))
         }
         var result: UnsafePointer<CChar>?
         let fetched = jobResult(job, &result)
         guard fetched == SK_OK, let result else {
-            return .failed(mapFailure(fetched, plate: plate))
+            return .failed(mapFailure(fetched, plate: plate, memory: memory))
         }
         do {
             return .finished(try ABIJSON.decode(JobResultDocument.self, from: String(cString: result)))
@@ -323,22 +481,34 @@ extension EngineInstance {
         }
     }
 
+    func destroyJob(_ job: OpaquePointer) {
+        table.pointee.job_destroy?(job)
+    }
+
     /// Maps an engine status to SlicerKit's error, with the engine's message where the
     /// error has room for one. Call on the thread that made the failing call.
-    func mapFailure(_ status: sk_status, plate: Plate) -> SlicingSession.Error {
+    func mapFailure(_ status: sk_status, plate: Plate, memory: MemoryFigures?) -> SlicingSession.Error {
         let message = library.lastError()
+        // The model a message is about, by name (the ABI's messages name objects, not indices).
+        let named = message.flatMap { message in
+            plate.models.filter { message.contains($0.name) }.max { $0.name.count < $1.name.count }
+        }
         switch status {
         case SK_ERR_EMPTY_PLATE:
             return .emptyPlate
         case SK_ERR_UNREADABLE_MODEL:
-            // The ABI doesn't say which object failed (docs gap); prefer one we can't read.
-            let unreadable = plate.models.first { !FileManager.default.isReadableFile(atPath: $0.url.path) }
-            return .unreadableModel((unreadable ?? plate.models[0]).url)
+            let unreadable = named ?? plate.models.first {
+                $0.url.map { !FileManager.default.isReadableFile(atPath: $0.path) } ?? false
+            }
+            guard let url = (unreadable ?? plate.models.first)?.url else {
+                return .engine(message: message ?? "The engine couldn’t read a model.")
+            }
+            return .unreadableModel(url)
         case SK_ERR_OUTSIDE_BUILD_VOLUME:
-            return .outsideBuildVolume(object: message ?? "")
+            return .outsideBuildVolume(object: named?.name ?? message ?? "")
         case SK_ERR_OUT_OF_MEMORY:
-            // TODO(M1): fill in from job_estimate and os_proc_available_memory().
-            return .insufficientMemory(estimated: 0, available: 0)
+            return .insufficientMemory(estimated: memory?.estimated ?? 0,
+                                       available: memory?.available ?? Instrumentation.availableMemory ?? 0)
         default:
             return .engine(message: message ?? "The engine failed (status \(status.rawValue)).")
         }

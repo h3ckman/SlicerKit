@@ -18,7 +18,7 @@ struct SlicingSessionTests {
         #expect(engine.descriptor.version == "1.0.0")
         #expect(engine.descriptor.revision == 1)
         #expect(engine.descriptor.capabilities.isSuperset(of: [.cancel, .progress, .stlInput]))
-        #expect(!engine.descriptor.capabilities.contains(.meshInput))
+        #expect(engine.descriptor.capabilities.isSuperset(of: [.estimate, .meshInput]))
     }
 
     @Test("An entry point without a version-1 table makes the engine unavailable")
@@ -207,8 +207,8 @@ struct SlicingSessionTests {
             try await SlicingSession.slice(fixture.plate, with: engine, configuration: configuration,
                                            to: fixture.folder.appendingPathComponent("y.gcode"))
         } throws: { error in
-            guard case .engine(let message)? = error as? SlicingSession.Error else { return false }
-            return message.contains("layer_height")
+            guard case .invalidSetting(let key, let reason)? = error as? SlicingSession.Error else { return false }
+            return key == "layer_height" && reason.contains("thick")
         }
     }
 
@@ -228,18 +228,20 @@ struct SlicingSessionTests {
     }
 }
 
-/// A temporary folder with a model file in it. The test engine only checks that the
-/// model can be read; it always "slices" a 20 mm cube.
+/// A temporary folder with a model file in it. The test engine only reads the model's
+/// triangle count; it always "slices" a 20 mm cube.
 struct Fixture {
     let folder: URL
     let model: URL
     var plate: Plate { Plate(modelsAt: [model]) }
 
-    init() throws {
+    init(triangles: Int = 0) throws {
         folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("SlicerKitTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         model = folder.appendingPathComponent("cube_20mm.stl")
-        try Data("solid cube_20mm\nendsolid cube_20mm\n".utf8).write(to: model)
+        let facet = "facet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\n"
+        let text = "solid cube_20mm\n" + String(repeating: facet, count: triangles) + "endsolid cube_20mm\n"
+        try Data(text.utf8).write(to: model)
     }
 }

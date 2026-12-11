@@ -36,7 +36,7 @@ func engine(_ folder: String, binary: String, product: String) -> (products: [Pr
                 dependencies: ["SlicerKit", .target(name: binary, condition: .when(platforms: [.iOS]))],
                 path: "\(folder)/Sources/\(product)"
             ),
-            .testTarget(name: "\(product)Tests", dependencies: [.target(name: product), "SlicerKit", "GCodeKit"],
+            .testTarget(name: "\(product)Tests", dependencies: [.target(name: product), "SlicerKit", "GCodeKit", "SlicerKitConformance"],
                         path: "\(folder)/Tests/\(product)Tests"),
         ]
     )
@@ -65,6 +65,12 @@ func appleUI() -> (products: [Product], targets: [Target]) {
 
 let ui = appleUI()
 
+#if canImport(Darwin)
+let appleResources = true
+#else
+let appleResources = false
+#endif
+
 let package = Package(
     name: "SlicerKit",
     defaultLocalization: "en",
@@ -73,7 +79,7 @@ let package = Package(
         .library(name: "SlicerKit", targets: ["SlicerKit"]),
         .library(name: "SlicerKitABI", targets: ["SlicerKitABI"]),  // for engine authors
         .library(name: "GCodeKit", targets: ["GCodeKit"]),
-        // TODO(M1): SlicerKitConformance (the kit every engine runs).
+        .library(name: "SlicerKitConformance", targets: ["SlicerKitConformance"]),  // for engine test targets
     ] + ui.products + orca.products,
     targets: [
         // The engine ABI. abi/sk_engine.h is the canonical header (engines vendor abi/ as is);
@@ -89,7 +95,15 @@ let package = Package(
         // G-code parsing; portable and usable without SlicerKit (Foundation only).
         .target(name: "GCodeKit"),
         // The Swift API. Talks to native engines through SlicerKitABI (internal import).
-        .target(name: "SlicerKit", dependencies: ["SlicerKitABI", "GCodeKit"]),
+        // The string catalog and privacy manifest are Apple resources; Linux uses the
+        // English text built into the code (Localization.swift).
+        .target(name: "SlicerKit", dependencies: ["SlicerKitABI", "GCodeKit"],
+                exclude: appleResources ? [] : ["Resources"],
+                resources: appleResources ? [.process("Resources")] : []),
+
+        // The conformance kit every engine's tests run (docs/engines.md). It carries the
+        // ABI's JSON Schemas in code (scripts/embed-abi-schemas.py), so it needs no resources.
+        .target(name: "SlicerKitConformance", dependencies: ["SlicerKit", "SlicerKitABI", "GCodeKit"]),
 
         // Engine products (SlicerKitOrca now, SlicerKitPrusa in M2) come from engine(_:binary:product:) above.
 
@@ -101,7 +115,9 @@ let package = Package(
             linkerSettings: [.linkedLibrary("m", .when(platforms: [.linux]))]
         ),
         .testTarget(name: "SlicerKitTests", dependencies: ["SlicerKit", "SKTestEngine"]),
-        .testTarget(name: "SlicerKitABITests", dependencies: ["SlicerKit", "SlicerKitABI", "SKTestEngine"]),
+        .testTarget(name: "SlicerKitABITests",
+                    dependencies: ["SlicerKit", "SlicerKitABI", "SKTestEngine", "SlicerKitConformance"]),
+        .testTarget(name: "SlicerKitConformanceTests", dependencies: ["SlicerKitConformance", "SlicerKit", "SKTestEngine"]),
         .testTarget(name: "GCodeKitTests", dependencies: ["GCodeKit"]),
     ] + ui.targets + orca.targets,
     cLanguageStandard: .c11

@@ -3,6 +3,7 @@ import Foundation
 import SKTestEngine
 import SlicerKitABI
 @testable import SlicerKit
+@testable import SlicerKitConformance
 import Testing
 
 /// Drives SKTestEngine through the raw C table, the way the conformance kit will drive
@@ -43,7 +44,7 @@ struct TestEngineABITests {
         #expect(descriptor.id == "sktest")
         #expect(descriptor.license == "MPL-2.0")
         #expect(descriptor.upstream?.repository == "h3ckman/SlicerKit")
-        #expect(descriptor.capabilities == [.cancel, .progress, .stlInput])
+        #expect(descriptor.capabilities == [.cancel, .progress, .estimate, .meshInput, .stlInput])
     }
 
     @Test("SlicerKit's create options and job documents match their schemas")
@@ -103,8 +104,10 @@ struct TestEngineABITests {
                 (#"{"config":{},"objects":[],"outputs":{"gcode_path":"\#(gcode)"}}"#, SK_ERR_EMPTY_PLATE),
                 (#"{"config":{},"objects":[{"name":"a","path":"/no/such.stl"}],"outputs":{"gcode_path":"\#(gcode)"}}"#,
                  SK_ERR_UNREADABLE_MODEL),
-                (#"{"config":{},"objects":[{"name":"a","mesh":"m"}],"outputs":{"gcode_path":"\#(gcode)"}}"#,
+                (#"{"config":{},"objects":[{"name":"a","path":"\#(model)","overrides":{"wall_loops":"3"}}],"outputs":{"gcode_path":"\#(gcode)"}}"#,
                  SK_ERR_UNSUPPORTED),
+                (#"{"config":{},"objects":[{"name":"a","path":"\#(model)","transform":[1,0,0,0,0,1,0,0,0,0,1,0,500,0,0,1]}],"outputs":{"gcode_path":"\#(gcode)"}}"#,
+                 SK_ERR_OUTSIDE_BUILD_VOLUME),
                 (#"{"config":{"layer_height":"thick"},"objects":[{"name":"a","path":"\#(model)"}],"outputs":{"gcode_path":"\#(gcode)"}}"#,
                  SK_ERR_INVALID_CONFIG),
                 (#"{"config":{},"objects":[{"name":"a","path":"\#(model)"}],"outputs":{}}"#, SK_ERR_INVALID_ARGUMENT),
@@ -118,19 +121,26 @@ struct TestEngineABITests {
             }
 
             var out: UnsafePointer<CChar>?
-            #expect(table.settings_schema_json!(engine, &out) == SK_ERR_UNSUPPORTED)
-            #expect(table.load_profiles!(engine, folder.path, &out) == SK_ERR_UNSUPPORTED)
-            #expect(table.resolve_profiles!(engine, "{}", &out) == SK_ERR_UNSUPPORTED)
-            #expect(table.validate_config!(engine, "{}", &out) == SK_ERR_UNSUPPORTED)
+            #expect(table.resolve_profiles!(engine, "{}", &out) == SK_ERR_INVALID_ARGUMENT, "before load_profiles")
+            #expect(table.load_profiles!(engine, folder.path, &out) == SK_ERR_IO, "no profiles file in the folder")
+            #expect(table.validate_config!(engine, "[]", &out) == SK_ERR_INVALID_ARGUMENT)
         }
     }
 
     @Test("Every schema is well formed and uses only keywords the validator checks")
     func schemasAreUsable() throws {
-        let files = try FileManager.default.contentsOfDirectory(atPath: ABISchemas.directory.path)
+        let directory = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("abi/schemas", isDirectory: true)
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
             .filter { $0.hasSuffix(".schema.json") }
             .map { String($0.dropLast(".schema.json".count)) }
         #expect(Set(files) == Set(ABISchemas.names))
+        for name in files {
+            let onDisk = try String(contentsOf: directory.appendingPathComponent("\(name).schema.json"), encoding: .utf8)
+            #expect(ABISchemas.text[name] == onDisk.trimmingCharacters(in: .newlines),
+                    "\(name): run scripts/embed-abi-schemas.py")
+        }
         for name in ABISchemas.names {
             let validator = try ABISchemas.validator(name)
             #expect(validator.root["$schema"] == .string("https://json-schema.org/draft/2020-12/schema"), "\(name)")

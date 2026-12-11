@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# The slicing scoreboard's data (Forge D-41): every run of the conformance kit leaves one
+# JSON report, and this workflow commits them to the `scoreboard-data` branch (results/),
+# so main's history stays code and the data stays complete. The Documentation workflow
+# builds the page from that branch (scripts/scoreboard/build.py) and publishes it with the
+# docs on GitHub Pages.
+#
+# Sources of reports:
+#   - the test engine, on Linux and macOS, on every push to main that touches the core;
+#   - each engine, from its Engine build's simulator tests or the Native engine workflow
+#     (artifact "scoreboard-results"),
+#     when that build runs on main or for a release.
+name: Scoreboard
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Package.swift"
+      - "Sources/**"
+      - "Tests/**"
+      - "abi/**"
+      - "scripts/scoreboard/**"
+      - ".github/workflows/scoreboard.yml"
+  workflow_run:
+    workflows: ["Engine build", "Native engine"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scoreboard-data
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  linux:
+    name: Conformance on Linux
+    if: github.event_name != 'workflow_run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Official Swift image, pinned by digest (tag 6.4.3-noble), as in core.yml.
+    container: swift:6.4.3-noble@sha256:2bc2056cd84d930f86b8a292858f7696b0e469e95d06cd74f4a542666dd32222
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: SLICERKIT_RESULTS="$PWD/results" swift test --filter SlicerKitConformanceTests
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scoreboard-results-linux
+          path: results/*.json
+          if-no-files-found: error
+          retention-days: 7
+
+  macos:
+    name: Conformance on macOS
+    if: github.event_name != 'workflow_run'
+    runs-on: ${{ vars.CORE_RUNNER || 'macos-26' }}
+    timeout-minutes: 30
+    env:
+      XCODE_VERSION: ${{ vars.XCODE_VERSION }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Select Xcode
+        run: if [ -n "$XCODE_VERSION" ]; then sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"; fi
+      - run: SLICERKIT_RESULTS="$PWD/results" swift test --filter SlicerKitConformanceTests
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scoreboard-results-macos
+          path: results/*.json
+          if-no-files-found: error
+          retention-days: 7
+
+  record:
+    name: Record the results
+    needs: [linux, macos]
+    # Engine builds count only from main or a release run, and only when they succeeded.
+    if: >-
+      always() && (
+        (github.event_name != 'workflow_run' && needs.linux.result == 'success' && needs.macos.result == 'success') ||
+        (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+         (github.event.workflow_run.head_branch == 'main' || github.event.workflow_run.event == 'workflow_dispatch'))
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write    # push to the scoreboard-data branch
+      actions: write     # read another run's artifacts; start the Documentation workflow
+    steps:
+      - name: Collect this run's reports
+        if: github.event_name != 'workflow_run'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: scoreboard-results-*
+          path: incoming
+          merge-multiple: true
+
+      - name: Collect the engine build's reports
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true    # builds from before the reports existed have none
+        with:
+          name: scoreboard-results
+          path: incoming
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Commit them to scoreboard-data
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          shopt -s nullglob
+          files=(incoming/*.json)
+          if [ ${#files[@]} -eq 0 ]; then echo "No reports."; exit 0; fi
+          git init -q data && cd data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${REPOSITORY}.git"
+          if git fetch -q --depth 1 origin scoreboard-data; then
+            git checkout -q -b scoreboard-data FETCH_HEAD
+          else
+            git checkout -q --orphan scoreboard-data
+            printf '# Scoreboard data\n\nOne JSON report per run, written by CI (.github/workflows/scoreboard.yml on main). Licensed CC BY 4.0.\n' > README.md
+          fi
+          mkdir -p results
+          cp "${files[@]/#/../}" results/
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
+          git commit -q -m "Scoreboard: ${#files[@]} report(s) from ${GITHUB_WORKFLOW} run ${GITHUB_RUN_ID}"
+          git push -q origin scoreboard-data
+
+      - name: Rebuild the page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref main || echo "The Documentation workflow isn't there yet."

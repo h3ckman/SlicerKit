@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 /*
- * sk_test_engine.c: SKTestEngine, a tiny engine that implements the SlicerKit ABI
+ * sk_test_engine.c: SKTestEngine, a tiny engine that implements the whole SlicerKit ABI
  * (abi/sk_engine.h) with fake, deterministic G-code. See include/sk_test_engine.h.
  *
- * Implemented: info_json, create/destroy, job_create, job_run (progress, cancel),
- * job_result_json, job_destroy, last_error. Everything else returns
- * SK_ERR_UNSUPPORTED with a message.
- * TODO(M1): settings_schema_json, load_profiles, resolve_profiles, validate_config,
- * job_estimate, and job_add_mesh, so the conformance kit can cover the whole table.
+ * Every slot of the table works: a settings schema from the table below, built-in
+ * profiles (or a profiles file in a folder), resolution and validation, jobs from model
+ * files or in-memory meshes with transforms and copies, estimates, progress, cancel, and
+ * results. The "slicing" prints two square perimeters per layer for every instance.
  */
 #define _POSIX_C_SOURCE 200809L
 
@@ -45,6 +44,90 @@ static const char *sktest_last_error(void) {
     return sktest_has_error ? sktest_error : NULL;
 }
 
+/* ---------------------------------------------------------------- string builder */
+
+typedef struct sktest_buffer {
+    char *data;
+    size_t length;
+    size_t capacity;
+    int failed;
+} sktest_buffer;
+
+static void sktest_append(sktest_buffer *buffer, const char *text, size_t length) {
+    if (buffer->failed) {
+        return;
+    }
+    if (buffer->length + length + 1 > buffer->capacity) {
+        size_t capacity = buffer->capacity ? buffer->capacity : 256;
+        while (buffer->length + length + 1 > capacity) {
+            capacity *= 2;
+        }
+        char *data = realloc(buffer->data, capacity);
+        if (data == NULL) {
+            buffer->failed = 1;
+            return;
+        }
+        buffer->data = data;
+        buffer->capacity = capacity;
+    }
+    memcpy(buffer->data + buffer->length, text, length);
+    buffer->length += length;
+    buffer->data[buffer->length] = '\0';
+}
+
+static void sktest_appendf(sktest_buffer *buffer, const char *format, ...) {
+    char small[256];
+    va_list arguments;
+    va_start(arguments, format);
+    int length = vsnprintf(small, sizeof small, format, arguments);
+    va_end(arguments);
+    if (length < 0) {
+        buffer->failed = 1;
+    } else if ((size_t)length < sizeof small) {
+        sktest_append(buffer, small, (size_t)length);
+    } else {
+        char *large = malloc((size_t)length + 1);
+        if (large == NULL) {
+            buffer->failed = 1;
+            return;
+        }
+        va_start(arguments, format);
+        vsnprintf(large, (size_t)length + 1, format, arguments);
+        va_end(arguments);
+        sktest_append(buffer, large, (size_t)length);
+        free(large);
+    }
+}
+
+/* Appends text as a JSON string, quotes included; NULL becomes null. */
+static void sktest_append_string(sktest_buffer *buffer, const char *text) {
+    if (text == NULL) {
+        sktest_append(buffer, "null", 4);
+        return;
+    }
+    sktest_append(buffer, "\"", 1);
+    for (; *text != '\0'; text++) {
+        unsigned char c = (unsigned char)*text;
+        if (c == '"' || c == '\\') {
+            char escaped[2] = { '\\', (char)c };
+            sktest_append(buffer, escaped, 2);
+        } else if (c < 0x20) {
+            sktest_appendf(buffer, "\\u%04x", c);
+        } else {
+            sktest_append(buffer, (const char *)&c, 1);
+        }
+    }
+    sktest_append(buffer, "\"", 1);
+}
+
+/* Hands the buffer's text to *slot (freeing what was there) and returns it. */
+static const char *sktest_keep(sktest_buffer *buffer, char **slot) {
+    free(*slot);
+    *slot = buffer->data;
+    buffer->data = NULL;
+    return *slot;
+}
+
 /* ---------------------------------------------------------------- identity */
 
 static const char *sktest_info_json(void) {
@@ -54,14 +137,155 @@ static const char *sktest_info_json(void) {
            "\"revision\":1,"
            "\"license\":\"MPL-2.0\","
            "\"upstream\":{\"repo\":\"h3ckman/SlicerKit\",\"tag\":null,\"commit\":null},"
-           "\"profile_format\":\"none\","
-           "\"capabilities\":[\"cancel\",\"progress\",\"input:stl\"]}";
+           "\"profile_format\":\"sktest-json\","
+           "\"capabilities\":[\"cancel\",\"progress\",\"estimate\",\"mesh_input\",\"input:stl\"]}";
+}
+
+/* ---------------------------------------------------------------- settings */
+
+typedef enum sktest_type { SKTEST_FLOAT, SKTEST_INT, SKTEST_PERCENT, SKTEST_ENUM } sktest_type;
+
+typedef struct sktest_option {
+    const char *value;
+    const char *label;
+    const char *common; /* the SlicerKit common value it means, or NULL */
+} sktest_option;
+
+typedef struct sktest_setting {
+    const char *key;
+    sktest_type type;
+    const char *unit;
+    const char *default_value;
+    double min, max;
+    const char *label;
+    const char *tooltip;
+    const char *group;
+    const char *mode;
+    const char *common;
+    const sktest_option *options; /* SKTEST_ENUM: terminated by a NULL value */
+} sktest_setting;
+
+static const sktest_option sktest_patterns[] = {
+    { "grid", "Grid", "grid" }, { "gyroid", "Gyroid", "gyroid" }, { "line", "Lines", "lines" }, { NULL, NULL, NULL }
+};
+static const sktest_option sktest_supports[] = {
+    { "none", "None", "off" }, { "normal", "Normal", "normal" }, { "tree", "Tree", "tree" }, { NULL, NULL, NULL }
+};
+static const sktest_option sktest_seams[] = {
+    { "aligned", "Aligned", "aligned" }, { "nearest", "Nearest", "nearest" },
+    { "random", "Random", "random" }, { "back", "Back", "back" }, { NULL, NULL, NULL }
+};
+
+static const char *const sktest_group_ids[] = { "quality", "walls", "infill", "support", "temperature", "machine", "test" };
+static const char *const sktest_group_labels[] = { "Quality", "Walls", "Infill", "Support", "Temperature", "Machine", "Test engine" };
+#define SKTEST_GROUP_COUNT (sizeof sktest_group_ids / sizeof sktest_group_ids[0])
+
+static const sktest_setting sktest_settings[] = {
+    { "layer_height", SKTEST_FLOAT, "mm", "0.2", 0.01, 1.0, "Layer height", "Height of each layer.", "quality", "simple", "layer_height", NULL },
+    { "first_layer_height", SKTEST_FLOAT, "mm", "0.2", 0.01, 1.0, "First layer height", NULL, "quality", "advanced", "first_layer_height", NULL },
+    { "wall_loops", SKTEST_INT, NULL, "2", 0, 50, "Walls", "Number of perimeters.", "walls", "simple", "wall_count", NULL },
+    { "top_layers", SKTEST_INT, NULL, "4", 0, 100, "Top layers", NULL, "walls", "advanced", "top_layers", NULL },
+    { "bottom_layers", SKTEST_INT, NULL, "3", 0, 100, "Bottom layers", NULL, "walls", "advanced", "bottom_layers", NULL },
+    { "seam", SKTEST_ENUM, NULL, "aligned", 0, 0, "Seam position", NULL, "walls", "advanced", "seam_position", sktest_seams },
+    { "infill_density", SKTEST_PERCENT, "%", "15%", 0, 100, "Infill density", NULL, "infill", "simple", "infill_density", NULL },
+    { "infill_pattern", SKTEST_ENUM, NULL, "grid", 0, 0, "Infill pattern", NULL, "infill", "advanced", "infill_pattern", sktest_patterns },
+    { "support", SKTEST_ENUM, NULL, "none", 0, 0, "Supports", NULL, "support", "simple", "supports", sktest_supports },
+    { "brim_width", SKTEST_FLOAT, "mm", "0", 0, 100, "Brim width", NULL, "support", "simple", "brim_width", NULL },
+    { "skirt_loops", SKTEST_INT, NULL, "1", 0, 20, "Skirt loops", NULL, "support", "advanced", "skirt_loops", NULL },
+    { "nozzle_temperature", SKTEST_INT, "°C", "210", 0, 350, "Nozzle temperature", NULL, "temperature", "simple", "nozzle_temperature", NULL },
+    { "bed_temperature", SKTEST_INT, "°C", "60", 0, 150, "Bed temperature", NULL, "temperature", "simple", "bed_temperature", NULL },
+    { "bed_size", SKTEST_FLOAT, "mm", "220", 10, 2000, "Bed size", "Width and depth of the square bed.", "machine", "expert", NULL, NULL },
+    { "max_height", SKTEST_FLOAT, "mm", "250", 1, 2000, "Maximum height", NULL, "machine", "expert", NULL, NULL },
+    { "sktest_cube_size", SKTEST_FLOAT, "mm", "20", 1, 1000, "Cube size", "Edge of the fake cube every object prints as.", "test", "expert", NULL, NULL },
+    { "sktest_layer_delay_ms", SKTEST_FLOAT, "ms", "0", 0, 10000, "Delay per layer", "Sleep per layer, so tests can cancel mid-job.", "test", "expert", NULL, NULL },
+};
+#define SKTEST_SETTING_COUNT (sizeof sktest_settings / sizeof sktest_settings[0])
+
+static const sktest_setting *sktest_find_setting(const char *key) {
+    for (size_t i = 0; i < SKTEST_SETTING_COUNT; i++) {
+        if (strcmp(sktest_settings[i].key, key) == 0) {
+            return &sktest_settings[i];
+        }
+    }
+    return NULL;
+}
+
+static const char *sktest_type_name(sktest_type type) {
+    switch (type) {
+    case SKTEST_FLOAT: return "float";
+    case SKTEST_INT: return "int";
+    case SKTEST_PERCENT: return "percent";
+    case SKTEST_ENUM: return "enum";
+    }
+    return "string";
+}
+
+/* Parses a setting's value. Returns 0 when it's valid for the setting's type and range;
+ * otherwise -1 with a reason. */
+static int sktest_check_value(const sktest_setting *setting, const char *value, double *number,
+                              char *reason, size_t reason_size) {
+    if (setting->type == SKTEST_ENUM) {
+        for (const sktest_option *option = setting->options; option->value != NULL; option++) {
+            if (strcmp(option->value, value) == 0) {
+                return 0;
+            }
+        }
+        snprintf(reason, reason_size, "\"%s\" isn't one of the choices", value);
+        return -1;
+    }
+    char *end = NULL;
+    double parsed = strtod(value, &end);
+    if (end == value) {
+        snprintf(reason, reason_size, "\"%s\" isn't a number", value);
+        return -1;
+    }
+    if (setting->type == SKTEST_PERCENT && *end == '%') {
+        end++;
+    }
+    if (*end != '\0' || !isfinite(parsed)) {
+        snprintf(reason, reason_size, "\"%s\" isn't a number", value);
+        return -1;
+    }
+    if (setting->type == SKTEST_INT && parsed != floor(parsed)) {
+        snprintf(reason, reason_size, "\"%s\" isn't a whole number", value);
+        return -1;
+    }
+    if (parsed < setting->min || parsed > setting->max) {
+        snprintf(reason, reason_size, "%g is outside %g to %g", parsed, setting->min, setting->max);
+        return -1;
+    }
+    if (number != NULL) {
+        *number = parsed;
+    }
+    return 0;
 }
 
 /* ---------------------------------------------------------------- engine */
 
+/* The built-in profiles, in the format a profiles folder's sktest-profiles.json uses. */
+static const char sktest_builtin_profiles[] =
+    "{\"printers\":["
+    "{\"id\":\"SKTest/Cube Printer 0.4\",\"name\":\"Cube Printer 0.4 nozzle\",\"vendor\":\"SKTest\","
+    "\"model\":\"Cube Printer\",\"nozzle_diameter\":0.4,\"settings\":{\"bed_size\":\"220\",\"max_height\":\"250\"}},"
+    "{\"id\":\"SKTest/Big Cube Printer 0.6\",\"name\":\"Big Cube Printer 0.6 nozzle\",\"vendor\":\"SKTest\","
+    "\"model\":\"Big Cube Printer\",\"nozzle_diameter\":0.6,\"settings\":{\"bed_size\":\"300\",\"max_height\":\"300\"}}],"
+    "\"processes\":["
+    "{\"id\":\"SKTest/0.20mm Standard\",\"name\":\"0.20mm Standard\",\"vendor\":\"SKTest\",\"compatible_printers\":null,"
+    "\"settings\":{\"layer_height\":\"0.2\",\"wall_loops\":\"2\",\"infill_density\":\"15%\"}},"
+    "{\"id\":\"SKTest/0.12mm Fine\",\"name\":\"0.12mm Fine\",\"vendor\":\"SKTest\",\"compatible_printers\":[\"SKTest/Cube Printer 0.4\"],"
+    "\"settings\":{\"layer_height\":\"0.12\",\"first_layer_height\":\"0.2\",\"wall_loops\":\"3\"}},"
+    "{\"id\":\"SKTest/0.30mm Draft\",\"name\":\"0.30mm Draft\",\"vendor\":\"SKTest\",\"compatible_printers\":[\"SKTest/Big Cube Printer 0.6\"],"
+    "\"settings\":{\"layer_height\":\"0.3\",\"first_layer_height\":\"0.3\"}}],"
+    "\"filaments\":["
+    "{\"id\":\"SKTest/Generic PLA\",\"name\":\"Generic PLA\",\"vendor\":\"Generic\",\"compatible_printers\":null,"
+    "\"settings\":{\"nozzle_temperature\":\"210\",\"bed_temperature\":\"60\"}},"
+    "{\"id\":\"SKTest/Generic PETG\",\"name\":\"Generic PETG\",\"vendor\":\"Generic\",\"compatible_printers\":null,"
+    "\"settings\":{\"nozzle_temperature\":\"240\",\"bed_temperature\":\"80\"}}]}";
+
 struct sk_engine {
     int max_threads;
+    tj_value profiles; /* TJ_NULL until load_profiles */
+    char *output;      /* the last string handed out by an engine-level call */
 };
 
 static sk_status sktest_create(const char *options_json, sk_engine **out_engine) {
@@ -87,92 +311,474 @@ static sk_status sktest_create(const char *options_json, sk_engine **out_engine)
         return sktest_fail(SK_ERR_OUT_OF_MEMORY, "create: out of memory");
     }
     engine->max_threads = max_threads < 1 ? 1 : (int)max_threads;
+    engine->profiles.type = TJ_NULL;
     *out_engine = engine;
     return SK_OK;
 }
 
 static void sktest_destroy(sk_engine *engine) {
+    if (engine == NULL) {
+        return;
+    }
+    tj_free(&engine->profiles);
+    free(engine->output);
     free(engine);
 }
 
-/* ---------------------------------------------------------------- unsupported */
-
 static sk_status sktest_settings_schema_json(sk_engine *engine, const char **out_json) {
-    (void)engine;
-    if (out_json != NULL) {
-        *out_json = NULL;
+    if (engine == NULL || out_json == NULL) {
+        return sktest_fail(SK_ERR_INVALID_ARGUMENT, "settings_schema_json: engine or out_json is NULL");
     }
-    return sktest_fail(SK_ERR_UNSUPPORTED, "settings_schema_json: not implemented by the test engine");
+    sktest_buffer json = { 0 };
+    sktest_appendf(&json, "{\"version\":\"sktest-" SKTEST_VERSION "\",\"groups\":[");
+    for (size_t g = 0; g < SKTEST_GROUP_COUNT; g++) {
+        sktest_appendf(&json, "%s{\"id\":\"%s\",\"label\":\"%s\",\"settings\":[", g ? "," : "",
+                       sktest_group_ids[g], sktest_group_labels[g]);
+        int first = 1;
+        for (size_t i = 0; i < SKTEST_SETTING_COUNT; i++) {
+            const sktest_setting *s = &sktest_settings[i];
+            if (strcmp(s->group, sktest_group_ids[g]) != 0) {
+                continue;
+            }
+            sktest_appendf(&json, "%s{\"key\":\"%s\",\"type\":\"%s\",\"unit\":", first ? "" : ",", s->key,
+                           sktest_type_name(s->type));
+            first = 0;
+            sktest_append_string(&json, s->unit);
+            sktest_appendf(&json, ",\"default\":");
+            sktest_append_string(&json, s->default_value);
+            if (s->type == SKTEST_ENUM) {
+                sktest_appendf(&json, ",\"min\":null,\"max\":null,\"enum\":[");
+                for (const sktest_option *o = s->options; o->value != NULL; o++) {
+                    sktest_appendf(&json, "%s{\"value\":\"%s\",\"label\":\"%s\",\"common\":", o == s->options ? "" : ",",
+                                   o->value, o->label);
+                    sktest_append_string(&json, o->common);
+                    sktest_append(&json, "}", 1);
+                }
+                sktest_append(&json, "]", 1);
+            } else {
+                sktest_appendf(&json, ",\"min\":%g,\"max\":%g,\"enum\":null", s->min, s->max);
+            }
+            sktest_appendf(&json, ",\"label\":");
+            sktest_append_string(&json, s->label);
+            sktest_appendf(&json, ",\"tooltip\":");
+            sktest_append_string(&json, s->tooltip);
+            sktest_appendf(&json, ",\"category\":null,\"mode\":\"%s\",\"common\":", s->mode);
+            sktest_append_string(&json, s->common);
+            sktest_append(&json, "}", 1);
+        }
+        sktest_append(&json, "]}", 2);
+    }
+    sktest_append(&json, "]}", 2);
+    if (json.failed) {
+        free(json.data);
+        return sktest_fail(SK_ERR_OUT_OF_MEMORY, "settings_schema_json: out of memory");
+    }
+    *out_json = sktest_keep(&json, &engine->output);
+    return SK_OK;
+}
+
+/* ---------------------------------------------------------------- profiles */
+
+static char *sktest_read_file(const char *path) {
+    FILE *file = fopen(path, "rb");
+    if (file == NULL) {
+        return NULL;
+    }
+    sktest_buffer text = { 0 };
+    char chunk[4096];
+    size_t n;
+    while ((n = fread(chunk, 1, sizeof chunk, file)) > 0) {
+        sktest_append(&text, chunk, n);
+    }
+    fclose(file);
+    if (text.failed || text.data == NULL) {
+        free(text.data);
+        return NULL;
+    }
+    return text.data;
+}
+
+static const tj_value *sktest_find_profile(const tj_value *list, const char *id) {
+    for (size_t i = 0; list != NULL && list->type == TJ_ARRAY && i < list->count; i++) {
+        const char *candidate = tj_string(tj_get(&list->items[i], "id"));
+        if (candidate != NULL && strcmp(candidate, id) == 0) {
+            return &list->items[i];
+        }
+    }
+    return NULL;
+}
+
+static void sktest_append_catalog_entries(sktest_buffer *json, const tj_value *list, int printers) {
+    for (size_t i = 0; list != NULL && list->type == TJ_ARRAY && i < list->count; i++) {
+        const tj_value *entry = &list->items[i];
+        sktest_append(json, i ? ",{\"id\":" : "{\"id\":", i ? 7 : 6);
+        sktest_append_string(json, tj_string(tj_get(entry, "id")));
+        sktest_appendf(json, ",\"name\":");
+        sktest_append_string(json, tj_string(tj_get(entry, "name")));
+        sktest_appendf(json, ",\"vendor\":");
+        sktest_append_string(json, tj_string(tj_get(entry, "vendor")));
+        if (printers) {
+            double nozzle;
+            sktest_appendf(json, ",\"model\":");
+            sktest_append_string(json, tj_string(tj_get(entry, "model")));
+            if (tj_number(tj_get(entry, "nozzle_diameter"), &nozzle) == 0) {
+                sktest_appendf(json, ",\"nozzle_diameter\":%g", nozzle);
+            } else {
+                sktest_appendf(json, ",\"nozzle_diameter\":null");
+            }
+        } else {
+            const tj_value *compatible = tj_get(entry, "compatible_printers");
+            sktest_appendf(json, ",\"compatible_printers\":");
+            if (compatible == NULL || compatible->type != TJ_ARRAY) {
+                sktest_appendf(json, "null");
+            } else {
+                sktest_append(json, "[", 1);
+                for (size_t k = 0; k < compatible->count; k++) {
+                    if (k) sktest_append(json, ",", 1);
+                    sktest_append_string(json, tj_string(&compatible->items[k]));
+                }
+                sktest_append(json, "]", 1);
+            }
+        }
+        sktest_append(json, "}", 1);
+    }
 }
 
 static sk_status sktest_load_profiles(sk_engine *engine, const char *folder_path,
                                       const char **out_catalog_json) {
-    (void)engine;
-    (void)folder_path;
-    if (out_catalog_json != NULL) {
-        *out_catalog_json = NULL;
+    char reason[128];
+    if (engine == NULL || out_catalog_json == NULL) {
+        return sktest_fail(SK_ERR_INVALID_ARGUMENT, "load_profiles: engine or out_catalog_json is NULL");
     }
-    return sktest_fail(SK_ERR_UNSUPPORTED, "load_profiles: not implemented by the test engine");
+    *out_catalog_json = NULL;
+    char *owned = NULL;
+    const char *text = sktest_builtin_profiles;
+    if (folder_path != NULL) {
+        size_t size = strlen(folder_path) + 32;
+        char *path = malloc(size);
+        if (path == NULL) {
+            return sktest_fail(SK_ERR_OUT_OF_MEMORY, "load_profiles: out of memory");
+        }
+        snprintf(path, size, "%s/sktest-profiles.json", folder_path);
+        owned = sktest_read_file(path);
+        free(path);
+        if (owned == NULL) {
+            return sktest_fail(SK_ERR_IO, "load_profiles: no sktest-profiles.json in %s", folder_path);
+        }
+        text = owned;
+    }
+    tj_value profiles;
+    int parsed = tj_parse(text, &profiles, reason, sizeof reason);
+    free(owned);
+    if (parsed != 0 || profiles.type != TJ_OBJECT) {
+        if (parsed == 0) tj_free(&profiles);
+        return sktest_fail(SK_ERR_INVALID_ARGUMENT, "load_profiles: the profiles file is invalid (%s)",
+                           parsed ? reason : "not an object");
+    }
+    tj_free(&engine->profiles);
+    engine->profiles = profiles;
+
+    sktest_buffer json = { 0 };
+    sktest_appendf(&json, "{\"printers\":[");
+    sktest_append_catalog_entries(&json, tj_get(&profiles, "printers"), 1);
+    sktest_appendf(&json, "],\"processes\":[");
+    sktest_append_catalog_entries(&json, tj_get(&profiles, "processes"), 0);
+    sktest_appendf(&json, "],\"filaments\":[");
+    sktest_append_catalog_entries(&json, tj_get(&profiles, "filaments"), 0);
+    sktest_appendf(&json, "]}");
+    if (json.failed) {
+        free(json.data);
+        return sktest_fail(SK_ERR_OUT_OF_MEMORY, "load_profiles: out of memory");
+    }
+    *out_catalog_json = sktest_keep(&json, &engine->output);
+    return SK_OK;
+}
+
+/* Copies a profile's settings into values (indexed like sktest_settings). */
+static sk_status sktest_apply_settings(const tj_value *settings, const char **values, const char *what) {
+    for (size_t i = 0; settings != NULL && settings->type == TJ_OBJECT && i < settings->count; i++) {
+        const sktest_setting *setting = sktest_find_setting(settings->keys[i]);
+        const char *value = tj_string(&settings->items[i]);
+        if (setting == NULL) {
+            return sktest_fail(SK_ERR_INVALID_CONFIG, "resolve_profiles: unknown setting \"%s\" in %s",
+                               settings->keys[i], what);
+        }
+        if (value == NULL) {
+            return sktest_fail(SK_ERR_INVALID_CONFIG, "resolve_profiles: \"%s\" in %s must be a string",
+                               settings->keys[i], what);
+        }
+        values[setting - sktest_settings] = value;
+    }
+    return SK_OK;
 }
 
 static sk_status sktest_resolve_profiles(sk_engine *engine, const char *selection_json,
                                          const char **out_config_json) {
-    (void)engine;
-    (void)selection_json;
-    if (out_config_json != NULL) {
-        *out_config_json = NULL;
+    char reason[128];
+    if (engine == NULL || out_config_json == NULL) {
+        return sktest_fail(SK_ERR_INVALID_ARGUMENT, "resolve_profiles: engine or out_config_json is NULL");
     }
-    return sktest_fail(SK_ERR_UNSUPPORTED, "resolve_profiles: not implemented by the test engine");
+    *out_config_json = NULL;
+    if (engine->profiles.type != TJ_OBJECT) {
+        return sktest_fail(SK_ERR_INVALID_ARGUMENT, "resolve_profiles: call load_profiles first");
+    }
+    tj_value selection;
+    if (tj_parse(selection_json, &selection, reason, sizeof reason) != 0) {
+        return sktest_fail(SK_ERR_INVALID_ARGUMENT, "resolve_profiles: %s", reason);
+    }
+    const char *printer_id = tj_string(tj_get(&selection, "printer"));
+    const char *process_id = tj_string(tj_get(&selection, "process"));
+    const tj_value *filaments = tj_get(&selection, "filaments");
+    sk_status status = SK_OK;
+    const tj_value *printer = NULL, *process = NULL, *filament = NULL;
+    if (printer_id == NULL || process_id == NULL || filaments == NULL || filaments->type != TJ_ARRAY) {
+        status = sktest_fail(SK_ERR_INVALID_ARGUMENT, "resolve_profiles: the selection needs a printer, a process, and filaments");
+    } else if (filaments->count != 1) {
+        status = sktest_fail(SK_ERR_UNSUPPORTED, "resolve_profiles: exactly one filament (multi_material isn't supported)");
+    } else if ((printer = sktest_find_profile(tj_get(&engine->profiles, "printers"), printer_id)) == NULL) {
+        status = sktest_fail(SK_ERR_INVALID_ARGUMENT, "resolve_profiles: no printer \"%s\"", printer_id);
+    } else if ((process = sktest_find_profile(tj_get(&engine->profiles, "processes"), process_id)) == NULL) {
+        status = sktest_fail(SK_ERR_INVALID_ARGUMENT, "resolve_profiles: no process \"%s\"", process_id);
+    } else if ((filament = sktest_find_profile(tj_get(&engine->profiles, "filaments"),
+                                               tj_string(&filaments->items[0]) ? tj_string(&filaments->items[0]) : "")) == NULL) {
+        status = sktest_fail(SK_ERR_INVALID_ARGUMENT, "resolve_profiles: no filament \"%s\"",
+                             tj_string(&filaments->items[0]) ? tj_string(&filaments->items[0]) : "");
+    }
+
+    const char *values[SKTEST_SETTING_COUNT];
+    for (size_t i = 0; i < SKTEST_SETTING_COUNT; i++) {
+        values[i] = sktest_settings[i].default_value;
+    }
+    if (status == SK_OK) status = sktest_apply_settings(tj_get(printer, "settings"), values, "the printer");
+    if (status == SK_OK) status = sktest_apply_settings(tj_get(process, "settings"), values, "the process");
+    if (status == SK_OK) status = sktest_apply_settings(tj_get(filament, "settings"), values, "the filament");
+    if (status == SK_OK) status = sktest_apply_settings(tj_get(&selection, "overrides"), values, "the overrides");
+
+    sktest_buffer json = { 0 };
+    if (status == SK_OK) {
+        sktest_append(&json, "{", 1);
+        for (size_t i = 0; i < SKTEST_SETTING_COUNT; i++) {
+            if (i) sktest_append(&json, ",", 1);
+            sktest_append_string(&json, sktest_settings[i].key);
+            sktest_append(&json, ":", 1);
+            sktest_append_string(&json, values[i]);
+        }
+        sktest_append(&json, "}", 1);
+    }
+    tj_free(&selection);
+    if (status != SK_OK) {
+        free(json.data);
+        return status;
+    }
+    if (json.failed) {
+        free(json.data);
+        return sktest_fail(SK_ERR_OUT_OF_MEMORY, "resolve_profiles: out of memory");
+    }
+    *out_config_json = sktest_keep(&json, &engine->output);
+    return SK_OK;
+}
+
+static void sktest_append_issue(sktest_buffer *json, int *count, const char *key, const char *severity,
+                                const char *message) {
+    sktest_appendf(json, "%s{\"key\":", (*count)++ ? "," : "");
+    sktest_append_string(json, key);
+    sktest_appendf(json, ",\"severity\":\"%s\",\"message\":", severity);
+    sktest_append_string(json, message);
+    sktest_append(json, "}", 1);
 }
 
 static sk_status sktest_validate_config(sk_engine *engine, const char *config_json,
                                         const char **out_issues_json) {
-    (void)engine;
-    (void)config_json;
-    if (out_issues_json != NULL) {
-        *out_issues_json = NULL;
+    char reason[160];
+    if (engine == NULL || out_issues_json == NULL) {
+        return sktest_fail(SK_ERR_INVALID_ARGUMENT, "validate_config: engine or out_issues_json is NULL");
     }
-    return sktest_fail(SK_ERR_UNSUPPORTED, "validate_config: not implemented by the test engine");
+    *out_issues_json = NULL;
+    tj_value config;
+    if (tj_parse(config_json, &config, reason, sizeof reason) != 0) {
+        return sktest_fail(SK_ERR_INVALID_ARGUMENT, "validate_config: %s", reason);
+    }
+    if (config.type != TJ_OBJECT) {
+        tj_free(&config);
+        return sktest_fail(SK_ERR_INVALID_ARGUMENT, "validate_config: the configuration must be an object");
+    }
+    sktest_buffer json = { 0 };
+    int count = 0;
+    sktest_appendf(&json, "{\"issues\":[");
+    for (size_t i = 0; i < config.count; i++) {
+        const sktest_setting *setting = sktest_find_setting(config.keys[i]);
+        const char *value = tj_string(&config.items[i]);
+        double number;
+        if (setting == NULL) {
+            sktest_append_issue(&json, &count, config.keys[i], "error", "There's no setting with this name.");
+        } else if (value == NULL) {
+            sktest_append_issue(&json, &count, config.keys[i], "error", "The value must be a string.");
+        } else if (sktest_check_value(setting, value, &number, reason, sizeof reason) != 0) {
+            sktest_append_issue(&json, &count, config.keys[i], "error", reason);
+        } else if (strcmp(setting->key, "layer_height") == 0 && number > 0.32) {
+            sktest_append_issue(&json, &count, config.keys[i], "warning",
+                                "Layers thicker than 0.32 mm may not bond with a 0.4 mm nozzle.");
+        }
+    }
+    sktest_appendf(&json, "]}");
+    tj_free(&config);
+    if (json.failed) {
+        free(json.data);
+        return sktest_fail(SK_ERR_OUT_OF_MEMORY, "validate_config: out of memory");
+    }
+    *out_issues_json = sktest_keep(&json, &engine->output);
+    return SK_OK;
 }
 
 /* ---------------------------------------------------------------- jobs */
 
+typedef struct sktest_object {
+    char *name;
+    char *mesh;      /* NULL for a model file */
+    int mesh_added;
+    long triangles;
+    double x, y;     /* translation of the object's center from the bed's center */
+    int copies;
+} sktest_object;
+
 struct sk_job {
     sk_engine *engine;
     char *gcode_path;
+    sktest_object *objects;
     size_t object_count;
     double layer_height;
     double cube_size;
     double layer_delay_ms;
+    double bed_size;
     atomic_int cancelled;
     int has_result;
     double duration_s;
     double filament_mm;
     int layers;
     char *result_json;
+    char *estimate_json;
 };
 
 static void sktest_job_destroy(sk_job *job) {
     if (job == NULL) {
         return;
     }
+    for (size_t i = 0; i < job->object_count; i++) {
+        free(job->objects[i].name);
+        free(job->objects[i].mesh);
+    }
+    free(job->objects);
     free(job->gcode_path);
     free(job->result_json);
+    free(job->estimate_json);
     free(job);
 }
 
-static sk_status sktest_read_setting(const tj_value *config, const char *key, double minimum,
-                                     double *value) {
+static sk_status sktest_read_setting(const tj_value *config, const char *key, double *value) {
     const tj_value *setting = tj_get(config, key);
-    double number;
+    char reason[128];
     if (setting == NULL) {
         return SK_OK; /* keep the default */
     }
-    if (tj_number(setting, &number) != 0 || !(number >= minimum)) {
-        return sktest_fail(SK_ERR_INVALID_CONFIG, "job_create: \"%s\" must be a number >= %g", key,
-                           minimum);
+    const char *text = tj_string(setting);
+    char number_text[64];
+    if (text == NULL && setting->type == TJ_NUMBER) {
+        snprintf(number_text, sizeof number_text, "%.17g", setting->number);
+        text = number_text;
     }
-    *value = number;
+    if (text == NULL || sktest_check_value(sktest_find_setting(key), text, value, reason, sizeof reason) != 0) {
+        return sktest_fail(SK_ERR_INVALID_CONFIG, "job_create: \"%s\": %s", key, text ? reason : "not a value");
+    }
+    return SK_OK;
+}
+
+/* Triangles in an STL file: binary when the size matches its triangle count, else ASCII facets. */
+static long sktest_count_triangles(FILE *model) {
+    unsigned char header[84];
+    if (fseek(model, 0, SEEK_END) != 0) return 0;
+    long size = ftell(model);
+    rewind(model);
+    if (size >= 84 && fread(header, 1, 84, model) == 84) {
+        unsigned long count = (unsigned long)header[80] | ((unsigned long)header[81] << 8) |
+                              ((unsigned long)header[82] << 16) | ((unsigned long)header[83] << 24);
+        if ((long)(84 + 50 * count) == size) {
+            return (long)count;
+        }
+    }
+    rewind(model);
+    long facets = 0;
+    char line[256];
+    while (fgets(line, sizeof line, model) != NULL) {
+        const char *p = line;
+        while (*p == ' ' || *p == '\t') p++;
+        if (strncmp(p, "facet", 5) == 0) facets++;
+    }
+    return facets;
+}
+
+static sk_status sktest_read_object(const tj_value *item, size_t index, double bed_size, double cube_size,
+                                    sktest_object *object) {
+    const char *name = tj_string(tj_get(item, "name"));
+    const char *path = tj_string(tj_get(item, "path"));
+    const char *mesh = tj_string(tj_get(item, "mesh"));
+    const tj_value *transform = tj_get(item, "transform");
+    const tj_value *overrides = tj_get(item, "overrides");
+    double copies = 1;
+    char fallback[32];
+    if (name == NULL) {
+        snprintf(fallback, sizeof fallback, "Object %zu", index + 1);
+        name = fallback;
+    }
+    object->name = strdup(name);
+    object->copies = 1;
+    if (object->name == NULL) {
+        return sktest_fail(SK_ERR_OUT_OF_MEMORY, "job_create: out of memory");
+    }
+    if ((path == NULL) == (mesh == NULL)) {
+        return sktest_fail(SK_ERR_INVALID_ARGUMENT, "job_create: \"%s\" needs a \"path\" or a \"mesh\"", name);
+    }
+    if (overrides != NULL && overrides->type == TJ_OBJECT && overrides->count > 0) {
+        return sktest_fail(SK_ERR_UNSUPPORTED, "job_create: per-object overrides aren't supported");
+    }
+    if (tj_get(item, "copies") != NULL &&
+        (tj_number(tj_get(item, "copies"), &copies) != 0 || copies < 1 || copies != floor(copies))) {
+        return sktest_fail(SK_ERR_INVALID_ARGUMENT, "job_create: \"%s\" needs a whole number of copies", name);
+    }
+    object->copies = (int)copies;
+    if (transform != NULL) {
+        double m[16];
+        if (transform->type != TJ_ARRAY || transform->count != 16) {
+            return sktest_fail(SK_ERR_INVALID_ARGUMENT, "job_create: \"%s\" has a bad transform", name);
+        }
+        for (size_t k = 0; k < 16; k++) {
+            if (tj_number(&transform->items[k], &m[k]) != 0 || !isfinite(m[k])) {
+                return sktest_fail(SK_ERR_INVALID_ARGUMENT, "job_create: \"%s\" has a bad transform", name);
+            }
+        }
+        object->x = m[12];
+        object->y = m[13];
+    }
+    if (mesh != NULL) {
+        object->mesh = strdup(mesh);
+        if (object->mesh == NULL) {
+            return sktest_fail(SK_ERR_OUT_OF_MEMORY, "job_create: out of memory");
+        }
+    } else {
+        FILE *model = fopen(path, "rb");
+        if (model == NULL) {
+            return sktest_fail(SK_ERR_UNREADABLE_MODEL, "job_create: can't read model at %s", path);
+        }
+        object->triangles = sktest_count_triangles(model);
+        fclose(model);
+    }
+    /* Copies sit side by side along X, 5 mm apart. Every instance must fit on the bed. */
+    double half = cube_size / 2.0;
+    double center = bed_size / 2.0;
+    double last = object->x + (object->copies - 1) * (cube_size + 5.0);
+    if (center + object->x - half < 0 || center + last + half > bed_size ||
+        center + object->y - half < 0 || center + object->y + half > bed_size) {
+        return sktest_fail(SK_ERR_OUTSIDE_BUILD_VOLUME, "job_create: \"%s\" is outside the build volume", name);
+    }
     return SK_OK;
 }
 
@@ -180,6 +786,7 @@ static sk_status sktest_job_create(sk_engine *engine, const char *job_json, sk_j
     char reason[128];
     tj_value document;
     sk_status status = SK_OK;
+    double max_height = 250;
     if (engine == NULL || out_job == NULL) {
         return sktest_fail(SK_ERR_INVALID_ARGUMENT, "job_create: engine or out_job is NULL");
     }
@@ -196,6 +803,7 @@ static sk_status sktest_job_create(sk_engine *engine, const char *job_json, sk_j
     job->engine = engine;
     job->layer_height = 0.2;
     job->cube_size = 20.0;
+    job->bed_size = 220.0;
     atomic_init(&job->cancelled, 0);
 
     const tj_value *config = tj_get(&document, "config");
@@ -211,28 +819,25 @@ static sk_status sktest_job_create(sk_engine *engine, const char *job_json, sk_j
     } else if (objects->count == 0) {
         status = sktest_fail(SK_ERR_EMPTY_PLATE, "job_create: the plate has no objects");
     }
-    if (status == SK_OK) status = sktest_read_setting(config, "layer_height", 0.01, &job->layer_height);
-    if (status == SK_OK) status = sktest_read_setting(config, "sktest_cube_size", 1.0, &job->cube_size);
-    if (status == SK_OK) status = sktest_read_setting(config, "sktest_layer_delay_ms", 0.0, &job->layer_delay_ms);
-
-    for (size_t i = 0; status == SK_OK && i < objects->count; i++) {
-        const tj_value *object = &objects->items[i];
-        const char *path = tj_string(tj_get(object, "path"));
-        if (tj_get(object, "mesh") != NULL) {
-            status = sktest_fail(SK_ERR_UNSUPPORTED, "job_create: in-memory meshes are not supported");
-        } else if (path == NULL) {
-            status = sktest_fail(SK_ERR_INVALID_ARGUMENT, "job_create: object %zu has no \"path\"", i);
-        } else {
-            FILE *model = fopen(path, "rb");
-            if (model == NULL) {
-                status = sktest_fail(SK_ERR_UNREADABLE_MODEL, "job_create: can't read model at %s", path);
-            } else {
-                fclose(model);
-            }
-        }
+    if (status == SK_OK) status = sktest_read_setting(config, "layer_height", &job->layer_height);
+    if (status == SK_OK) status = sktest_read_setting(config, "sktest_cube_size", &job->cube_size);
+    if (status == SK_OK) status = sktest_read_setting(config, "sktest_layer_delay_ms", &job->layer_delay_ms);
+    if (status == SK_OK) status = sktest_read_setting(config, "bed_size", &job->bed_size);
+    if (status == SK_OK) status = sktest_read_setting(config, "max_height", &max_height);
+    if (status == SK_OK && job->cube_size > max_height) {
+        status = sktest_fail(SK_ERR_OUTSIDE_BUILD_VOLUME, "job_create: the objects are taller than the printer");
     }
     if (status == SK_OK) {
-        job->object_count = objects->count;
+        job->objects = calloc(objects->count, sizeof *job->objects);
+        if (job->objects == NULL) {
+            status = sktest_fail(SK_ERR_OUT_OF_MEMORY, "job_create: out of memory");
+        }
+    }
+    for (size_t i = 0; status == SK_OK && i < objects->count; i++) {
+        job->object_count = i + 1;
+        status = sktest_read_object(&objects->items[i], i, job->bed_size, job->cube_size, &job->objects[i]);
+    }
+    if (status == SK_OK) {
         job->gcode_path = strdup(gcode_path);
         if (job->gcode_path == NULL) {
             status = sktest_fail(SK_ERR_OUT_OF_MEMORY, "job_create: out of memory");
@@ -250,21 +855,71 @@ static sk_status sktest_job_create(sk_engine *engine, const char *job_json, sk_j
 static sk_status sktest_job_add_mesh(sk_job *job, const char *mesh_name, const float *vertices,
                                      size_t vertex_count, const uint32_t *indices,
                                      size_t index_count) {
-    (void)job;
-    (void)mesh_name;
-    (void)vertices;
-    (void)vertex_count;
-    (void)indices;
-    (void)index_count;
-    return sktest_fail(SK_ERR_UNSUPPORTED, "job_add_mesh: in-memory meshes are not supported");
+    if (job == NULL || mesh_name == NULL || vertices == NULL || indices == NULL) {
+        return sktest_fail(SK_ERR_INVALID_ARGUMENT, "job_add_mesh: a required argument is NULL");
+    }
+    if (vertex_count == 0 || index_count == 0 || index_count % 3 != 0) {
+        return sktest_fail(SK_ERR_INVALID_ARGUMENT, "job_add_mesh: the mesh needs vertices and whole triangles");
+    }
+    sktest_object *object = NULL;
+    for (size_t i = 0; i < job->object_count; i++) {
+        if (job->objects[i].mesh != NULL && strcmp(job->objects[i].mesh, mesh_name) == 0) {
+            object = &job->objects[i];
+        }
+    }
+    if (object == NULL) {
+        return sktest_fail(SK_ERR_INVALID_ARGUMENT, "job_add_mesh: no object uses a mesh named \"%s\"", mesh_name);
+    }
+    for (size_t i = 0; i < 3 * vertex_count; i++) {
+        if (!isfinite(vertices[i])) {
+            return sktest_fail(SK_ERR_INVALID_ARGUMENT, "job_add_mesh: \"%s\" has a vertex that isn't finite", mesh_name);
+        }
+    }
+    for (size_t i = 0; i < index_count; i++) {
+        if (indices[i] >= vertex_count) {
+            return sktest_fail(SK_ERR_INVALID_ARGUMENT, "job_add_mesh: an index is out of range");
+        }
+    }
+    object->triangles = (long)(index_count / 3);
+    object->mesh_added = 1;
+    return SK_OK;
+}
+
+static int sktest_instance_count(const sk_job *job) {
+    int count = 0;
+    for (size_t i = 0; i < job->object_count; i++) {
+        count += job->objects[i].copies;
+    }
+    return count;
+}
+
+static int sktest_layer_count(const sk_job *job) {
+    int layers = (int)lround(job->cube_size / job->layer_height);
+    return layers < 1 ? 1 : layers;
 }
 
 static sk_status sktest_job_estimate(sk_job *job, const char **out_estimate_json) {
-    (void)job;
-    if (out_estimate_json != NULL) {
-        *out_estimate_json = NULL;
+    if (job == NULL || out_estimate_json == NULL) {
+        return sktest_fail(SK_ERR_INVALID_ARGUMENT, "job_estimate: job or out_estimate_json is NULL");
     }
-    return sktest_fail(SK_ERR_UNSUPPORTED, "job_estimate: not implemented by the test engine");
+    *out_estimate_json = NULL;
+    long triangles = 0;
+    int missing = 0;
+    for (size_t i = 0; i < job->object_count; i++) {
+        triangles += job->objects[i].triangles;
+        missing |= job->objects[i].mesh != NULL && !job->objects[i].mesh_added;
+    }
+    int instances = sktest_instance_count(job);
+    long long peak = 4LL * 1024 * 1024 + (long long)triangles * 200 + (long long)sktest_layer_count(job) * instances * 512;
+    sktest_buffer json = { 0 };
+    sktest_appendf(&json, "{\"triangles\":%ld,\"objects\":%d,\"peak_bytes_estimate\":%lld,\"notes\":[%s]}",
+                   triangles, instances, peak, missing ? "\"A mesh hasn't been added yet.\"" : "");
+    if (json.failed) {
+        free(json.data);
+        return sktest_fail(SK_ERR_OUT_OF_MEMORY, "job_estimate: out of memory");
+    }
+    *out_estimate_json = sktest_keep(&json, &job->estimate_json);
+    return SK_OK;
 }
 
 static void sktest_job_cancel(sk_job *job) {
@@ -281,7 +936,6 @@ static const double sktest_line_width = 0.4;
 static const double sktest_density_g_per_mm3 = 1.24 / 1000.0;
 static const double sktest_print_feed = 1800.0;  /* mm/min */
 static const double sktest_travel_feed = 9000.0; /* mm/min */
-static const double sktest_center = 100.0;
 
 typedef struct sktest_writer {
     FILE *file; /* NULL: only measure */
@@ -307,25 +961,33 @@ static void sktest_move(sktest_writer *writer, double x, double y, double layer_
     writer->y = y;
 }
 
-/* Two square perimeters per layer, outer then inner. */
-static void sktest_layer(sktest_writer *writer, int index, double layer_height, double size) {
-    double z = (index + 1) * layer_height;
+/* Two square perimeters per instance and layer, outer then inner. */
+static void sktest_layer(sktest_writer *writer, const sk_job *job, int index) {
+    double z = (index + 1) * job->layer_height;
+    double center = job->bed_size / 2.0;
     if (writer->file != NULL) {
         fprintf(writer->file, ";LAYER_CHANGE\n;Z:%.3f\nG1 Z%.3f F600\n", z, z);
     }
-    for (int loop = 0; loop < 2; loop++) {
-        double half = size / 2.0 - sktest_line_width / 2.0 - loop * sktest_line_width;
-        double x0 = sktest_center - half, x1 = sktest_center + half;
-        double y0 = sktest_center - half, y1 = sktest_center + half;
-        sktest_move(writer, x0, y0, layer_height, 0);
-        if (writer->file != NULL) {
-            fprintf(writer->file, ";TYPE:%s\nG1 F%.0f\n", loop == 0 ? "External perimeter" : "Perimeter",
-                    sktest_print_feed);
+    for (size_t o = 0; o < job->object_count; o++) {
+        const sktest_object *object = &job->objects[o];
+        for (int copy = 0; copy < object->copies; copy++) {
+            double cx = center + object->x + copy * (job->cube_size + 5.0);
+            double cy = center + object->y;
+            for (int loop = 0; loop < 2; loop++) {
+                double half = job->cube_size / 2.0 - sktest_line_width / 2.0 - loop * sktest_line_width;
+                double x0 = cx - half, x1 = cx + half;
+                double y0 = cy - half, y1 = cy + half;
+                sktest_move(writer, x0, y0, job->layer_height, 0);
+                if (writer->file != NULL) {
+                    fprintf(writer->file, ";TYPE:%s\nG1 F%.0f\n", loop == 0 ? "External perimeter" : "Perimeter",
+                            sktest_print_feed);
+                }
+                sktest_move(writer, x1, y0, job->layer_height, 1);
+                sktest_move(writer, x1, y1, job->layer_height, 1);
+                sktest_move(writer, x0, y1, job->layer_height, 1);
+                sktest_move(writer, x0, y0, job->layer_height, 1);
+            }
         }
-        sktest_move(writer, x1, y0, layer_height, 1);
-        sktest_move(writer, x1, y1, layer_height, 1);
-        sktest_move(writer, x0, y1, layer_height, 1);
-        sktest_move(writer, x0, y0, layer_height, 1);
     }
 }
 
@@ -351,33 +1013,6 @@ static void sktest_sleep_ms(double milliseconds) {
     nanosleep(&delay, NULL);
 }
 
-/* Writes s with JSON string escaping into out. Returns -1 if it doesn't fit. */
-static int sktest_json_escape(const char *s, char *out, size_t size) {
-    size_t length = 0;
-    for (; *s != '\0'; s++) {
-        unsigned char c = (unsigned char)*s;
-        char escaped[8];
-        size_t n;
-        if (c == '"' || c == '\\') {
-            escaped[0] = '\\';
-            escaped[1] = (char)c;
-            n = 2;
-        } else if (c < 0x20) {
-            n = (size_t)snprintf(escaped, sizeof escaped, "\\u%04x", c);
-        } else {
-            escaped[0] = (char)c;
-            n = 1;
-        }
-        if (length + n + 1 > size) {
-            return -1;
-        }
-        memcpy(out + length, escaped, n);
-        length += n;
-    }
-    out[length] = '\0';
-    return 0;
-}
-
 static sk_status sktest_job_run(sk_job *job, sk_progress_fn progress, sk_log_fn log, void *context) {
     if (job == NULL) {
         return sktest_fail(SK_ERR_INVALID_ARGUMENT, "job_run: job is NULL");
@@ -386,10 +1021,13 @@ static sk_status sktest_job_run(sk_job *job, sk_progress_fn progress, sk_log_fn 
     if (atomic_load(&job->cancelled)) {
         return SK_ERR_CANCELLED;
     }
-    int layers = (int)lround(job->cube_size / job->layer_height);
-    if (layers < 1) {
-        layers = 1;
+    for (size_t i = 0; i < job->object_count; i++) {
+        if (job->objects[i].mesh != NULL && !job->objects[i].mesh_added) {
+            return sktest_fail(SK_ERR_INVALID_ARGUMENT, "job_run: the mesh \"%s\" was never added",
+                               job->objects[i].mesh);
+        }
     }
+    int layers = sktest_layer_count(job);
     if (log != NULL) {
         log(context, SK_LOG_INFO, "sktest: writing fake G-code for a cube");
     }
@@ -398,9 +1036,10 @@ static sk_status sktest_job_run(sk_job *job, sk_progress_fn progress, sk_log_fn 
     }
 
     /* Measure first, so the header can carry the totals. */
-    sktest_writer measure = { NULL, sktest_center, sktest_center, 0, 0 };
+    double center = job->bed_size / 2.0;
+    sktest_writer measure = { NULL, center, center, 0, 0 };
     for (int i = 0; i < layers; i++) {
-        sktest_layer(&measure, i, job->layer_height, job->cube_size);
+        sktest_layer(&measure, job, i);
     }
 
     FILE *file = fopen(job->gcode_path, "w");
@@ -414,18 +1053,18 @@ static sk_status sktest_job_run(sk_job *job, sk_progress_fn progress, sk_log_fn 
             "; estimated printing time (normal mode) = %s\n"
             "; total layer number: %d\n"
             "; layer_height = %.2f\n"
-            "; objects = %zu\n"
+            "; objects = %d\n"
             "G90\nM83\nG92 E0\n",
-            duration, layers, job->layer_height, job->object_count);
+            duration, layers, job->layer_height, sktest_instance_count(job));
 
-    sktest_writer writer = { file, sktest_center, sktest_center, 0, 0 };
+    sktest_writer writer = { file, center, center, 0, 0 };
     for (int i = 0; i < layers; i++) {
         if (atomic_load(&job->cancelled)) {
             fclose(file);
             remove(job->gcode_path);
             return SK_ERR_CANCELLED;
         }
-        sktest_layer(&writer, i, job->layer_height, job->cube_size);
+        sktest_layer(&writer, job, i);
         sktest_sleep_ms(job->layer_delay_ms);
         if (progress != NULL) {
             progress(context, 0.98 * (double)(i + 1) / (double)layers, "gcode");
@@ -461,25 +1100,21 @@ static sk_status sktest_job_result_json(sk_job *job, const char **out_json) {
         return sktest_fail(SK_ERR_INVALID_ARGUMENT, "job_result_json: the job hasn't finished");
     }
     if (job->result_json == NULL) {
-        size_t path_size = strlen(job->gcode_path) * 6 + 1;
-        char *path = malloc(path_size);
-        size_t size = path_size + 512;
-        char *json = malloc(size);
-        if (path == NULL || json == NULL || sktest_json_escape(job->gcode_path, path, path_size) != 0) {
-            free(path);
-            free(json);
+        double grams = job->filament_mm * sktest_filament_area * sktest_density_g_per_mm3;
+        sktest_buffer json = { 0 };
+        sktest_appendf(&json, "{\"gcode_path\":");
+        sktest_append_string(&json, job->gcode_path);
+        sktest_appendf(&json,
+                       ",\"statistics\":{\"duration_s\":%.3f,\"filament_mm\":%.3f,\"filament_g\":%.3f,\"layers\":%d},"
+                       "\"warnings\":[],"
+                       "\"resolved_settings_sha256\":null,"
+                       "\"preview_data_path\":null}",
+                       job->duration_s, job->filament_mm, grams, job->layers);
+        if (json.failed) {
+            free(json.data);
             return sktest_fail(SK_ERR_OUT_OF_MEMORY, "job_result_json: out of memory");
         }
-        double grams = job->filament_mm * sktest_filament_area * sktest_density_g_per_mm3;
-        snprintf(json, size,
-                 "{\"gcode_path\":\"%s\","
-                 "\"statistics\":{\"duration_s\":%.3f,\"filament_mm\":%.3f,\"filament_g\":%.3f,\"layers\":%d},"
-                 "\"warnings\":[],"
-                 "\"resolved_settings_sha256\":null,"
-                 "\"preview_data_path\":null}",
-                 path, job->duration_s, job->filament_mm, grams, job->layers);
-        free(path);
-        job->result_json = json;
+        sktest_keep(&json, &job->result_json);
     }
     *out_json = job->result_json;
     return SK_OK;

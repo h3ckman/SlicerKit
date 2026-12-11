@@ -18,7 +18,10 @@ extension GCodeDocument {
         private var extruder = 0.0
         private var feedRate = Double.nan
         private var relativePositions = false
-        private var relativeExtrusion = false
+        /// M83 is in effect. E is relative when this is set or coordinates are relative
+        /// (G91), as Klipper and Marlin read it: G90 and G91 never change M82/M83.
+        private var relativeExtrusionMode = false
+        private var relativeExtrusion: Bool { relativePositions || relativeExtrusionMode }
         private var unitScale = 1.0
         private var fan: UInt8 = 0
         private var tool: UInt8 = 0
@@ -139,11 +142,11 @@ extension GCodeDocument {
             case (UInt8(ascii: "G"), 20): unitScale = 25.4
             case (UInt8(ascii: "G"), 21): unitScale = 1
             case (UInt8(ascii: "G"), 28): home(words)
-            case (UInt8(ascii: "G"), 90): relativePositions = false; relativeExtrusion = false
-            case (UInt8(ascii: "G"), 91): relativePositions = true; relativeExtrusion = true
+            case (UInt8(ascii: "G"), 90): relativePositions = false
+            case (UInt8(ascii: "G"), 91): relativePositions = true
             case (UInt8(ascii: "G"), 92): setPosition(words)
-            case (UInt8(ascii: "M"), 82): relativeExtrusion = false
-            case (UInt8(ascii: "M"), 83): relativeExtrusion = true
+            case (UInt8(ascii: "M"), 82): relativeExtrusionMode = false
+            case (UInt8(ascii: "M"), 83): relativeExtrusionMode = true
             case (UInt8(ascii: "M"), 106):
                 if words.has(.p), words.p != 0 { break }  // another fan
                 fan = UInt8(clamping: Int((words.has(.s) ? words.s : 255).rounded()))
@@ -171,28 +174,46 @@ extension GCodeDocument {
             let start = position
             let end = target(words)
             let extrusion = extrude(words)
-            let dx = end.x - start.x, dy = end.y - start.y
-            var center: SIMD2<Double>
-            if words.has(.r) {
-                let radius = words.r * unitScale
-                let chord = (dx * dx + dy * dy).squareRoot()
-                guard chord > 0, abs(radius) * 2 >= chord - 1e-9 else {
-                    emit(to: end, extrusion: extrusion)
-                    return
-                }
-                let rise = max(0, radius * radius - chord * chord / 4).squareRoot()
-                // The center lies left of the chord for a counter-clockwise arc with positive R.
-                let side: Double = (clockwise == (radius > 0)) ? -1 : 1
-                center = SIMD2(start.x + dx / 2 - side * rise * dy / chord, start.y + dy / 2 + side * rise * dx / chord)
-            } else {
-                center = SIMD2(start.x + (words.has(.i) ? words.i * unitScale : 0),
-                               start.y + (words.has(.j) ? words.j * unitScale : 0))
-            }
-            let radius = ((start.x - center.x) * (start.x - center.x) + (start.y - center.y) * (start.y - center.y)).squareRoot()
-            guard radius > 1e-6 else {
+            guard let arc = Self.arc(from: SIMD2(start.x, start.y), to: SIMD2(end.x, end.y), clockwise: clockwise,
+                                     radius: words.has(.r) ? words.r * unitScale : nil,
+                                     centerOffset: SIMD2(words.has(.i) ? words.i * unitScale : 0,
+                                                         words.has(.j) ? words.j * unitScale : 0)) else {
                 emit(to: end, extrusion: extrusion)
                 return
             }
+            let pieces = arc.pieces
+            for piece in 1...pieces {
+                let t = Double(piece) / Double(pieces)
+                let point: SIMD3<Double>
+                if piece == pieces {
+                    point = end
+                } else {
+                    let xy = arc.point(at: t)
+                    point = SIMD3(xy.x, xy.y, start.z + (end.z - start.z) * t)
+                }
+                emit(to: point, extrusion: extrusion / Double(pieces))
+            }
+        }
+
+        /// The circle a `G2` or `G3` follows in the XY plane: around `start + centerOffset`
+        /// (`I`, `J`), or with `radius` (`R`; negative for the longer way round). `nil` when the
+        /// arc is degenerate and the move is a straight line.
+        static func arc(from start: SIMD2<Double>, to end: SIMD2<Double>, clockwise: Bool, radius: Double?,
+                        centerOffset: SIMD2<Double>) -> Arc? {
+            let center: SIMD2<Double>
+            if let radius {
+                let d = end - start
+                let chord = (d.x * d.x + d.y * d.y).squareRoot()
+                guard chord > 0, abs(radius) * 2 >= chord - 1e-9 else { return nil }
+                let rise = max(0, radius * radius - chord * chord / 4).squareRoot()
+                // The center lies left of the chord for a counter-clockwise arc with positive R.
+                let side: Double = (clockwise == (radius > 0)) ? -1 : 1
+                center = SIMD2(start.x + d.x / 2 - side * rise * d.y / chord, start.y + d.y / 2 + side * rise * d.x / chord)
+            } else {
+                center = start + centerOffset
+            }
+            let r = ((start.x - center.x) * (start.x - center.x) + (start.y - center.y) * (start.y - center.y)).squareRoot()
+            guard r > 1e-6 else { return nil }
             let a0 = atan2(start.y - center.y, start.x - center.x)
             let a1 = atan2(end.y - center.y, end.x - center.x)
             var sweep = a1 - a0
@@ -201,21 +222,30 @@ extension GCodeDocument {
             } else {
                 if sweep <= 1e-9 { sweep += 2 * .pi }
             }
-            // Pieces of at most 7.5°, and no shorter than 0.1 mm on small arcs.
-            let byAngle = (abs(sweep) / (.pi / 24)).rounded(.up)
-            let byLength = (abs(sweep) * radius / 0.1).rounded(.up)
-            let pieces = Int(min(128, max(1, min(byAngle, byLength))))
-            for piece in 1...pieces {
-                let t = Double(piece) / Double(pieces)
-                let point: SIMD3<Double>
-                if piece == pieces {
-                    point = end
-                } else {
-                    let angle = a0 + sweep * t
-                    point = SIMD3(center.x + radius * cos(angle), center.y + radius * sin(angle),
-                                  start.z + (end.z - start.z) * t)
-                }
-                emit(to: point, extrusion: extrusion / Double(pieces))
+            return Arc(center: center, radius: r, startAngle: a0, sweep: sweep)
+        }
+
+        struct Arc {
+            var center: SIMD2<Double>
+            var radius: Double
+            var startAngle: Double
+            /// Radians; negative is clockwise.
+            var sweep: Double
+
+            /// Length in the XY plane.
+            var length: Double { abs(sweep) * radius }
+
+            /// Pieces of at most 7.5°, and no shorter than 0.1 mm on small arcs.
+            var pieces: Int {
+                let byAngle = (abs(sweep) / (.pi / 24)).rounded(.up)
+                let byLength = (abs(sweep) * radius / 0.1).rounded(.up)
+                return Int(min(128, max(1, min(byAngle, byLength))))
+            }
+
+            /// The point a fraction `t` of the way along.
+            func point(at t: Double) -> SIMD2<Double> {
+                let angle = startAngle + sweep * t
+                return SIMD2(center.x + radius * cos(angle), center.y + radius * sin(angle))
             }
         }
 
@@ -373,7 +403,7 @@ extension GCodeDocument {
         }
 
         /// The bytes after `prefix` with leading spaces dropped, if `text` starts with it.
-        private static func value(_ text: UnsafeBufferPointer<UInt8>, after prefix: StaticString) -> UnsafeBufferPointer<UInt8>? {
+        static func value(_ text: UnsafeBufferPointer<UInt8>, after prefix: StaticString) -> UnsafeBufferPointer<UInt8>? {
             let count = prefix.utf8CodeUnitCount
             guard text.count >= count, memcmp(text.baseAddress!, prefix.utf8Start, count) == 0 else { return nil }
             var i = count
@@ -428,6 +458,8 @@ extension GCodeDocument {
                 metadata.filamentDiameter = Self.first(value) ?? metadata.filamentDiameter
             case "nozzle_diameter":
                 metadata.nozzleDiameter = Self.first(value) ?? metadata.nozzleDiameter
+            case "printable_height", "max_print_height":
+                metadata.printableHeight = Double(value) ?? metadata.printableHeight
             case "printable_area", "bed_shape":
                 // "0x0,220x0,220x220,0x220"
                 let points = value.split(separator: ",").map { pair -> SIMD2<Double>? in
@@ -533,7 +565,7 @@ extension GCodeDocument {
         }
 
         /// An ASCII letter, uppercased.
-        private static func letter(_ byte: UInt8) -> UInt8? {
+        static func letter(_ byte: UInt8) -> UInt8? {
             switch byte {
             case UInt8(ascii: "A")...UInt8(ascii: "Z"): byte
             case UInt8(ascii: "a")...UInt8(ascii: "z"): byte - 32

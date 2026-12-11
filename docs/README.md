@@ -1,11 +1,12 @@
 # SlicerKit docs
 
-Every doc in one place. Read top to bottom the first time; after that, jump to what you need.
+Every doc in one place. Read top to bottom the first time; after that, jump to what you need. The layout, the doc rules and the templates are shared with every Forge repo: forge's [`docs/README.md`](https://github.com/h3ckman/forge/blob/main/docs/README.md) (D-46).
 
 ## Start here
 | Doc | Read it for |
 |---|---|
-| [`design.md`](design.md) | The Swift API, the products, the manifest, testing, releases |
+| [`design.md`](design.md) | The products, layers, the manifest, testing, releases |
+| [`api.md`](api.md) | The Swift API: `SlicingSession`, plates, results, settings, `GCodePreview` |
 | [`engines.md`](engines.md) | How engines plug in (the "driver" model), the C interface, common settings, adding an engine |
 | [`roadmap.md`](roadmap.md) | Milestones M0–M4 and the gates (G1 = 0.1.0 published) |
 | [`decisions.md`](decisions.md) | Every decision (SK-xx), its status, and why |
@@ -29,6 +30,7 @@ Every doc in one place. Read top to bottom the first time; after that, jump to w
 | [`profiles.md`](profiles.md) | Our own profile library (planned): built from every open profile source, engine-neutral, exported to each engine |
 | [`slicers/`](slicers/README.md) | The slicer family: history from Skeinforge to Orca's vendor forks, where the big algorithms came from, closed and cloud slicers, engines compared |
 | [`session-log.md`](session-log.md) | What happened, session by session (newest first) |
+| [`plans/`](plans/README.md) | Plans for work spanning sessions; finished ones in `plans/done/` |
 
 ```mermaid
 flowchart LR

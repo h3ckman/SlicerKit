@@ -4,7 +4,7 @@
 @_exported import GCodeKit
 
 /// Facts about this build of SlicerKit.
-enum SlicerKitInfo {
-    /// Recorded in every ``GCodeFile``. TODO(M1): set from the release tag.
-    static let version = "0.1.0-dev"
+package enum SlicerKitInfo {
+    /// Recorded in every ``GCodeFile``; set to the version being tagged in each release.
+    package static let version = "0.1.0-dev"
 }

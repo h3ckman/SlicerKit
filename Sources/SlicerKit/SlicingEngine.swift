@@ -7,9 +7,6 @@ import Foundation
 /// Apps get engines from engine packages (`OrcaSlicerEngine()` from SlicerKitOrca) and
 /// check ``availability`` before use. An engine package's adapter wraps a ``NativeEngine``
 /// and forwards to it.
-///
-/// TODO(M1): `settingsSchema`
-/// (design.md › Swift API), once `SettingsSchema` exists.
 public protocol SlicingEngine: Sendable {
     /// Identity, version, license, and capabilities.
     var descriptor: EngineDescriptor { get }
@@ -17,10 +14,9 @@ public protocol SlicingEngine: Sendable {
     var availability: EngineAvailability { get }
     /// The native engine that does the work. Engine packages return the ``NativeEngine``
     /// they wrap; ``SlicingSession`` drives it through the ABI.
-    ///
-    /// TODO(M1): replace with an engine-facing job interface (SPI) so an engine written in
-    /// Swift (SK-29) can conform without a C table.
     var nativeEngine: NativeEngine { get }
+    /// The engine's settings, from its own option registry.
+    var settingsSchema: SettingsSchema { get async throws }
     /// The profiles that come with the engine package.
     var bundledProfiles: ProfileLibrary { get async throws }
     /// The profiles in `folder`, in the engine's own format.
@@ -28,6 +24,10 @@ public protocol SlicingEngine: Sendable {
 }
 
 extension SlicingEngine {
+    public var settingsSchema: SettingsSchema {
+        get async throws { try await nativeEngine.settingsSchema }
+    }
+
     public var bundledProfiles: ProfileLibrary {
         get async throws { try await nativeEngine.loadProfiles(folder: nil) }
     }

@@ -7,7 +7,7 @@ Instructions for coding agents in this repo (Claude Code reads them through `CLA
 
 It's shaped like an Apple framework (`docs/kit-conventions.md`), independent of the OrcaSlicer project and Prusa Research, and built so those projects could adopt pieces of it (`docs/upstream.md`).
 
-Read first: `docs/design.md` → `docs/engines.md` → `docs/kit-conventions.md` → `docs/decisions.md` → `docs/roadmap.md`.
+Read first: `docs/design.md` → `docs/api.md` → `docs/engines.md` → `docs/kit-conventions.md` → `docs/decisions.md` → `docs/roadmap.md`.
 
 ## Start of every session
 1. Read the files above and the newest entries in `docs/session-log.md`.
@@ -27,17 +27,18 @@ Read first: `docs/design.md` → `docs/engines.md` → `docs/kit-conventions.md`
 | `engines/<id>/` | One folder per engine: `engine.lock.json` (upstream release, fork commit, published binary), `shim/` (the C++ ABI shim and its CMake project, which includes the fork's build), `Sources/` (the Swift adapter), `Tests/`, `scripts/` (build, package, smoke test, CI helpers). Docs: `orca-build-notes.md`, `orca-fork.md`, `prusa-build-notes.md` |
 | `.github/workflows/` | One build workflow and one release watch per engine, triggered only by changes in its folder (`docs/ci.md`) |
 | `Examples/SlicingModels/` | Apple-style sample project (*Slicing models on iPhone and iPad*); depends on this package by relative path; has a preview benchmark screen |
-| `docs/` | `design.md`, `engines.md`, `kit-conventions.md`, `on-device.md`, `upstream.md`, `native-engine.md` (design as it stands); `decisions.md`, `roadmap.md`, `session-log.md`, `benchmarks.md` (working notes) |
+| `docs/` | `design.md`, `api.md`, `engines.md`, `kit-conventions.md`, `on-device.md`, `upstream.md`, `native-engine.md` (design as it stands); `decisions.md`, `roadmap.md`, `session-log.md`, `benchmarks.md` (working notes); `plans/` (plans spanning sessions, finished ones in `plans/done/`) |
 
 ## Working agreements
 - **Decisions:** check `docs/decisions.md` (SK-xx) before architectural choices; update an entry when you change it. **Session log:** a dated entry every session. **Roadmap:** tick `docs/roadmap.md`.
+- **Docs pass:** End every session with a docs pass on what you touched (D-46): status lines, links, the log entry, finished plans to `docs/plans/done/`. Docs follow forge's layout, rules and templates (`../forge/docs/README.md`); `python3 ../forge/tools/docs/check.py .` checks them, and CI runs it.
 - **Engine work (`engines/<id>/`):** changes to the upstream slicer go in its fork (h3ckman/OrcaCore, branch `core/<tag>`), one topic per commit, guarded so desktop builds are unchanged, in the upstream's message style; `engine.lock.json` pins the fork commit. SlicerKit-specific code (the shim, packaging) stays here. Each binary exports only its entry symbol; a released binary is never rebuilt under the same name.
 - **Engine-neutral, always:** nothing here may depend on one engine. Engine-specific logic goes in that engine's C++ shim, not in Swift here. If a feature needs a capability, check `descriptor.capabilities` and fail with `.unsupported`.
 - **Portable core (SK-25):** no SwiftUI, UIKit, AppKit, Metal, or other Apple-only frameworks in `SlicerKit` or `GCodeKit`; UI goes in the `*UI` products. Guard Apple-only calls (`os_proc_available_memory`) with `#if canImport(Darwin)`. The Linux CI job must stay green.
 - **ABI changes** (`abi/sk_engine.h`): minor versions only append to the table; update the JSON Schemas and the conformance kit in the same change; note it in `docs/engines.md` and the session log; engines adopt it in their own repos.
 - **Apple's Kit pattern for every public API:** find the Apple API with the same shape and follow it; run the checklist in `docs/kit-conventions.md`.
 - **Comments in code say how it is and why, or nothing.** No history, status, plans or "changed from X" notes in functional code: those belong in commits, issues, `docs/plans/`, logs and decisions. A comment may link the issue or decision that explains a non-obvious *why*.
-- **Track the work in GitHub (D-37, `forge` `docs/guides/github.md`):** every chunk of work has an issue in the repo where it lands (template, labels, milestone, the "Forge" Project), opened or found before the work starts. Commit messages reference it (`Refs h3ckman/<repo>#N`; `Fixes …` when it's done), the log entry and any decision link it, and it closes with a short outcome comment. Commits, issues, docs, and the log tell the same story. Do it with `~/Development/forge/tools/github/track.py` (open, start, note, close); Claude's `track-work` skill has the steps and the formats.
+- **Track the work in GitHub (D-37, `forge` `docs/guides/github.md`):** every chunk of work has an issue in the repo where it lands (template, labels, milestone, the "Forge" Project), opened or found before the work starts. Commit messages reference it (`Refs h3ckman/<repo>#N`; `Fixes …` when it's done), the log entry and any decision link it, and it closes with a short outcome comment. Commits, issues, docs, and the log tell the same story. Do it with `~/Development/forge/tools/github/track.py` (open, start, note, close); Claude's `track-work` skill has the steps and the formats. Push branches as `feat/…`, `fix/…`, `docs/…`, `chore/…` (Conventional Commits types) and merge with the PR title as the subject, never the branch name.
 - **Commits in the OrcaSlicer fork are upstream-quality** (SK-21): one topic per commit, OrcaSlicer's message style (check its `git log`), guarded so desktop builds are untouched; its issues live in the fork (`h3ckman/OrcaCore`).
 - **Keep the repos in sync:** when a change here affects another repo (forge, forge-ios, forge-android, SlicerKit: docs, decisions, paths, shared settings), update that repo in the same session and say so in forge's `docs/log/`.
 - **App-agnostic:** no printer networking, project folders, or app UI. SlicerKit never touches the network.

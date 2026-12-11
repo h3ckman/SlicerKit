@@ -1,0 +1,89 @@
+# Keeping memory in check
+
+Estimate what a plate needs before slicing it, and let SlicerKit stop a slice cleanly when the
+device runs short of memory.
+
+## Overview
+
+On iPhone and iPad, memory decides what you can slice, more than processor speed does. The
+system ends an app that goes over its memory limit without an error it can catch, and the
+limit depends on the device, not only on its RAM. Memory grows with the plate: the number of
+triangles, the number of objects, and settings such as tree supports and fine layers.
+SlicerKit gives you an estimate before you start and a clean way out when memory runs short.
+
+### Estimate before you slice
+
+Call ``SlicingSession/estimate()`` before a big slice and show the result:
+
+```swift
+let session = try SlicingSession(engine: engine, plate: plate, configuration: configuration)
+let estimate = try await session.estimate()
+
+if !estimate.fitsInMemory {
+    let needed = ByteCountFormatter.string(fromByteCount: estimate.peakMemory, countStyle: .memory)
+    showWarning("This plate needs about \(needed). Try fewer objects or a simplified model.")
+} else {
+    try session.process(requests: [.gcode(to: outputURL)])
+}
+```
+
+An ``SlicingSession/Estimate`` counts the plate's triangles (each model once) and the objects
+to print (copies included), and compares the expected peak memory with what the app can still
+allocate. On iOS and iPadOS that's `os_proc_available_memory()`; elsewhere
+``SlicingSession/Estimate/availableMemory`` is `nil` and
+``SlicingSession/Estimate/fitsInMemory`` is `true`. Engines with the
+``EngineCapability/estimate`` capability estimate it themselves; for others SlicerKit applies
+a conservative rule of thumb, and ``SlicingSession/Estimate/isFromEngine`` is `false`.
+
+### Print copies, not duplicates
+
+Give a model a number of ``Plate/Model/copies`` rather than adding the same model several
+times. Engines slice a model once and print its copies as instances, which takes a fraction of
+the memory.
+
+```swift
+let plate = Plate(models: [Plate.Model(url: bracketURL, copies: 6)])
+```
+
+### Let memory pressure cancel the slice
+
+While a slice runs, the session watches for critical memory pressure. When the system reports
+it, the session cancels the slice and reports
+``SlicingSession/Error/insufficientMemory(estimated:available:)`` rather than letting the
+system end your app. The error's `recoverySuggestion` suggests what to try: fewer objects, a
+simplified model, or supports off. You don't need to do anything to turn this on.
+
+### Ask for more memory
+
+On devices that allow it, the
+[increased memory limit entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.kernel.increased-memory-limit)
+(`com.apple.developer.kernel.increased-memory-limit`) raises your app's limit. Enable it for
+your App ID in your developer account and add it to your app's entitlements. The extra memory
+isn't guaranteed, so keep calling ``SlicingSession/estimate()``, which reads the limit as it
+is now.
+
+### Ease off when the device runs hot
+
+Slicing keeps every core busy, which warms the device, and the system slows it down to cool
+it. Lower ``SlicingSession/Configuration/maximumThreadCount`` when the device is hot or in Low
+Power Mode:
+
+```swift
+let processInfo = ProcessInfo.processInfo
+if processInfo.thermalState == .serious || processInfo.thermalState == .critical
+    || processInfo.isLowPowerModeEnabled {
+    configuration.maximumThreadCount = 2
+}
+```
+
+The slice takes longer, but the device stays cooler and the rest of the app stays responsive.
+
+### Measure
+
+Each request and each engine stage is a signpost interval in the `SlicerKit` subsystem, so
+Instruments shows where the time and memory go. Measure on the oldest device you support:
+simulators say little about a phone's memory or speed.
+
+## See Also
+
+- <doc:SlicingInTheBackground>

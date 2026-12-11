@@ -83,6 +83,17 @@ public struct GCodeDocument: Sendable {
         defer { try? handle.close() }
         let size = Int(try handle.seekToEnd())
         try handle.seek(toOffset: 0)
+        if size <= headBytes + tailBytes {
+            return metadata(head: try handle.readToEnd() ?? Data(), tail: nil)
+        }
+        let head = try handle.read(upToCount: headBytes) ?? Data()
+        try handle.seek(toOffset: UInt64(size - tailBytes))
+        return metadata(head: head, tail: try handle.readToEnd() ?? Data())
+    }
+
+    /// The metadata in the comments of a file's first and last bytes, or of the whole file
+    /// when `tail` is `nil`. Lines cut off where `head` ends and `tail` starts are skipped.
+    static func metadata(head: Data, tail: Data?) -> Metadata {
         var parser = Parser()
         func feed(_ data: Data, dropFirstLine: Bool, dropLastLine: Bool) {
             var lines = String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline)
@@ -95,14 +106,13 @@ public struct GCodeDocument: Sendable {
                 parser.consume(line[semicolon...])
             }
         }
-        if size <= headBytes + tailBytes {
-            feed(try handle.readToEnd() ?? Data(), dropFirstLine: false, dropLastLine: false)
-        } else {
-            feed(try handle.read(upToCount: headBytes) ?? Data(), dropFirstLine: false, dropLastLine: true)
-            parser.abandonThumbnail()  // one cut off by the head limit must not eat the tail
-            try handle.seek(toOffset: UInt64(size - tailBytes))
-            feed(try handle.readToEnd() ?? Data(), dropFirstLine: true, dropLastLine: false)
+        guard let tail else {
+            feed(head, dropFirstLine: false, dropLastLine: false)
+            return parser.currentMetadata
         }
+        feed(head, dropFirstLine: false, dropLastLine: true)
+        parser.abandonThumbnail()  // one cut off by the head limit must not eat the tail
+        feed(tail, dropFirstLine: true, dropLastLine: false)
         return parser.currentMetadata
     }
 
@@ -161,6 +171,9 @@ extension GCodeDocument {
         public var nozzleDiameter: Double?
         /// The bed's printable outline in millimeters, from `printable_area` or `bed_shape`.
         public var bedShape: [SIMD2<Double>]?
+        /// The machine's printable height in millimeters, from `printable_height` or
+        /// `max_print_height`.
+        public var printableHeight: Double?
         /// Each filament's color as the slicer wrote it (`#RRGGBB`), one per tool.
         public var filamentColors: [String] = []
         /// Previews embedded by the slicer, in file order (often a small and a large one).

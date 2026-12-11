@@ -69,6 +69,13 @@ struct MetadataTests {
         #expect(document.metadata.layerCount == 7)
     }
 
+    @Test("The printable height, from OrcaSlicer's and PrusaSlicer's keys")
+    func printableHeight() {
+        #expect(GCodeDocument(string: "; printable_height = 250\n").metadata.printableHeight == 250)
+        #expect(GCodeDocument(string: "; max_print_height = 210\n").metadata.printableHeight == 210)
+        #expect(GCodeDocument(string: "; printable_height = tall\n").metadata.printableHeight == nil)
+    }
+
     @Test("Files without known comments have empty metadata")
     func unknown() {
         let document = GCodeDocument(string: "; just a comment\nG28\nG1 X1 Y1\n")
@@ -129,6 +136,12 @@ struct MoveTests {
         #expect(abs(second.moves[4].extrusion - 0.8) < 1e-9)
         #expect(abs(second.moves[5].extrusion - 1) < 1e-9)
         #expect(second.moves.last?.end.z == 10, "trailing moves join the last layer")
+    }
+
+    @Test("M83 survives G90, as firmware reads it")
+    func relativeExtrusionSurvivesG90() {
+        let document = GCodeDocument(string: "M83\nG90\nG1 X10 E1\nG1 X20 E1\nG91\nG90\nG1 X30 E1\nM82\nG1 X40 E4\n")
+        #expect(document.moves.map(\.extrusion) == [1, 1, 1, 1])
     }
 
     @Test("Relative extrusion (M83) and relative positioning (G91)")
