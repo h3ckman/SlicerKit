@@ -8,7 +8,7 @@
 # <fixtures folder> is what `swift run conformance-fixtures` writes: one folder of STL files
 # per fixture. Each fixture becomes <output folder>/<fixture id>.gcode. The desktop build is
 # the one desktop.json pins, which must be the OrcaSlicer release engine.lock.json names.
-# Needs curl, jq, python3, and xvfb-run.
+# Needs curl, git, jq, and xvfb-run.
 set -euo pipefail
 fixtures="$(cd "$1" && pwd)"
 mkdir -p "$2"
@@ -42,20 +42,28 @@ fi
 app="$work/squashfs-root/AppRun"
 
 # Release builds keep their system profiles in a binary cache (<vendor>.opc), so the presets
-# come from OrcaSlicer's source at the locked commit: the same files the engine bundles.
-# They're system presets ("from": "system"), so the command line resolves what they inherit
-# from its own profiles.
+# come from OrcaSlicer's source at the locked commit: the same files the engine bundles. The
+# command line resolves a system preset from its vendor's manifest and folder, so both
+# vendors come whole (filaments inherit from OrcaFilamentLibrary).
 commit=$(jq -r .upstream.commit "$orca/engine.lock.json")
-fetch() {
-    local url
-    url="https://raw.githubusercontent.com/OrcaSlicer/OrcaSlicer/$commit/resources/profiles/$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$1")"
-    mkdir -p "$work/profiles/$(dirname "$1")"
-    curl -fsSL -o "$work/profiles/$1" "$url"
-    echo "$work/profiles/$1"
-}
-printer_file=$(fetch "Creality/machine/$printer.json")
-process_file=$(fetch "Creality/process/$process.json")
-filament_file=$(fetch "OrcaFilamentLibrary/filament/$filament.json")
+source="$work/source"
+if [ "$(git -C "$source" rev-parse HEAD 2>/dev/null)" != "$commit" ]; then
+    rm -rf "$source"
+    git init -q "$source"
+    git -C "$source" remote add origin https://github.com/OrcaSlicer/OrcaSlicer.git
+    git -C "$source" sparse-checkout set --no-cone \
+        /resources/profiles/Creality.json /resources/profiles/Creality/ \
+        /resources/profiles/OrcaFilamentLibrary.json /resources/profiles/OrcaFilamentLibrary/
+    git -C "$source" fetch -q --depth 1 --filter=blob:none origin "$commit"
+    git -C "$source" checkout -q FETCH_HEAD
+fi
+profiles="$source/resources/profiles"
+printer_file="$profiles/Creality/machine/$printer.json"
+process_file="$profiles/Creality/process/$process.json"
+filament_file="$profiles/OrcaFilamentLibrary/filament/$filament.json"
+for file in "$printer_file" "$process_file" "$filament_file"; do
+    [ -f "$file" ] || { echo "No preset file $file at OrcaSlicer $commit" >&2; exit 1; }
+done
 echo "Profiles: $printer_file, $process_file, $filament_file"
 
 status=0
