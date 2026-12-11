@@ -40,8 +40,22 @@ if [ ! -x "$work/squashfs-root/AppRun" ]; then
     (cd "$work" && "./$asset" --appimage-extract >/dev/null)
 fi
 app="$work/squashfs-root/AppRun"
-profiles=$(find "$work/squashfs-root" -type d -path "*resources/profiles" | head -n 1)
-[ -n "$profiles" ] || { echo "No resources/profiles in the AppImage" >&2; exit 1; }
+
+# A preset's file by its "name", wherever the release keeps its profiles.
+profile() {
+    local found
+    found=$(grep -rlE --include='*.json' "\"name\": *\"$1\"" "$work/squashfs-root" | head -n 1)
+    if [ -z "$found" ]; then
+        echo "No profile named \"$1\" in the AppImage; profile folders:" >&2
+        find "$work/squashfs-root" -type d -name profiles >&2
+        return 1
+    fi
+    echo "$found"
+}
+printer_file=$(profile "$printer")
+process_file=$(profile "$process")
+filament_file=$(profile "$filament")
+echo "Profiles: $printer_file, $process_file, $filament_file"
 
 status=0
 for folder in "$fixtures"/*/; do
@@ -51,8 +65,8 @@ for folder in "$fixtures"/*/; do
     mkdir -p "$work/out/$id"
     echo "== $id: ${#models[@]} model(s)"
     if xvfb-run -a "$app" --slice 0 --arrange 1 --orient 0 \
-        --load-settings "$profiles/Creality/machine/$printer.json;$profiles/Creality/process/$process.json" \
-        --load-filaments "$profiles/OrcaFilamentLibrary/filament/$filament.json" \
+        --load-settings "$printer_file;$process_file" \
+        --load-filaments "$filament_file" \
         --curr-bed-type "$bed_type" \
         --outputdir "$work/out/$id" "${models[@]}" > "$work/out/$id.log" 2>&1 \
         && [ -f "$work/out/$id/plate_1.gcode" ]; then
