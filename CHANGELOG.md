@@ -29,6 +29,12 @@ bumps the minor version. Each engine package notes its engine version and binary
 - The sample project *Slicing models on iPhone and iPad* (`Examples/SlicingModels`), with a
   preview benchmark screen.
 
+- **Our own engine, N0** (`engines/native`, AGPL-3.0 or commercial, not a product yet): a Rust
+  library, CLI and `sk_engine.h` library (`sk_native_engine`) slicing walls-only and spiral vase
+  plates for Klipper and Marlin ([#7](https://github.com/h3ckman/SlicerKit/issues/7)).
+- `ExternalEngineTests`: SlicerKit's Swift API slices with any engine library named in the
+  environment (skipped otherwise), so an engine's CI can prove SlicerKit drives it.
+
 ### Changed (breaking)
 - GCodeKit parses bytes and streams files in 1 MB chunks: a 1.3-million-move plate parses in
   about 0.2 s on an M-series Mac and takes about 40 bytes per move, where it used to take over

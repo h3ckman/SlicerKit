@@ -2,6 +2,8 @@
 
 _Status: **decided** (SK-29; Alex, 2026-12-10): we write our own engine from scratch and **start now**, in parallel with SlicerKit 0.1 and Forge's beta. It becomes the default engine for every plate whose settings it supports as soon as N1 lands, with a G-code guard and Orca as the automatic fallback, and then the Forge apps' on-device engine in the App Store (Forge D-32, D-38). License **AGPL-3.0 or commercial** (dual licensing), written clean-room (Alex, 2026-12-10, Forge D-32); the project holds the rights, so it's also the cleanest route to App Store and paid builds (Forge D-38)._
 
+**N0 landed (2026-12-10, [h3ckman/SlicerKit#7](https://github.com/h3ckman/SlicerKit/issues/7)):** a Rust workspace in `engines/native/` (library, CLI, `sk_engine.h` as a macOS `cdylib`), walls-only and spiral vase, Klipper and Marlin; results and what's next in *N0 results* below and in [`engines/native/README.md`](../engines/native/README.md).
+
 **Contributions and location (Alex, 2026-12-10):** the code lives in **`engines/native/`** in this repo, with its own `LICENSE` (AGPL-3.0, with the commercial option) and README calling out the difference: outside contributions there take the **Forge CLA** (a licence grant, no assignment; Forge D-23, D-32), while the rest of SlicerKit keeps the DCO. The CLA bot checks only pull requests that touch that folder. Because contributors grant the rights, the licence of future versions can change later without moving any code; released versions keep the licence they were released with.
 
 ## The idea
@@ -107,7 +109,7 @@ A pipeline of replaceable stages over one intermediate representation (IR): laye
 | Motion | Speeds by feature, cooling and minimum layer time | Overhang slowdown, pressure-advance-aware planning |
 | G-code | Klipper dialect with `EXCLUDE_OBJECT`, metadata header, thumbnails; time from a kinematic model | Marlin and RepRap dialects, arcs |
 
-In Rust, it exports `sk_engine.h`'s C entry point like the C++ engines (one library per platform: an XCFramework for Apple, `.so` files in an AAR for Android, a Wasm module for the web), so SlicerKit loads it like any engine, with no Boost or CMake involved. In Swift, it would implement `SlicingEngine` directly on Apple platforms and export the same C entry point elsewhere. Either way it ships as `SlicerKitNative`; where its code lives is decided before N0 (Forge question 19).
+In Rust, it exports `sk_engine.h`'s C entry point like the C++ engines (one library per platform: an XCFramework for Apple, `.so` files in an AAR for Android, a Wasm module for the web), so SlicerKit loads it like any engine, with no Boost or CMake involved. In Swift, it would implement `SlicingEngine` directly on Apple platforms and export the same C entry point elsewhere. Either way it ships as `SlicerKitNative`; its code lives in `engines/native/` (decided 2026-12-10). **N0 as built:** polygon offsets and booleans come from `i_overlay` (pure Rust, MIT) rather than Clipper2 through C, so the build has no C++ at all; Clipper2 stays an option if `i_overlay` falls short.
 
 ## Milestones: fast, with a safety net (Alex, 2026-12-10: "swing for the fences")
 | | Goal | In Forge | Prints that confirm it |
@@ -116,6 +118,19 @@ In Rust, it exports `sk_engine.h`'s C entry point like the C++ engines (one libr
 | **N1** Everyday (weeks) | Walls, top/bottom, rectilinear/grid/gyroid infill, skirt and brim, retraction and z-hop, travel that avoids crossing walls, cooling and fan, pressure advance, time and filament estimates | **The default engine** for every plate whose settings it supports; Orca slices the rest, automatically and labelled | Calibration cube, retraction test, a box with a lid, a boat-style benchmark of our own |
 | **N2** Quality | Seams (including scarf), overhang slowdown, bridges, ironing, adaptive layers, normal supports, arc fitting | Default for more plates | Overhang and bridge tests; a 0.12 mm mini without supports |
 | **N3** Advanced | Variable-width walls, tree supports, multi-material, more printers | Orca needed only for what's left | Minis with tree supports |
+
+### N0 results (2026-12-10)
+- **Size and pace:** about 5,200 lines of Rust plus 2,000 lines of tests, written in one session, test-first from nine spec pages (`engines/native/docs/`). 115 tests (property tests included), 96% of lines covered, 100% for the G-code writer and the checks. The release library is 1.2 MB with one exported symbol; the CLI 1.3 MB.
+- **Against OrcaSlicer 2.5.3's CLI** on an M3 Max, same model and settings (`engines/native/bench/results/`; Orca's time includes starting the app, so it's an upper bound):
+
+  | Plate | Ours: time, peak memory | Orca: time, peak memory | Filament, ours / Orca | Moves, ours / Orca |
+  |---|---|---|---|---|
+  | `cube_20mm` shell, 100 layers | 1.8 ms, 5.5 MB | 87–460 ms, 64 MB | 531 / 531 mm | 1,109 / 1,010 |
+  | `cylinder_20x30mm` shell, 150 layers | 29–32 ms, 8.3 MB | 235–303 ms, 90 MB | 623 / 623 mm | 56,267 / 29,110 |
+  | 80 mm vase, 400 layers | 55 ms, 9.7 MB | 223–261 ms, 106 MB | 2,550 / 2,588 mm | 77,843 / 40,904 |
+- **Every file passes the checks,** ours and Orca's (Orca's with speed warnings: it asks for Z moves at travel speed and lets the firmware clamp them).
+- **Our time model agrees with Orca's estimator on Orca's own files** (647 s against Orca's 645 s for the cube), but Orca's files take about twice as long as ours for the same settings. Why (cooling slowdown or speed defaults the comparison doesn't map yet) is an N1 item, and so are our walls having about twice Orca's vertices (the offset adds points at corners: simplify before writing).
+- **Not done in N0:** the Swift-vs-Rust kernel check (nothing in N0 suggested a showstopper), iOS/Android/Wasm packages (iOS needs `rustup` targets; Homebrew's Rust has none), and prints of the vase and cube shell on the Ender (the G-code is ready: `sk-native slice fixture:vase …`).
 
 Rough sizes, to be replaced by N0's numbers: N0 days, N1 weeks, N2 a month or two, N3 open-ended. "Good on everyday prints, with the advantages above" ships first; full parity with Orca isn't the bar for being the default.
 
