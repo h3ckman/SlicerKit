@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "repository": "https://github.com/h3ckman/ViewportKit",
-  "commit": "2591ef7d6674e55826337702884af827c8973645",
+  "commit": "fa8e0926c47c6dede0fb54df5ac073362a33f8d2",
   "crate": "viewportkit-render",
   "binary": {
     "name": "ViewportKitRenderFFI",
-    "release": null,
-    "url": null,
-    "checksum": null
+    "release": "0.1.0",
+    "url": "https://github.com/h3ckman/ViewportKit/releases/download/0.1.0/ViewportKitRenderFFI.xcframework.zip",
+    "checksum": "b330b1ef93e5c4b467b5188393bb51c9beb535441abe7ab084a4993b21c2c91c"
   }
 }

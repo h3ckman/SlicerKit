@@ -7,11 +7,11 @@ import SwiftUI
 extension GCodePreview {
     /// Which GPU renderer draws G-code previews.
     ///
-    /// ``metal`` is GCodeKitUI's own Metal renderer. ``wgpu`` is SlicerKit's shared renderer
-    /// on wgpu (`gpu/` in the repository), the same one Android and the web use; it draws
-    /// through Metal here. The two draw the same picture from the same 28 bytes a move. Until
-    /// the wgpu renderer matches the Metal one on the preview benchmarks, it's opt-in, and
-    /// only present when the package was built with its binary.
+    /// ``wgpu``, the default, is ViewportKit's renderer and its G-code layer, the one every
+    /// Forge 3D view draws with (forge D-56); it draws through Metal here. ``metal`` is
+    /// GCodeKitUI's own Metal renderer, used where wgpu is unavailable (a build without
+    /// ViewportKit's binary, or a GPU without what it needs) or refuses a scene. The two draw
+    /// the same picture from the same 28 bytes a move.
     public enum Renderer: String, Sendable, CaseIterable {
         case metal
         case wgpu
@@ -123,7 +123,7 @@ enum LoadedScene: @unchecked Sendable {
 }
 
 struct RendererKey: EnvironmentKey {
-    static let defaultValue = GCodePreview.Renderer.metal
+    static let defaultValue = GCodePreview.Renderer.wgpu
 }
 
 extension EnvironmentValues {
@@ -135,7 +135,7 @@ extension EnvironmentValues {
 
 @_spi(Benchmarks)
 extension View {
-    /// Picks the renderer of G-code previews in this view. Metal is the default; a renderer
+    /// Picks the renderer of G-code previews in this view. wgpu is the default; a renderer
     /// that's unavailable falls back to Metal.
     public func gcodePreviewRenderer(_ renderer: GCodePreview.Renderer) -> some View {
         environment(\.gcodePreviewRenderer, renderer)

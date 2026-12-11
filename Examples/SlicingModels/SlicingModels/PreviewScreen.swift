@@ -9,8 +9,8 @@ struct PreviewScreen: View {
 
     @State private var document: GCodeDocument?
     @State private var failure: String?
-    /// Metal, or ViewportKit's wgpu G-code layer when this build links it (forge D-56).
-    @State private var renderer = GCodePreview.Renderer.metal
+    /// ViewportKit's wgpu G-code layer (the default), or GCodeKitUI's Metal renderer.
+    @State private var renderer = GCodePreview.Renderer.wgpu
 
     var body: some View {
         Group {

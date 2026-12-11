@@ -4,7 +4,7 @@ Show G-code in 3D, the way desktop slicers do, on iPhone, iPad, and Mac.
 
 ## Overview
 
-GCodeKitUI draws a ``GCodeKit/GCodeDocument`` with Metal: every extrusion as a bead at its
+GCodeKitUI draws a ``GCodeKit/GCodeDocument`` on the GPU: every extrusion as a bead at its
 real width and height, colored by line type or by speed, fan, height, width, flow, or tool.
 A layer slider shows a range of layers and a move slider steps through the top one; scrubbing
 never rebuilds GPU buffers, so it stays smooth on full plates of more than a million moves.
@@ -27,9 +27,9 @@ struct PrintPreview: View {
 }
 ```
 
-It draws with its own Metal renderer. SlicerKit's shared renderer on wgpu, the one its
-Android and web packages use, draws the same picture from the same buffers; it's being
-measured against the Metal one and isn't public API yet.
+It draws with ViewportKit's renderer on wgpu, which draws every Forge 3D view on every
+platform, and falls back to its own Metal renderer where wgpu is unavailable. The two draw
+the same picture from the same buffers.
 
 GCodeKitUI is optional: GCodeKit parses G-code on any platform without it, and the preview
 works with G-code from any slicer, not only files SlicerKit made.

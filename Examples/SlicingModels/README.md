@@ -159,9 +159,9 @@ and frame times while scrubbing a layer per frame and orbiting, at the display's
 (120 Hz on ProMotion, which `CADisableMinimumFrameDurationOnPhone` in the Info.plist allows on
 iPhone). Run it on a device: the simulator draws with the Mac's GPU.
 
-When the package has ViewportKit's renderer (`scripts/build-viewportkit-render.sh` at the
-repository's root), the benchmark measures Metal and then ViewportKit's wgpu G-code layer, and
-the preview screen's toolbar has a menu to switch between them.
+The preview draws with ViewportKit's wgpu renderer, GCodeKitUI's default. The benchmark
+measures GCodeKitUI's Metal renderer and then wgpu on the same plate, and the preview screen's
+toolbar has a menu to switch between them.
 
 ## About the bundled files
 
