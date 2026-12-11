@@ -72,6 +72,9 @@ bumps the minor version. Each engine package notes its engine version and binary
   common settings, previewing G-code, memory, background slicing, and an updates page),
   GCodeKit, and SlicerKitConformance (testing an engine), published with GCodeKitUI's to
   GitHub Pages by `docs.yml` ([#21](https://github.com/h3ckman/SlicerKit/issues/21)).
+- **SlicerKitOrca documentation:** a DocC catalog with the article *Slicing with OrcaSlicer*
+  (platforms, profiles, common settings and Orca keys, placement, memory, what's left out),
+  published with the others ([#21](https://github.com/h3ckman/SlicerKit/issues/21)).
 - The sample project *Slicing models on iPhone and iPad* (`Examples/SlicingModels`), with a
   preview benchmark screen.
 - The sample slices ([#21](https://github.com/h3ckman/SlicerKit/issues/21)): import a model

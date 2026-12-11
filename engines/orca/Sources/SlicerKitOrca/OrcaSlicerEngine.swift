@@ -25,13 +25,16 @@ import OrcaEngineCore
 ///
 /// The bundled profiles are the Creality printers with their processes and filaments, and
 /// OrcaSlicer's generic filament library; they ship inside the engine's framework. Load any
-/// other OrcaSlicer profile folder with ``SlicerKit/SlicingEngine/profiles(contentsOf:)``.
+/// other OrcaSlicer profile folder with `profiles(contentsOf:)`.
 ///
 /// The engine binary exists for iOS and the iOS Simulator. Elsewhere (macOS until its
 /// slice is built, Linux) the engine reports itself unavailable.
+///
+/// See <doc:SlicingWithOrcaSlicer> for its settings, memory needs, and features.
 public struct OrcaSlicerEngine: SlicingEngine {
     private let native: NativeEngine
 
+    /// Creates the engine, checking that its binary keeps SlicerKit's engine ABI.
     public init() {
         #if canImport(OrcaEngineCore)
         let entryPoint: NativeEngine.EntryPoint = { OpaquePointer(sk_orca_engine($0)) }
@@ -45,7 +48,11 @@ public struct OrcaSlicerEngine: SlicingEngine {
         native = NativeEngine(entryPoint: entryPoint, resourcesDirectory: resources)
     }
 
+    /// The engine's identity: OrcaSlicer's release, the binary's revision, its license, and
+    /// its capabilities.
     public var descriptor: EngineDescriptor { native.descriptor }
+    /// Whether the engine runs here: available on iOS and the iOS Simulator.
     public var availability: EngineAvailability { native.availability }
+    /// The engine as SlicerKit loads it through the engine ABI.
     public var nativeEngine: NativeEngine { native }
 }
