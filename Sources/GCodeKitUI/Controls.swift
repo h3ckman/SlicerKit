@@ -34,15 +34,16 @@ struct PreviewControls: View {
                 MoveSlider(scene: scene, layer: range.upperBound, move: $move)
                     .frame(maxWidth: 640)
             }
-            VStack {
-                HStack(alignment: .top, spacing: 8) {
-                    LegendView(scene: scene, options: $options, tools: tools, palette: palette,
-                               startsCollapsed: compact)
-                    Spacer(minLength: 0)
-                    ViewMenu(face: face)
-                }
+            // The whole height down to the move slider is offered to the legend, so a long
+            // list can use it.
+            HStack(alignment: .top, spacing: 8) {
+                LegendView(scene: scene, options: $options, tools: tools, palette: palette,
+                           startsCollapsed: compact)
                 Spacer(minLength: 0)
+                ViewMenu(face: face)
             }
+            .frame(maxHeight: .infinity, alignment: .top)
+            .padding(.bottom, 84)
         }
         .padding(compact ? 8 : 16)
     }
@@ -256,12 +257,17 @@ struct LegendView: View {
                                     : String(localized: "Show Legend", bundle: .module, comment: "Legend button"))
             }
             if isExpanded {
-                ScrollView {
+                // The whole list when the canvas has room; otherwise it scrolls in the space
+                // there is, with the indicator shown so the last line types aren't taken
+                // for cut off.
+                ViewThatFits(in: .vertical) {
                     VStack(alignment: .leading, spacing: 0) { entries }
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) { entries }
+                    }
+                    .scrollIndicators(.visible)
+                    .scrollIndicatorsFlash(onAppear: true)
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .frame(maxHeight: 340)
-                .fixedSize(horizontal: false, vertical: true)
                 Divider()
                 Toggle(String(localized: "Travel Moves", bundle: .module, comment: "Legend option"),
                        isOn: $options.showsTravelMoves)
