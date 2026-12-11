@@ -48,6 +48,11 @@ bumps the minor version. Each engine package notes its engine version and binary
   `jobs.thumbnails` (the sizes asked for, as PNGs), for engines that claim those capabilities.
   SKTestEngine claims them: it counts an OBJ's faces and a stored 3MF's triangles, and writes
   blank PNG thumbnails.
+- **Golden tests:** `GoldenComparison` and `GCodeStatistics` in SlicerKitConformance compare an
+  engine's G-code with its desktop slicer's (layers, height, footprint, filament in total and by
+  feature, the time estimate, and the config block), independent of where each placed the model.
+  `swift run conformance-fixtures <folder>` writes the fixtures as STL files.
+  `orca-golden.yml` checks SlicerKitOrca against the desktop OrcaSlicer of the same release.
 - **ABI:** a settings schema's enum choices may say which common value they mean (`common`).
 - **SKTestEngine** implements the whole ABI: a settings schema, built-in and folder profiles,
   resolution, validation, meshes, transforms, copies, and estimates.

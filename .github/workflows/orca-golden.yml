@@ -1,0 +1,112 @@
+name: Orca golden tests
+
+# OrcaSlicer on the device against the desktop OrcaSlicer of the same release (docs/ci.md):
+# Linux slices the conformance fixtures with the desktop app's command line, and the iOS
+# Simulator slices them with the engine binary engine.lock.json names and compares the two
+# (engines/orca/Tests/SlicerKitOrcaTests/OrcaGoldenTests.swift).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "engines/orca/engine.lock.json"
+  pull_request:
+    paths:
+      - "engines/orca/engine.lock.json"
+      - "engines/orca/scripts/golden/**"
+      - "engines/orca/Tests/SlicerKitOrcaTests/OrcaGoldenTests.swift"
+      - "Sources/SlicerKitConformance/**"
+      - "Sources/conformance-fixtures/**"
+      - ".github/workflows/orca-golden.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orca-golden-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  XCODE_VERSION: ${{ vars.XCODE_VERSION }}   # e.g. "27.1"; empty = the image default
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  fixtures:
+    name: Write the fixtures
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: swift:6.4.3-noble@sha256:2bc2056cd84d930f86b8a292858f7696b0e469e95d06cd74f4a542666dd32222
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: swift run conformance-fixtures fixtures
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fixtures
+          path: fixtures
+          if-no-files-found: error
+          retention-days: 7
+
+  desktop:
+    name: Slice with the desktop app
+    needs: fixtures
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fixtures
+          path: fixtures
+      - name: Install the desktop app's system libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb libgl1 libegl1 libglu1-mesa libgtk-3-0t64 libwebkit2gtk-4.1-0
+      - name: Slice the fixtures
+        run: bash engines/orca/scripts/golden/desktop-slice.sh fixtures desktop-gcode
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-gcode
+          path: desktop-gcode
+          if-no-files-found: error
+          retention-days: 30
+
+  compare:
+    name: Compare on the iOS Simulator
+    needs: desktop
+    runs-on: ${{ vars.CORE_RUNNER || 'macos-26' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select Xcode
+        run: |
+          if [ -n "$XCODE_VERSION" ]; then sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"; fi
+          xcodebuild -version
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-gcode
+          path: ${{ runner.temp }}/desktop-gcode
+
+      # Package.swift takes the engine binary engine.lock.json names.
+      - name: Slice on the iOS Simulator and compare
+        env:
+          TEST_RUNNER_SLICERKIT_GOLDEN_DIR: ${{ runner.temp }}/desktop-gcode
+          TEST_RUNNER_SLICERKIT_GOLDEN_REPORT: ${{ runner.temp }}/golden-report
+        run: |
+          sim=$(xcrun simctl list devices available -j \
+                | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcodebuild test -scheme SlicerKit-Package -destination "id=$sim" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            -only-testing:SlicerKitOrcaTests
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: golden-report
+          path: ${{ runner.temp }}/golden-report
+          if-no-files-found: ignore
+          retention-days: 30
