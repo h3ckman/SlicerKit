@@ -51,6 +51,7 @@ struct PreviewBenchmarkTests {
     static let size = 1800
 
     struct Result: Codable {
+        var date = Date.now.formatted(.iso8601)
         var renderer: String
         var device: String
         var moves: Int

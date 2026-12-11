@@ -70,12 +70,8 @@ jobs:
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target aarch64-linux-android,x86_64-linux-android
           cargo install cargo-ndk --locked --version 3.5.4
       - name: Build the shared libraries (Vulkan)
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: cargo ndk -t arm64-v8a -t x86_64 --platform 26 -o "$RUNNER_TEMP/jniLibs" build --release --locked -p sk-gcode-render
       - name: Smoke test (exports and a C program linked against the library)
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: scripts/android-smoke.sh "$RUNNER_TEMP/jniLibs"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -159,6 +155,11 @@ jobs:
           path: |
             ${{ runner.temp }}/SKGCodeRender.xcframework.zip
             ${{ runner.temp }}/SKGCodeRender.checksum
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scoreboard-results   # the Scoreboard workflow records these from runs on main
+          path: ${{ runner.temp }}/benchmarks
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

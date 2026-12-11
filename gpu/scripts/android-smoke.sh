@@ -10,7 +10,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 crate="$here/crates/sk-gcode-render"
 libs="$1"
-ndk="${ANDROID_NDK_HOME:?set ANDROID_NDK_HOME}"
+ndk="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:?set ANDROID_NDK_HOME or ANDROID_NDK_ROOT}}"
 bin="$(echo "$ndk"/toolchains/llvm/prebuilt/*/bin)"
 declared="$(grep -oE '\bskgr_[a-z_]+\(' "$crate/include/sk_gcode_render.h" | tr -d '(' | sort -u | grep -v metal_layer)"
 

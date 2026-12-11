@@ -4,7 +4,9 @@
 //! through a status code and `skgr_last_error`.
 
 use std::cell::RefCell;
-use std::ffi::{CString, c_char, c_void};
+#[cfg(any(target_vendor = "apple", target_os = "android"))]
+use std::ffi::c_void;
+use std::ffi::{CString, c_char};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use crate::{Context, Error, FrameInput, Palette, Scene, Segment, Target};

@@ -205,6 +205,8 @@ struct Pipelines {
 /// the tool marker's mesh. Make one and share it; pipelines are built on first use per
 /// colour format.
 pub struct Context {
+    // Surfaces are made from it on Apple platforms, Android and the web; Linux only draws offscreen.
+    #[cfg_attr(not(any(target_vendor = "apple", target_os = "android", target_arch = "wasm32")), allow(dead_code))]
     pub(crate) instance: wgpu::Instance,
     pub(crate) adapter: wgpu::Adapter,
     pub(crate) device: wgpu::Device,
