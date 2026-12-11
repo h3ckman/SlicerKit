@@ -1,19 +1,19 @@
 {
-  "date" : "2026-12-11T11:20:57Z",
+  "date" : "2026-12-11T23:11:50Z",
   "device" : "Apple Paravirtual device (Metal)",
-  "firstFrameMilliseconds" : 354.492292,
+  "firstFrameMilliseconds" : 176.195625,
   "gpuBytes" : 35755292,
   "moves" : 1276928,
   "orbit" : {
     "frames" : 120,
-    "medianMilliseconds" : 31.214583,
-    "p95Milliseconds" : 37.715125
+    "medianMilliseconds" : 28.580417,
+    "p95Milliseconds" : 39.537833
   },
   "pixels" : 3240000,
   "renderer" : "wgpu",
   "scrub" : {
     "frames" : 240,
-    "medianMilliseconds" : 22.015417,
-    "p95Milliseconds" : 36.115292
+    "medianMilliseconds" : 20.625792,
+    "p95Milliseconds" : 32.288875
   }
 }
