@@ -3,18 +3,7 @@
 SlicerKit follows [Semantic Versioning](https://semver.org); while it's 0.x, a breaking change
 bumps the minor version. Each engine package notes its engine version and binary revision.
 
-## 0.1.1 (2026-12-11)
-
-### Fixed
-- **GCodeKitUI:** the open legend shows every line type when the canvas has room and scrolls, with its indicator shown, only when it doesn't, so a phone no longer seems to cut off the last types (Brim). It ends above the move slider ([#51](https://github.com/h3ckman/SlicerKit/issues/51)).
-
-### Changed
-- **SlicerKitOrca, engine binary revision 4** (`engine-orca-2.5.3-r4`): the same OrcaSlicer 2.5.3
-  engine, now built on the OrcaCore fork's published core (`core-v2.5.3-r2`) instead of a core
-  built from source, so anyone can rebuild it in about a minute
-  ([h3ckman/OrcaCore#3](https://github.com/h3ckman/OrcaCore/issues/3)).
-
-## 0.1.0 (2026-12-11)
+## Unreleased
 
 ### Changed
 - **The wgpu G-code renderer moved to ViewportKit** (forge D-55, D-56, [#52](https://github.com/h3ckman/SlicerKit/issues/52)):
@@ -27,6 +16,19 @@ bumps the minor version. Each engine package notes its engine version and binary
   idle. On iPhone the app needs `CADisableMinimumFrameDurationOnPhone` (the sample sets it). The
   sample's Preview Benchmark steps at the display's rate and reports frames a second and the
   display's maximum.
+
+## 0.1.1 (2026-12-11)
+
+### Fixed
+- **GCodeKitUI:** the open legend shows every line type when the canvas has room and scrolls, with its indicator shown, only when it doesn't, so a phone no longer seems to cut off the last types (Brim). It ends above the move slider ([#51](https://github.com/h3ckman/SlicerKit/issues/51)).
+
+### Changed
+- **SlicerKitOrca, engine binary revision 4** (`engine-orca-2.5.3-r4`): the same OrcaSlicer 2.5.3
+  engine, now built on the OrcaCore fork's published core (`core-v2.5.3-r2`) instead of a core
+  built from source, so anyone can rebuild it in about a minute
+  ([h3ckman/OrcaCore#3](https://github.com/h3ckman/OrcaCore/issues/3)).
+
+## 0.1.0 (2026-12-11)
 
 ### Added
 - **SlicerKit, the rest of the 0.1 API** ([#19](https://github.com/h3ckman/SlicerKit/issues/19)):

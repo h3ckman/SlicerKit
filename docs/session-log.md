@@ -14,6 +14,20 @@ Newest first. Each entry: context · what changed · findings · decisions touch
 - **Not done:** nothing published. When the wgpu path becomes the default, a ViewportKit release replaces the pinned commit in `viewportkit.lock.json`, and that needs Alex. forge's `docs/log/` gets its line from the forge session.
 - **Decisions touched:** SK-31, SK-32.
 
+## 2026-12-11 (evening): engine binary r4 and SlicerKit 0.1.1, built and tested on the Mac ([#50](https://github.com/h3ckman/SlicerKit/pull/50))
+- **Why:** #50 moves the engine onto OrcaCore's published core (`core-v2.5.3-r2`), so the lock needed a new engine binary; GitHub's macOS runners were nearly unavailable, and Alex decided to run the pipeline locally. 0.1.1 carries that and the legend fix (#53) that forge-ios needs.
+- **Done:**
+  - `engine-orca-2.5.3-r4`: both slices built with `build-engine.sh` from the core archives, then packaged. Each slice exports only `sk_orca_engine`, with dSYMs in the XCFramework. Zip SHA-256 `b1f67ceb…a026`, 27.8 MB.
+  - Tests: `xcodebuild test -scheme SlicerKit-Package` on an iPhone 18 Pro simulator, 176 passed. The framework under test was byte-identical to r4's simulator slice.
+  - The lock points at r4, with its inputs hash checked; #50 merged; `release.yml` tagged 0.1.1. On CI, #50's golden compare also passed with r4.
+  - CHANGELOG: `0.1.0` dated, `0.1.1` added.
+- **Findings:**
+  - Run plainly, `xcodebuild` and `xcrun simctl` work from a Claude session once they're excluded from the sandbox. With `cd … &&`, `;` or a redirect, the command stays sandboxed: SwiftPM's `sandbox_apply` fails, or xctest can't reach testmanagerd.
+  - Publishing a release and running `release.yml` were refused by Claude's permission check, so Alex ran both. He has since made library and binary releases routine once their tests pass (#55).
+  - One full test run at a load of about 180 had 6 SlicerKitOrcaTests failures (slicing, thumbnails, settings, cancel, conformance). They didn't come back alone or in a full rerun. If they return, they get an issue as flaky under load.
+- **Not done:** forge's roadmap and log are a PR in forge.
+- **Decisions touched:** none.
+
 ## 2026-12-11: the engine builds on a published Orca core ([h3ckman/OrcaCore#3](https://github.com/h3ckman/OrcaCore/issues/3), [#4](https://github.com/h3ckman/OrcaCore/issues/4))
 **Context:** Alex wanted the fork's first core release on GitHub so other repos can reference it. Both CI attempts (`core-v2.5.3-r1`, then `r2`) waited over an hour and were cancelled: GitHub never assigned a macOS arm64 runner.
 
