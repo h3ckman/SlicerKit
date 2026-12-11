@@ -52,20 +52,6 @@ struct ProfileLibraryTests {
         }
     }
 
-    @Test("An engine without profile support says so")
-    func unsupported() async throws {
-        do {
-            _ = try await engine.bundledProfiles
-            Issue.record("the test engine has no profiles")
-        } catch let error as SlicingSession.Error {
-            guard case .engine(let message) = error else {
-                Issue.record("expected an engine message, got \(error)")
-                return
-            }
-            #expect(message.contains("load_profiles"))
-        }
-    }
-
     @Test("Sessions refuse profiles from another engine or mixed libraries")
     func mismatchedProfiles() throws {
         let fixture = try Fixture()

@@ -1,0 +1,446 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "error.alreadyProcessing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The session is already slicing."
+          }
+        }
+      }
+    },
+    "error.emptyPlate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The plate has no models."
+          }
+        }
+      }
+    },
+    "error.engineUnavailable.abiMismatch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The slicer was built for another version of SlicerKit."
+          }
+        }
+      }
+    },
+    "error.engineUnavailable.invalidDescriptor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The slicer didn’t describe itself correctly."
+          }
+        }
+      }
+    },
+    "error.engineUnavailable.missingResources": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The slicer’s resources are missing."
+          }
+        }
+      }
+    },
+    "error.foreignProfiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The profiles belong to another slicer (%@)."
+          }
+        }
+      }
+    },
+    "error.insufficientMemory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There isn’t enough memory to slice this plate."
+          }
+        }
+      }
+    },
+    "error.invalidSetting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The setting %1$@ is invalid: %2$@"
+          }
+        }
+      }
+    },
+    "error.mixedProfiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The printer, process, and filament must all come from one profile library."
+          }
+        }
+      }
+    },
+    "error.outsideBuildVolume": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is outside the printer’s build volume."
+          }
+        }
+      }
+    },
+    "error.outsideBuildVolume.unnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An object is outside the printer’s build volume."
+          }
+        }
+      }
+    },
+    "error.pathConflict": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objects collide at %1$@ mm: %2$@."
+          }
+        }
+      }
+    },
+    "error.unknownSetting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The slicer has no setting named %@."
+          }
+        }
+      }
+    },
+    "error.unreadableModel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model %@ can’t be read."
+          }
+        }
+      }
+    },
+    "error.unsupported": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The slicer doesn’t support %@."
+          }
+        }
+      }
+    },
+    "error.unsupportedSetting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The slicer has no setting for %@."
+          }
+        }
+      }
+    },
+    "reason.aboveMaximum": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is above the maximum, %@."
+          }
+        }
+      }
+    },
+    "reason.belowMinimum": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is below the minimum, %@."
+          }
+        }
+      }
+    },
+    "reason.insufficientMemory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The slice needs about %1$@; %2$@ is available."
+          }
+        }
+      }
+    },
+    "reason.noSuchChoice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The slicer has no choice that means “%@”."
+          }
+        }
+      }
+    },
+    "reason.notAChoice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” isn’t one of the choices."
+          }
+        }
+      }
+    },
+    "reason.notANumber": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” isn’t a number."
+          }
+        }
+      }
+    },
+    "reason.notOnOff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” isn’t on or off."
+          }
+        }
+      }
+    },
+    "reason.notWhole": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” isn’t a whole number."
+          }
+        }
+      }
+    },
+    "reason.wrongKind": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The value doesn’t fit a setting of this kind (%@)."
+          }
+        }
+      }
+    },
+    "recovery.alreadyProcessing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wait for the current slice to finish, or cancel it."
+          }
+        }
+      }
+    },
+    "recovery.emptyPlate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a model to the plate."
+          }
+        }
+      }
+    },
+    "recovery.engineUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update the app, or choose another slicer."
+          }
+        }
+      }
+    },
+    "recovery.insufficientMemory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try fewer objects, a simplified model, or supports off; close other apps and try again."
+          }
+        }
+      }
+    },
+    "recovery.outsideBuildVolume": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move or scale the object so it fits the printer."
+          }
+        }
+      }
+    },
+    "recovery.pathConflict": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move the objects apart."
+          }
+        }
+      }
+    },
+    "recovery.setting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the setting’s value in the slicer’s settings."
+          }
+        }
+      }
+    },
+    "recovery.unreadableModel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check that the file is a complete STL, 3MF, or OBJ model."
+          }
+        }
+      }
+    },
+    "recovery.unsupported": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose another slicer, or leave this out."
+          }
+        }
+      }
+    },
+    "stage.gcode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Writing G-code"
+          }
+        }
+      }
+    },
+    "stage.infill": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Infill"
+          }
+        }
+      }
+    },
+    "stage.perimeters": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Walls"
+          }
+        }
+      }
+    },
+    "stage.prepare": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing"
+          }
+        }
+      }
+    },
+    "stage.slice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slicing"
+          }
+        }
+      }
+    },
+    "stage.supports": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supports"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

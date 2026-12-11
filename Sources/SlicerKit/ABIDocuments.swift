@@ -23,14 +23,17 @@ struct CreateOptionsDocument: Codable, Equatable {
 struct JobDocument: Codable, Equatable {
     struct Object: Codable, Equatable {
         var name: String
-        var path: String
+        /// A model file, or
+        var path: String?
+        /// the name of a mesh passed with job_add_mesh.
+        var mesh: String?
+        /// Column-major 4x4; left out for the identity.
+        var transform: [Double]?
         var copies: Int
-        // TODO(M1): "mesh" (in-memory meshes), "transform", per-object "overrides".
     }
 
     struct Outputs: Codable, Equatable {
         var gcodePath: String
-        // TODO(M1): "resolved_settings", "preview_data".
 
         enum CodingKeys: String, CodingKey {
             case gcodePath = "gcode_path"
@@ -45,7 +48,7 @@ struct JobDocument: Codable, Equatable {
 
     struct Options: Codable, Equatable {
         var labelObjects: Bool
-        var thumbnails: [Thumbnail]  // TODO(M1): from Configuration.thumbnails
+        var thumbnails: [Thumbnail]
         var maximumThreadCount: Int
 
         enum CodingKeys: String, CodingKey {
@@ -97,6 +100,30 @@ struct JobResultDocument: Codable, Equatable {
         case resolvedSettingsSHA256 = "resolved_settings_sha256"
         case previewDataPath = "preview_data_path"
     }
+}
+
+/// `job_estimate` (abi/schemas/job-estimate.schema.json).
+struct JobEstimateDocument: Codable, Equatable {
+    var triangles: Int
+    var objects: Int
+    var peakBytesEstimate: Int64
+    var notes: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case triangles, objects, notes
+        case peakBytesEstimate = "peak_bytes_estimate"
+    }
+}
+
+/// `validate_config`'s issues (abi/schemas/config-issues.schema.json).
+struct ConfigIssuesDocument: Codable, Equatable {
+    struct Issue: Codable, Equatable {
+        var key: String?
+        var severity: String
+        var message: String
+    }
+
+    var issues: [Issue]
 }
 
 /// `load_profiles`' catalog (abi/schemas/catalog.schema.json).
