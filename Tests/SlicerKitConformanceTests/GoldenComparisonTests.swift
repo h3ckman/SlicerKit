@@ -65,6 +65,19 @@ struct GoldenComparisonTests {
         #expect(comparison.differences.first { $0.measure == "setting.wall_loops" }?.engine == "3")
     }
 
+    @Test("Settings only one side writes are listed, not differences; footprint can be left out")
+    func oneSidedSettings() {
+        let extra = Self.gcode().replacingOccurrences(of: "; CONFIG_BLOCK_END", with: "; host_type = octoprint\n; CONFIG_BLOCK_END")
+        var tolerances = GoldenComparison.Tolerances()
+        tolerances.footprint = nil
+        let comparison = GoldenComparison(engine: GCodeStatistics(gcode: Self.gcode()),
+                                          reference: GCodeStatistics(gcode: extra.replacingOccurrences(of: "X110", with: "X150")),
+                                          tolerances: tolerances)
+        #expect(comparison.settingsOnlyInReference == ["host_type"])
+        #expect(comparison.settingsOnlyInEngine.isEmpty)
+        #expect(!comparison.differences.contains { $0.measure.hasPrefix("footprint") || $0.measure == "setting.host_type" })
+    }
+
     @Test("Ignored settings don't count")
     func ignoredSettings() {
         var tolerances = GoldenComparison.Tolerances()

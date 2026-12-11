@@ -99,14 +99,17 @@ public struct GoldenComparison: Sendable, Hashable, Codable {
         public var extrusion = 0.01
         /// Filament for one feature, as a fraction of the reference's total filament.
         public var featureExtrusion = 0.02
-        /// The footprint's width and depth, in millimeters.
-        public var footprint = 0.5
+        /// The footprint's width and depth, in millimeters, or nil not to compare it: a plate
+        /// of several objects takes the shape of each slicer's arrangement.
+        public var footprint: Double? = 0.5
         /// The height, in millimeters.
         public var height = 0.01
         /// The slicer's own time estimate, as a fraction of the reference's.
         public var estimatedTime = 0.03
         /// Settings that legitimately differ between the engine and the desktop app, such as
-        /// output features the engine sets for itself.
+        /// output features the engine sets for itself. Settings only one side writes aren't
+        /// differences either; ``GoldenComparison/settingsOnlyInEngine`` and
+        /// ``GoldenComparison/settingsOnlyInReference`` list them.
         public var ignoredSettings: Set<String> = []
 
         public init() {}
@@ -133,6 +136,12 @@ public struct GoldenComparison: Sendable, Hashable, Codable {
     public var tolerances: Tolerances
     /// Every measurement outside its tolerance; empty when the G-code matches.
     public private(set) var differences: [Difference]
+    /// Settings the engine writes and the reference doesn't, such as options the desktop
+    /// build lacks.
+    public private(set) var settingsOnlyInEngine: [String]
+    /// Settings the reference writes and the engine doesn't, such as the desktop app's
+    /// print-host and project keys.
+    public private(set) var settingsOnlyInReference: [String]
 
     /// Whether every measurement is within its tolerance.
     public var matches: Bool { differences.isEmpty }
@@ -142,6 +151,9 @@ public struct GoldenComparison: Sendable, Hashable, Codable {
         self.reference = reference
         self.tolerances = tolerances
         differences = Self.differences(engine, reference, tolerances)
+        let engineKeys = Set(engine.settings.keys), referenceKeys = Set(reference.settings.keys)
+        settingsOnlyInEngine = engineKeys.subtracting(referenceKeys).sorted()
+        settingsOnlyInReference = referenceKeys.subtracting(engineKeys).sorted()
     }
 
     private static func differences(_ engine: GCodeStatistics, _ reference: GCodeStatistics,
@@ -156,8 +168,10 @@ public struct GoldenComparison: Sendable, Hashable, Codable {
             found.append(Difference(measure: "layers", engine: "\(engine.layerCount)", reference: "\(reference.layerCount)"))
         }
         check("height", engine.height, reference.height, within: tolerances.height)
-        check("footprint.width", engine.footprint.x, reference.footprint.x, within: tolerances.footprint)
-        check("footprint.depth", engine.footprint.y, reference.footprint.y, within: tolerances.footprint)
+        if let footprint = tolerances.footprint {
+            check("footprint.width", engine.footprint.x, reference.footprint.x, within: footprint)
+            check("footprint.depth", engine.footprint.y, reference.footprint.y, within: footprint)
+        }
         check("extrusion", engine.extrusion, reference.extrusion, within: tolerances.extrusion * reference.extrusion)
         for feature in Set(engine.extrusionByFeature.keys).union(reference.extrusionByFeature.keys).sorted() {
             check("extrusion.\(feature)", engine.extrusionByFeature[feature] ?? 0, reference.extrusionByFeature[feature] ?? 0,
@@ -167,10 +181,10 @@ public struct GoldenComparison: Sendable, Hashable, Codable {
             check("estimatedTime", a, b, within: tolerances.estimatedTime * b)
         }
         if !engine.settings.isEmpty, !reference.settings.isEmpty {
-            for key in Set(engine.settings.keys).union(reference.settings.keys).sorted()
+            for key in Set(engine.settings.keys).intersection(reference.settings.keys).sorted()
             where !tolerances.ignoredSettings.contains(key) && engine.settings[key] != reference.settings[key] {
-                found.append(Difference(measure: "setting.\(key)", engine: engine.settings[key] ?? "(none)",
-                                        reference: reference.settings[key] ?? "(none)"))
+                found.append(Difference(measure: "setting.\(key)", engine: engine.settings[key] ?? "",
+                                        reference: reference.settings[key] ?? ""))
             }
         }
         return found
