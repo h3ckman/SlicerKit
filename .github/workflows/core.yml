@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MPL-2.0
 #
 # Builds and tests SlicerKit's core (SlicerKit, SlicerKitABI, GCodeKit, the test engine)
-# on Linux and macOS, and builds the package for the iOS Simulator. No engine binary is
+# on Linux and macOS (GCodeKitUI too, Apple only), and builds the package and the sample
+# for the iOS Simulator. No engine binary is
 # involved: the tests drive SKTestEngine, so a run takes minutes. Engine builds have their
 # own workflows (orca-*.yml), triggered by their own folders.
 name: Core
@@ -13,6 +14,7 @@ on:
       - "Sources/**"
       - "Tests/**"
       - "abi/**"
+      - "Examples/**"
       - ".github/workflows/core.yml"
   push:
     branches: [main]
@@ -21,6 +23,7 @@ on:
       - "Sources/**"
       - "Tests/**"
       - "abi/**"
+      - "Examples/**"
       - ".github/workflows/core.yml"
   workflow_dispatch:
 
@@ -73,6 +76,17 @@ jobs:
         run: |
           xcodebuild build \
             -scheme SlicerKit-Package \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO
+
+      # The sample depends on this checkout by relative path, so it builds what the PR changed.
+      - name: Build the sample for the iOS Simulator
+        run: |
+          xcodebuild build \
+            -project Examples/SlicingModels/SlicingModels.xcodeproj \
+            -scheme SlicingModels \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             ARCHS=arm64 \

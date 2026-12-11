@@ -39,12 +39,17 @@ Goal: releases Forge and other apps can depend on.
 - [ ] **SlicerKit:** `SlicerKitConformance` complete (`engines.md`), passing against the test engine
 - [ ] **GCodeKit** (MPL-2.0, from scratch): streaming parse, layers, moves by feature, Orca/PrusaSlicer/Cura dialects and metadata; **GCodeKitUI**: `GCodePreview`
   - [x] Header-only metadata (`GCodeDocument.metadata(contentsOf:)`, head and tail only) and embedded thumbnails (PNG/JPG/QOI) ([h3ckman/SlicerKit#8](https://github.com/h3ckman/SlicerKit/issues/8))
+  - [x] Streaming byte-level parse, compact columns (~40 bytes per move), features mapped across Orca/Bambu/Prusa/Cura, layer markers, widths, arcs, fan and tools (2026-12-10, [#13](https://github.com/h3ckman/SlicerKit/issues/13))
+  - [x] **GCodeKitUI `GCodePreview`** on Metal (SK-31): beads, color modes and overridable palette, layer and move scrubbing without rebuilding buffers, Forge's camera conventions, VoiceOver (2026-12-10, [#13](https://github.com/h3ckman/SlicerKit/issues/13))
+  - [ ] Preview benchmark on real devices (iPhone 15 Pro floor, an M-series iPad); then SK-31 to Decided. Seams, retractions, a one-layer mode, time per layer and feature
+  - [ ] G10/G11 firmware retraction; temperature and layer-time colorings
 - [ ] **SlicerKitOrca:** the full shim (schema export from Orca's option registry with the common-setting mapping, catalog, validation, estimate, in-memory meshes, statistics, warnings); conformance passing
 - [x] **SlicerKitOrca:** package the engine as a **dynamic framework** exporting only `sk_orca_engine` (SK-22; recipe in `docs/orca-build-notes.md`); verify with `nm` that nothing else is exported
 - [ ] **SlicerKitOrca:** bundled Creality profile subset (export script following `inherits`); golden tests (cube, d20, mini, decimated scan × 0.20/0.12) with the normalization rules; `scripts/ci/golden.sh` so CI runs them
 - [ ] macOS slices for both packages (the next platform after iOS: cheap, for Apple developers and Forge's Mac helper, Forge D-40; the core archive is [h3ckman/OrcaCore#5](https://github.com/h3ckman/OrcaCore/issues/5)); `swift test` on the Mac
 - [ ] C ABI tests in Catch2 on the Mac for the shim (desktop libslic3r), also under AddressSanitizer/UBSan; malformed-input cases
 - [ ] Sample project *Slicing models on iPhone and iPad*: import → engine and profiles → slice (progress, cancel, background) → stats → `GCodePreview` → share; iPhone and iPad layouts; Benchmark screen
+  - [x] Started (2026-12-10, [#13](https://github.com/h3ckman/SlicerKit/issues/13)): `Examples/SlicingModels` opens G-code (a bundled Orca 2.5.3 file or Files) in `GCodePreview` on iPhone and iPad, with a preview benchmark screen; CI builds it
 - [ ] DocC for SlicerKit and SlicerKitOrca, published on GitHub Pages: landing pages, *Getting Started with SlicerKit*, *Choosing an engine*, *Choosing profiles*, *Common settings and engine settings*, *Previewing G-code*, *Keeping memory in check*, *Slicing in the background*, *SlicerKit updates*
 - [ ] Sign the XCFramework (self-signed for now; fingerprint in the README)
 - [ ] **Public scoreboard** (Forge D-41): CI publishes each release's conformance and golden results per engine and version (the same fixtures, normalised G-code statistics, time and filament against the desktop CLI of the same version) as a static page built from the test output, in this repo; slice time and peak memory per device class follow once real devices run the fixtures. Part of the G1 launch (Forge D-43) and the native engine's oracle

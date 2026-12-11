@@ -22,6 +22,7 @@ Every doc in one place. Read top to bottom the first time; after that, jump to w
 | Doc | Read it for |
 |---|---|
 | [`on-device.md`](on-device.md) | Memory, heat, background work, budgets, benchmarks |
+| [`benchmarks.md`](benchmarks.md) | Measured numbers: the G-code preview so far; engines per device next |
 | [`kit-conventions.md`](kit-conventions.md) | Matching Apple's framework conventions, with a checklist for new API |
 | [`upstream.md`](upstream.md) | Working with the OrcaSlicer and PrusaSlicer projects; licenses |
 | [`native-engine.md`](native-engine.md) | Our own engine (decided): MPL-2.0, fast everywhere, Rust favoured by benchmark |

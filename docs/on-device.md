@@ -22,6 +22,9 @@ Nothing guarantees that a phone slices every model well. Modern Apple chips are 
 5. **Watch pressure.** A memory-pressure source cancels the slice cleanly with `.insufficientMemory` and a suggestion (decimate, fewer objects, supports off) instead of letting the system end the app.
 6. **Bigger jobs elsewhere, optionally.** Apps can send a job that won't fit to desktop OrcaSlicer on a Mac. It's the app's choice; SlicerKit never uploads anything.
 
+## G-code preview
+Parsing and previewing grow with the move count, not the model. GCodeKit keeps about 40 bytes per move. GCodePreview uploads 28 bytes per move to the GPU once, and scrubbing, recoloring and orbiting never add more. A 1.3-million-move plate needs about 90 MB in all, a 4.8-million-move plate about 320 MB. Loading a file can be cancelled. RealityKit's `LowLevelMesh` would need 472 bytes per move, 1.9 GB for the larger plate (SK-31, `benchmarks.md`).
+
 ## Heat and battery
 Sustained multi-core work warms a phone and the system throttles it. SlicerKit exposes `maximumThreadCount`; apps lower it when `ProcessInfo.thermalState` reaches `.serious` or Low Power Mode is on. Slices that take more than a few seconds show stage-by-stage progress so a slow phase never looks like a hang.
 

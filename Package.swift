@@ -47,15 +47,34 @@ func engine(_ folder: String, binary: String, product: String) -> (products: [Pr
 
 let orca = engine("engines/orca", binary: "OrcaEngineCore", product: "SlicerKitOrca")
 
+// GCodeKitUI: the SwiftUI and Metal preview, on Apple platforms only, so the portable
+// targets still build on Linux (SK-25).
+func appleUI() -> (products: [Product], targets: [Target]) {
+    #if canImport(Darwin)
+    return (
+        [.library(name: "GCodeKitUI", targets: ["GCodeKitUI"])],
+        [
+            .target(name: "GCodeKitUI", dependencies: ["GCodeKit"], resources: [.process("Resources")]),
+            .testTarget(name: "GCodeKitUITests", dependencies: ["GCodeKitUI", "GCodeKit"]),
+        ]
+    )
+    #else
+    return ([], [])
+    #endif
+}
+
+let ui = appleUI()
+
 let package = Package(
     name: "SlicerKit",
+    defaultLocalization: "en",
     platforms: [.iOS(.v17), .macOS(.v14)],  // engines/orca/engine.lock.json › toolchain.deployment_target
     products: [
         .library(name: "SlicerKit", targets: ["SlicerKit"]),
         .library(name: "SlicerKitABI", targets: ["SlicerKitABI"]),  // for engine authors
         .library(name: "GCodeKit", targets: ["GCodeKit"]),
-        // TODO(M1): GCodeKitUI (SwiftUI preview) and SlicerKitConformance (the kit every engine runs).
-    ] + orca.products,
+        // TODO(M1): SlicerKitConformance (the kit every engine runs).
+    ] + ui.products + orca.products,
     targets: [
         // The engine ABI. abi/sk_engine.h is the canonical header (engines vendor abi/ as is);
         // abi/ itself is the target folder and its public-header folder, so nothing is copied.
@@ -84,6 +103,6 @@ let package = Package(
         .testTarget(name: "SlicerKitTests", dependencies: ["SlicerKit", "SKTestEngine"]),
         .testTarget(name: "SlicerKitABITests", dependencies: ["SlicerKit", "SlicerKitABI", "SKTestEngine"]),
         .testTarget(name: "GCodeKitTests", dependencies: ["GCodeKit"]),
-    ] + orca.targets,
+    ] + ui.targets + orca.targets,
     cLanguageStandard: .c11
 )

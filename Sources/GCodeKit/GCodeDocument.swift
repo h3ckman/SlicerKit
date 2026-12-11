@@ -4,37 +4,65 @@ import Foundation
 /// A parsed G-code file: its header metadata and its moves, grouped into layers.
 ///
 /// GCodeKit reads G-code from any slicer. It understands the header comments that
-/// OrcaSlicer, PrusaSlicer, and Cura write (print time, filament, layer height) and the
-/// linear moves (`G0`, `G1`) that make up the toolpath.
+/// OrcaSlicer, PrusaSlicer, Bambu Studio, and Cura write (print time, filament, layer
+/// height), their line-type comments (``Feature``), line widths and layer markers, and the
+/// moves that make up the toolpath (`G0`–`G3`, fan, tool changes).
 ///
 /// ```swift
 /// let document = try await GCodeDocument(contentsOf: url)
-/// print(document.metadata.estimatedDuration, document.layers.count)
+/// print(document.metadata.estimatedDuration, document.layers.count, document.moves.count)
 /// ```
 ///
-/// - Note: This is the M0 skeleton. It reads the whole file into memory.
-///   TODO(M1): stream large files off the cooperative pool; arcs (`G2`/`G3`), inch units
-///   (`G20`), firmware retraction (`G10`/`G11`), feature types (`;TYPE:`, `; FEATURE:`)
-///   mapped across dialects, and layer markers (`;LAYER_CHANGE`, `;LAYER:`).
-public struct GCodeDocument: Sendable, Hashable {
+/// Moves are stored in compact columns (about 40 bytes each), so a full plate of a few
+/// million moves takes a little over 100 MB; ``layers`` and ``moves`` are views into them.
+public struct GCodeDocument: Sendable {
     /// What the slicer wrote about the file in its comments.
     public var metadata: Metadata
-    /// The toolpath, one entry per printed height, bottom first.
-    public var layers: [Layer]
+    /// The toolpath, one entry per printed layer, bottom first. Layers follow the slicer's
+    /// layer markers (`;LAYER_CHANGE`, `;LAYER:`) when the file has them, otherwise the
+    /// height of the extrusions. Moves before the first layer (start G-code) belong to it,
+    /// and moves after the last (end G-code) to the last.
+    public private(set) var layers: [Layer]
+    /// Every move in file order, including those of start and end G-code.
+    public var moves: Moves { Moves(toolpath, 0..<toolpath.count) }
+
+    package let toolpath: Toolpath
 
     /// Creates a document from G-code text.
     public init(string: String) {
         var parser = Parser()
-        for line in string.split(whereSeparator: \.isNewline) {
-            parser.consume(line)
-        }
+        var text = string
+        text.withUTF8 { parser.consume($0) }
         self = parser.finish()
     }
 
-    /// Reads and parses the G-code file at `url`.
+    /// Creates a document from G-code bytes.
+    public init(data: Data) {
+        var parser = Parser()
+        parser.reserve(forBytes: data.count)
+        data.withUnsafeBytes { parser.consume($0.bindMemory(to: UInt8.self)) }
+        self = parser.finish()
+    }
+
+    /// Reads and parses the G-code file at `url`, a chunk at a time.
+    ///
+    /// Large files take a while (a 40 MB file, about 1.3 million moves, parses in well under
+    /// a second on a recent iPhone); cancel the task to stop early.
+    ///
+    /// - Throws: file errors, or `CancellationError` if the task is cancelled.
     public init(contentsOf url: URL) async throws {
-        let data = try Data(contentsOf: url)
-        self.init(string: String(decoding: data, as: UTF8.self))
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var parser = Parser()
+        if let size = try? handle.seekToEnd() {
+            parser.reserve(forBytes: Int(size))
+            try handle.seek(toOffset: 0)
+        }
+        while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty {
+            try Task.checkCancellation()
+            chunk.withUnsafeBytes { parser.consume($0.bindMemory(to: UInt8.self)) }
+        }
+        self = parser.finish()
     }
 
     /// Reads only what a slicer writes about the file, not its moves: the comments in the
@@ -78,9 +106,22 @@ public struct GCodeDocument: Sendable, Hashable {
         return parser.currentMetadata
     }
 
-    init(metadata: Metadata, layers: [Layer]) {
+    init(metadata: Metadata, layers: [Layer], toolpath: Toolpath) {
         self.metadata = metadata
         self.layers = layers
+        self.toolpath = toolpath
+    }
+}
+
+extension GCodeDocument: Hashable {
+    public static func == (lhs: GCodeDocument, rhs: GCodeDocument) -> Bool {
+        lhs.metadata == rhs.metadata && lhs.layers == rhs.layers && lhs.moves == rhs.moves
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(metadata)
+        hasher.combine(layers.count)
+        hasher.combine(moves)
     }
 }
 
@@ -114,6 +155,14 @@ extension GCodeDocument {
         public var layerHeight: Double?
         /// The number of layers the slicer reports (``GCodeDocument/layers`` counts them itself).
         public var layerCount: Int?
+        /// Filament diameter in millimeters (the first extruder's).
+        public var filamentDiameter: Double?
+        /// Nozzle diameter in millimeters (the first extruder's).
+        public var nozzleDiameter: Double?
+        /// The bed's printable outline in millimeters, from `printable_area` or `bed_shape`.
+        public var bedShape: [SIMD2<Double>]?
+        /// Each filament's color as the slicer wrote it (`#RRGGBB`), one per tool.
+        public var filamentColors: [String] = []
         /// Previews embedded by the slicer, in file order (often a small and a large one).
         public var thumbnails: [Thumbnail] = []
 
@@ -152,19 +201,29 @@ extension GCodeDocument {
         /// Distance from the layer below (from the bed for the first layer), in millimeters.
         public var height: Double
         /// The layer's moves in file order, including the travel that leads into it.
-        public var moves: [Move]
+        public var moves: Moves
+        /// Where the layer's moves sit in the document's ``GCodeDocument/moves``.
+        public var moveRange: Range<Int> { moves.range }
 
+        /// Creates a layer from moves of your own.
         public init(z: Double, height: Double, moves: [Move]) {
+            self.z = z
+            self.height = height
+            let toolpath = Toolpath(moves: moves)
+            self.moves = Moves(toolpath, 0..<toolpath.count)
+        }
+
+        init(z: Double, height: Double, moves: Moves) {
             self.z = z
             self.height = height
             self.moves = moves
         }
     }
 
-    /// One linear move (`G0` or `G1`).
+    /// One straight move. Arcs (`G2`, `G3`) are split into short moves.
     public struct Move: Sendable, Hashable {
         public enum Kind: Sendable, Hashable {
-            /// The head moves without extruding.
+            /// The head moves without extruding (wipes, which retract while moving, included).
             case travel
             /// The head moves while extruding.
             case extrusion
@@ -173,20 +232,46 @@ extension GCodeDocument {
         }
 
         public var kind: Kind
-        /// Where the move starts and ends, in millimeters (absolute machine coordinates).
-        public var start: SIMD3<Double>
-        public var end: SIMD3<Double>
+        /// Where the move starts and ends, in millimeters, in machine coordinates (`G92`
+        /// offsets are undone, so the toolpath is where the nozzle really goes).
+        public var start: SIMD3<Float>
+        public var end: SIMD3<Float>
         /// Filament pushed (positive) or pulled (negative) during the move, in millimeters.
-        public var extrusion: Double
+        public var extrusion: Float
         /// Feed rate in effect, in millimeters per minute, if one was set.
-        public var feedRate: Double?
+        public var feedRate: Float?
+        /// What the line is for, from the slicer's line-type comments.
+        public var feature: Feature
+        /// Width of the extruded line in millimeters: the slicer's `;WIDTH:` comment, or
+        /// worked out from the filament pushed. Zero for moves that don't extrude.
+        public var width: Float
+        /// Height of the extruded line in millimeters: the slicer's `;HEIGHT:` comment, or
+        /// the layer height. Zero for moves that don't extrude.
+        public var height: Float
+        /// The part-cooling fan, from 0 (off) to 1 (full).
+        public var fanSpeed: Float
+        /// The tool (extruder) in use, from `T` commands.
+        public var tool: Int
+        /// The 1-based line in the file the move comes from.
+        public var line: Int
 
-        public init(kind: Kind, start: SIMD3<Double>, end: SIMD3<Double>, extrusion: Double, feedRate: Double?) {
+        public init(kind: Kind, start: SIMD3<Float>, end: SIMD3<Float>, extrusion: Float, feedRate: Float?,
+                    feature: Feature = .unknown, width: Float = 0, height: Float = 0, fanSpeed: Float = 0,
+                    tool: Int = 0, line: Int = 0) {
             self.kind = kind
             self.start = start
             self.end = end
             self.extrusion = extrusion
             self.feedRate = feedRate
+            self.feature = feature
+            self.width = width
+            self.height = height
+            self.fanSpeed = fanSpeed
+            self.tool = tool
+            self.line = line
         }
+
+        /// Length of the move in millimeters.
+        public var length: Float { let d = end - start; return (d * d).sum().squareRoot() }
     }
 }

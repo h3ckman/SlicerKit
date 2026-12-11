@@ -2,6 +2,43 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-10 (evening): GCodePreview, a G-code preview on Metal ([h3ckman/SlicerKit#13](https://github.com/h3ckman/SlicerKit/issues/13))
+- **Why:** roadmap M1, on the way to 0.1.0 and G1: GCodeKitUI's `GCodePreview`. It should follow the desktop slicers' proven conventions, adapted for touch, and match the camera of Forge's plate canvas.
+- **UX review:** OrcaSlicer 2.5, Bambu Studio and PrusaSlicer 2.8–2.9 on desktop; OrcaPad, PalmSlice and the Android ports on mobile. What the preview takes from them and what it adds for touch is the entry written for forge's `docs/research/ux-landscape.md`. This session's sandbox couldn't write to forge, so the text waits in the session notes (see Open).
+- **Camera:** the plate canvas session's numbers, adopted unchanged: Z up, yaw 0 from the front, pitch 30°, a 40° field of view, 0.4°/pt orbit, 1.15× zoom steps, zoom toward the target, and reset on ⌘0, a double tap or a double click. The model follows the finger, so dragging down raises the camera. The standard views are in the view menu with no keys, because Forge uses ⌘1–⌘5 for its Workspace modes. The home view fits the print, not the build volume.
+- **GCodeKit, rewritten for big files:**
+  - A byte-level, streaming, cancellable parser that stores moves in columns of about 40 bytes each, where `[Move]` of `Double`s took over 120.
+  - Line types mapped across Orca, Bambu Studio, PrusaSlicer and Cura (`Feature`).
+  - Layers from the slicer's layer markers; widths and heights from comments, or worked out from the filament used.
+  - Arcs, `G20`, `G92` offsets, fan, tools and line numbers.
+  - Metadata adds the bed shape, filament colors and diameters.
+  - Breaking: `Move` uses `Float`, and `Layer.moves` is a zero-based collection.
+- **GCodeKitUI:**
+  - A Metal renderer: one instanced bead per move, expanded in the vertex shader, with shaders compiled at run time. The scene is built off the main actor, and frames are drawn only on change.
+  - Controls: layer range slider, move slider with a tool marker and line info, legend with coloring menu and line-type toggles, view menu.
+  - Gestures, pointer and keyboard on iOS (UIKit recognizers, `UIKeyCommand`s) and macOS.
+  - Bindings for layers, move, options and camera; a palette modifier for Forge's tokens; a VoiceOver summary.
+- **Renderer test (SK-31, `benchmarks.md`):** Metal beat RealityKit's `LowLevelMesh` on memory.
+  - 1.28 M moves: 34 MB of GPU buffers against 525 MB.
+  - 4.79 M moves: 128 MB against 1.92 GB.
+  - Both scrub at the simulator's 60 Hz cap. Metal stays on iOS 17. The spike's code is in the session notes, not the repo.
+- **Sample:** `Examples/SlicingModels`, a universal app.
+  - It shows a real OrcaSlicer 2.5.3 G-code (our procedural 28 mm mini, settings block trimmed) or any file from Files.
+  - It has a Preview Benchmark screen.
+  - CI builds it for the simulator.
+- **Checked:**
+  - In Alex's terminal (outside the sandbox): `swift test` on the Mac, all suites. That includes GCodeKitUI's offscreen Metal frame; in the sandbox, Metal is blocked and that test skips.
+  - In Alex's terminal: `xcodebuild test` for GCodeKitTests and GCodeKitUITests on the iPhone 18 Pro simulator passed.
+  - On the iPhone 18 Pro and iPad Pro 13-inch simulators: the sample shows the mini, and orbit, layer and move scrubbing, coloring by speed, the legend and reset all work.
+  - Linux was not run locally (Docker wasn't running); CI's Linux job covers GCodeKit.
+- **Findings:**
+  - Here `xcodebuild` builds only with `-IDEPackageSupportDisableManifestSandbox=1` and `OTHER_SWIFT_FLAGS=-disable-sandbox`: SwiftUI's `@State` is a macro in the 27 SDK, and its plugin can't start inside Claude's sandbox.
+  - No offline Metal compiler is installed (`xcodebuild -downloadComponent MetalToolchain`), so the shaders are checked when they compile at run time.
+- **Open:**
+  - Forge's `ux-landscape.md` entry and a line in `ui-design.md` about `gcodePreviewPalette`, which waits for Forge's feature-color tokens.
+  - Device benchmarks (iPhone 15 Pro floor, an M-series iPad), then SK-31 to Decided.
+  - Seams and retractions, a one-layer mode, time per feature and layer, G10/G11.
+
 ## 2026-12-10 (night): a CLA for our own engine ([h3ckman/forge#20](https://github.com/h3ckman/forge/issues/20))
 - **Why:** Forge question 19; Alex agreed the engine's contributions take the Forge CLA now, before any code or outside contributor.
 - **Changed:** SK-29 and `native-engine.md`: the Forge CLA for the engine, the DCO for the rest of SlicerKit; location (own repo or a folder here) decided before N0.
