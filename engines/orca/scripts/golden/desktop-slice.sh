@@ -46,8 +46,9 @@ profile() {
     local found
     found=$(grep -rlE --include='*.json' "\"name\": *\"$1\"" "$work/squashfs-root" | head -n 1)
     if [ -z "$found" ]; then
-        echo "No profile named \"$1\" in the AppImage; profile folders:" >&2
-        find "$work/squashfs-root" -type d -name profiles >&2
+        echo "No profile named \"$1\" in the AppImage. Its profiles:" >&2
+        find "$work/squashfs-root" -path '*profiles*' -maxdepth 4 | head -n 40 >&2
+        grep -rl --include='*.json' "Ender-3 Pro" "$work/squashfs-root" | head -n 10 >&2
         return 1
     fi
     echo "$found"
