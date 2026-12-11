@@ -45,6 +45,15 @@ bumps the minor version. Each engine package notes its engine version and binary
   - `GCodeDocument.Feature.localizedName`.
   ([#13](https://github.com/h3ckman/SlicerKit/issues/13))
 - **GCodeKit:**
+  - `GCodeGuard` checks a G-code file before it's sent to a printer, from any slicer:
+    `check(contentsOf:)` (streaming, cancellable), `check(data:)`, and `check(string:)` return a
+    `Report` of `Issue`s, each with a `Rule` (stable identifiers such as `inside_bed` and
+    `heats_before_extruding`), a `Severity` (a failure blocks sending), the line, layer,
+    position, limit, and value. `GCodeGuard.Configuration` describes the machine and material;
+    values left `nil` come from the file's metadata (`init(metadata:)`).
+    ([#20](https://github.com/h3ckman/SlicerKit/issues/20))
+  - `Metadata.printableHeight`, from `printable_height` or `max_print_height`.
+  - A DocC catalog with the article *Checking G-code before printing*.
   - `GCodeDocument.Feature`: line types from OrcaSlicer, Bambu Studio, PrusaSlicer, and Cura,
     mapped onto one set.
   - Moves gain `feature`, `width`, `height`, `fanSpeed`, `tool`, `line`, and `length`.
