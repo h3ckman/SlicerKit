@@ -36,6 +36,11 @@ bumps the minor version. Each engine package notes its engine version and binary
   (supports as `enable_support` + `support_type`, temperatures for every bed plate and the
   first layer), `validate_config`, and `job_estimate` (capability `estimate`); the conformance
   kit runs in its tests. Needs engine binary revision 2.
+- **Golden tests:** `GoldenComparison` and `GCodeStatistics` in SlicerKitConformance compare an
+  engine's G-code with its desktop slicer's (layers, height, footprint, filament in total and by
+  feature, the time estimate, and the config block), independent of where each placed the model.
+  `swift run conformance-fixtures <folder>` writes the fixtures as STL files.
+  `orca-golden.yml` checks SlicerKitOrca against the desktop OrcaSlicer of the same release.
 - **ABI:** a settings schema's enum choices may say which common value they mean (`common`).
 - **SKTestEngine** implements the whole ABI: a settings schema, built-in and folder profiles,
   resolution, validation, meshes, transforms, copies, and estimates.
