@@ -138,6 +138,12 @@ struct MoveTests {
         #expect(second.moves.last?.end.z == 10, "trailing moves join the last layer")
     }
 
+    @Test("M83 survives G90, as firmware reads it")
+    func relativeExtrusionSurvivesG90() {
+        let document = GCodeDocument(string: "M83\nG90\nG1 X10 E1\nG1 X20 E1\nG91\nG90\nG1 X30 E1\nM82\nG1 X40 E4\n")
+        #expect(document.moves.map(\.extrusion) == [1, 1, 1, 1])
+    }
+
     @Test("Relative extrusion (M83) and relative positioning (G91)")
     func relative() {
         let document = GCodeDocument(string: """
