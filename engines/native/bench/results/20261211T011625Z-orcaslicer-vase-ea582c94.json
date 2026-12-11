@@ -1,0 +1,317 @@
+{
+  "binary_size_bytes": 344337344,
+  "checks": {
+    "passed": true,
+    "violations": [
+      {
+        "line": 44,
+        "message": "Z speed 150.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 373,
+        "message": "Z speed 150.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 700,
+        "message": "Z speed 150.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 1126,
+        "message": "cross-section 0.0009 mm² below 0.01 mm² (under-extruded)",
+        "rule": "extrusion_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 1127,
+        "message": "cross-section 0.0018 mm² below 0.01 mm² (under-extruded)",
+        "rule": "extrusion_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 1128,
+        "message": "cross-section 0.0026 mm² below 0.01 mm² (under-extruded)",
+        "rule": "extrusion_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 1129,
+        "message": "cross-section 0.0035 mm² below 0.01 mm² (under-extruded)",
+        "rule": "extrusion_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 1130,
+        "message": "cross-section 0.0043 mm² below 0.01 mm² (under-extruded)",
+        "rule": "extrusion_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 1131,
+        "message": "cross-section 0.0052 mm² below 0.01 mm² (under-extruded)",
+        "rule": "extrusion_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 1132,
+        "message": "cross-section 0.0060 mm² below 0.01 mm² (under-extruded)",
+        "rule": "extrusion_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 1135,
+        "message": "cross-section 0.0077 mm² below 0.01 mm² (under-extruded)",
+        "rule": "extrusion_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 1136,
+        "message": "cross-section 0.0085 mm² below 0.01 mm² (under-extruded)",
+        "rule": "extrusion_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 1137,
+        "message": "cross-section 0.0094 mm² below 0.01 mm² (under-extruded)",
+        "rule": "extrusion_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 45607,
+        "message": "cross-section 0.0092 mm² below 0.01 mm² (under-extruded)",
+        "rule": "extrusion_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 45608,
+        "message": "cross-section 0.0084 mm² below 0.01 mm² (under-extruded)",
+        "rule": "extrusion_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 45609,
+        "message": "cross-section 0.0075 mm² below 0.01 mm² (under-extruded)",
+        "rule": "extrusion_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 45610,
+        "message": "cross-section 0.0067 mm² below 0.01 mm² (under-extruded)",
+        "rule": "extrusion_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 45611,
+        "message": "cross-section 0.0058 mm² below 0.01 mm² (under-extruded)",
+        "rule": "extrusion_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 45612,
+        "message": "cross-section 0.0050 mm² below 0.01 mm² (under-extruded)",
+        "rule": "extrusion_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 45613,
+        "message": "cross-section 0.0041 mm² below 0.01 mm² (under-extruded)",
+        "rule": "extrusion_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 45614,
+        "message": "cross-section 0.0033 mm² below 0.01 mm² (under-extruded)",
+        "rule": "extrusion_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 45615,
+        "message": "cross-section 0.0024 mm² below 0.01 mm² (under-extruded)",
+        "rule": "extrusion_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 45616,
+        "message": "cross-section 0.0016 mm² below 0.01 mm² (under-extruded)",
+        "rule": "extrusion_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 45617,
+        "message": "cross-section 0.0007 mm² below 0.01 mm² (under-extruded)",
+        "rule": "extrusion_in_range",
+        "severity": "warning"
+      }
+    ]
+  },
+  "device": {
+    "cores": 14,
+    "cpu": "Apple M3 Max",
+    "memory_bytes": 38654705664,
+    "model": null
+  },
+  "engine": {
+    "id": "orcaslicer",
+    "name": "OrcaSlicer",
+    "revision": null,
+    "version": "2.5.3"
+  },
+  "estimate": {
+    "duration_s": 3121.0,
+    "filament_g": 7.72,
+    "filament_mm": 2587.83
+  },
+  "gcode": {
+    "bounds": {
+      "max": [
+        147.273,
+        147.273,
+        80.0
+      ],
+      "min": [
+        5.0,
+        20.0,
+        0.2
+      ]
+    },
+    "bytes": 1603060,
+    "estimated_time_s": 3122.438400703017,
+    "extrude_mm": 76327.61687911922,
+    "extrude_moves": 40790,
+    "features": {
+      "bottomSurface": {
+        "extrude_mm": 2972.182286066476,
+        "filament_mm": 101.47251000000001,
+        "moves": 203
+      },
+      "custom": {
+        "extrude_mm": 200.0,
+        "filament_mm": 13.36108,
+        "moves": 2
+      },
+      "outerWall": {
+        "extrude_mm": 67167.42135077015,
+        "filament_mm": 2268.9485600000157,
+        "moves": 40285
+      },
+      "solidInfill": {
+        "extrude_mm": 2976.7820440364635,
+        "filament_mm": 101.78343000000002,
+        "moves": 203
+      },
+      "topSurface": {
+        "extrude_mm": 3011.23119824566,
+        "filament_mm": 102.26429999999999,
+        "moves": 97
+      }
+    },
+    "filament_g": 7.718330780672618,
+    "filament_mm": 2587.829879999736,
+    "generator": "OrcaSlicer 2.5.3",
+    "layers": 401,
+    "lines": 46368,
+    "max_feed_mm_s": 150.0,
+    "moves": 40904,
+    "reported": {
+      "duration_s": 3121.0,
+      "filament_g": 7.72,
+      "filament_mm": 2587.83
+    },
+    "retractions": 8,
+    "travel_mm": 430.31993649562344,
+    "travel_moves": 114
+  },
+  "model": {
+    "file": "fixture:vase",
+    "sha256": "ac154bdf89c9c63efb40c589b32f4261af0ba0bbb7cf91dd5f2ea60104b15e40",
+    "size_mm": [
+      59.99753417761531,
+      59.99753417761531,
+      80.0
+    ],
+    "triangles": 7872,
+    "volume_mm3": 183602.84092598388
+  },
+  "orca": {
+    "executable": "/Applications/OrcaSlicer.app/Contents/MacOS/OrcaSlicer",
+    "settings_files": [
+      "machine.json",
+      "process.json",
+      "filament.json"
+    ],
+    "unmapped": [
+      "square_corner_velocity",
+      "max_nozzle_temperature",
+      "max_bed_temperature"
+    ]
+  },
+  "peak_memory_bytes": 105431040,
+  "platform": {
+    "arch": "aarch64",
+    "os": "macos",
+    "os_version": "26.6.2"
+  },
+  "profile": {
+    "files": [
+      "profiles/creality-ender3pro-klipper.json",
+      "profiles/process-0.20mm-vase.json",
+      "profiles/filament-generic-pla.json"
+    ],
+    "sets": [],
+    "settings": {
+      "bed_depth": "235",
+      "bed_temperature": "60",
+      "bed_width": "235",
+      "bottom_layers": "3",
+      "fan_off_first_layers": "1",
+      "fan_speed": "100",
+      "filament_density": "1.24",
+      "filament_diameter": "1.75",
+      "filament_flow": "1",
+      "first_layer_height": "0.2",
+      "first_layer_speed": "25",
+      "gcode_flavor": "klipper",
+      "infill_density": "0%",
+      "inner_wall_speed": "80",
+      "label_objects": "1",
+      "layer_height": "0.2",
+      "line_width": "0.45",
+      "max_acceleration": "3000",
+      "max_bed_temperature": "100",
+      "max_nozzle_temperature": "250",
+      "max_print_height": "250",
+      "max_speed_xy": "300",
+      "max_speed_z": "5",
+      "nozzle_diameter": "0.4",
+      "nozzle_temperature": "210",
+      "outer_wall_speed": "40",
+      "retract_min_travel": "1.5",
+      "retraction_length": "5",
+      "retraction_speed": "40",
+      "seam_position": "aligned",
+      "solid_infill_speed": "60",
+      "spiral_vase": "1",
+      "square_corner_velocity": "5",
+      "top_layers": "0",
+      "travel_speed": "150",
+      "wall_count": "1",
+      "z_hop": "0"
+    },
+    "sha256": "ea582c9431a74cea4245146d63f5c578397e41576091127624dbae9b668f69f0"
+  },
+  "schema": "sk-bench/1",
+  "status": "ok",
+  "timestamp": "2026-12-11T01:16:25Z",
+  "timing": {
+    "runs_ms": [
+      260.822375
+    ],
+    "stages_ms": null,
+    "wall_ms": 260.822
+  }
+}

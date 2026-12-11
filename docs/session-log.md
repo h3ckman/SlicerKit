@@ -2,6 +2,35 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-10 (night): our own engine, N0 ([h3ckman/SlicerKit#7](https://github.com/h3ckman/SlicerKit/issues/7))
+- **Why:** SK-29 and Forge D-32: start our own engine now, in Rust, AGPL-3.0 or commercial, clean-room, test-first, measured against other slicers from day one (D-41).
+- **Built** in `engines/native/` (a Rust workspace; `engines/native/README.md`):
+  - Nine spec pages first (`engines/native/docs/`), each with its sources: STL, layers and cross-sections, walls and seams and bottom fill, spiral vase, G-code, the time model, the checks, settings, benchmark results.
+  - `sk-native` (the engine), `sk-gcode` (measurements, time model, checks for any slicer's G-code), `sk-native-cli` (`slice`, `bench`, `check`, `measure`), `sk-native-ffi` (`sk_engine.h`, one exported symbol `sk_native_engine`).
+  - 115 tests with property tests and fuzz targets; 96% line coverage, 100% for the G-code writer and the checks. CI: `native-engine.yml`.
+  - `Tests/SlicerKitTests/ExternalEngineTests.swift`: SlicerKit's Swift API loads any engine library named in the environment and slices through `SlicingSession`; it slices our vase on macOS.
+- **Measured** (`benchmarks.md`, `native-engine.md` › *N0 results*): 2–60 ms and 5–10 MB against OrcaSlicer's 0.1–0.5 s and 64–106 MB on the same plates; filament identical on the shells, 1.5% under Orca on the vase; every file of both engines passes the checks.
+- **Findings:**
+  - `i_overlay` 4.2 and later need Rust 1.88; Homebrew's Rust here is 1.85, so the workspace pins 4.1 (`Cargo.toml` says why).
+  - Orca's files take about twice as long as ours for the same settings, though our time model matches Orca's own estimate on them; and our walls carry about twice Orca's vertices. Both are N1 items.
+  - Orca relies on firmware to clamp Z speeds, and its spiral ramp-in under-extrudes on purpose, so those checks are warnings; the rest are errors (`checks.md`, matching GCodeKit's guard ids).
+  - Orca refuses relative extrusion on Marlin without `G92 E0` in the layer-change G-code; the comparison profile sets it.
+  - The tests found two parser bugs before they shipped: `G28 X` (axis letters without numbers) and `M486 A<name>` (text arguments).
+  - `sk_engine.h` doesn't say what `job_add_mesh`'s counts count; ours reads `vertex_count` as vertices (three floats each) and `index_count` as indices. Worth one line in the header.
+  - Sandbox: `~/.cargo` isn't writable (this session used a temporary `CARGO_HOME`), `swift test` needs `--disable-sandbox`, and merging `main` locally failed because `main` changed `.claude/skills/kickoff/SKILL.md`, which the sandbox keeps read-only; the PR was updated on GitHub instead.
+- **Not done:** prints of the vase and cube shell (the G-code is ready); the Swift-vs-Rust check; iOS slices (needs `rustup`, Alex's call to install); forge's D-32 and `docs/log/` (this session can't write the forge repo).
+- **Decisions touched:** SK-29 (row and body brought up to date: Rust, AGPL-3.0 or commercial, `engines/native`, N0 landed).
+
+## 2026-12-10 (night): M1 toward 0.1.0: the API, the conformance kit, the guard, docs, sample, scoreboard ([#19](https://github.com/h3ckman/SlicerKit/issues/19), [#20](https://github.com/h3ckman/SlicerKit/issues/20), [#21](https://github.com/h3ckman/SlicerKit/issues/21), [#22](https://github.com/h3ckman/SlicerKit/issues/22))
+- **Why:** gate G1 (Forge D-43): SlicerKit 0.1.0 with the full API, docs, the sample and the scoreboard. Alex: merge when green, keep going.
+- **API (#23):** `settingsSchema`, `CommonSetting`/`SettingValue` mapped through each engine's schema, overrides checked against it, `carried(to:)`, `estimate()`, `.resolvedSettings` and `.preview`, meshes and transforms, `GCodeFile.settingsHash`/`thumbnails`/`Transferable`, memory-pressure cancel, Logger and signposts, localized errors, privacy manifest. SKTestEngine implements the whole ABI.
+- **SlicerKitConformance (#23):** returns a `Codable` report instead of asserting, so it feeds the scoreboard; generated fixtures; the ABI schemas are embedded in code (`scripts/embed-abi-schemas.py`) because a linked resource folder isn't copied on a clean build.
+- **Guard (#24, #27):** `GCodeGuard`, eleven rules named like the native engine's `checks.md`; the parser no longer drops `M83` on `G90`.
+- **Orca (#25, open):** settings schema from `PrintConfigDef` with the common mapping, `validate_config`, `job_estimate`; needs engine binary r2 (anything under `abi/` or the shim changes the inputs hash).
+- **Docs (#28), sample (#31), scoreboard (#26, #30):** DocC for four modules on Pages; the sample slices; reports kept on `scoreboard-data` and built into the site.
+- **Findings:** `xcodebuild` and the simulator service don't run in Claude's sandbox; simulator tests run in CI. The Orca core has no published release yet (`fork.core.release` is null), so engine builds compile it from source.
+- **Open:** publish engine r2 (Alex) and merge #25; enable Pages (source: GitHub Actions); try the sample once on a simulator; golden tests against the desktop CLI; 0.1.0 tag (Alex).
+
 ## 2026-12-10 (evening): GCodePreview, a G-code preview on Metal ([h3ckman/SlicerKit#13](https://github.com/h3ckman/SlicerKit/issues/13))
 - **Why:** roadmap M1, on the way to 0.1.0 and G1: GCodeKitUI's `GCodePreview`. It should follow the desktop slicers' proven conventions, adapted for touch, and match the camera of Forge's plate canvas.
 - **UX review:** OrcaSlicer 2.5, Bambu Studio and PrusaSlicer 2.8–2.9 on desktop; OrcaPad, PalmSlice and the Android ports on mobile. What the preview takes from them and what it adds for touch is the entry written for forge's `docs/research/ux-landscape.md`. This session's sandbox couldn't write to forge, so the text waits in the session notes (see Open).

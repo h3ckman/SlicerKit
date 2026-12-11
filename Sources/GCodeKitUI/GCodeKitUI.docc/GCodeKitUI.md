@@ -42,8 +42,8 @@ works with G-code from any slicer, not only files SlicerKit made.
 - ``GCodePreview/Options``
 - ``GCodePreview/Coloring``
 - ``GCodePreview/Palette``
-- ``SwiftUI/View/gcodePreviewPalette(_:)``
-- ``SwiftUI/View/gcodePreviewControls(_:)``
+- ``SwiftUICore/View/gcodePreviewPalette(_:)``
+- ``SwiftUICore/View/gcodePreviewControls(_:)``
 
 ### Camera
 

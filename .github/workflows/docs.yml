@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# Builds the DocC documentation of SlicerKit, GCodeKit, GCodeKitUI, and SlicerKitConformance
+# and publishes it as one GitHub Pages site: https://h3ckman.github.io/SlicerKit/, with each
+# module under its lowercased name (slicerkit/, gcodekit/, …) and an index page linking them.
+#
+# The scoreboard (scoreboard/) is built here too, from the scoreboard-data branch, because a
+# Pages deployment replaces the whole site. scoreboard.yml starts this workflow after it
+# records new results. Pull requests build everything but deploy nothing.
+#
+# One-time setup: Settings › Pages › Build and deployment › Source: "GitHub Actions".
+# Without it, the deploy job fails.
+name: Docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Sources/**"
+      - ".github/pages/**"
+      - "scripts/scoreboard/**"
+      - ".github/workflows/docs.yml"
+  pull_request:
+    paths:
+      - "Sources/**/*.docc/**"
+      - ".github/pages/**"
+      - "scripts/scoreboard/**"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time; a newer push waits rather than cancelling one in progress.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build documentation
+    runs-on: ${{ vars.CORE_RUNNER || 'macos-26' }}
+    timeout-minutes: 30
+    env:
+      XCODE_VERSION: ${{ vars.XCODE_VERSION }}   # e.g. "27.1"; empty = the image default
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select Xcode
+        run: |
+          if [ -n "$XCODE_VERSION" ]; then sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"; fi
+          xcodebuild -version
+
+      # A generic iOS destination builds the documentation without a simulator. Each module
+      # is hosted under SlicerKit/<module>, the repository's Pages path.
+      - name: Build each module's documentation
+        run: |
+          derived="$RUNNER_TEMP/DerivedData"
+          docc="$(xcrun --find docc)"
+          mkdir -p site
+          for target in SlicerKit GCodeKit GCodeKitUI SlicerKitConformance; do
+            module="$(echo "$target" | tr '[:upper:]' '[:lower:]')"
+            xcodebuild docbuild \
+              -scheme "$target" \
+              -destination 'generic/platform=iOS' \
+              -derivedDataPath "$derived" \
+              CODE_SIGNING_ALLOWED=NO
+            archive="$(find "$derived/Build/Products" -type d -name "$target.doccarchive" | head -n 1)"
+            if [ -z "$archive" ]; then echo "::error::No documentation archive for $target"; exit 1; fi
+            "$docc" process-archive transform-for-static-hosting "$archive" \
+              --output-path "site/$module" \
+              --hosting-base-path "SlicerKit/$module"
+          done
+
+      - name: Add the index page
+        run: cp .github/pages/index.html site/index.html
+
+      # One JSON report per run lives on scoreboard-data (scoreboard.yml); none yet is fine.
+      - name: Build the scoreboard
+        run: |
+          mkdir -p "$RUNNER_TEMP/results"
+          if git fetch -q --depth 1 origin scoreboard-data; then
+            git archive FETCH_HEAD results | tar -x -C "$RUNNER_TEMP" || true
+          fi
+          python3 scripts/scoreboard/build.py --results "$RUNNER_TEMP/results" --out site/scoreboard \
+            --repo "$GITHUB_REPOSITORY"
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

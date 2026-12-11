@@ -51,6 +51,15 @@ bumps the minor version. Each engine package notes its engine version and binary
   - `GCodeDocument.Feature.localizedName`.
   ([#13](https://github.com/h3ckman/SlicerKit/issues/13))
 - **GCodeKit:**
+  - `GCodeGuard` checks a G-code file before it's sent to a printer, from any slicer:
+    `check(contentsOf:)` (streaming, cancellable), `check(data:)`, and `check(string:)` return a
+    `Report` of `Issue`s, each with a `Rule` (stable identifiers such as `inside_bed` and
+    `heats_before_extruding`), a `Severity` (a failure blocks sending), the line, layer,
+    position, limit, and value. `GCodeGuard.Configuration` describes the machine and material;
+    values left `nil` come from the file's metadata (`init(metadata:)`).
+    ([#20](https://github.com/h3ckman/SlicerKit/issues/20))
+  - `Metadata.printableHeight`, from `printable_height` or `max_print_height`.
+  - A DocC catalog with the article *Checking G-code before printing*.
   - `GCodeDocument.Feature`: line types from OrcaSlicer, Bambu Studio, PrusaSlicer, and Cura,
     mapped onto one set.
   - Moves gain `feature`, `width`, `height`, `fanSpeed`, `tool`, `line`, and `length`.
@@ -59,8 +68,26 @@ bumps the minor version. Each engine package notes its engine version and binary
   - Layers follow the slicer's layer markers (`;LAYER_CHANGE`, `; CHANGE_LAYER`, `;LAYER:`).
   - Arcs (`G2`/`G3`) are split into short moves, and inch units (`G20`) are read.
   - `G92` offsets are undone, so moves are where the nozzle really goes.
+- **Documentation:** DocC catalogs for SlicerKit (Getting Started, choosing an engine, profiles,
+  common settings, previewing G-code, memory, background slicing, and an updates page),
+  GCodeKit, and SlicerKitConformance (testing an engine), published with GCodeKitUI's to
+  GitHub Pages by `docs.yml` ([#21](https://github.com/h3ckman/SlicerKit/issues/21)).
 - The sample project *Slicing models on iPhone and iPad* (`Examples/SlicingModels`), with a
   preview benchmark screen.
+- The sample slices ([#21](https://github.com/h3ckman/SlicerKit/issues/21)): import a model
+  (or use the bundled one), check the engine's availability and descriptor, pick printer,
+  process, and filament with infill and supports as common settings, see the estimate, slice
+  with stage progress and Cancel, then the print time, filament, layers, warnings, and
+  provenance, with Preview and Share. It links SlicerKit, SlicerKitOrca, and GCodeKitUI.
+- **Our own engine, N0** (`engines/native`, AGPL-3.0 or commercial, not a product yet): a Rust
+  library, CLI and `sk_engine.h` library (`sk_native_engine`) slicing walls-only and spiral vase
+  plates for Klipper and Marlin ([#7](https://github.com/h3ckman/SlicerKit/issues/7)).
+- `ExternalEngineTests`: SlicerKit's Swift API slices with any engine library named in the
+  environment (skipped otherwise), so an engine's CI can prove SlicerKit drives it.
+
+### Fixed
+- GCodeKit: `G90` no longer turns off relative extrusion (`M83`); E is relative under `G91` or
+  `M83`, as Klipper and Marlin read it.
 
 ### Changed (breaking)
 - `Plate.Model.url` is optional (a model may be a mesh); its geometry is `source`.

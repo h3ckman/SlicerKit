@@ -1,0 +1,160 @@
+{
+  "binary_size_bytes": 1266368,
+  "checks": {
+    "passed": true,
+    "violations": []
+  },
+  "device": {
+    "cores": 14,
+    "cpu": "Apple M3 Max",
+    "memory_bytes": 38654705664,
+    "model": null
+  },
+  "engine": {
+    "id": "native",
+    "name": "SlicerKit Native",
+    "revision": "d03cf731279a",
+    "version": "0.1.0"
+  },
+  "estimate": {
+    "duration_s": 387.0,
+    "filament_g": 1.58,
+    "filament_mm": 530.57
+  },
+  "gcode": {
+    "bounds": {
+      "max": [
+        127.275,
+        127.275,
+        20.0
+      ],
+      "min": [
+        5.0,
+        20.0,
+        0.2
+      ]
+    },
+    "bytes": 33784,
+    "estimated_time_s": 386.8441409985871,
+    "extrude_mm": 15479.999999999787,
+    "extrude_moves": 802,
+    "features": {
+      "innerWall": {
+        "extrude_mm": 7459.999999999948,
+        "filament_mm": 252.512000000001,
+        "moves": 400
+      },
+      "outerWall": {
+        "extrude_mm": 7820.00000000005,
+        "filament_mm": 264.69600000000145,
+        "moves": 400
+      },
+      "unknown": {
+        "extrude_mm": 200.0,
+        "filament_mm": 13.36108,
+        "moves": 2
+      }
+    },
+    "filament_g": 1.5824485577999412,
+    "filament_mm": 530.5690800000032,
+    "generator": "SlicerKit Native 0.1.0",
+    "layers": 100,
+    "lines": 1843,
+    "max_feed_mm_s": 150.0,
+    "moves": 1109,
+    "reported": {
+      "duration_s": 387.0,
+      "filament_g": 1.58,
+      "filament_mm": 530.57
+    },
+    "retractions": 2,
+    "travel_mm": 444.77890110086184,
+    "travel_moves": 307
+  },
+  "model": {
+    "file": "fixture:cube_20mm",
+    "sha256": "94c6b0016360c1a9836b5df337405405a400275215db7940daef5fff39415966",
+    "size_mm": [
+      20.0,
+      20.0,
+      20.0
+    ],
+    "triangles": 12,
+    "volume_mm3": 7999.999999999999
+  },
+  "peak_memory_bytes": 5455872,
+  "platform": {
+    "arch": "aarch64",
+    "os": "macos",
+    "os_version": "26.6.2"
+  },
+  "profile": {
+    "files": [
+      "profiles/creality-ender3pro-marlin.json",
+      "profiles/process-0.20mm-shell.json",
+      "profiles/filament-generic-pla.json"
+    ],
+    "sets": [],
+    "settings": {
+      "bed_depth": "235",
+      "bed_temperature": "60",
+      "bed_width": "235",
+      "bottom_layers": "0",
+      "fan_off_first_layers": "1",
+      "fan_speed": "100",
+      "filament_density": "1.24",
+      "filament_diameter": "1.75",
+      "filament_flow": "1",
+      "first_layer_height": "0.2",
+      "first_layer_speed": "25",
+      "gcode_flavor": "marlin",
+      "infill_density": "0%",
+      "inner_wall_speed": "60",
+      "label_objects": "1",
+      "layer_height": "0.2",
+      "line_width": "0.45",
+      "max_acceleration": "500",
+      "max_bed_temperature": "100",
+      "max_nozzle_temperature": "250",
+      "max_print_height": "250",
+      "max_speed_xy": "500",
+      "max_speed_z": "5",
+      "nozzle_diameter": "0.4",
+      "nozzle_temperature": "210",
+      "outer_wall_speed": "45",
+      "retract_min_travel": "1.5",
+      "retraction_length": "5",
+      "retraction_speed": "40",
+      "seam_position": "aligned",
+      "solid_infill_speed": "60",
+      "spiral_vase": "0",
+      "square_corner_velocity": "8",
+      "top_layers": "0",
+      "travel_speed": "150",
+      "wall_count": "2",
+      "z_hop": "0"
+    },
+    "sha256": "19e5564458f7d85742a03e124dfc7be858652688ead856ee54e950b8b868df6f"
+  },
+  "schema": "sk-bench/1",
+  "status": "ok",
+  "timestamp": "2026-12-11T01:16:25Z",
+  "timing": {
+    "runs_ms": [
+      2.864,
+      2.448,
+      2.455,
+      2.66,
+      1.674
+    ],
+    "stages_ms": {
+      "fill": 0.031,
+      "gcode": 0.499,
+      "load": 0.008,
+      "slice": 0.714,
+      "walls": 1.105
+    },
+    "threads": 14,
+    "wall_ms": 1.674
+  }
+}

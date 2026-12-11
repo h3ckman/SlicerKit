@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		5C0000000000000000000101 /* GCodeKitUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5C0000000000000000000201 /* GCodeKitUI */; };
 		5C0000000000000000000102 /* GCodeKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5C0000000000000000000202 /* GCodeKit */; };
+		5C0000000000000000000103 /* SlicerKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5C0000000000000000000203 /* SlicerKit */; };
+		5C0000000000000000000104 /* SlicerKitOrca in Frameworks */ = {isa = PBXBuildFile; productRef = 5C0000000000000000000204 /* SlicerKitOrca */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -28,6 +30,8 @@
 			files = (
 				5C0000000000000000000101 /* GCodeKitUI in Frameworks */,
 				5C0000000000000000000102 /* GCodeKit in Frameworks */,
+				5C0000000000000000000103 /* SlicerKit in Frameworks */,
+				5C0000000000000000000104 /* SlicerKitOrca in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -82,6 +86,8 @@
 			packageProductDependencies = (
 				5C0000000000000000000201 /* GCodeKitUI */,
 				5C0000000000000000000202 /* GCodeKit */,
+				5C0000000000000000000203 /* SlicerKit */,
+				5C0000000000000000000204 /* SlicerKitOrca */,
 			);
 			productName = SlicingModels;
 			productReference = 5C0000000000000000000301 /* SlicingModels.app */;
@@ -272,6 +278,14 @@
 		5C0000000000000000000202 /* GCodeKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = GCodeKit;
+		};
+		5C0000000000000000000203 /* SlicerKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SlicerKit;
+		};
+		5C0000000000000000000204 /* SlicerKitOrca */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SlicerKitOrca;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

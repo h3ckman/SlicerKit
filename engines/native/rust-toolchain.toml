@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# The toolchain CI uses (rustup reads this file). Local builds without rustup (Homebrew's Rust)
+# ignore it; keep both on the same version.
+[toolchain]
+channel = "1.85.1"
+components = ["clippy", "rustfmt", "llvm-tools-preview"]
+profile = "minimal"

@@ -57,7 +57,7 @@ struct BenchmarkView: View {
         let copies = workload.copies
         let name = workload.rawValue
         let result: (URL, Int)? = await Task.detached(priority: .userInitiated) {
-            try? Plate.write(copies: copies)
+            try? BenchmarkPlate.write(copies: copies)
         }.value
         guard let (url, bytes) = result else { return }
         stage = StageInput(name: name, url: url, bytes: bytes)
@@ -72,7 +72,7 @@ struct StageInput: Identifiable {
 }
 
 /// Writes a plate of copies of the bundled mini, layer by layer, as OrcaSlicer would.
-enum Plate {
+enum BenchmarkPlate {
     static func write(copies: Int) throws -> (URL, Int) {
         let source = GCodeSource.example.url
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("plate-\(copies).gcode")

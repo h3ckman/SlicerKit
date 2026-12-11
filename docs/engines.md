@@ -23,6 +23,7 @@ It works like database drivers. In Java, apps code against JDBC's interfaces and
 |---|---|---|---|---|
 | OrcaSlicer | `SlicerKitOrca` | AGPL-3.0 | OrcaSlicer/OrcaSlicer 2.5.3, built from the fork h3ckman/OrcaCore (2.4.2 was first light) | M0: slices on the simulator through SlicerKit's Swift API |
 | PrusaSlicer | `SlicerKitPrusa` | AGPL-3.0 | prusa3d/PrusaSlicer, 2.9.7 (3.0 in alpha) | M2: a known iOS recipe for 2.9.6 exists |
+| Ours (`engines/native`) | `SlicerKitNative` (planned) | AGPL-3.0 or commercial | None: written from scratch in Rust (`native-engine.md`, SK-29) | N0: walls-only and spiral vase through `sk_engine.h` on macOS (`sk_native_engine`); not a product yet |
 
 Both descend from Slic3r: OrcaSlicer forked Bambu Studio, which forked PrusaSlicer. They share the pipeline and threading model but differ in setting names, profile formats, defaults, and features. That's what makes offering both worthwhile (and comparing them side by side).
 
@@ -149,6 +150,12 @@ Why not make the engine package itself a fork: Swift Package Manager clones a pa
 
 Checks for capabilities an engine doesn't claim are skipped, not failed. A tiny MPL-2.0 **test engine** in plain C (`Tests/TestEngine`, fake G-code, deterministic) implements the whole table and passes with no skips, so SlicerKit's own tests run on Linux and in seconds without a real engine.
 
+**One standard for every engine (Forge D-41).** The bar is set once, here, and applies to every engine the day it's added: Orca, Prusa, Cura, our own, or anyone's.
+- **No engine ships without passing.** A release of any engine needs a clean report (every check for its claimed capabilities passing, nothing failing), golden tests against its own upstream, and its report on the scoreboard. Our own engine gets no exemption, and Orca none for being first.
+- **Reports go to the scoreboard automatically.** Every engine's CI runs the kit on main and on releases and uploads the report (artifact `scoreboard-results`), so each new engine shows up beside the others with no extra setup.
+- **The bar only rises.** A new check is added to the kit once and applies to every engine at the same time; an engine that fails it is fixed or the check is marked skipped for that engine's version with an issue, never quietly dropped.
+- **Claiming less is honest, not a loophole.** An engine that lacks a capability doesn't claim it; the scoreboard shows what each engine claims and skips, so users compare like with like.
+
 ## Adding an engine
 1. **Check the license.** The app that links the engine takes on its license; say so in the package README.
 2. **Start from an official engine folder** (`engines/orca` is the template): copy it to `engines/<id>/` with a new `engine.lock.json` (`engine` and `upstream` blocks), and copy its two workflows. Outside this repo, vendor `abi/` and keep the same layout.
@@ -169,7 +176,7 @@ Checks for capabilities an engine doesn't claim are skipped, not failed. A tiny 
 | Bambu Studio and vendor forks (for example Snapmaker Orca) | Slic3r | AGPL-3.0 | Same shim pattern; a vendor could ship its own engine package |
 | CuraEngine | Ultimaker | AGPL-3.0 | Possible but harder: Cura's settings are Python formulas evaluated by the Cura frontend, so the engine needs a settings resolver |
 | Kiri:Moto | GridSpace (JavaScript) | MIT | Could run as a custom (non-native) engine in JavaScriptCore; permissive, so an app using only it stays permissive |
-| SlicerKit Native (exploratory) | Ours (Swift) | Permissive if clean-room | A third flavor built for phones and every platform; implements `SlicingEngine` in Swift directly (`native-engine.md`, SK-29) |
+| SlicerKit Native | Ours (Rust, clean-room) | AGPL-3.0 or commercial | A third flavor built for phones and every platform, behind the same `sk_engine.h` (`engines/native`, `native-engine.md`, SK-29) |
 
 ## What an engine never does
 Touch the network, show UI, know about printers or project folders, keep global state that leaks between engine instances, write outside its directories, or let a C++ exception cross the boundary.

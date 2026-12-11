@@ -55,7 +55,7 @@ extension GCodePreview {
     ///
     /// The standard palette keeps the color families desktop slicers share (outer walls
     /// orange, inner walls yellow, infill dark red, support green, travel blue, …). Apps set
-    /// their own, for example from design tokens, with ``SwiftUI/View/gcodePreviewPalette(_:)``.
+    /// their own, for example from design tokens, with ``SwiftUICore/View/gcodePreviewPalette(_:)``.
     public struct Palette: Sendable {
         /// Colors by line type; types not listed use ``otherFeature``.
         public var features: [GCodeDocument.Feature: Color]

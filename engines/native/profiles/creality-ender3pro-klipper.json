@@ -1,0 +1,24 @@
+{
+  "type": "printer",
+  "id": "creality-ender3pro-klipper",
+  "name": "Creality Ender-3 Pro (Klipper)",
+  "vendor": "Creality",
+  "model": "Ender-3 Pro",
+  "settings": {
+    "gcode_flavor": "klipper",
+    "bed_width": "235",
+    "bed_depth": "235",
+    "max_print_height": "250",
+    "nozzle_diameter": "0.4",
+    "max_speed_xy": "300",
+    "max_speed_z": "5",
+    "max_acceleration": "3000",
+    "square_corner_velocity": "5",
+    "max_nozzle_temperature": "250",
+    "max_bed_temperature": "100",
+    "retraction_length": "5",
+    "retraction_speed": "40",
+    "retract_min_travel": "1.5",
+    "z_hop": "0"
+  }
+}

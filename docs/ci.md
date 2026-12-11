@@ -40,11 +40,22 @@ Pushing a tag `core-v<version>-r<n>` on a `core/<tag>` branch builds Orca's core
 
 **Dependency cache (h3ckman/OrcaCore#6):** each slice's dependencies (most of its hour) are cached as an installed prefix with their licences, keyed on `deps/`, `build_core.sh`, the runner image and the Xcode version. GitHub lets a tag restore only caches saved on the default branch, so pushes to `core/**` (and a weekly run, and manual runs) build, check and save without publishing, and tags restore, build the core and publish. A tag run after a warm cache takes the core's build time, not the hour. One slice failing doesn't cancel the others; re-run only the failed job (finished slices keep their artifacts).
 
+### `scoreboard.yml`: the scoreboard's data (Forge D-41)
+Every run of the conformance kit leaves one JSON report (`ConformanceReport`, written where `SLICERKIT_RESULTS` points). On pushes to main that touch the core, this workflow runs the kit against the test engine on Linux and macOS; after an Engine build on main or for a release, it takes that build's `scoreboard-results` artifact (the engine's report from the simulator tests). The **record** job commits the reports to the `scoreboard-data` branch (`results/`, one file per run, CC BY 4.0), then starts the Documentation workflow, which builds the page with `scripts/scoreboard/build.py`: `index.html` plus `results.json`, `fixtures.csv` and `checks.csv` for SQLite or DuckDB. The builder also reads the native engine's bench runs (one model per file), so native and Orca line up on the same fixtures. Only `record` can write, and only to that branch.
+
 ### `core.yml`: the Swift package
 Linux, and macOS plus an iOS Simulator build (arm64 only: engine binaries have no Intel simulator slice).
 
+## Documentation
+`docs.yml` builds the DocC documentation of `SlicerKit`, `GCodeKit`, `GCodeKitUI` and `SlicerKitConformance` and publishes it as one GitHub Pages site, `https://h3ckman.github.io/SlicerKit/`. It runs on pushes to `main` that touch `Sources/`, `.github/pages/` or the workflow, and on demand.
+- **`build`** (macOS, `CORE_RUNNER` and `XCODE_VERSION` as in `core.yml`): `xcodebuild docbuild` per module for a generic iOS destination, then `docc process-archive transform-for-static-hosting` into `site/<module>` (lowercased) with the hosting base path `SlicerKit/<module>`. `.github/pages/index.html` becomes the site's root page, linking the four modules and `scoreboard/`. It uploads `site/` with `actions/upload-pages-artifact`.
+- **`deploy`** (Linux) publishes it with `actions/deploy-pages`; it's the only job with `pages: write` and `id-token: write`. `concurrency: pages` keeps one deployment at a time.
+
+Each deployment replaces the whole site, so anything else on it (the scoreboard) is built in the same workflow. Build the documentation locally with `xcodebuild docbuild -scheme <module> -destination 'generic/platform=iOS'`; the catalogs are `Sources/<module>/<module>.docc`.
+
 ## One-time setup
 - **Settings › Actions › General › Workflow permissions:** turn on *Allow GitHub Actions to create and approve pull requests*. The `release` job opens its PR with `GITHUB_TOKEN`.
+- **Settings › Pages › Build and deployment › Source:** *GitHub Actions*, for `docs.yml`.
 - **Repository variables (optional):** `CORE_RUNNER` (runner image) and `XCODE_VERSION` (which installed Xcode to select).
 - **Executable scripts:** commit `scripts/**/*.sh` with the executable bit (`git ls-files -s scripts` shows `100755`). The workflows call them with `bash`, so CI works either way.
 - **The fork is public**, so the engine build checks it out without a token.
@@ -79,3 +90,6 @@ Runner image: `macos-26` by default; the `CORE_RUNNER` repository variable switc
 - [Scheduled workflows disabled after 60 days](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows)
 - [Allowing Actions to create pull requests](https://github.blog/changelog/2022-05-03-github-actions-prevent-github-actions-from-creating-and-approving-pull-requests/)
 - [Triggering a workflow from a workflow (GITHUB_TOKEN rules)](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
+
+### `native-engine.yml`: our own engine
+Runs on pull requests and pushes that touch `engines/native/`, `abi/`, or `Tests/SlicerKitTests/ExternalEngineTests.swift`; weekly and on demand for fuzzing. **Linux:** `cargo fmt`, `clippy -D warnings`, the tests, and the coverage gates (`engines/native/scripts/coverage.sh`: 100% of lines in the G-code writer and the checks, 95% overall). **macOS:** the C smoke test against `abi/sk_engine.h` (layout and a single exported symbol), SlicerKit's Swift API driving the library (`ExternalEngineTests`), and benchmarks of the shared fixtures uploaded as the `scoreboard-results` artifact. **Fuzzing** (nightly Rust, `cargo-fuzz`): two minutes per target. Toolchain: Rust 1.85.1 (`engines/native/rust-toolchain.toml`).
