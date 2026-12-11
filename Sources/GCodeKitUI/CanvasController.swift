@@ -9,11 +9,39 @@ struct CanvasActions {
     var moveToEnd: (Bool) -> Void = { _ in }
 }
 
+/// What the canvas needs from a renderer: Metal (`PreviewRenderer`) or wgpu
+/// (`WGPUPreviewRenderer`).
+@MainActor
+protocol CanvasRenderer: AnyObject {
+    /// The camera to draw from; nil frames the print from the default angle.
+    var camera: GCodePreview.Camera? { get set }
+    var frame: FrameState { get set }
+    /// Called after each frame (for benchmarks): its GPU time in seconds, or 0 when the
+    /// renderer doesn't measure it.
+    var onFrameTime: (@MainActor (Double) -> Void)? { get set }
+    /// The print's bounds, once a scene is shown.
+    var bounds: GCodePreview.Bounds? { get }
+    /// Shows a scene; false when it's already the one shown.
+    func show(_ scene: LoadedScene) -> Bool
+    /// Takes over the view the canvas draws into.
+    func configure(_ view: MTKView)
+    /// Asks for one frame (the preview draws on demand, not continuously).
+    func requestDraw()
+}
+
+extension CanvasRenderer {
+    /// The camera that frames the print in a view of this aspect ratio.
+    func homeCamera(aspectRatio: Float) -> GCodePreview.Camera {
+        guard let bounds else { return GCodePreview.Camera(target: .zero, distance: 100) }
+        return .fitting(bounds, aspectRatio: aspectRatio)
+    }
+}
+
 /// The camera logic of the canvas, the same on every platform: gestures and keys arrive
 /// here as distances in points and become camera changes (Forge's 3D-canvas conventions).
 @MainActor
 final class CanvasController {
-    let renderer: PreviewRenderer
+    let renderer: any CanvasRenderer
     weak var view: MTKView?
     /// Writes the camera back to the preview's state (nil: framed on the print).
     var setCamera: (GCodePreview.Camera?) -> Void = { _ in }
@@ -24,7 +52,7 @@ final class CanvasController {
     private var handledRequest: UUID?
     private var animation: Task<Void, Never>?
 
-    init(renderer: PreviewRenderer) {
+    init(renderer: any CanvasRenderer) {
         self.renderer = renderer
     }
 
@@ -42,12 +70,12 @@ final class CanvasController {
     func show(_ camera: GCodePreview.Camera?) {
         guard animation == nil, camera != renderer.camera else { return }
         renderer.camera = camera
-        view?.requestDraw()
+        renderer.requestDraw()
     }
 
     private func commit(_ camera: GCodePreview.Camera?) {
         renderer.camera = camera
-        view?.requestDraw()
+        renderer.requestDraw()
         setCamera(camera)
     }
 
@@ -156,7 +184,7 @@ final class CanvasController {
                 let t = Float(min(elapsed / duration, 1))
                 guard let self else { return }
                 self.renderer.camera = from.interpolated(to: to, t: t)
-                self.view?.requestDraw()
+                self.renderer.requestDraw()
                 if t >= 1 { break }
                 try? await Task.sleep(for: .milliseconds(8))
             }

@@ -47,16 +47,45 @@ func engine(_ folder: String, binary: String, product: String) -> (products: [Pr
 
 let orca = engine("engines/orca", binary: "OrcaEngineCore", product: "SlicerKitOrca")
 
-// GCodeKitUI: the SwiftUI and Metal preview, on Apple platforms only, so the portable
-// targets still build on Linux (SK-25).
+// GCodeKitUI's wgpu renderer (gpu/, forge D-53): the locally built XCFramework when one
+// exists (gpu/scripts/build-xcframework.sh), otherwise the published release that
+// gpu/render.lock.json names. Without either, GCodeKitUI draws with Metal only.
+func wgpuRenderer() -> (dependencies: [Target.Dependency], targets: [Target], linker: [LinkerSetting]) {
+    #if canImport(Darwin)
+    let name = "SKGCodeRender"
+    let root = Context.packageDirectory + "/gpu"
+    let binary: Target
+    if FileManager.default.fileExists(atPath: "\(root)/build/\(name).xcframework") {
+        binary = .binaryTarget(name: name, path: "gpu/build/\(name).xcframework")
+    } else if let data = FileManager.default.contents(atPath: "\(root)/render.lock.json"),
+              let lock = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let release = lock["binary"] as? [String: Any],
+              let url = release["url"] as? String, let checksum = release["checksum"] as? String {
+        binary = .binaryTarget(name: name, url: url, checksum: checksum)
+    } else {
+        return ([], [], [])
+    }
+    // What the Rust static library needs from the system (rustc --print native-static-libs).
+    let linker: [LinkerSetting] = ["Metal", "QuartzCore", "CoreGraphics", "Foundation"].map { .linkedFramework($0) }
+        + [.linkedLibrary("objc"), .linkedLibrary("iconv")]
+    return ([.target(name: name, condition: .when(platforms: [.iOS, .macOS]))], [binary], linker)
+    #else
+    return ([], [], [])
+    #endif
+}
+
+// GCodeKitUI: the SwiftUI preview and its Metal and wgpu renderers, on Apple platforms
+// only, so the portable targets still build on Linux (SK-25).
 func appleUI() -> (products: [Product], targets: [Target]) {
     #if canImport(Darwin)
+    let wgpu = wgpuRenderer()
     return (
         [.library(name: "GCodeKitUI", targets: ["GCodeKitUI"])],
         [
-            .target(name: "GCodeKitUI", dependencies: ["GCodeKit"], resources: [.process("Resources")]),
-            .testTarget(name: "GCodeKitUITests", dependencies: ["GCodeKitUI", "GCodeKit"]),
-        ]
+            .target(name: "GCodeKitUI", dependencies: ["GCodeKit"] + wgpu.dependencies, resources: [.process("Resources")],
+                    linkerSettings: wgpu.linker),
+            .testTarget(name: "GCodeKitUITests", dependencies: ["GCodeKitUI", "GCodeKit"] + wgpu.dependencies),
+        ] + wgpu.targets
     )
     #else
     return ([], [])

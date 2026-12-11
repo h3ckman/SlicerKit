@@ -4,14 +4,16 @@
 
     scripts/scoreboard/build.py --results <folder> --out <folder> [--repo h3ckman/SlicerKit]
 
-Reads every *.json in --results (one file per run, as CI keeps them) of two kinds:
+Reads every *.json in --results (one file per run, as CI keeps them) of three kinds:
   - conformance reports from SlicerKitConformance (ConformanceReport: "checks", "fixtures")
   - bench runs from an engine's own bench tool (one model each: "engine", "model", "gcode")
+  - G-code preview benchmarks from GCodeKitUITests (one renderer each: "renderer", "scrub", "orbit")
 and writes to --out:
   index.html     the page: per engine and version, the latest checks and fixture measurements
   results.json   every run, flattened (one row per engine, version, platform, fixture, run)
   fixtures.csv   the same rows as CSV, for SQLite or DuckDB (`SELECT * FROM 'fixtures.csv'`)
   checks.csv     every check of every conformance run
+  previews.csv   every preview benchmark (renderer, device, first frame, scrub, orbit, GPU memory)
 
 Standard library only, so CI and anyone's machine can run it.
 """
@@ -83,8 +85,25 @@ def bench_rows(path, run):
     }]
 
 
+PREVIEW_FIELDS = [
+    "date", "renderer", "device", "moves", "pixels", "first_frame_ms", "gpu_bytes",
+    "scrub_median_ms", "scrub_p95_ms", "orbit_median_ms", "orbit_p95_ms", "source",
+]
+
+
+def preview_row(path, run):
+    return {
+        "date": run.get("date") or path.name[:16], "renderer": run["renderer"], "device": run.get("device", ""),
+        "moves": run.get("moves"), "pixels": run.get("pixels"), "first_frame_ms": run.get("firstFrameMilliseconds"),
+        "gpu_bytes": run.get("gpuBytes"),
+        "scrub_median_ms": run["scrub"]["medianMilliseconds"], "scrub_p95_ms": run["scrub"]["p95Milliseconds"],
+        "orbit_median_ms": run["orbit"]["medianMilliseconds"], "orbit_p95_ms": run["orbit"]["p95Milliseconds"],
+        "source": path.name,
+    }
+
+
 def rows_and_checks(runs):
-    rows, checks, reports = [], [], []
+    rows, checks, reports, previews = [], [], [], []
     for path, document in runs:
         if isinstance(document, dict) and "checks" in document and "fixtures" in document and "engine" in document:
             rows += conformance_rows(path, document)
@@ -96,9 +115,11 @@ def rows_and_checks(runs):
                                "seconds": check["seconds"], "source": path.name})
         elif isinstance(document, dict) and "engine" in document and "gcode" in document:
             rows += bench_rows(path, document)
+        elif isinstance(document, dict) and "renderer" in document and "scrub" in document:
+            previews.append(preview_row(path, document))
         else:
-            print(f"skipping {path}: not a conformance report or a bench run", file=sys.stderr)
-    return rows, checks, reports
+            print(f"skipping {path}: not a conformance report, a bench run or a preview benchmark", file=sys.stderr)
+    return rows, checks, reports, previews
 
 
 def number(value, digits=1):
@@ -118,7 +139,32 @@ def duration(seconds):
     return f"{seconds // 3600}h {seconds % 3600 // 60}m" if seconds >= 3600 else f"{seconds // 60}m {seconds % 60}s"
 
 
-def page(rows, reports, repo):
+def preview_section(previews):
+    """The latest preview benchmark per renderer, device and plate size."""
+    newest = {}
+    for row in previews:
+        key = (row["renderer"], row["device"], row["moves"])
+        if key not in newest or str(row["date"]) > str(newest[key]["date"]):
+            newest[key] = row
+    if not newest:
+        return []
+    out = ["<h2>G-code preview renderers</h2>",
+           "<p class=lede>GCodeKitUI's Metal renderer and the shared wgpu renderer (forge D-53) on the same plates "
+           "and machines, offscreen: every frame waited for, so a frame's time is its CPU and GPU time together.</p>",
+           "<table><thead><tr><th>Renderer</th><th>Device</th><th class=num>Moves</th><th class=num>First frame, ms</th>"
+           "<th class=num>Scrub, median / p95 ms</th><th class=num>Orbit, median / p95 ms</th><th class=num>GPU MB</th>"
+           "<th>Date</th></tr></thead><tbody>"]
+    for row in sorted(newest.values(), key=lambda r: (r["device"], r["moves"] or 0, r["renderer"])):
+        out.append(f"<tr><td>{html.escape(row['renderer'])}</td><td>{html.escape(row['device'])}</td>"
+                   f"<td class=num>{number(row['moves'])}</td><td class=num>{number(row['first_frame_ms'])}</td>"
+                   f"<td class=num>{number(row['scrub_median_ms'])} / {number(row['scrub_p95_ms'])}</td>"
+                   f"<td class=num>{number(row['orbit_median_ms'])} / {number(row['orbit_p95_ms'])}</td>"
+                   f"<td class=num>{number((row['gpu_bytes'] or 0) / 1e6)}</td><td>{html.escape(str(row['date'])[:10])}</td></tr>")
+    out.append("</tbody></table>")
+    return out
+
+
+def page(rows, reports, repo, previews=()):
     """The latest conformance report per engine, version, and platform; the latest fixture rows for each."""
     latest = {}
     for path, report in reports:
@@ -183,6 +229,7 @@ def page(rows, reports, repo):
                        f"<td class=num>{duration(row['estimated_seconds'])}</td><td class=num>{number(row['slice_seconds'], 2)}</td>"
                        f"<td class=num>{number(kb)}</td></tr>")
         out.append("</tbody></table>")
+    out += preview_section(previews)
     out.append("<p class=note>Slice times come from whichever machine ran the suite (CI runners or a developer’s Mac), "
                "so compare them within a platform. Device classes join once real phones run the fixtures.</p>")
     out += ["</main>", "</body>", "</html>", ""]
@@ -212,7 +259,7 @@ def main():
     parser.add_argument("--out", required=True)
     parser.add_argument("--repo", default="h3ckman/SlicerKit")
     arguments = parser.parse_args()
-    rows, checks, reports = rows_and_checks(load(arguments.results))
+    rows, checks, reports, previews = rows_and_checks(load(arguments.results))
     out = pathlib.Path(arguments.out)
     out.mkdir(parents=True, exist_ok=True)
     (out / "results.json").write_text(json.dumps(rows, indent=1, sort_keys=True) + "\n", encoding="utf-8")
@@ -225,7 +272,11 @@ def main():
                                                   "seconds", "source"])
         writer.writeheader()
         writer.writerows(checks)
-    (out / "index.html").write_text(page(rows, reports, arguments.repo), encoding="utf-8")
+    with open(out / "previews.csv", "w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=PREVIEW_FIELDS)
+        writer.writeheader()
+        writer.writerows(previews)
+    (out / "index.html").write_text(page(rows, reports, arguments.repo, previews), encoding="utf-8")
     print(f"{len(rows)} fixture rows and {len(checks)} checks from {len(reports)} reports → {out}")
 
 
