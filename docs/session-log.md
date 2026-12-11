@@ -2,6 +2,15 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-11: the engine builds on a published Orca core ([h3ckman/OrcaCore#3](https://github.com/h3ckman/OrcaCore/issues/3), [#4](https://github.com/h3ckman/OrcaCore/issues/4))
+**Context:** Alex wanted the fork's first core release on GitHub so other repos can reference it. Both CI attempts (`core-v2.5.3-r1`, then `r2`) waited over an hour and were cancelled: GitHub never assigned a macOS arm64 runner.
+
+**Done:** `core-v2.5.3-r2` (fork `96cade1cb2`) was built on Alex's Mac with `build_core.sh -P ios -a` from a clean, tagged checkout, then published with the Core workflow's own publish step (same title, notes and assets as CI). Before publishing: checksums, the workflow's licence check (30 licence folders per archive), no build paths in the CMake package, and the engine linked against an unpacked copy. `engine.lock.json` now names the release; the engine builds both slices from the downloads in about a minute. `build-engine.sh` configures the shim with `--fresh` (a reused cache kept a source-built prefix's JPEG and PNG paths).
+
+**Checked:** smoke app all passed; `xcodebuild test` 176/176 on the simulator. The engine is 17 MB per slice (22 MB before, with the same zip size): the old build folder's cache likely kept extra symbol tables; not traced further.
+
+**Found:** the fork's checkout path has parentheses, and libpng's build writes paths into an unquoted shell command, so `build_core.sh -o` must point outside it. GitHub runners stay the permanent path: a branch run on `core/v2.5.3` warms the dependency cache.
+
 ## 2026-12-11: the rest of 0.1.0: golden tests, SlicerKitOrca's DocC, OBJ, 3MF and thumbnails ([#42](https://github.com/h3ckman/SlicerKit/issues/42), [#21](https://github.com/h3ckman/SlicerKit/issues/21), [#44](https://github.com/h3ckman/SlicerKit/issues/44))
 - **Why:** the 0.1.0 items left after engine binary r2: compare the engine with the desktop app, document SlicerKitOrca, and read the model formats and write the thumbnails the desktop does.
 - **Built:**

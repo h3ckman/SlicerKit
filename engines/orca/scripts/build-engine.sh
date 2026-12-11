@@ -103,7 +103,9 @@ for slice in "${SLICES[@]}"; do
     fi
 
     echo "── $slice: OrcaEngineCore.framework"
-    cmake -S "$ENGINE/shim" -B "$BUILD/$slice" -G Ninja \
+    # --fresh: the prefix can change between runs (source or release), and a reused cache
+    # would keep the old prefix's library paths.
+    cmake --fresh -S "$ENGINE/shim" -B "$BUILD/$slice" -G Ninja \
         -DCMAKE_SYSTEM_NAME=iOS \
         -DCMAKE_OSX_SYSROOT="$sysroot" \
         -DCMAKE_OSX_ARCHITECTURES=arm64 \
