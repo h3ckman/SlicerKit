@@ -353,7 +353,9 @@ final class Runner: @unchecked Sendable {
             var expected: [SettingKey: String] = [:]
             for common in CommonSetting.allCases {
                 let targets = schema.settings(for: common)
-                guard let first = targets.first, let value = Self.sampleValue(for: first, common: common) else { continue }
+                // A choice reaches both a switch and a style, so sample the style when there is one.
+                guard let first = targets.first(where: { $0.kind == .enumeration }) ?? targets.first,
+                      let value = Self.sampleValue(for: first, common: common) else { continue }
                 configuration.common[common] = value
                 for target in targets {
                     if let engineValue = try? target.engineValue(for: value) { expected[target.key] = engineValue }
@@ -389,7 +391,7 @@ final class Runner: @unchecked Sendable {
             return up
         }
         switch setting.kind {
-        case .int:
+        case .int, .ints:
             return .number(nudged(number ?? setting.minimum ?? 1, step: 1))
         case .float, .floatOrPercent:
             let base = number ?? setting.minimum ?? 1

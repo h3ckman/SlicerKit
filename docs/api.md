@@ -1,6 +1,6 @@
 # SlicerKit Swift API (public surface for 0.1)
 
-_Status: proposed, revision 3 (2026-12-09). The products, layers, testing and releases are in [`design.md`](design.md); how engines plug in, in [`engines.md`](engines.md); decisions as SK-xx in [`decisions.md`](decisions.md)._
+_Status: implemented for 0.1 (revision 4, 2026-12-10; the code and its DocC are the reference, this page is the overview). The products, layers, testing and releases are in [`design.md`](design.md); how engines plug in, in [`engines.md`](engines.md); decisions as SK-xx in [`decisions.md`](decisions.md)._
 
 Shaped after `PhotogrammetrySession` (SK-06, `kit-conventions.md`). Names may still shift during M1; the shape stays.
 ```swift
@@ -32,6 +32,7 @@ let file = try await SlicingSession.slice(plate, with: engine, configuration: co
 public protocol SlicingEngine: Sendable {
     var descriptor: EngineDescriptor { get }                  // id, name, version, license, capabilities
     var availability: EngineAvailability { get }               // like SystemLanguageModel.availability
+    var nativeEngine: NativeEngine { get }                     // the ABI engine that does the work
     var settingsSchema: SettingsSchema { get async throws }    // from the engine's own option registry
     var bundledProfiles: ProfileLibrary { get async throws }   // the curated subset in the engine package
     func profiles(contentsOf folder: URL) async throws -> ProfileLibrary
@@ -96,13 +97,18 @@ public final class SlicingSession: Sendable {
 
     public enum Request: Sendable, Hashable {
         case gcode(to: URL)
-        case resolvedSettings                                  // the flattened config (provenance)
+        case resolvedSettings                                  // the flattened config and its SHA-256
         case preview                                           // a GCodeDocument, parsed in process
     }
     public enum Result: Sendable {
         case gcode(GCodeFile)
         case resolvedSettings(ResolvedSettings)
         case preview(GCodeDocument)
+    }
+    public struct Estimate: Sendable {                         // estimate(): before committing
+        public var triangleCount: Int, objectCount: Int, peakMemory: Int64, availableMemory: Int64?
+        public var isFromEngine: Bool, notes: [String]
+        public var fitsInMemory: Bool { get }
     }
     public enum Output: Sendable {
         case requestProgress(Request, fractionComplete: Double)
@@ -115,7 +121,8 @@ public final class SlicingSession: Sendable {
     }
     public enum Error: Swift.Error, LocalizedError, Sendable {
         case engineUnavailable(EngineAvailability.Reason)
-        case unsupported(EngineCapability)
+        case unsupported(EngineCapability)                     // a model format, meshes, thumbnails
+        case unsupportedSetting(CommonSetting)                 // the engine maps no key to it
         case unreadableModel(URL)
         case emptyPlate
         case outsideBuildVolume(object: String)
@@ -123,13 +130,15 @@ public final class SlicingSession: Sendable {
         case invalidSetting(SettingKey, reason: String)
         case insufficientMemory(estimated: Int64, available: Int64)
         case pathConflict(objects: [String], height: Double)
+        case alreadyProcessing
         case engine(message: String)
     }
 }
 
 public struct Plate: Sendable {
-    public var models: [Model]                                 // file URL or in-memory mesh, transform, overrides, copies
+    public var models: [Model]                                 // Model(url:…) or Model(mesh:name:…), transform, copies
     public init(modelsAt urls: [URL])
+    public struct Mesh, Transform                              // packed xyz + indices; 4×4 column-major
 }
 
 public struct GCodeFile: Sendable, Transferable {
@@ -140,7 +149,7 @@ public struct GCodeFile: Sendable, Transferable {
     public var warnings: [SlicingSession.Warning]
     public var engine: EngineDescriptor                        // which engine and binary revision
     public var kitVersion: String                              // SlicerKit version or commit
-    public var profileHashes: [String: String]                 // profile ID → SHA-256 of the resolved config
+    public var settingsHash: String                            // SHA-256 of the resolved configuration
 }
 
 public final class ProfileLibrary: Sendable {                  // one engine's catalog
@@ -156,8 +165,9 @@ public final class ProfileLibrary: Sendable {                  // one engine's c
 
 public struct CommonSetting: RawRepresentable, Hashable, Sendable {  // engines.md › Common settings
     public static let layerHeight, wallCount, infillDensity, supports, brimWidth, nozzleTemperature: CommonSetting
-    // …
+    // … 13 in all (CommonSetting.allCases)
 }
+public enum SettingValue { case number(Double), percent(Double), toggle(Bool), choice(String) }  // .millimeters(_:), .count(_:)
 public struct SettingKey: RawRepresentable, Hashable, Sendable, ExpressibleByStringLiteral {}  // engine-native
 public struct SettingsSchema: Sendable { public var groups: [Group] }   // labels, limits, modes, common mapping
 
@@ -180,5 +190,7 @@ public struct GCodePreview: View {
 ```
 
 **Concurrency:** the ABI's `job_run` blocks, so the session runs it on its own thread (never Swift's cooperative pool or the main actor) and feeds `outputs` from there. `cancel()` and task cancellation both call `job_cancel`. One request runs at a time per session. Two engines never slice at the same time in one app: each has its own thread pool, and memory is the limit.
+
+**Settings order:** the profiles, then `common` (mapped through the engine's schema, choices included), then `overrides`. Overrides are checked against the schema before the engine sees them; the engine's `validate_config` errors fail the request and its warnings arrive as `.warning` outputs.
 
 **Limits:** `estimate()` combines the engine's `job_estimate` with the memory the app can use (`os_proc_available_memory()` on iOS) and the triangle budget; thread count follows `maximumThreadCount`. Background slicing is the app's job, made easy by `progress` (`on-device.md`).

@@ -71,7 +71,7 @@ The header is [`abi/sk_engine.h`](../abi/sk_engine.h). It's the same on every pl
 |---|---|---|
 | `info_json` | `{id, name, version, revision, license, upstream{repo,tag,commit}, profile_format, capabilities[]}` | Static. Drives `EngineDescriptor` and provenance |
 | `create` | `{resources_dir, temp_dir, max_threads, log_level}` | `resources_dir` is the package's bundled data |
-| `settings_schema_json` | `{version, groups[{id,label,settings[{key,type,unit,default,min,max,enum,label,tooltip,mode,common}]}]}` | Generated from the engine's own option registry (`PrintConfigDef` in both libslic3r forks), so labels and limits are the engine's |
+| `settings_schema_json` | `{version, groups[{id,label,settings[{key,type,unit,default,min,max,enum[{value,label,common}],label,tooltip,mode,common}]}]}` | Generated from the engine's own option registry (`PrintConfigDef` in both libslic3r forks), so labels and limits are the engine's. An enum choice's `common` says which common value it means (`"tree"` for supports) |
 | `load_profiles` | catalog: `{printers[], processes[], filaments[]}` with ids, names, vendor, compatibility | The engine reads its own format |
 | `resolve_profiles` | in: `{printer, process, filaments[], overrides{}}`; out: a flat config | Inheritance applied; SlicerKit hashes it (SHA-256) for provenance |
 | `validate_config` | `{issues[{key, severity, message}]}` | Never fails just because issues exist |
@@ -79,7 +79,7 @@ The header is [`abi/sk_engine.h`](../abi/sk_engine.h). It's the same on every pl
 | `job_estimate` | `{triangles, objects, peak_bytes_estimate, notes[]}` | Before running; feeds `SlicingSession.estimate()` |
 | `job_result_json` | `{gcode_path, statistics{duration_s, filament_mm, filament_g, layers}, warnings[{code, message, objects}], resolved_settings_sha256, preview_data_path}` | |
 
-SlicerKit validates every document it receives against JSON Schemas kept next to the header (`abi/schemas/`, written in M1), and the conformance kit does the same.
+The documents' JSON Schemas are in `abi/schemas/`; the conformance kit checks every engine's documents against them.
 
 ## Common settings
 Each engine names its settings differently. SlicerKit defines a short list of **common settings** that mean the same thing everywhere; each engine's schema maps them to its own keys. Apps use common settings for the everyday controls, so a plate keeps its intent when you switch slicers.
@@ -98,7 +98,7 @@ Each engine names its settings differently. SlicerKit defines a short list of **
 | `seam_position` | `seam_position` | `seam_position` |
 | `nozzle_temperature` / `bed_temperature` | `nozzle_temperature` / `hot_plate_temp` (per plate type) | `temperature` / `bed_temperature` |
 
-The table is a starting point: the engines' schemas are the source of truth, and the mapping is checked by the conformance kit (an engine must map every common setting it supports). Everything else stays engine-native: an app can still set any key the engine's schema lists.
+The table is a starting point: the engines' schemas are the source of truth. A common setting maps to every key whose schema entry names it, so one idea split over two keys (Orca's `enable_support` and `support_type`) works: a switch takes `off` as false, and an enum takes the choice whose `common` matches. Choice settings use SlicerKit's words: supports `off`/`normal`/`tree`; infill pattern `grid`/`lines`/`gyroid`/`honeycomb`/`cubic`/`triangles`/`concentric`; seam `aligned`/`nearest`/`random`/`back`. The conformance kit sets every common setting an engine maps and checks the value reaches its keys. Everything else stays engine-native: an app can still set any key the engine's schema lists.
 
 ## Capabilities
 Engines declare what they support, and apps hide what isn't there: `cancel`, `estimate`, `progress`, `mesh_input`, `input:stl`, `input:3mf`, `input:obj`, `object_labels`, `thumbnails`, `tree_supports`, `organic_supports`, `arachne_walls`, `multi_material`, `painting`, `arrange`, `auto_orient`, `mesh_repair`, `preview_data`, `binary_gcode`. New names are added in SlicerKit (minor ABI version), never invented by one engine alone.
@@ -140,13 +140,14 @@ Why not make the engine package itself a fork: Swift Package Manager clones a pa
 - `engine.lock.json` (schema 2) records the engine id, upstream repo/tag/commit, toolchain, pinned dependencies, and which binary the package points at, plus a hash of the build inputs that CI checks.
 
 ## The conformance kit
-`SlicerKitConformance` (a test library in the SlicerKit package) runs against any engine:
-- ABI negotiation (major/minor/`struct_size`), `info_json` and schema documents valid against the JSON Schemas.
-- Every common setting the engine supports is mapped and round-trips.
-- Profiles: load the bundled folder, resolve a selection, hash it stably.
-- Jobs: slice the fixtures (`cube_20mm`, `d20_30mm`, a mini, a multi-object plate); progress is monotonic; the output parses with GCodeKit; slicing twice gives identical G-code after normalization; `copies` become instances.
-- Cancel returns within 500 ms on the largest fixture; errors map to the right status for unreadable models, empty plates, and out-of-volume objects; nothing is written outside `temp_dir` and the output paths.
-- A tiny MPL-2.0 **test engine** in plain C (fake G-code, deterministic) passes the kit, so SlicerKit's own tests run on Linux and in seconds without a real engine.
+`SlicerKitConformance` is a library product. An engine's test target runs `ConformanceSuite(engine:options:).run()` and records every failed check; the result is a `Codable` `ConformanceReport`, which CI keeps as a file per run (`SLICERKIT_RESULTS`) for the scoreboard. Checks, each with a stable id:
+- **ABI:** negotiation (major version, `struct_size`, no table for other majors), every slot filled, `info_json` and the settings schema valid against `abi/schemas/`, known capabilities only, `create` rejecting bad options with a message, `SK_ERR_EMPTY_PLATE` and `SK_ERR_INVALID_ARGUMENT` with `last_error`.
+- **Settings:** the schema is consistent (unique keys, known common settings and choices, defaults within limits); every common setting the engine maps reaches its keys; an unknown override fails with `unknownSetting`.
+- **Profiles** (engines with a profile format): the bundled catalog loads and matches its schema; a selection resolves to the same SHA-256 every time.
+- **Jobs**, on four generated fixtures (`cube_20mm`, `d20_30mm`, `cylinder_20x30mm`, `plate_4x_cube_10mm`): monotonic progress to 1; the G-code parses with GCodeKit, has the layers the engine reported and extrudes what it reported (±5%); the print has the model's height and footprint; nothing is written beside the output; identical G-code from identical inputs after normalization; copies as instances (same layers, twice the filament); a mesh slices like its file; `estimate()` counts triangles and instances; `cancel()` ends the slice within 500 ms and removes the partial file.
+- **Errors:** unreadable models and objects off the bed map to `unreadableModel` and `outsideBuildVolume` naming the object.
+
+Checks for capabilities an engine doesn't claim are skipped, not failed. A tiny MPL-2.0 **test engine** in plain C (`Tests/TestEngine`, fake G-code, deterministic) implements the whole table and passes with no skips, so SlicerKit's own tests run on Linux and in seconds without a real engine.
 
 ## Adding an engine
 1. **Check the license.** The app that links the engine takes on its license; say so in the package README.

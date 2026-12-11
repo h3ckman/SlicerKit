@@ -362,7 +362,9 @@ extension SettingsSchema.Setting {
         let mismatch = SlicingSession.Error.invalidSetting(
             key, reason: Localized.string("reason.wrongKind", default: "The value doesn’t fit a setting of this kind (%@).", kind.rawValue))
         switch (kind, value) {
-        case (.int, .number(let number)), (.float, .number(let number)), (.floatOrPercent, .number(let number)):
+        case (.int, .number(let number)), (.float, .number(let number)), (.floatOrPercent, .number(let number)),
+             (.ints, .number(let number)), (.floats, .number(let number)):
+            // A vector setting (one value per extruder) takes a single value for every extruder.
             return Self.format(number)
         case (.percent, .percent(let number)), (.floatOrPercent, .percent(let number)):
             return Self.format(number) + "%"
@@ -390,16 +392,26 @@ extension SettingsSchema {
         for (setting, value) in common.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
             let targets = settings(for: setting)
             guard !targets.isEmpty else { throw .unsupportedSetting(setting) }
+            // One idea may span keys of different kinds (a switch and a style); each takes
+            // the value if it can, and the value fails only if none can.
             var handled = false
+            var firstError: SlicingSession.Error?
             for target in targets {
-                guard let engineValue = try target.engineValue(for: value) else { continue }
-                try target.check(engineValue)
-                values[target.key] = engineValue
-                handled = true
+                do throws(SlicingSession.Error) {
+                    guard let engineValue = try target.engineValue(for: value) else { continue }
+                    try target.check(engineValue)
+                    values[target.key] = engineValue
+                    handled = true
+                } catch {
+                    firstError = firstError ?? error
+                }
             }
-            if !handled, case .choice(let choice) = value {
-                throw .invalidSetting(targets[0].key, reason: Localized.string(
-                    "reason.noSuchChoice", default: "The slicer has no choice that means “%@”.", choice))
+            if !handled {
+                if case .choice(let choice) = value, firstError == nil {
+                    throw .invalidSetting(targets[0].key, reason: Localized.string(
+                        "reason.noSuchChoice", default: "The slicer has no choice that means “%@”.", choice))
+                }
+                throw firstError ?? .unsupportedSetting(setting)
             }
         }
         return values
