@@ -224,6 +224,7 @@ final class PreviewRenderer: NSObject, MTKViewDelegate, CanvasRenderer {
     var camera: GCodePreview.Camera?
     var onFrameTime: (@MainActor (Double) -> Void)?
     private weak var view: MTKView?
+    private var frameLink: FrameLink?
 
     init(gpu: PreviewGPU) {
         self.gpu = gpu
@@ -237,7 +238,7 @@ final class PreviewRenderer: NSObject, MTKViewDelegate, CanvasRenderer {
         return true
     }
 
-    func requestDraw() { view?.requestDraw() }
+    func requestDraw() { frameLink?.request() }
 
     func configure(_ view: MTKView) {
         self.view = view
@@ -245,12 +246,15 @@ final class PreviewRenderer: NSObject, MTKViewDelegate, CanvasRenderer {
         view.colorPixelFormat = PreviewGPU.colorFormat
         view.depthStencilPixelFormat = PreviewGPU.depthFormat
         view.sampleCount = gpu.device.supportsTextureSampleCount(PreviewGPU.sampleCount) ? PreviewGPU.sampleCount : 1
+        // Frames come from a display link at the display's full rate, as the wgpu renderer's do,
+        // so the two are compared at 120 Hz on ProMotion screens.
         view.isPaused = true
-        view.enableSetNeedsDisplay = true
+        view.enableSetNeedsDisplay = false
         view.delegate = self
+        frameLink = FrameLink(view: view) { [weak view] in view?.draw() }
     }
 
-    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { requestDraw() }
 
     func draw(in view: MTKView) {
         guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,

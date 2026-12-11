@@ -199,14 +199,3 @@ final class CanvasController {
         animation = nil
     }
 }
-
-extension MTKView {
-    /// Asks for one frame (the preview draws on demand, not continuously).
-    func requestDraw() {
-        #if canImport(UIKit)
-        setNeedsDisplay()
-        #else
-        needsDisplay = true
-        #endif
-    }
-}

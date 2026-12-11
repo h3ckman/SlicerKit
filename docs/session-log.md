@@ -2,6 +2,18 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-11: the wgpu G-code renderer moves to ViewportKit ([#52](https://github.com/h3ckman/SlicerKit/issues/52); forge D-55 step 4, D-56 step 2)
+- **Why:** D-55 puts 3D drawing in ViewportKit, and D-56 makes its one wgpu renderer draw every 3D view. `gpu/sk-gcode-render` became that renderer's G-code layer ([h3ckman/ViewportKit#12](https://github.com/h3ckman/ViewportKit/pull/12)).
+- **Built:**
+  - `gpu/` is gone. GCodeKitUI's wgpu path calls ViewportKit's C ABI (`vkr_scene_add_gcode_layer`, `vkr_gcode_layer_set`, `vkr_target_draw`), linked from `build/ViewportKitRenderFFI.xcframework`, which `scripts/build-viewportkit-render.sh` builds at the commit `viewportkit.lock.json` pins.
+  - `GPUSegment(_:at:)` packs a move as ViewportKit's spec says, and `MoveBufferSpecTests` runs the spec's vectors against it.
+  - `gpu.yml` now has one macOS job: the vectors match ViewportKit's, parity snapshots, both renderers' benchmarks, and the sample.
+  - SK-31 and SK-32 updated; AGENTS scope and layout.
+  - ProMotion: `FrameLink`, a display link asking for up to 120 Hz while frames are wanted and paused when idle, drives both renderers. Metal used to draw on `setNeedsDisplay`. The sample sets `CADisableMinimumFrameDurationOnPhone`, and its benchmark steps at the display's rate, reporting fps and the display's maximum.
+- **Findings:** none in the code. The Android and wasm builds of the renderer ended here; they return in ViewportKit with D-56 steps 6 and 7.
+- **Not done:** nothing published. When the wgpu path becomes the default, a ViewportKit release replaces the pinned commit in `viewportkit.lock.json`, and that needs Alex. forge's `docs/log/` gets its line from the forge session.
+- **Decisions touched:** SK-31, SK-32.
+
 ## 2026-12-11 (evening): engine binary r4 and SlicerKit 0.1.1, built and tested on the Mac ([#50](https://github.com/h3ckman/SlicerKit/pull/50))
 - **Why:** #50 moves the engine onto OrcaCore's published core (`core-v2.5.3-r2`), so the lock needed a new engine binary; GitHub's macOS runners were nearly unavailable, and Alex decided to run the pipeline locally. 0.1.1 carries that and the legend fix (#53) that forge-ios needs.
 - **Done:**

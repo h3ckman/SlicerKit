@@ -103,7 +103,7 @@ Starts right after G1, alongside M2 (Forge D-40). Nobody publishes either, and b
 - [ ] **WebAssembly engine:** the same shim on OrcaCore's WebAssembly archive (Emscripten), slicing the cube in a test page with cross-origin isolation; record size, time, and memory
 - [ ] **Web package:** an **npm** package with a JS/TS API and types, the same licence split
 - [ ] SlicerKit's core and GCodeKit built with the Swift SDK for Android, at the same time; note what didn't port
-- [ ] **G-code preview** on Android and the web: `sk-gcode-render` (SK-32) already builds for both in CI (`.so` per ABI, wasm); package it in the AAR (a `SurfaceView` and JNI) and the npm package, with a Compose and a canvas sample
+- [ ] **G-code preview** on Android and the web: ViewportKit's renderer and its G-code layer (forge D-56 steps 6 and 7) in a `SurfaceView` and a `<canvas>`, fed GCodeKit's move buffer, with a Compose and a canvas sample
 - [ ] Results and sizes in `docs/benchmarks.md`, `on-device.md` and the scoreboard
 
 **Exit:** an Android app adds the AAR from Maven Central, and a web page the npm package, and each slices the cube.

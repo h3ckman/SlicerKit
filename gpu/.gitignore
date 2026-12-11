@@ -1,6 +1,0 @@
-/target/
-/web/pkg/
-/fuzz/target/
-/fuzz/corpus/
-/fuzz/artifacts/
-/fuzz/Cargo.lock

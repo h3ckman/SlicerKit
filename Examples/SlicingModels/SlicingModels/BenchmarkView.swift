@@ -164,6 +164,7 @@ struct BenchmarkStage: View {
         let parseTime = clock.now - start
         let after = Memory.footprint()
         report = [
+            "Display: up to \(Display.maximumFramesPerSecond) Hz",
             "\(input.name): \(Format.bytes(input.bytes)), \(parsed.moves.count.formatted()) moves, \(parsed.layers.count) layers",
             "Parse: \(Format.ms(parseTime)), document \(Format.bytes(after - footprintBefore))",
         ]
@@ -192,15 +193,16 @@ struct BenchmarkStage: View {
         let device = renderer.deviceDescription ?? "?"
         report.append("\(name) (\(device)): first frame \(Format.ms(firstFrame!)), +\(Format.bytes(afterLoad - (renderer == .metal ? footprintBefore : before))) footprint, GPU buffers \(Format.bytes(document.moves.count * 28))")
         let count = document.layers.count
-        // Scrub the top layer down and up, one layer per display frame.
+        // Scrub the top layer down and up, one layer per display frame (120 a second on ProMotion).
+        let frame = Duration.seconds(1.0 / Double(Display.maximumFramesPerSecond))
         layers = 0...(count - 1)
         camera = nil
         recording = true
-        for step in 0..<240 {
+        for step in 0..<(4 * Display.maximumFramesPerSecond) {
             let phase = step % (2 * count)
             let top = phase < count ? count - 1 - phase : phase - count
             layers = 0...max(top, 0)
-            try? await Task.sleep(for: .milliseconds(16))
+            try? await Task.sleep(for: frame)
         }
         recording = false
         report.append("\(name) scrub: " + Format.stats(gpu: gpuTimes, stamps: frameStamps))
@@ -210,16 +212,24 @@ struct BenchmarkStage: View {
         recording = true
         var orbit = camera ?? GCodePreview.Camera.fitting(
             GCodePreview.Bounds(min: SIMD3(0, 0, 0), max: SIMD3(220, 220, 30)), aspectRatio: 0.5)
-        for _ in 0..<120 {
+        for _ in 0..<(2 * Display.maximumFramesPerSecond) {
             orbit.yaw += 0.03
             camera = orbit
-            try? await Task.sleep(for: .milliseconds(16))
+            try? await Task.sleep(for: frame)
         }
         recording = false
         report.append("\(name) orbit, all layers: " + Format.stats(gpu: gpuTimes, stamps: frameStamps))
         gpuTimes.removeAll()
         frameStamps.removeAll()
         self.renderer = renderer == .metal && GCodePreview.Renderer.wgpu.isAvailable ? .wgpu : nil
+    }
+}
+
+enum Display {
+    /// The fastest the screen refreshes: 120 on ProMotion, 60 elsewhere.
+    @MainActor static var maximumFramesPerSecond: Int {
+        let screens = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }
+        return screens.map(\.maximumFramesPerSecond).max() ?? 60
     }
 }
 
@@ -254,6 +264,11 @@ enum Format {
             values.isEmpty ? .nan : values[min(values.count - 1, Int(Double(values.count) * p))]
         }
         var text = "\(max(gpu.count, stamps.count)) frames"
+        if let first = stamps.first, let last = stamps.last, stamps.count > 1 {
+            let parts = (last - first).components
+            let seconds = Double(parts.seconds) + Double(parts.attoseconds) / 1e18
+            text += ", \((Double(stamps.count - 1) / seconds).formatted(.number.precision(.fractionLength(0)))) fps"
+        }
         if sortedGPU.contains(where: { $0 > 0 }) { text += ", GPU median \(ms(percentile(sortedGPU, 0.5))) p95 \(ms(percentile(sortedGPU, 0.95)))" }
         if !intervals.isEmpty { text += ", interval median \(ms(percentile(intervals, 0.5))) p95 \(ms(percentile(intervals, 0.95)))" }
         return text

@@ -8,8 +8,8 @@ import Metal
 import simd
 import Testing
 import UniformTypeIdentifiers
-#if canImport(SKGCodeRender)
-import SKGCodeRender
+#if canImport(ViewportKitRenderFFI)
+import ViewportKitRenderFFI
 #endif
 
 /// Offscreen frames from either renderer, as RGBA8 sRGB rows top to bottom, for snapshot
@@ -86,7 +86,7 @@ final class MetalOffscreen: OffscreenRenderer {
     }
 }
 
-#if canImport(SKGCodeRender)
+#if canImport(ViewportKitRenderFFI)
 @MainActor
 final class WGPUOffscreen: OffscreenRenderer {
     let name = "wgpu"
@@ -96,7 +96,7 @@ final class WGPUOffscreen: OffscreenRenderer {
     let size: Int
 
     init(scene preview: PreviewScene, size: Int) throws {
-        guard let context = WGPUContext.shared else { throw WGPURendererError(SKGR_ERR_UNAVAILABLE) }
+        guard let context = WGPUContext.shared else { throw WGPURendererError(VKR_ERR_UNAVAILABLE) }
         self.context = context
         scene = try WGPUScene(scene: preview, context: context)
         target = try WGPUTarget.offscreen(context: context, width: UInt32(size), height: UInt32(size))
@@ -106,11 +106,14 @@ final class WGPUOffscreen: OffscreenRenderer {
     var gpuBytes: Int { scene.gpuBytes }
 
     func draw(_ frame: FrameState, camera: GCodePreview.Camera?) {
-        var input = SKGRFrame(scene: scene.scene, frame: frame, camera: camera, size: CGSize(width: size, height: size))
-        var palette = SKGRPalette(colors: frame.colors, visibleFeatures: frame.visibleFeatures)
+        let drawable = CGSize(width: size, height: size)
+        var palette = VKRGCodePalette(colors: frame.colors, visibleFeatures: frame.visibleFeatures)
+        let background = SIMD4(palette.background.0, palette.background.1, palette.background.2, palette.background.3)
+        var input = VKRFrame(scene: scene.scene, camera: camera, size: drawable, background: background)
+        var state = VKRGCodeState(scene: scene.scene, frame: frame, camera: camera, size: drawable)
         do {
-            try target.draw(context: context, scene: scene, frame: &input, palette: &palette)
-            try WGPURendererError.check(skgr_context_wait_idle(context.handle))
+            try target.draw(context: context, scene: scene, frame: &input, state: &state, palette: &palette)
+            try WGPURendererError.check(vkr_context_wait_idle(context.handle))
         } catch {
             Issue.record(error)
         }

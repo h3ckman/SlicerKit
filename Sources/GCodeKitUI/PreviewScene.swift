@@ -19,6 +19,17 @@ struct GPUSegment: Equatable {
     var fan: UInt8 { UInt8(info >> 24) }
 }
 
+extension GPUSegment {
+    /// Move `i` of `toolpath`, packed as ViewportKit's spec says ("The G-code move buffer").
+    init(_ toolpath: Toolpath, at i: Int) {
+        let rate = toolpath.feedRates[i]
+        self.init(
+            width: toolpath.widths[i], height: toolpath.heights[i], speed: rate.isNaN ? 0 : rate / 60,
+            info: UInt32(toolpath.kinds[i]) | UInt32(toolpath.features[i]) << 8 | UInt32(toolpath.tools[i]) << 16
+                | UInt32(toolpath.fanSpeeds[i]) << 24)
+    }
+}
+
 /// What a preview needs from a document, prepared once off the main actor: the GPU
 /// columns, layer ranges, bounds, and the value ranges of each coloring. Scrubbing and
 /// recoloring only change which moves are drawn and a few uniforms, never these.
@@ -64,12 +75,8 @@ final class PreviewScene: Sendable {
         toolpath.points.withUnsafeBufferPointer { points in
             for i in 0..<count {
                 let kind = toolpath.kinds[i]
-                let rate = toolpath.feedRates[i]
-                let mmPerSecond = rate.isNaN ? 0 : rate / 60
-                let segment = GPUSegment(
-                    width: toolpath.widths[i], height: toolpath.heights[i], speed: mmPerSecond,
-                    info: UInt32(kind) | UInt32(toolpath.features[i]) << 8 | UInt32(toolpath.tools[i]) << 16
-                        | UInt32(toolpath.fanSpeeds[i]) << 24)
+                let segment = GPUSegment(toolpath, at: i)
+                let mmPerSecond = segment.speed
                 segments.append(segment)
                 guard kind == Toolpath.extrusion else { continue }
                 let a = points[i].simd, b = points[i + 1].simd

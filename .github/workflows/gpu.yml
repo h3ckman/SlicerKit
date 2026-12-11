@@ -1,27 +1,29 @@
 # SPDX-License-Identifier: MPL-2.0
 #
-# The G-code renderer on wgpu (gpu/, forge D-53): Rust checks and offscreen frames on Linux
-# (lavapipe's Vulkan) and macOS (Metal); the Apple XCFramework; Android (cargo-ndk) and the
-# web (wasm-bindgen) builds with a smoke test each; GCodeKitUI's two renderers compared
-# on the same Mac (snapshots and benchmarks). Binaries are build artifacts, never published
-# from here. Triggered only by the renderer and the Swift code that drives it (docs/ci.md).
+# GCodeKitUI's wgpu path: ViewportKit's renderer and its G-code layer (forge D-56), built at
+# the commit viewportkit.lock.json pins, against GCodeKitUI's Metal renderer on the same Mac
+# (parity snapshots and benchmarks), and GCodeKit's move buffer against ViewportKit's spec
+# vectors. The renderer's own Rust tests and fuzzing run in ViewportKit.
+# Binaries are build artifacts, never published from here (docs/ci.md).
 name: GPU renderer
 
 on:
   pull_request:
     paths:
-      - "gpu/**"
       - "Sources/GCodeKitUI/**"
       - "Tests/GCodeKitUITests/**"
       - "Package.swift"
+      - "viewportkit.lock.json"
+      - "scripts/build-viewportkit-render.sh"
       - ".github/workflows/gpu.yml"
   push:
     branches: [main]
     paths:
-      - "gpu/**"
       - "Sources/GCodeKitUI/**"
       - "Tests/GCodeKitUITests/**"
       - "Package.swift"
+      - "viewportkit.lock.json"
+      - "scripts/build-viewportkit-render.sh"
       - ".github/workflows/gpu.yml"
   workflow_dispatch:
 
@@ -35,121 +37,46 @@ concurrency:
 defaults:
   run:
     shell: bash
-    working-directory: gpu
-
-env:
-  CARGO_TERM_COLOR: always
-  RUST_TOOLCHAIN: "1.85.1"   # keep in step with gpu/rust-toolchain.toml
 
 jobs:
-  linux:
-    name: Rust, frames on Vulkan (Linux)
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Rust toolchain and a software Vulkan driver (lavapipe)
-        run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy,rustfmt
-          sudo apt-get update -q && sudo apt-get install -y -q mesa-vulkan-drivers
-      - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - name: Tests, with offscreen frames on lavapipe
-        run: SKGR_REQUIRE_GPU=1 cargo test --workspace --locked -- --nocapture
-      - name: C ABI smoke test
-        run: scripts/abi-smoke.sh
-
-  fuzz:
-    name: Fuzz the shader's bounds (two minutes)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Nightly toolchain and cargo-fuzz
-        run: |
-          rustup toolchain install nightly --profile minimal
-          cargo +nightly install cargo-fuzz --locked
-      - name: shader_bounds
-        working-directory: gpu/fuzz
-        run: cargo +nightly fuzz run shader_bounds -- -max_total_time=120
-
-  android:
-    name: Android (arm64-v8a, x86_64)
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Rust toolchain, Android targets, cargo-ndk
-        run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target aarch64-linux-android,x86_64-linux-android
-          cargo install cargo-ndk --locked --version 3.5.4
-      - name: Build the shared libraries (Vulkan)
-        run: cargo ndk -t arm64-v8a -t x86_64 --platform 26 -o "$RUNNER_TEMP/jniLibs" build --release --locked -p sk-gcode-render
-      - name: Smoke test (exports and a C program linked against the library)
-        run: scripts/android-smoke.sh "$RUNNER_TEMP/jniLibs"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: sk-gcode-render-android
-          path: ${{ runner.temp }}/jniLibs
-          if-no-files-found: error
-
-  wasm:
-    name: Web (wasm32, WebGPU)
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Rust toolchain, wasm32, wasm-bindgen (the version in Cargo.lock)
-        run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
-          version="$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/version = |"/, ""); print }' Cargo.lock)"
-          rustup toolchain install stable --profile minimal
-          cargo +stable install wasm-bindgen-cli --locked --version "$version"
-      - name: Build and bind
-        run: |
-          cargo build --release --locked --target wasm32-unknown-unknown -p sk-gcode-render
-          wasm-bindgen --target web --out-dir web/pkg target/wasm32-unknown-unknown/release/sk_gcode_render.wasm
-      - name: Smoke test (the module loads and exports the API)
-        run: node web/smoke.mjs
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: sk-gcode-render-web
-          path: gpu/web
-          if-no-files-found: error
-
   apple:
-    name: Apple XCFramework, Metal parity and benchmarks (macOS)
+    name: ViewportKit's G-code layer against Metal (parity and benchmarks, macOS)
     runs-on: ${{ vars.CORE_RUNNER || 'macos-26' }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       XCODE_VERSION: ${{ vars.XCODE_VERSION }}   # e.g. "27.1"; empty = the image default
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The ViewportKit commit the lock file pins
+        id: lock
+        run: echo "commit=$(jq -r .commit viewportkit.lock.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: h3ckman/ViewportKit
+          ref: ${{ steps.lock.outputs.commit }}
+          path: .build/viewportkit
+          persist-credentials: false
+      - name: The move buffer vectors are ViewportKit's
+        run: cmp .build/viewportkit/spec/gcode/moves.json Tests/GCodeKitUITests/Fixtures/viewportkit-gcode-moves.json
       - name: Select Xcode
         run: |
           if [ -n "$XCODE_VERSION" ]; then sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"; fi
           xcodebuild -version
-      - name: Rust toolchain and Apple targets
+      - name: Rust toolchain and Apple targets (ViewportKit's pin)
+        working-directory: .build/viewportkit/rust
         run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal \
-            --target aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-darwin,x86_64-apple-darwin
-      - name: Tests, with offscreen frames on Metal
-        run: cargo test --workspace --locked -- --nocapture
-      - name: C ABI smoke test
-        run: scripts/abi-smoke.sh
+          toolchain="$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)"
+          rustup toolchain install "$toolchain" --profile minimal --target aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-darwin
       - name: XCFramework (iOS, iOS Simulator, macOS)
-        run: scripts/build-xcframework.sh
+        run: VIEWPORTKIT_DIR=.build/viewportkit scripts/build-viewportkit-render.sh
       - name: GCodeKitUI with both renderers (parity snapshots)
-        working-directory: .
         run: SK_SNAPSHOT_DIR="$RUNNER_TEMP/snapshots" swift test --filter GCodeKitUITests
       - name: Benchmarks, both renderers on this Mac (16 minis)
-        working-directory: .
         run: |
           SK_PREVIEW_BENCHMARK=16 SK_BENCHMARK_RESULTS="$RUNNER_TEMP/benchmarks" \
             swift test -c release --filter PreviewBenchmarkTests 2>&1 | tee "$RUNNER_TEMP/benchmark.log"
           grep '^BENCHMARK' "$RUNNER_TEMP/benchmark.log" >> "$GITHUB_STEP_SUMMARY" || true
       - name: The sample builds for the iOS Simulator with the wgpu renderer
-        working-directory: .
         run: |
           xcodebuild build \
             -project Examples/SlicingModels/SlicingModels.xcodeproj \
@@ -158,18 +85,6 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             ARCHS=arm64 \
             CODE_SIGNING_ALLOWED=NO
-      - name: Package the XCFramework
-        run: |
-          (cd build && zip -qry "$RUNNER_TEMP/SKGCodeRender.xcframework.zip" SKGCodeRender.xcframework)
-          swift package --package-path "$GITHUB_WORKSPACE" compute-checksum "$RUNNER_TEMP/SKGCodeRender.xcframework.zip" \
-            | tee "$RUNNER_TEMP/SKGCodeRender.checksum"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: sk-gcode-render-apple
-          path: |
-            ${{ runner.temp }}/SKGCodeRender.xcframework.zip
-            ${{ runner.temp }}/SKGCodeRender.checksum
-          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: scoreboard-results   # the Scoreboard workflow records these from runs on main

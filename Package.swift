@@ -47,17 +47,17 @@ func engine(_ folder: String, binary: String, product: String) -> (products: [Pr
 
 let orca = engine("engines/orca", binary: "OrcaEngineCore", product: "SlicerKitOrca")
 
-// GCodeKitUI's wgpu renderer (gpu/, forge D-53): the locally built XCFramework when one
-// exists (gpu/scripts/build-xcframework.sh), otherwise the published release that
-// gpu/render.lock.json names. Without either, GCodeKitUI draws with Metal only.
+// GCodeKitUI's wgpu renderer: ViewportKit's renderer and its G-code layer (forge D-55, D-56),
+// as the XCFramework scripts/build-viewportkit-render.sh builds from the ViewportKit commit
+// viewportkit.lock.json pins, otherwise the published release the lock file names. Without
+// either, GCodeKitUI draws with Metal only.
 func wgpuRenderer() -> (dependencies: [Target.Dependency], targets: [Target], linker: [LinkerSetting]) {
     #if canImport(Darwin)
-    let name = "SKGCodeRender"
-    let root = Context.packageDirectory + "/gpu"
+    let name = "ViewportKitRenderFFI"
     let binary: Target
-    if FileManager.default.fileExists(atPath: "\(root)/build/\(name).xcframework") {
-        binary = .binaryTarget(name: name, path: "gpu/build/\(name).xcframework")
-    } else if let data = FileManager.default.contents(atPath: "\(root)/render.lock.json"),
+    if FileManager.default.fileExists(atPath: Context.packageDirectory + "/build/\(name).xcframework") {
+        binary = .binaryTarget(name: name, path: "build/\(name).xcframework")
+    } else if let data = FileManager.default.contents(atPath: Context.packageDirectory + "/viewportkit.lock.json"),
               let lock = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let release = lock["binary"] as? [String: Any],
               let url = release["url"] as? String, let checksum = release["checksum"] as? String {
