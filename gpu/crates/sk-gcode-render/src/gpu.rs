@@ -272,10 +272,18 @@ impl Context {
             .await
             .map_err(|e| Error::Unavailable(e.to_string()))?;
 
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("gcode.wgsl"),
-            source: wgpu::ShaderSource::Wgsl(crate::SHADER_SOURCE.into()),
-        });
+        // SAFETY: the shader is ours and has no loops, and every index it computes is in range
+        // by construction: `Target::draw` rejects move ranges past the scene's end (so `m + 1`
+        // is a point), features and tools are 8-bit fields (the palette has 256 entries, 16 tool
+        // slots indexed through `min(tool, tool_count - 1)` with tool_count clamped to 1…16),
+        // and the gradient index is capped at 3. Without the checks naga would otherwise add to
+        // every storage and uniform read, the vertex stage is as cheap as the Metal renderer's.
+        let module = unsafe {
+            device.create_shader_module_trusted(
+                wgpu::ShaderModuleDescriptor { label: Some("gcode.wgsl"), source: wgpu::ShaderSource::Wgsl(crate::SHADER_SOURCE.into()) },
+                wgpu::ShaderRuntimeChecks::unchecked(),
+            )
+        };
         let uniform = |binding| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
