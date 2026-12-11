@@ -15,7 +15,7 @@ What we know about building OrcaSlicer's slicing core (libslic3r) for iOS, and a
 
 **Sizes (2.5.3, 2026-12-10):** each slice's framework 22 MB (with 13 MB of profiles beside it), the XCFramework 70 MB, the zip 26 MB. A static-library build of the same engine zipped to 129 MB.
 
-**Toolchain:** macOS on Apple silicon with Xcode; Homebrew's `cmake ninja autoconf automake libtool`. CMake's own iOS support (`CMAKE_SYSTEM_NAME=iOS`), no toolchain file. Slices: `ios` (device, arm64) and `ios-simulator` (arm64 only, so apps build simulator targets for arm64).
+**Toolchain:** macOS on Apple silicon with Xcode; Homebrew's `cmake ninja autoconf automake libtool texinfo`. CMake's own iOS support (`CMAKE_SYSTEM_NAME=iOS`), no toolchain file. Slices: `ios` (device, arm64) and `ios-simulator` (arm64 only, so apps build simulator targets for arm64).
 
 ## What the fork changes (h3ckman/OrcaCore, `core/v2.5.3`)
 One topic per commit, each guarded so desktop builds are unchanged:
@@ -47,6 +47,7 @@ One topic per commit, each guarded so desktop builds are unchanged:
 | A dependency links Homebrew's `liblzma` (or another macOS library) | Host prefixes visible to the iOS build | `deps-ios.cmake` ignores `/opt/homebrew;/usr/local;/opt/local`; the drivers clear `CFLAGS`, `CXXFLAGS`, `CPPFLAGS`, `LDFLAGS` |
 | OCCT's patch step fails with a path that leaves the repo | Old deps build asked git about the shell's directory | Fixed in the fork (commit 4) |
 | `mpfr.info` and `makeinfo: not found` | autoreconf makes the manual stale | Fixed in the fork (commit 5) |
+| `dep_GMP` fails on `gmp.info` with Error 127, on some runs only | Checkout timestamps make GMP's manual look stale and the runner has no `makeinfo` | The Engine build workflow installs Homebrew's `texinfo` ([#34](https://github.com/h3ckman/SlicerKit/issues/34)); the fork should build GMP with `MAKEINFO=true`, as it does MPFR |
 | Undefined `nsvgParse…` at link | Core-only build without the GUI | Fixed in the fork (commit 9) |
 | `libslic3r/…hpp` not found, or crashes from mismatched headers in the shim | Orca sets includes and defines per directory, not on the target | The OrcaCore package passes libslic3r's directory properties on |
 | An installed package names a folder that doesn't exist (`src/libigl`) | Orca's build adds it as an include path | The package drops include folders that don't exist |

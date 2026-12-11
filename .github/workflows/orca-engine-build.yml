@@ -79,7 +79,10 @@ jobs:
         run: |
           if [ -n "$XCODE_VERSION" ]; then sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"; fi
           xcodebuild -version
-          brew install ninja autoconf automake libtool   # only used if the core builds from source
+          brew install ninja autoconf automake libtool texinfo   # only used if the core builds from source
+          # GMP rebuilds gmp.info when checkout timestamps make it look stale; without
+          # makeinfo that step fails (Error 127), so put Homebrew's on PATH.
+          echo "$(brew --prefix texinfo)/bin" >> "$GITHUB_PATH"
 
       # Downloads the fork's published Orca core named in engine.lock.json (fork.core); before
       # one exists, builds it from the locked fork commit.
