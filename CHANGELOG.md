@@ -64,6 +64,11 @@ bumps the minor version. Each engine package notes its engine version and binary
   - `G92` offsets are undone, so moves are where the nozzle really goes.
 - The sample project *Slicing models on iPhone and iPad* (`Examples/SlicingModels`), with a
   preview benchmark screen.
+- The sample slices ([#21](https://github.com/h3ckman/SlicerKit/issues/21)): import a model
+  (or use the bundled one), check the engine's availability and descriptor, pick printer,
+  process, and filament with infill and supports as common settings, see the estimate, slice
+  with stage progress and Cancel, then the print time, filament, layers, warnings, and
+  provenance, with Preview and Share. It links SlicerKit, SlicerKitOrca, and GCodeKitUI.
 
 ### Fixed
 - GCodeKit: `G90` no longer turns off relative extrusion (`M83`); E is relative under `G91` or
