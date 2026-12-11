@@ -36,10 +36,10 @@
     }
   },
   "binary": {
-    "revision": 2,
-    "release": "engine-orca-2.5.3-r2",
-    "url": "https://github.com/h3ckman/SlicerKit/releases/download/engine-orca-2.5.3-r2/OrcaEngineCore.xcframework.zip",
-    "checksum": "7c9fd4ce6cec115ad9c8286e672ca37e5be5d3dda66e8db45f4c5137846e80f8",
-    "inputs_hash": "eb3495d80c84217b6779c6a5c95283c4c2a88d804ba25e9667acf0e88334e99c"
+    "revision": 3,
+    "release": "engine-orca-2.5.3-r3",
+    "url": "https://github.com/h3ckman/SlicerKit/releases/download/engine-orca-2.5.3-r3/OrcaEngineCore.xcframework.zip",
+    "checksum": "8fdece4a9ca7495b8349a42884d6526814c0ca3428d45945664a881efc2e7db7",
+    "inputs_hash": "55f9477f7069cc513958cf4909e75d7a3298927c0869429407cf3d7e0f3c7097"
   }
 }
