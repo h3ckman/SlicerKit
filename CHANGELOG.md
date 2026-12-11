@@ -5,6 +5,13 @@ bumps the minor version. Each engine package notes its engine version and binary
 
 ## Unreleased (0.1.0)
 
+### Changed
+- **The wgpu G-code renderer moved to ViewportKit** (forge D-55, D-56, [#52](https://github.com/h3ckman/SlicerKit/issues/52)):
+  `gpu/` is gone. GCodeKitUI's wgpu path (`.gcodePreviewRenderer(.wgpu)`) draws with ViewportKit's
+  renderer and its G-code layer, built from the ViewportKit commit in `viewportkit.lock.json`
+  (`scripts/build-viewportkit-render.sh`, `build/ViewportKitRenderFFI.xcframework`); Metal stays
+  the default. GCodeKit's move buffer follows ViewportKit's spec and is tested against its vectors.
+
 ### Added
 - **SlicerKit, the rest of the 0.1 API** ([#19](https://github.com/h3ckman/SlicerKit/issues/19)):
   - `SlicingEngine.settingsSchema` and `SettingsSchema` (groups, keys, kinds, limits, choices,

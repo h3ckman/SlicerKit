@@ -5,7 +5,7 @@ Instructions for coding agents in this repo (Claude Code reads them through `CLA
 ## What this is
 **SlicerKit** is the engine-neutral core of a family of Swift packages that slice 3D models into G-code on iPhone and iPad (Mac next), on device. It defines the Swift API, the C ABI every slicer engine implements (`abi/sk_engine.h`), G-code parsing and preview, and the conformance kit. **The core contains no slicer engine.** Engines live in this same repo under `engines/<id>/` (OrcaSlicer in `engines/orca`, PrusaSlicer in `engines/prusa`) and ship as their own products (`SlicerKitOrca`, `SlicerKitPrusa`), each with its own license, lock file, scripts, and binary release (`docs/engines.md`).
 
-**Scope (Alex, 2026-12-11):** slicing, and the G-code that comes out of it: engines and their ABI, profiles and settings, G-code reading, checking (GCodeGuard) and previewing (GCodeKitUI), conformance and the scoreboard. 3D viewing (camera, gestures, overlays) is not here: it's ViewportKit (`h3ckman/ViewportKit`, forge D-52), which `GCodeKitUI` will depend on and plug its Metal renderer into. Anything that isn't about slicing or G-code goes elsewhere.
+**Scope (Alex, 2026-12-11):** slicing, and the G-code that comes out of it: engines and their ABI, profiles and settings, G-code reading, checking (GCodeGuard) and previewing (GCodeKitUI), conformance and the scoreboard. 3D viewing (camera, gestures, overlays, and drawing, the wgpu G-code renderer included) is not here: it's ViewportKit (`h3ckman/ViewportKit`, forge D-52, D-55, D-56). GCodeKit produces the move buffer ViewportKit's spec defines, and `GCodeKitUI`'s wgpu path draws it with ViewportKit's G-code layer; its Metal renderer stays the default until D-56's device gate passes. Anything that isn't about slicing or G-code goes elsewhere.
 
 It's shaped like an Apple framework (`docs/kit-conventions.md`), independent of the OrcaSlicer project and Prusa Research, and built so those projects could adopt pieces of it (`docs/upstream.md`).
 
@@ -27,7 +27,7 @@ Read first: `docs/design.md` → `docs/api.md` → `docs/engines.md` → `docs/k
 | `Tests/TestEngine/` | `SKTestEngine`: a tiny MPL-2.0 engine in C for tests (deterministic fake G-code) |
 | `Tests/` | Swift Testing for the core, GCodeKit, and GCodeKitUI (Apple only) |
 | `engines/<id>/` | One folder per engine: `engine.lock.json` (upstream release, fork commit, published binary), `shim/` (the C++ ABI shim and its CMake project, which includes the fork's build), `Sources/` (the Swift adapter), `Tests/`, `scripts/` (build, package, smoke test, CI helpers). Docs: `orca-build-notes.md`, `orca-fork.md`, `prusa-build-notes.md` |
-| `gpu/` | GPU work shared by every platform (forge D-53), Rust on wgpu, MPL-2.0: `sk-gcode-render`, the G-code preview renderer (WGSL shaders, C ABI `sk_gcode_render.h`, wasm-bindgen API), its scripts (XCFramework, smoke tests), `NOTICE.md`, `render.lock.json` |
+| `viewportkit.lock.json` | The ViewportKit commit (and, once published, the release) whose renderer GCodeKitUI's wgpu path links; `scripts/build-viewportkit-render.sh` builds it |
 | `.github/workflows/` | One build workflow and one release watch per engine, triggered only by changes in its folder (`docs/ci.md`) |
 | `Examples/SlicingModels/` | Apple-style sample project (*Slicing models on iPhone and iPad*); depends on this package by relative path; has a preview benchmark screen |
 | `docs/` | `design.md`, `api.md`, `engines.md`, `kit-conventions.md`, `on-device.md`, `upstream.md`, `native-engine.md` (design as it stands); `decisions.md`, `roadmap.md`, `session-log.md`, `benchmarks.md` (working notes); `plans/` (plans spanning sessions, finished ones in `plans/done/`) |
@@ -69,7 +69,7 @@ _Fill these in as they become real._
 - Try the Orca engine on the simulator without the Swift layer: `engines/orca/scripts/smoke/build-smoke.sh` (`docs/orca-build-notes.md`)
 - The sample: open `Examples/SlicingModels/SlicingModels.xcodeproj` (G-code preview for now; slicing with SlicerKitOrca joins it in M1)
 - Docs: `xcodebuild docbuild -scheme SlicerKit -destination 'generic/platform=iOS'`, then `docc process-archive transform-for-static-hosting`
-- The G-code renderer on wgpu (`gpu/`): `cargo test --workspace` there; `scripts/build-xcframework.sh` makes `gpu/build/SKGCodeRender.xcframework`, which GCodeKitUI then links (`.gcodePreviewRenderer(.wgpu)`); `--slice macos --macos-archs aarch64` with Homebrew's Rust. After adding or removing it, build clean (`rm -rf .build`)
+- GCodeKitUI's wgpu path (ViewportKit's G-code layer): `scripts/build-viewportkit-render.sh` (`--slice macos` for one slice; `VIEWPORTKIT_DIR=<checkout>` for a local ViewportKit) makes `build/ViewportKitRenderFFI.xcframework`, which GCodeKitUI then links (`.gcodePreviewRenderer(.wgpu)`). After adding or removing it, build clean (`rm -rf .build`). The renderer's own tests are ViewportKit's
 - Our own engine (`engines/native`, Rust): `cargo test --workspace` there; `scripts/abi-smoke.sh` for the C ABI; `target/release/sk-native slice|bench|check …` (`engines/native/README.md`)
 
 ## Definition of done
