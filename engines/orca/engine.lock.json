@@ -16,16 +16,16 @@
   "fork": {
     "repo": "h3ckman/OrcaCore",
     "branch": "core/v2.5.3",
-    "commit": "9fc102edc9f47311ed9b73050a12e2e7659e799a",
+    "commit": "96cade1cb2463c6b1816343b02c2e46d798d3afa",
     "core": {
-      "release": null,
+      "release": "core-v2.5.3-r2",
       "ios": {
-        "url": null,
-        "sha256": null
+        "url": "https://github.com/h3ckman/OrcaCore/releases/download/core-v2.5.3-r2/OrcaCore-2.5.3-ios-device.tar.xz",
+        "sha256": "14e78f24c429d63c4c300cf5e55f05771a427f1c6b318704795c9e7f7f82f88d"
       },
       "ios-simulator": {
-        "url": null,
-        "sha256": null
+        "url": "https://github.com/h3ckman/OrcaCore/releases/download/core-v2.5.3-r2/OrcaCore-2.5.3-ios-simulator.tar.xz",
+        "sha256": "84758da802a40f7b9aa5ecf991a8b7850762cfa659a61a7a7e32a35ddb60a6b5"
       }
     }
   },
