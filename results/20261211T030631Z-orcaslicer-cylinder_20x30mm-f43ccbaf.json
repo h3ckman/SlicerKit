@@ -1,0 +1,82 @@
+{
+  "device": {
+    "cores": 3,
+    "cpu": "Apple M1 (Virtual)",
+    "memory_bytes": 7516192768,
+    "model": "VirtualMac2,1"
+  },
+  "engine": {
+    "id": "orcaslicer",
+    "name": "OrcaSlicer",
+    "revision": null,
+    "version": null
+  },
+  "error": "OrcaSlicer isn't installed (or --orca doesn't point at it)",
+  "model": {
+    "file": "fixture:cylinder_20x30mm",
+    "sha256": "9101400cc1de9bfbe2cdccd0df546a4937631e6d276a148bdf4a602faaa70131",
+    "size_mm": [
+      20.0,
+      20.0,
+      30.0
+    ],
+    "triangles": 384,
+    "volume_mm3": 9418.050534024602
+  },
+  "platform": {
+    "arch": "aarch64",
+    "os": "macos",
+    "os_version": "26.7.3"
+  },
+  "profile": {
+    "files": [
+      "profiles/creality-ender3pro-klipper.json",
+      "profiles/process-0.20mm-shell.json",
+      "profiles/filament-generic-pla.json"
+    ],
+    "sets": [],
+    "settings": {
+      "bed_depth": "235",
+      "bed_temperature": "60",
+      "bed_width": "235",
+      "bottom_layers": "0",
+      "fan_off_first_layers": "1",
+      "fan_speed": "100",
+      "filament_density": "1.24",
+      "filament_diameter": "1.75",
+      "filament_flow": "1",
+      "first_layer_height": "0.2",
+      "first_layer_speed": "25",
+      "gcode_flavor": "klipper",
+      "infill_density": "0%",
+      "inner_wall_speed": "60",
+      "label_objects": "1",
+      "layer_height": "0.2",
+      "line_width": "0.45",
+      "max_acceleration": "3000",
+      "max_bed_temperature": "100",
+      "max_nozzle_temperature": "250",
+      "max_print_height": "250",
+      "max_speed_xy": "300",
+      "max_speed_z": "5",
+      "nozzle_diameter": "0.4",
+      "nozzle_temperature": "210",
+      "outer_wall_speed": "45",
+      "retract_min_travel": "1.5",
+      "retraction_length": "5",
+      "retraction_speed": "40",
+      "seam_position": "aligned",
+      "solid_infill_speed": "60",
+      "spiral_vase": "0",
+      "square_corner_velocity": "5",
+      "top_layers": "0",
+      "travel_speed": "150",
+      "wall_count": "2",
+      "z_hop": "0"
+    },
+    "sha256": "f43ccbaf08b8c0e4d7814957f7916bcd7dd04f6a636473900c331fa6704b8b87"
+  },
+  "schema": "sk-bench/1",
+  "status": "skipped",
+  "timestamp": "2026-12-11T03:06:31Z"
+}
