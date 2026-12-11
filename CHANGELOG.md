@@ -84,6 +84,9 @@ bumps the minor version. Each engine package notes its engine version and binary
   common settings, previewing G-code, memory, background slicing, and an updates page),
   GCodeKit, and SlicerKitConformance (testing an engine), published with GCodeKitUI's to
   GitHub Pages by `docs.yml` ([#21](https://github.com/h3ckman/SlicerKit/issues/21)).
+- **SlicerKitOrca documentation:** a DocC catalog with the article *Slicing with OrcaSlicer*
+  (platforms, profiles, common settings and Orca keys, placement, memory, what's left out),
+  published with the others ([#21](https://github.com/h3ckman/SlicerKit/issues/21)).
 - The sample project *Slicing models on iPhone and iPad* (`Examples/SlicingModels`), with a
   preview benchmark screen.
 - The sample slices ([#21](https://github.com/h3ckman/SlicerKit/issues/21)): import a model
@@ -94,6 +97,13 @@ bumps the minor version. Each engine package notes its engine version and binary
 - **Our own engine, N0** (`engines/native`, AGPL-3.0 or commercial, not a product yet): a Rust
   library, CLI and `sk_engine.h` library (`sk_native_engine`) slicing walls-only and spiral vase
   plates for Klipper and Marlin ([#7](https://github.com/h3ckman/SlicerKit/issues/7)).
+- **G-code renderer on wgpu** (`gpu/`, forge D-53, [#40](https://github.com/h3ckman/SlicerKit/issues/40)):
+  `sk-gcode-render`, a Rust crate drawing what GCodeKitUI's Metal renderer draws from the same
+  28 bytes a move, on Metal, Vulkan and WebGPU; a C ABI (`sk_gcode_render.h`) for Apple and
+  Android and a wasm-bindgen API for the web. GCodeKitUI uses it with
+  `.gcodePreviewRenderer(.wgpu)` (SPI `Benchmarks`, with `GCodePreview.Renderer`) when the
+  package has `SKGCodeRender.xcframework`; Metal stays the default. The sample's preview
+  benchmark measures both renderers, and the scoreboard shows their numbers.
 - `ExternalEngineTests`: SlicerKit's Swift API slices with any engine library named in the
   environment (skipped otherwise), so an engine's CI can prove SlicerKit drives it.
 

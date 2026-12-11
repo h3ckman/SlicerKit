@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+# The toolchain CI uses (rustup reads this file); the same as engines/native. Local builds
+# without rustup (Homebrew's Rust) ignore it; keep them on the same version.
+[toolchain]
+channel = "1.85.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

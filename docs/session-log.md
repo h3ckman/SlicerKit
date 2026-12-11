@@ -2,6 +2,21 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-11: the G-code renderer on wgpu ([h3ckman/SlicerKit#40](https://github.com/h3ckman/SlicerKit/issues/40))
+- **Why:** forge D-53: GPU work every platform needs is written once in Rust on wgpu, starting with GCodeKitUI's G-code renderer, before Android and the web each need one.
+- **Built:** `gpu/` (MPL-2.0), crate `sk-gcode-render` on wgpu 26.0.1 with WGSL shaders ported from SK-31's Metal ones; C ABI `sk_gcode_render.h` (Apple `CAMetalLayer`, Android `ANativeWindow`, offscreen) and a wasm-bindgen API; GCodeKitUI's `CanvasRenderer` protocol over both renderers, the wgpu one opt-in with `.gcodePreviewRenderer(.wgpu)`; parity snapshots and a same-machine benchmark in GCodeKitUITests; the sample's benchmark screen runs both; `gpu.yml` (Linux on lavapipe, Android via cargo-ndk, wasm via wasm-bindgen, the XCFramework, parity, benchmarks, a fuzz target); preview results on the scoreboard (`previews.csv`).
+- **Measured** (SK-32, `benchmarks.md`): pixel-identical pictures; on the same CI Mac wgpu's first frame is faster and GPU memory equal, scrub and orbit about 6 ms a frame slower. Metal stays the default.
+- **Findings:**
+  - wgpu 27+ needs Rust 1.88; the toolchain shared with the engine is 1.85.1, so wgpu is pinned at 26.0.1.
+  - Turning off wgpu's shader bounds checks bought nothing measurable, so they stay on. Proving they could go (a peer session's condition, since move buffers are untrusted) found a real gap: `3 * (m + 1) + 2` could wrap in `u32` on devices allowing more than about 1.43 G moves; scenes are now capped (`bounds.rs`, with tests and a fuzz target).
+  - wgpu-hal's Metal fence wait polls in 1 ms sleeps.
+  - In Node, wgpu's WebGPU backend panics unless a global `Window` constructor exists; the smoke test provides one.
+  - On GitHub's macOS runners Metal works (Apple Paravirtual device), and lavapipe gives Linux real offscreen frames.
+  - SwiftPM keeps stale objects when the XCFramework appears or disappears: build clean after either.
+  - This sandbox blocks Metal, the simulator and the forge repo, so GPU tests, parity and benchmarks ran in CI only.
+- **Not done:** the sample's benchmark on the simulator and devices (the gate for making wgpu the default); GPU timestamps; the AAR and npm packaging (roadmap M4); publishing binaries (needs Alex); forge's D-53 update line and `docs/log/` (written up in the session notes for a session that can write forge).
+- **Decisions touched:** SK-32 (new, Proposed); SK-31 stays until SK-32's gate.
+
 ## 2026-12-10 (night): our own engine, N0 ([h3ckman/SlicerKit#7](https://github.com/h3ckman/SlicerKit/issues/7))
 - **Why:** SK-29 and Forge D-32: start our own engine now, in Rust, AGPL-3.0 or commercial, clean-room, test-first, measured against other slicers from day one (D-41).
 - **Built** in `engines/native/` (a Rust workspace; `engines/native/README.md`):

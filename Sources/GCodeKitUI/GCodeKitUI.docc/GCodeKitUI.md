@@ -27,6 +27,10 @@ struct PrintPreview: View {
 }
 ```
 
+It draws with its own Metal renderer. SlicerKit's shared renderer on wgpu, the one its
+Android and web packages use, draws the same picture from the same buffers; it's being
+measured against the Metal one and isn't public API yet.
+
 GCodeKitUI is optional: GCodeKit parses G-code on any platform without it, and the preview
 works with G-code from any slicer, not only files SlicerKit made.
 

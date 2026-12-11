@@ -43,6 +43,13 @@ Pushing a tag `core-v<version>-r<n>` on a `core/<tag>` branch builds Orca's core
 ### `scoreboard.yml`: the scoreboard's data (Forge D-41)
 Every run of the conformance kit leaves one JSON report (`ConformanceReport`, written where `SLICERKIT_RESULTS` points). On pushes to main that touch the core, this workflow runs the kit against the test engine on Linux and macOS; after an Engine build on main or for a release, it takes that build's `scoreboard-results` artifact (the engine's report from the simulator tests). The **record** job commits the reports to the `scoreboard-data` branch (`results/`, one file per run, CC BY 4.0), then starts the Documentation workflow, which builds the page with `scripts/scoreboard/build.py`: `index.html` plus `results.json`, `fixtures.csv` and `checks.csv` for SQLite or DuckDB. The builder also reads the native engine's bench runs (one model per file), so native and Orca line up on the same fixtures. Only `record` can write, and only to that branch.
 
+### `gpu.yml`: the G-code renderer on wgpu
+Runs on changes to `gpu/`, GCodeKitUI and its tests, and `Package.swift`.
+- **`linux`:** fmt, clippy, the tests with offscreen frames on lavapipe (Mesa's software Vulkan, `SKGR_REQUIRE_GPU=1`), and `scripts/abi-smoke.sh` (the header's layouts against the library, a frame through the C ABI, exports).
+- **`android`:** cargo-ndk builds `libsk_gcode_render.so` for arm64-v8a and x86_64 (Vulkan, API 26); `scripts/android-smoke.sh` checks the exports and links a C program with the NDK. Artifact `sk-gcode-render-android`.
+- **`wasm`:** wasm32 build and `wasm-bindgen --target web` (the CLI at the version `Cargo.lock` pins); `web/smoke.mjs` loads the module in Node and checks the API and that it fails cleanly without WebGPU. Artifact `sk-gcode-render-web`.
+- **`apple`:** the tests on Metal, the XCFramework (`scripts/build-xcframework.sh`), then GCodeKitUITests with both renderers (parity snapshots), the preview benchmark for both on the runner (16 minis, results in the step summary and on the scoreboard, artifact `scoreboard-results`), and the sample built with the wgpu renderer. The zipped XCFramework and its checksum are an artifact; nothing is released from here (releases need Alex's OK, like engine binaries).
+
 ### `core.yml`: the Swift package
 Linux, and macOS plus an iOS Simulator build (arm64 only: engine binaries have no Intel simulator slice).
 

@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# GPU work shared by every platform (forge D-53): Rust on wgpu with WGSL shaders, drawn
+# through Metal on Apple devices, Vulkan on Android and WebGPU in browsers. MPL-2.0, like
+# SlicerKit's core; dependencies must be permissive (NOTICE.md).
+[workspace]
+resolver = "3"
+members = ["crates/sk-gcode-render"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MPL-2.0"
+repository = "https://github.com/h3ckman/SlicerKit"
+publish = false
+
+[workspace.dependencies]
+# Pinned exactly (D-53). 27 and later need Rust 1.88; the toolchain here is 1.85.1, shared
+# with engines/native. Moving both is one change: rust-toolchain.toml, the workflows, this.
+wgpu = { version = "=26.0.1", default-features = false, features = ["std", "wgsl"] }
+naga = { version = "=26.0.0", features = ["wgsl-in", "msl-out", "spv-out"] }
+raw-window-handle = "0.6.2"
+pollster = "0.4"
+wasm-bindgen = "0.2.100"
+wasm-bindgen-futures = "0.4.43"
+web-sys = { version = "0.3.77", features = ["HtmlCanvasElement"] }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+# Indexing x, y, z and matrix rows by number reads more plainly than zipped iterators.
+needless_range_loop = "allow"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "unwind"   # the C ABI catches panics and reports them as errors
+strip = "symbols"

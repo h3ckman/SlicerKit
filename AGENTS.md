@@ -27,6 +27,7 @@ Read first: `docs/design.md` → `docs/api.md` → `docs/engines.md` → `docs/k
 | `Tests/TestEngine/` | `SKTestEngine`: a tiny MPL-2.0 engine in C for tests (deterministic fake G-code) |
 | `Tests/` | Swift Testing for the core, GCodeKit, and GCodeKitUI (Apple only) |
 | `engines/<id>/` | One folder per engine: `engine.lock.json` (upstream release, fork commit, published binary), `shim/` (the C++ ABI shim and its CMake project, which includes the fork's build), `Sources/` (the Swift adapter), `Tests/`, `scripts/` (build, package, smoke test, CI helpers). Docs: `orca-build-notes.md`, `orca-fork.md`, `prusa-build-notes.md` |
+| `gpu/` | GPU work shared by every platform (forge D-53), Rust on wgpu, MPL-2.0: `sk-gcode-render`, the G-code preview renderer (WGSL shaders, C ABI `sk_gcode_render.h`, wasm-bindgen API), its scripts (XCFramework, smoke tests), `NOTICE.md`, `render.lock.json` |
 | `.github/workflows/` | One build workflow and one release watch per engine, triggered only by changes in its folder (`docs/ci.md`) |
 | `Examples/SlicingModels/` | Apple-style sample project (*Slicing models on iPhone and iPad*); depends on this package by relative path; has a preview benchmark screen |
 | `docs/` | `design.md`, `api.md`, `engines.md`, `kit-conventions.md`, `on-device.md`, `upstream.md`, `native-engine.md` (design as it stands); `decisions.md`, `roadmap.md`, `session-log.md`, `benchmarks.md` (working notes); `plans/` (plans spanning sessions, finished ones in `plans/done/`) |
@@ -68,6 +69,7 @@ _Fill these in as they become real._
 - Try the Orca engine on the simulator without the Swift layer: `engines/orca/scripts/smoke/build-smoke.sh` (`docs/orca-build-notes.md`)
 - The sample: open `Examples/SlicingModels/SlicingModels.xcodeproj` (G-code preview for now; slicing with SlicerKitOrca joins it in M1)
 - Docs: `xcodebuild docbuild -scheme SlicerKit -destination 'generic/platform=iOS'`, then `docc process-archive transform-for-static-hosting`
+- The G-code renderer on wgpu (`gpu/`): `cargo test --workspace` there; `scripts/build-xcframework.sh` makes `gpu/build/SKGCodeRender.xcframework`, which GCodeKitUI then links (`.gcodePreviewRenderer(.wgpu)`); `--slice macos --macos-archs aarch64` with Homebrew's Rust. After adding or removing it, build clean (`rm -rf .build`)
 - Our own engine (`engines/native`, Rust): `cargo test --workspace` there; `scripts/abi-smoke.sh` for the C ABI; `target/release/sk-native slice|bench|check …` (`engines/native/README.md`)
 
 ## Definition of done
