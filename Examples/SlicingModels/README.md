@@ -140,7 +140,10 @@ a SHA-256 of the exact settings the engine sliced with.
 
 ## Read the G-code off the main actor
 
-`PreviewScreen` reads the file in a `task`, so leaving the screen cancels a long read.
+`PreviewScreen` asks `AppModel.read(_:)` for the file when it appears, and the model reads it in
+its own task. The read isn't tied to the screen's lifecycle: in a collapsed split view, SwiftUI
+can start a detail screen's task and cancel it during the transition without starting it again.
+Opening another file cancels the read in progress.
 `GCodeDocument(contentsOf:)` streams the file in chunks and keeps every move in compact
 columns, about 40 bytes per move.
 
