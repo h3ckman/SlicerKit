@@ -53,7 +53,7 @@ for folder in "$fixtures"/*/; do
     if xvfb-run -a "$app" --slice 0 --arrange 1 --orient 0 \
         --load-settings "$profiles/Creality/machine/$printer.json;$profiles/Creality/process/$process.json" \
         --load-filaments "$profiles/OrcaFilamentLibrary/filament/$filament.json" \
-        --curr_bed_type "$bed_type" \
+        --curr-bed-type "$bed_type" \
         --outputdir "$work/out/$id" "${models[@]}" > "$work/out/$id.log" 2>&1 \
         && [ -f "$work/out/$id/plate_1.gcode" ]; then
         cp "$work/out/$id/plate_1.gcode" "$out/$id.gcode"
