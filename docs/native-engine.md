@@ -2,7 +2,7 @@
 
 _Status: **decided** (SK-29; Alex, 2026-12-10): we write our own engine from scratch and **start now**, in parallel with SlicerKit 0.1 and Forge's beta. It becomes the default engine for every plate whose settings it supports as soon as N1 lands, with a G-code guard and Orca as the automatic fallback, and then the Forge apps' on-device engine in the App Store (Forge D-32, D-38). License **MPL-2.0**, written clean-room (Alex, 2026-12-10, Forge D-32); it's also the cleanest route to an App Store release (Forge D-38)._
 
-**Contributions and location (Alex, 2026-12-10):** outside contributions to our engine take the **Forge CLA** (a licence grant, no assignment; Forge D-23, D-32), unlike the rest of SlicerKit, which keeps the DCO. Where its code lives, its own repo or a folder here, is decided before N0. Either way the CLA boundary must be obvious to contributors and to the signing bot.
+**Contributions and location (Alex, 2026-12-10):** the code lives in **`engines/native/`** in this repo, with its own `LICENSE` (MPL-2.0) and README calling out the difference: outside contributions there take the **Forge CLA** (a licence grant, no assignment; Forge D-23, D-32), while the rest of SlicerKit keeps the DCO. The CLA bot checks only pull requests that touch that folder. Because contributors grant the rights, the licence of future versions can change later without moving any code; released versions stay MPL-2.0.
 
 ## The idea
 Alex's question: with AI writing much of the code, why keep depending on other projects' slicer builds? Build our own slicing engine, natively, for every platform, starting with iOS, taking the best of the open-source slicers. It would be SlicerKit's third flavor, **Native (Beta)**, beside the OrcaSlicer and PrusaSlicer engine packages. The engine-neutral design already makes room for it: a native engine is one more package that implements `SlicingEngine`.
@@ -126,6 +126,16 @@ What lets our engine be the default early, safely:
 3. **What good G-code looks like** comes from the settings → G-code study ([`profiles.md`](profiles.md)): per setting, the instructions the established engines produce. Our engine is tested against that spec and the guard's limits come from it.
 4. **Shadow comparison** (opt-in, early months): now and then the same plate is also sliced by Orca in the background and compared by GCodeKit (volume per layer, wall coverage, travel, time); a large divergence is flagged with the plate so we can fix it.
 5. **Troubleshooting:** every print record names the engine and version (Forge's `slice.json`), so a failed print can be re-sliced with Orca in one tap and compared.
+
+## Testing: test-first from the first commit (Alex, 2026-12-10)
+Every stage is written test-first, so the engine starts with near-complete coverage and stays there.
+- **Unit tests per stage** (slice, regions, walls, infill, supports, paths, motion, G-code), written before the code, from the stage's spec.
+- **Property tests** (`proptest`): invariants that must hold for any input, e.g. walls stay inside the slice outline, extruded volume tracks model volume, no travel crosses a perimeter when avoidance is on, every move stays inside the build volume. The G-code guard's rules are properties too.
+- **Golden tests** (`insta` snapshots) on our reference models: G-code is compared by GCodeKit's measurements, not byte for byte, so harmless changes don't fail and real ones do.
+- **Spec tests** from the settings → G-code study ([`profiles.md`](profiles.md)): for each setting, the instructions it must produce.
+- **Fuzzing** (`cargo-fuzz`) of mesh import and slicing with broken meshes.
+- **Coverage** measured in CI (`cargo-llvm-cov`): 100% of lines in the G-code writer and the guard, 95% elsewhere; a drop fails the build.
+- **Prints** confirm each milestone (below); tests make sure they stay fixed.
 
 ## Validation
 - **Prints** on the Ender, recorded through Forge's own print records (photos, outcome, notes); a fixed test-print set per milestone.

@@ -100,6 +100,7 @@ Starts right after G1, alongside M2 (Forge D-40). Nobody publishes either, and b
 Never blocks Forge or the official engines. Details: `native-engine.md`.
 - [x] Alex decides the license and the timing (2026-12-10: **MPL-2.0**, clean-room; start now, in parallel; Forge D-32)
 - [ ] **GCodeKit G-code guard** (engine-neutral, MPL-2.0): bounds, temperatures, heating before extruding, extrusion and speed limits, complete start/end; checks every file before it's sent, Orca's included ([`native-engine.md`](native-engine.md) › *The safety net*)
+- [ ] `engines/native/` with its own LICENSE and README (done 2026-12-10); a CLA check (CLA Assistant Lite) that runs only on pull requests touching that folder, once the Forge CLA text is final
 - [ ] **N0 starts now, in parallel** (Alex, 2026-12-10; SK-29): the Rust library and CLI with `sk_engine.h`; mesh → layers → walls; spiral vase and walls-only modes; Klipper and Marlin G-code; a quick Swift-vs-Rust check for showstoppers; prints of a vase and a cube shell
 - [ ] **N1 Everyday:** walls, top/bottom, rectilinear/grid/gyroid infill, skirt and brim, retraction, travel, cooling, pressure advance, estimates; the **default engine** for every plate whose settings it supports, Orca slicing the rest automatically; then N2 quality and N3 advanced (`native-engine.md` › Milestones). Where its code lives (own repo or `engines/native`) is Alex's call before N0's first commit
 
