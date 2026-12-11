@@ -84,12 +84,15 @@ SlicerKit's documentation for what to do when it doesn't fit.
 ### Know what's left out
 
 The engine declares its features in `descriptor.capabilities`. It supports cancellation,
-progress, estimates, meshes in memory, STL files, object labels for Klipper's
-exclude_object, tree and organic supports, and Arachne walls. Some of the desktop app's
-features don't apply on a phone, or aren't part of SlicerKit's engine yet:
+progress, estimates, meshes in memory, STL, OBJ and 3MF files, thumbnails, object labels
+for Klipper's exclude_object, tree and organic supports, and Arachne walls. Some of the
+desktop app's features don't apply on a phone, or aren't part of SlicerKit's engine yet:
 
-- Thumbnails in the G-code, and 3MF and OBJ files: not yet; SlicingSession refuses them with
-  `SlicingSession.Error.unsupported(_:)`.
+- 3MF files: the engine reads their meshes and places them itself; the project settings,
+  plates and per-object settings a 3MF from the desktop app carries are not used.
+- Thumbnails: the engine draws them on the CPU (an isometric view in the first filament's
+  color, on a transparent background) and embeds them as PNG, JPG or QOI, as many as
+  `SlicingSession.Configuration.thumbnails` lists, from 1 to 999 pixels a side.
 - Per-object settings: not yet; give every object on the plate the same settings.
 - Post-processing scripts: never; a phone can't run the desktop's scripts, so the engine
   ignores them.
