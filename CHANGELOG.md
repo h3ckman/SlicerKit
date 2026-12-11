@@ -113,6 +113,7 @@ bumps the minor version. Each engine package notes its engine version and binary
   environment (skipped otherwise), so an engine's CI can prove SlicerKit drives it.
 
 ### Fixed
+- **GCodeKitUI:** the open legend shows every line type when the canvas has room and scrolls, with its indicator shown, only when it doesn't, so a phone no longer seems to cut off the last types (Brim). It ends above the move slider ([#51](https://github.com/h3ckman/SlicerKit/issues/51)).
 - GCodeKit: `G90` no longer turns off relative extrusion (`M83`); E is relative under `G91` or
   `M83`, as Klipper and Marlin read it.
 
