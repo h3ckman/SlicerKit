@@ -27,8 +27,8 @@ neither SlicerKit nor an engine. GCodeKitUI adds a 3D preview on Apple platforms
 ## Topics
 
 ### Parsing G-code
-- <doc:ParsingGCode>
 
+- <doc:ParsingGCode>
 - ``GCodeDocument``
 - ``GCodeDocument/Layer``
 - ``GCodeDocument/Move``

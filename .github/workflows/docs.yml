@@ -4,6 +4,10 @@
 # and publishes it as one GitHub Pages site: https://h3ckman.github.io/SlicerKit/, with each
 # module under its lowercased name (slicerkit/, gcodekit/, …) and an index page linking them.
 #
+# The scoreboard (scoreboard/) is built here too, from the scoreboard-data branch, because a
+# Pages deployment replaces the whole site. scoreboard.yml starts this workflow after it
+# records new results. Pull requests build everything but deploy nothing.
+#
 # One-time setup: Settings › Pages › Build and deployment › Source: "GitHub Actions".
 # Without it, the deploy job fails.
 name: Docs
@@ -14,6 +18,13 @@ on:
     paths:
       - "Sources/**"
       - ".github/pages/**"
+      - "scripts/scoreboard/**"
+      - ".github/workflows/docs.yml"
+  pull_request:
+    paths:
+      - "Sources/**/*.docc/**"
+      - ".github/pages/**"
+      - "scripts/scoreboard/**"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
@@ -68,6 +79,16 @@ jobs:
       - name: Add the index page
         run: cp .github/pages/index.html site/index.html
 
+      # One JSON report per run lives on scoreboard-data (scoreboard.yml); none yet is fine.
+      - name: Build the scoreboard
+        run: |
+          mkdir -p "$RUNNER_TEMP/results"
+          if git fetch -q --depth 1 origin scoreboard-data; then
+            git archive FETCH_HEAD results | tar -x -C "$RUNNER_TEMP" || true
+          fi
+          python3 scripts/scoreboard/build.py --results "$RUNNER_TEMP/results" --out site/scoreboard \
+            --repo "$GITHUB_REPOSITORY"
+
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site
@@ -75,6 +96,7 @@ jobs:
   deploy:
     name: Deploy to GitHub Pages
     needs: build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
