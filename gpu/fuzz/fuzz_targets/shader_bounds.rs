@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 //! No scene and draw the renderer accepts make the shader read outside a buffer, whatever the
-//! move buffer holds (sk_gcode_render::bounds, SK-32): the shader runs without wgpu's
-//! injected bounds checks, so this is what stands in for them.
+//! move buffer holds (sk_gcode_render::bounds, SK-32).
 #![no_main]
 use libfuzzer_sys::fuzz_target;
 use sk_gcode_render::bounds::{MAX_MOVES, ShaderReads, assert_draw_safe, check_draw, check_scene, uploaded_tool_count};

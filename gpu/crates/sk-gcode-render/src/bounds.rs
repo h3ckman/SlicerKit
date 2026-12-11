@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-//! Why the shader may run without wgpu's injected bounds checks (SK-32).
+//! The shader's reads stay inside their buffers for any input (SK-32).
 //!
 //! Move buffers come from G-code files, which come from anywhere, so their contents are
 //! untrusted. The shader never uses that content as an index without masking or capping
@@ -7,7 +7,9 @@
 //! vertex numbers, which the CPU checks before every draw. [`ShaderReads`] repeats the
 //! shader's index arithmetic in `u32` (wrapping, as WGSL's does) so tests and the fuzz
 //! target (`gpu/fuzz`) can show that every read stays inside its buffer for any input that
-//! passes [`check_scene`] and [`check_draw`].
+//! passes [`check_scene`] and [`check_draw`]. wgpu's own bounds checks stay on as well; these
+//! checks are what would let them go, and what keeps an out-of-range draw an error rather
+//! than a clamped read.
 
 use crate::Error;
 

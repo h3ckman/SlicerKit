@@ -272,16 +272,13 @@ impl Context {
             .await
             .map_err(|e| Error::Unavailable(e.to_string()))?;
 
-        // SAFETY: the shader is ours and has no loops, and no input can make it index outside
-        // a buffer: `crate::bounds` mirrors its index arithmetic, `Scene::new` and
-        // `Target::draw` enforce `check_scene` and `check_draw` before anything reaches the
-        // GPU, and its tests and the fuzz target (gpu/fuzz) check every accepted input (SK-32).
-        let module = unsafe {
-            device.create_shader_module_trusted(
-                wgpu::ShaderModuleDescriptor { label: Some("gcode.wgsl"), source: wgpu::ShaderSource::Wgsl(crate::SHADER_SOURCE.into()) },
-                wgpu::ShaderRuntimeChecks::unchecked(),
-            )
-        };
+        // With wgpu's bounds checks on: turning them off measured no faster (SK-32), and
+        // the move buffer comes from files of any origin. `crate::bounds` keeps the CPU-side
+        // checks that hold even without them.
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("gcode.wgsl"),
+            source: wgpu::ShaderSource::Wgsl(crate::SHADER_SOURCE.into()),
+        });
         let uniform = |binding| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
@@ -662,7 +659,6 @@ impl Target {
     /// background.
     pub fn draw(&mut self, context: &Context, scene: Option<&Scene>, frame: &FrameInput, palette: &Palette) -> Result<(), Error> {
         if let Some(scene) = scene {
-            // The shader runs without injected bounds checks; this is what keeps it in bounds.
             crate::bounds::check_draw(scene.move_count, frame.first_move, frame.move_count)?;
         }
         let surface_texture = match &mut self.output {
