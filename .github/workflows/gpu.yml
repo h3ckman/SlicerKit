@@ -3,7 +3,7 @@
 # GCodeKitUI's wgpu path: ViewportKit's renderer and its G-code layer (forge D-56), built at
 # the commit viewportkit.lock.json pins, against GCodeKitUI's Metal renderer on the same Mac
 # (parity snapshots and benchmarks), and GCodeKit's move buffer against ViewportKit's spec
-# vectors. The renderer's own Rust tests, fuzzing, Android and web builds run in ViewportKit.
+# vectors. The renderer's own Rust tests and fuzzing run in ViewportKit.
 # Binaries are build artifacts, never published from here (docs/ci.md).
 name: GPU renderer
 

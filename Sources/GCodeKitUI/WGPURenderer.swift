@@ -69,7 +69,7 @@ final class WGPUScene: @unchecked Sendable {
         let status = scene.toolpath.points.withUnsafeBytes { points in
             segments.withUnsafeBytes { segments in
                 grid.withUnsafeBytes { grid in
-                    vkr_scene_add_gcode(
+                    vkr_scene_add_gcode_layer(
                         context.handle,
                         handle,
                         points.baseAddress?.assumingMemoryBound(to: Float.self),
@@ -92,7 +92,7 @@ final class WGPUScene: @unchecked Sendable {
 
     /// Which moves show and how, for the next draw.
     func set(_ state: inout VKRGCodeState, palette: inout VKRGCodePalette) throws {
-        try WGPURendererError.check(vkr_scene_set_gcode(handle, layer, &state, &palette))
+        try WGPURendererError.check(vkr_gcode_layer_set(handle, layer, &state, &palette))
     }
 
     deinit { vkr_scene_destroy(handle) }
