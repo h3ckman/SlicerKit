@@ -2,6 +2,10 @@
 # hand: publishing a version is a person's decision. Apps such as Forge follow published
 # versions only, so this is the step that hands a new engine or API to them.
 #
+# The release body comes from the Release note in each pull request since the last version
+# (forge D-57, h3ckman/forge tools/release/notes.py); CHANGELOG.md gets the same entry in the
+# release PR beforehand (docs/releasing.md). "intro" is an optional hand-written paragraph.
+#
 # Before tagging it checks that every engine binary engine.lock.json names is a published
 # (not draft) release whose zip matches the recorded checksum, so a tag can never point
 # SwiftPM at a missing or different binary.
@@ -13,6 +17,10 @@ on:
       version:
         description: "SlicerKit version to tag, without a v (for example 0.1.0)"
         required: true
+      intro:
+        description: "Optional paragraph to open the release notes"
+        required: false
+        default: ""
 
 permissions:
   contents: write   # tag and release
@@ -53,9 +61,32 @@ jobs:
             echo "$lock: $release is published and matches."
           done
 
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: h3ckman/forge
+          path: forge-tools
+          sparse-checkout: tools/release
+
+      - name: Assemble the notes
+        env:
+          VERSION: ${{ inputs.version }}
+          INTRO: ${{ inputs.intro }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(gh api "repos/${{ github.repository }}/tags?per_page=100" --paginate --jq '.[].name' \
+            | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | { cat; echo "$VERSION"; } | sort -V | grep -B1 -x "$VERSION" | head -1)
+          if [ "$previous" = "$VERSION" ]; then
+            echo "First version: GitHub's generated notes."; : > notes.md
+          else
+            python3 forge-tools/tools/release/notes.py assemble "${{ github.repository }}" "$previous" "${{ github.sha }}" \
+              --version "$VERSION" --tag "$VERSION" --intro "$INTRO" --out notes.md
+          fi
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+
       - name: Tag and release
         env:
           VERSION: ${{ inputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$VERSION" --target "${{ github.sha }}" --title "SlicerKit $VERSION" --generate-notes
+          if [ -s notes.md ]; then notes=(--notes-file notes.md); else notes=(--generate-notes); fi
+          gh release create "$VERSION" --target "${{ github.sha }}" --title "SlicerKit $VERSION" "${notes[@]}"

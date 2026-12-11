@@ -12,6 +12,11 @@ Newest first. Each entry: context · what changed · findings · decisions touch
   - In a collapsed `NavigationSplitView` (iPhone), pushing the detail from the list starts the screen's `.task` and cancels it about 45 ms later, during the transition. It isn't started again, and the old code swallowed the `CancellationError`. Reproduced on the iPhone 18 Pro Max simulator and confirmed with `os_log`. Slice › Preview is a normal push and never hit it.
   - This session's sandbox couldn't decode video (VideoToolbox's services are blocked); `ffmpeg`, installed by Alex, decodes on the CPU.
 - **Decisions touched:** SK-31, SK-32.
+## 2026-12-11: release notes from the PRs (forge D-57, [h3ckman/forge#43](https://github.com/h3ckman/forge/issues/43))
+- **Why:** generated notes are PR titles, written for reviewers. Under forge D-57, each PR writes its own note for users.
+- **Built:** the PR template's `release-note` block; `pr-release-note.yml` runs forge's check, required on `main`. `release.yml` writes the body with forge's `tools/release/notes.py` (plus an optional intro) and falls back to generated notes, grouped by `.github/release.yml`, only for a first version. `orca-release-watch.yml` and `orca-engine-build.yml` write their PRs' notes and post the check's status. `docs/ci.md` covers the CHANGELOG step in the release PR, and `AGENTS.md` has the rule.
+- **Tried:** `notes.py assemble SlicerKit 0.1.0 0.1.1` gives #53 under Fixed and #50 under Under the hood.
+- **Later:** fold the `engine-orca-*` releases into the SemVer releases (forge plan release-notes, step 8).
 
 ## 2026-12-11: the wgpu G-code renderer moves to ViewportKit ([#52](https://github.com/h3ckman/SlicerKit/issues/52); forge D-55 step 4, D-56 step 2)
 - **Why:** D-55 puts 3D drawing in ViewportKit, and D-56 makes its one wgpu renderer draw every 3D view. `gpu/sk-gcode-render` became that renderer's G-code layer ([h3ckman/ViewportKit#12](https://github.com/h3ckman/ViewportKit/pull/12)).
