@@ -2,6 +2,20 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-11: the rest of 0.1.0: golden tests, SlicerKitOrca's DocC, OBJ, 3MF and thumbnails ([#42](https://github.com/h3ckman/SlicerKit/issues/42), [#21](https://github.com/h3ckman/SlicerKit/issues/21), [#44](https://github.com/h3ckman/SlicerKit/issues/44))
+- **Why:** the 0.1.0 items left after engine binary r2: compare the engine with the desktop app, document SlicerKitOrca, and read the model formats and write the thumbnails the desktop does.
+- **Built:**
+  - Golden tests (#43): `GoldenComparison` and `GCodeStatistics` in the conformance kit, `swift run conformance-fixtures`, `orca-golden.yml` (fixtures and the desktop 2.5.3 AppImage on Linux, the engine on the iOS Simulator). Cube, cylinder, d20 and the four-part plate match: same layers, filament within 0.1% (plate 0.6%), time within 1.2%.
+  - SlicerKitOrca's DocC catalog with *Slicing with OrcaSlicer*, on the Pages site (#41).
+  - The shim reads OBJ and 3MF (`Model::read_from_file`) and draws thumbnails on the CPU (`thumbnails.cpp`: flat-shaded isometric view, 2×2 supersampling, transparent background), since the desktop's OpenGL renderer isn't on a phone. Conformance checks `jobs.objInput`, `jobs.threeMFInput`, `jobs.thumbnails`; SKTestEngine claims all three.
+  - The engine binary is stripped of local symbols, with a dSYM in the XCFramework: 23.5 → 17.7 MB, 50,648 → 537 symbols (a peer's size finding).
+- **Findings:**
+  - The desktop CLI's options use dashes (`--curr-bed-type`); release AppImages carry vendor profiles as binary `.opc` caches, so the golden job fetches the profile sources at the locked commit; a system preset needs its vendor manifest beside the vendor folder.
+  - The engine and the desktop write different option sets: `filament_retract_length_nc` only in ours; `ironing_expansion`, `pellet_*`, `extruder_variant_list` and others only in the desktop's. None changed the fixtures' output ([#47](https://github.com/h3ckman/SlicerKit/issues/47)).
+  - Placing a multi-object plate differs from the desktop's arrange (footprint 140 vs 122 mm), so footprints are compared for single objects only.
+- **Not done:** macOS slices (deferred: no OrcaCore core release, OrcaCore#3 and #5; a source-built slice costs 1.5 Mac-runner hours a build); publishing r3 (Alex); a profile subset fetched on demand ([#46](https://github.com/h3ckman/SlicerKit/issues/46)); forge's `docs/log/` (this sandbox can't write forge).
+- **Decisions touched:** none.
+
 ## 2026-12-11: the G-code renderer on wgpu ([h3ckman/SlicerKit#40](https://github.com/h3ckman/SlicerKit/issues/40))
 - **Why:** forge D-53: GPU work every platform needs is written once in Rust on wgpu, starting with GCodeKitUI's G-code renderer, before Android and the web each need one.
 - **Built:** `gpu/` (MPL-2.0), crate `sk-gcode-render` on wgpu 26.0.1 with WGSL shaders ported from SK-31's Metal ones; C ABI `sk_gcode_render.h` (Apple `CAMetalLayer`, Android `ANativeWindow`, offscreen) and a wasm-bindgen API; GCodeKitUI's `CanvasRenderer` protocol over both renderers, the wgpu one opt-in with `.gcodePreviewRenderer(.wgpu)`; parity snapshots and a same-machine benchmark in GCodeKitUITests; the sample's benchmark screen runs both; `gpu.yml` (Linux on lavapipe, Android via cargo-ndk, wasm via wasm-bindgen, the XCFramework, parity, benchmarks, a fuzz target); preview results on the scoreboard (`previews.csv`).
