@@ -1,28 +1,42 @@
 // SPDX-License-Identifier: MPL-2.0
 import Foundation
+#if canImport(CoreTransferable) && canImport(UniformTypeIdentifiers)
+import CoreTransferable
+import UniformTypeIdentifiers
+#endif
 
-/// A G-code file a session wrote, with what the engine reported about it.
+/// A G-code file a session wrote, with what the engine reported about it and where it
+/// came from: the engine and binary revision, the SlicerKit version, and a hash of the
+/// exact settings, so a print can always be traced and reproduced.
 ///
-/// TODO(M1): `thumbnails`, `profileHashes`, and `Transferable` conformance (in an
-/// Apple-only extension, so the core stays portable).
+/// Share it with `ShareLink(item: file, preview: …)` or drag it out: it's `Transferable`
+/// on Apple platforms.
 public struct GCodeFile: Sendable, Hashable {
     public var url: URL
     public var estimate: PrintEstimate
     public var layerCount: Int
+    /// Preview images the engine embedded (``SlicingSession/Configuration/thumbnails``).
+    public var thumbnails: [GCodeDocument.Thumbnail]
     public var warnings: [SlicingSession.Warning]
     /// The engine, version, and binary revision that produced the file.
     public var engine: EngineDescriptor
     /// The SlicerKit version that drove the engine.
     public var kitVersion: String
+    /// SHA-256 (hex) of the resolved configuration the engine sliced with: equal hashes
+    /// mean identical settings (``SlicingSession/ResolvedSettings``).
+    public var settingsHash: String
 
-    public init(url: URL, estimate: PrintEstimate, layerCount: Int, warnings: [SlicingSession.Warning],
-                engine: EngineDescriptor, kitVersion: String) {
+    public init(url: URL, estimate: PrintEstimate, layerCount: Int, thumbnails: [GCodeDocument.Thumbnail] = [],
+                warnings: [SlicingSession.Warning], engine: EngineDescriptor, kitVersion: String,
+                settingsHash: String) {
         self.url = url
         self.estimate = estimate
         self.layerCount = layerCount
+        self.thumbnails = thumbnails
         self.warnings = warnings
         self.engine = engine
         self.kitVersion = kitVersion
+        self.settingsHash = settingsHash
     }
 }
 
@@ -39,11 +53,19 @@ public struct PrintEstimate: Sendable, Hashable {
     }
 }
 
-/// An engine-native setting name, such as OrcaSlicer's `"sparse_infill_density"`.
-///
-/// TODO(M1): `CommonSetting` for the settings every engine maps (docs/engines.md).
-public struct SettingKey: RawRepresentable, Hashable, Sendable, ExpressibleByStringLiteral {
-    public var rawValue: String
-    public init(rawValue: String) { self.rawValue = rawValue }
-    public init(stringLiteral value: String) { self.rawValue = value }
+#if canImport(CoreTransferable) && canImport(UniformTypeIdentifiers)
+extension UTType {
+    /// G-code text (`.gcode`). Declared by the file extension, so it works without an
+    /// entry in the app's Info.plist; apps that open G-code declare it there too.
+    public static let gcode = UTType(filenameExtension: "gcode", conformingTo: .plainText) ?? .plainText
 }
+
+@available(iOS 17, macOS 14, *)
+extension GCodeFile: Transferable {
+    public static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .gcode) { file in
+            SentTransferredFile(file.url)
+        }
+    }
+}
+#endif

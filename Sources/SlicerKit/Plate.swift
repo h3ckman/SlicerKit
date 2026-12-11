@@ -1,24 +1,128 @@
 // SPDX-License-Identifier: MPL-2.0
 import Foundation
+#if canImport(simd)
+import simd
+#endif
 
 /// The models to slice together, in millimeters with Z up.
 ///
-/// TODO(M1): in-memory meshes, transforms, and per-object overrides.
+/// A model is a file the engine reads (STL, 3MF, or OBJ, as its capabilities allow) or a
+/// mesh in memory, such as one an app built or repaired; either can be moved with a
+/// transform and printed several times.
+///
+/// ```swift
+/// let plate = Plate(models: [
+///     Plate.Model(url: bracketURL, copies: 4),
+///     Plate.Model(mesh: scan, name: "Scan", transform: .init(translation: [40, 0, 0])),
+/// ])
+/// ```
 public struct Plate: Sendable, Hashable {
     /// One model on the plate.
     public struct Model: Sendable, Hashable {
-        /// A model file (STL, 3MF, or OBJ, as the engine's capabilities allow).
-        public var url: URL
-        /// The object's name in the G-code (object labels) and in warnings.
+        /// Where a model's geometry comes from.
+        public enum Source: Sendable, Hashable {
+            /// A model file the engine reads.
+            case file(URL)
+            /// A mesh in memory (capability ``EngineCapability/meshInput``).
+            case mesh(Mesh)
+        }
+
+        public var source: Source
+        /// The object's name in the G-code (object labels) and in warnings and errors.
         public var name: String
         /// How many instances to print. Engines slice copies once and place instances.
         public var copies: Int
+        /// Moves the model on the plate, in millimeters. Where an engine arranges objects
+        /// itself, the translation is relative to its placement.
+        public var transform: Transform
 
-        public init(url: URL, name: String? = nil, copies: Int = 1) {
-            self.url = url
+        /// A model file.
+        public init(url: URL, name: String? = nil, copies: Int = 1, transform: Transform = .identity) {
+            self.source = .file(url)
             self.name = name ?? url.deletingPathExtension().lastPathComponent
             self.copies = copies
+            self.transform = transform
         }
+
+        /// A mesh in memory.
+        public init(mesh: Mesh, name: String, copies: Int = 1, transform: Transform = .identity) {
+            self.source = .mesh(mesh)
+            self.name = name
+            self.copies = copies
+            self.transform = transform
+        }
+
+        /// The model file, for a model read from one.
+        public var url: URL? {
+            if case .file(let url) = source { return url }
+            return nil
+        }
+    }
+
+    /// A triangle mesh in millimeters, Z up.
+    public struct Mesh: Sendable, Hashable {
+        public var vertices: [SIMD3<Float>]
+        /// Three indices into `vertices` per triangle, counter-clockwise seen from outside.
+        public var indices: [UInt32]
+
+        public init(vertices: [SIMD3<Float>], indices: [UInt32]) {
+            self.vertices = vertices
+            self.indices = indices
+        }
+
+        public var triangleCount: Int { indices.count / 3 }
+
+        /// A cube with one corner at the origin, for tests and samples.
+        public static func cube(size: Float) -> Mesh {
+            let s = size
+            let vertices: [SIMD3<Float>] = [[0, 0, 0], [s, 0, 0], [s, s, 0], [0, s, 0],
+                                            [0, 0, s], [s, 0, s], [s, s, s], [0, s, s]]
+            let indices: [UInt32] = [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4,
+                                     1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]
+            return Mesh(vertices: vertices, indices: indices)
+        }
+    }
+
+    /// An affine transform in millimeters: a 4×4 matrix, column-major (simd's order).
+    public struct Transform: Sendable, Hashable {
+        /// The 16 elements, column by column; the translation is elements 12, 13, and 14.
+        public var columns: SIMD16<Float>
+
+        public init(columns: SIMD16<Float>) {
+            self.columns = columns
+        }
+
+        public static let identity = Transform(columns: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+
+        /// A move by `translation` millimeters.
+        public init(translation: SIMD3<Float>) {
+            var columns = Transform.identity.columns
+            columns[12] = translation.x
+            columns[13] = translation.y
+            columns[14] = translation.z
+            self.columns = columns
+        }
+
+        /// A rotation about the Z axis (counter-clockwise seen from above), then a move.
+        public init(rotationAboutZ radians: Float, translation: SIMD3<Float> = .zero) {
+            let c = cos(radians), s = sin(radians)
+            self.columns = [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, translation.x, translation.y, translation.z, 1]
+        }
+
+        /// A scale about the origin, per axis.
+        public init(scale: SIMD3<Float>) {
+            self.columns = [scale.x, 0, 0, 0, 0, scale.y, 0, 0, 0, 0, scale.z, 0, 0, 0, 0, 1]
+        }
+
+        #if canImport(simd)
+        /// A transform from a simd matrix.
+        public init(_ matrix: simd_float4x4) {
+            let (a, b, c, d) = matrix.columns
+            self.columns = [a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w, c.x, c.y, c.z, c.w, d.x, d.y, d.z, d.w]
+        }
+        #endif
+
+        var elements: [Float] { (0..<16).map { columns[$0] } }
     }
 
     public var models: [Model]
@@ -30,5 +134,61 @@ public struct Plate: Sendable, Hashable {
     /// A plate with one copy of each model file.
     public init(modelsAt urls: [URL]) {
         self.init(models: urls.map { Model(url: $0) })
+    }
+}
+
+extension Plate {
+    /// The input capability each model needs from an engine.
+    var requiredCapabilities: [EngineCapability] {
+        models.map { model in
+            switch model.source {
+            case .mesh:
+                return .meshInput
+            case .file(let url):
+                switch url.pathExtension.lowercased() {
+                case "3mf": return .threeMFInput
+                case "obj": return .objInput
+                default: return .stlInput
+                }
+            }
+        }
+    }
+
+    /// Triangles on the plate, counting each model once (copies are instances), from the
+    /// files' headers where it's cheap. For estimates when an engine gives none.
+    func triangleCount() -> Int {
+        models.reduce(0) { total, model in
+            switch model.source {
+            case .mesh(let mesh): return total + mesh.triangleCount
+            case .file(let url): return total + Self.stlTriangleCount(url)
+            }
+        }
+    }
+
+    /// A binary STL's count from its header; an ASCII STL's facets, counted while streaming.
+    static func stlTriangleCount(_ url: URL) -> Int {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return 0 }
+        defer { try? handle.close() }
+        let size = (try? handle.seekToEnd()) ?? 0
+        try? handle.seek(toOffset: 0)
+        if size >= 84, let header = try? handle.read(upToCount: 84), header.count == 84 {
+            let count = header[80..<84].reversed().reduce(0) { $0 << 8 | Int($1) }
+            if 84 + 50 * UInt64(count) == size { return count }
+        }
+        try? handle.seek(toOffset: 0)
+        var facets = 0
+        var carry = Data()
+        let needle = Data("facet".utf8)
+        while let chunk = try? handle.read(upToCount: 1 << 20), !chunk.isEmpty {
+            let data = carry + chunk
+            var range = data.startIndex..<data.endIndex
+            while let found = data.range(of: needle, in: range) {
+                facets += 1
+                range = found.upperBound..<data.endIndex
+            }
+            carry = data.suffix(needle.count - 1)
+        }
+        // "endfacet" lines contain the word too.
+        return facets / 2
     }
 }

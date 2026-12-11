@@ -6,6 +6,33 @@ bumps the minor version. Each engine package notes its engine version and binary
 ## Unreleased (0.1.0)
 
 ### Added
+- **SlicerKit, the rest of the 0.1 API** ([#19](https://github.com/h3ckman/SlicerKit/issues/19)):
+  - `SlicingEngine.settingsSchema` and `SettingsSchema` (groups, keys, kinds, limits, choices,
+    modes, and the common setting each key maps to), from the engine's own option registry.
+  - `CommonSetting` and `SettingValue`: `Configuration.common` sets the everyday settings in
+    SlicerKit's words, and each engine's schema maps them to its own keys and choices.
+  - Overrides are checked against the schema: unknown keys throw `.unknownSetting`, bad values
+    `.invalidSetting(_:reason:)` with the reason; the engine's own validation errors do the same
+    and its warnings arrive as `.warning` outputs (code `setting:<key>`).
+  - `Configuration.carried(to:)` and `CarryReport`: the matching printer
+    (`ProfileLibrary.matchingPrinter(for:)`), the nearest process and filament, the common
+    settings, and the overrides left behind.
+  - `SlicingSession.estimate()` and `Estimate`: triangles, instances, expected peak memory, and
+    the memory the app can still use (`os_proc_available_memory()` on iOS).
+  - Requests `.resolvedSettings` (`ResolvedSettings`, with a SHA-256) and `.preview` (a parsed
+    `GCodeDocument`).
+  - `Plate.Model` takes in-memory meshes (`Plate.Mesh`), transforms (`Plate.Transform`), and
+    copies; `Configuration.thumbnails`.
+  - `GCodeFile.thumbnails`, `GCodeFile.settingsHash`, and `Transferable` (with `UTType.gcode`)
+    on Apple platforms.
+  - Critical memory pressure cancels a running slice with `.insufficientMemory`; engine logs go
+    to the unified log and each request and stage is a signpost interval (subsystem
+    `SlicerKit`); errors have localized descriptions and recovery suggestions, and stages a
+    `localizedName` (`Localizable.xcstrings`); a privacy manifest.
+  - Errors `.unsupportedSetting(_:)`; plates and configurations the engine can't handle (a
+    model format, meshes, thumbnails) are refused when the session is created.
+- **SKTestEngine** implements the whole ABI: a settings schema, built-in and folder profiles,
+  resolution, validation, meshes, transforms, copies, and estimates.
 - **GCodeKitUI** (Apple platforms): `GCodePreview`, a Metal-drawn 3D preview of a
   `GCodeDocument`. Extrusions are drawn as beads at their real width and height. Coloring is by
   line type, speed, fan, layer height, line width, volumetric flow, or tool, through
@@ -30,6 +57,9 @@ bumps the minor version. Each engine package notes its engine version and binary
   preview benchmark screen.
 
 ### Changed (breaking)
+- `Plate.Model.url` is optional (a model may be a mesh); its geometry is `source`.
+- `GCodeFile` gains `settingsHash` and `thumbnails` in its initializer.
+- `SettingKey` moved to `Settings.swift` and is `Codable`.
 - GCodeKit parses bytes and streams files in 1 MB chunks: a 1.3-million-move plate parses in
   about 0.2 s on an M-series Mac and takes about 40 bytes per move, where it used to take over
   120. `init(contentsOf:)` throws `CancellationError` when its task is cancelled.

@@ -43,7 +43,7 @@ struct TestEngineABITests {
         #expect(descriptor.id == "sktest")
         #expect(descriptor.license == "MPL-2.0")
         #expect(descriptor.upstream?.repository == "h3ckman/SlicerKit")
-        #expect(descriptor.capabilities == [.cancel, .progress, .stlInput])
+        #expect(descriptor.capabilities == [.cancel, .progress, .estimate, .meshInput, .stlInput])
     }
 
     @Test("SlicerKit's create options and job documents match their schemas")
@@ -103,8 +103,10 @@ struct TestEngineABITests {
                 (#"{"config":{},"objects":[],"outputs":{"gcode_path":"\#(gcode)"}}"#, SK_ERR_EMPTY_PLATE),
                 (#"{"config":{},"objects":[{"name":"a","path":"/no/such.stl"}],"outputs":{"gcode_path":"\#(gcode)"}}"#,
                  SK_ERR_UNREADABLE_MODEL),
-                (#"{"config":{},"objects":[{"name":"a","mesh":"m"}],"outputs":{"gcode_path":"\#(gcode)"}}"#,
+                (#"{"config":{},"objects":[{"name":"a","path":"\#(model)","overrides":{"wall_loops":"3"}}],"outputs":{"gcode_path":"\#(gcode)"}}"#,
                  SK_ERR_UNSUPPORTED),
+                (#"{"config":{},"objects":[{"name":"a","path":"\#(model)","transform":[1,0,0,0,0,1,0,0,0,0,1,0,500,0,0,1]}],"outputs":{"gcode_path":"\#(gcode)"}}"#,
+                 SK_ERR_OUTSIDE_BUILD_VOLUME),
                 (#"{"config":{"layer_height":"thick"},"objects":[{"name":"a","path":"\#(model)"}],"outputs":{"gcode_path":"\#(gcode)"}}"#,
                  SK_ERR_INVALID_CONFIG),
                 (#"{"config":{},"objects":[{"name":"a","path":"\#(model)"}],"outputs":{}}"#, SK_ERR_INVALID_ARGUMENT),
@@ -118,10 +120,9 @@ struct TestEngineABITests {
             }
 
             var out: UnsafePointer<CChar>?
-            #expect(table.settings_schema_json!(engine, &out) == SK_ERR_UNSUPPORTED)
-            #expect(table.load_profiles!(engine, folder.path, &out) == SK_ERR_UNSUPPORTED)
-            #expect(table.resolve_profiles!(engine, "{}", &out) == SK_ERR_UNSUPPORTED)
-            #expect(table.validate_config!(engine, "{}", &out) == SK_ERR_UNSUPPORTED)
+            #expect(table.resolve_profiles!(engine, "{}", &out) == SK_ERR_INVALID_ARGUMENT, "before load_profiles")
+            #expect(table.load_profiles!(engine, folder.path, &out) == SK_ERR_IO, "no profiles file in the folder")
+            #expect(table.validate_config!(engine, "[]", &out) == SK_ERR_INVALID_ARGUMENT)
         }
     }
 

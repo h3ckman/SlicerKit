@@ -65,6 +65,12 @@ func appleUI() -> (products: [Product], targets: [Target]) {
 
 let ui = appleUI()
 
+#if canImport(Darwin)
+let appleResources = true
+#else
+let appleResources = false
+#endif
+
 let package = Package(
     name: "SlicerKit",
     defaultLocalization: "en",
@@ -89,7 +95,11 @@ let package = Package(
         // G-code parsing; portable and usable without SlicerKit (Foundation only).
         .target(name: "GCodeKit"),
         // The Swift API. Talks to native engines through SlicerKitABI (internal import).
-        .target(name: "SlicerKit", dependencies: ["SlicerKitABI", "GCodeKit"]),
+        // The string catalog and privacy manifest are Apple resources; Linux uses the
+        // English text built into the code (Localization.swift).
+        .target(name: "SlicerKit", dependencies: ["SlicerKitABI", "GCodeKit"],
+                exclude: appleResources ? [] : ["Resources"],
+                resources: appleResources ? [.process("Resources")] : []),
 
         // Engine products (SlicerKitOrca now, SlicerKitPrusa in M2) come from engine(_:binary:product:) above.
 

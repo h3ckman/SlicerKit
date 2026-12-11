@@ -1,0 +1,415 @@
+// SPDX-License-Identifier: MPL-2.0
+import Foundation
+
+/// An engine-native setting name, such as OrcaSlicer's `"sparse_infill_density"`.
+///
+/// Engines name their settings differently; ``SettingsSchema`` lists an engine's keys. For
+/// the everyday settings every engine has, use a ``CommonSetting`` instead, so the intent
+/// survives a switch of engine.
+public struct SettingKey: RawRepresentable, Hashable, Sendable, Codable, ExpressibleByStringLiteral,
+                          CustomStringConvertible {
+    public var rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public init(stringLiteral value: String) { self.rawValue = value }
+    public var description: String { rawValue }
+
+    public init(from decoder: any Decoder) throws {
+        rawValue = try decoder.singleValueContainer().decode(String.self)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+}
+
+/// A setting that means the same thing in every engine, such as the infill density.
+///
+/// Each engine's ``SettingsSchema`` says which of its own keys a common setting maps to,
+/// so a configuration written with common settings slices the same way whichever engine
+/// runs it (docs/engines.md › Common settings).
+///
+/// ```swift
+/// configuration.common[.layerHeight] = .millimeters(0.2)
+/// configuration.common[.infillDensity] = .percent(15)
+/// configuration.common[.supports] = .choice("tree")
+/// ```
+///
+/// Choice values are SlicerKit's own words, which each engine's schema maps to its values:
+/// - ``supports``: `"off"`, `"normal"`, `"tree"`
+/// - ``infillPattern``: `"grid"`, `"lines"`, `"gyroid"`, `"honeycomb"`, `"cubic"`, `"triangles"`, `"concentric"`
+/// - ``seamPosition``: `"aligned"`, `"nearest"`, `"random"`, `"back"`
+public struct CommonSetting: RawRepresentable, Hashable, Sendable, Codable, CaseIterable, CustomStringConvertible {
+    public var rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public var description: String { rawValue }
+
+    /// Layer height in millimeters.
+    public static let layerHeight = CommonSetting(rawValue: "layer_height")
+    /// First layer height in millimeters.
+    public static let firstLayerHeight = CommonSetting(rawValue: "first_layer_height")
+    /// The number of perimeters.
+    public static let wallCount = CommonSetting(rawValue: "wall_count")
+    /// Solid layers on top.
+    public static let topLayers = CommonSetting(rawValue: "top_layers")
+    /// Solid layers at the bottom.
+    public static let bottomLayers = CommonSetting(rawValue: "bottom_layers")
+    /// Sparse infill density, as a percentage.
+    public static let infillDensity = CommonSetting(rawValue: "infill_density")
+    /// Sparse infill pattern, a choice.
+    public static let infillPattern = CommonSetting(rawValue: "infill_pattern")
+    /// Supports: `"off"`, `"normal"`, or `"tree"`.
+    public static let supports = CommonSetting(rawValue: "supports")
+    /// Brim width in millimeters; 0 for none.
+    public static let brimWidth = CommonSetting(rawValue: "brim_width")
+    /// Skirt loops; 0 for none.
+    public static let skirtLoops = CommonSetting(rawValue: "skirt_loops")
+    /// Where seams go, a choice.
+    public static let seamPosition = CommonSetting(rawValue: "seam_position")
+    /// Nozzle temperature in °C.
+    public static let nozzleTemperature = CommonSetting(rawValue: "nozzle_temperature")
+    /// Bed temperature in °C.
+    public static let bedTemperature = CommonSetting(rawValue: "bed_temperature")
+
+    /// Every common setting SlicerKit defines.
+    public static let allCases: [CommonSetting] = [
+        .layerHeight, .firstLayerHeight, .wallCount, .topLayers, .bottomLayers, .infillDensity, .infillPattern,
+        .supports, .brimWidth, .skirtLoops, .seamPosition, .nozzleTemperature, .bedTemperature,
+    ]
+
+    public init(from decoder: any Decoder) throws {
+        rawValue = try decoder.singleValueContainer().decode(String.self)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+}
+
+/// The value of a ``CommonSetting``, in SlicerKit's units.
+public enum SettingValue: Sendable, Hashable {
+    /// A plain number: millimeters, °C, or a count, as the setting says.
+    case number(Double)
+    /// A percentage, 0 to 100.
+    case percent(Double)
+    /// On or off.
+    case toggle(Bool)
+    /// One of the setting's choices, in SlicerKit's words (``CommonSetting`` lists them).
+    case choice(String)
+
+    /// A length in millimeters.
+    public static func millimeters(_ value: Double) -> SettingValue { .number(value) }
+    /// A temperature in °C.
+    public static func celsius(_ value: Double) -> SettingValue { .number(value) }
+    /// A count, such as walls or layers.
+    public static func count(_ value: Int) -> SettingValue { .number(Double(value)) }
+}
+
+/// An engine's settings: every key with its type, limits, labels, and the common setting it
+/// maps to. Generated by the engine from its own option registry, so the labels and limits
+/// are the engine's.
+///
+/// Get it from ``SlicingEngine/settingsSchema``; build settings screens from its groups.
+public struct SettingsSchema: Sendable, Hashable, Codable {
+    /// Changes whenever the engine's settings change.
+    public var version: String
+    public var groups: [Group]
+
+    public init(version: String, groups: [Group]) {
+        self.version = version
+        self.groups = groups
+    }
+
+    /// Every setting, group by group.
+    public var settings: [Setting] { groups.flatMap(\.settings) }
+
+    /// The setting with this key, if the engine has one.
+    public subscript(key: SettingKey) -> Setting? {
+        for group in groups {
+            if let setting = group.settings.first(where: { $0.key == key }) { return setting }
+        }
+        return nil
+    }
+
+    /// The engine's settings that a common setting maps to (usually one; some engines split
+    /// one idea over two keys, such as a switch and a style).
+    public func settings(for common: CommonSetting) -> [Setting] {
+        settings.filter { $0.common == common }
+    }
+
+    /// Settings shown together.
+    public struct Group: Sendable, Hashable, Codable, Identifiable {
+        public var id: String
+        public var label: String
+        public var settings: [Setting]
+
+        public init(id: String, label: String, settings: [Setting]) {
+            self.id = id
+            self.label = label
+            self.settings = settings
+        }
+    }
+
+    /// One engine-native setting.
+    public struct Setting: Sendable, Hashable, Codable, Identifiable {
+        public var key: SettingKey
+        public var kind: Kind
+        /// Display unit, such as `"mm"` or `"%"`.
+        public var unit: String?
+        /// The default in the engine's own string form.
+        public var defaultValue: String?
+        public var minimum: Double?
+        public var maximum: Double?
+        /// The choices of an ``Kind/enumeration`` setting.
+        public var options: [Option]
+        public var label: String
+        public var tooltip: String?
+        /// The engine's own category, if it has one.
+        public var category: String?
+        public var mode: Mode
+        /// The common setting this key maps to, if any.
+        public var common: CommonSetting?
+
+        public var id: SettingKey { key }
+
+        public init(key: SettingKey, kind: Kind, unit: String? = nil, defaultValue: String? = nil,
+                    minimum: Double? = nil, maximum: Double? = nil, options: [Option] = [], label: String,
+                    tooltip: String? = nil, category: String? = nil, mode: Mode = .simple,
+                    common: CommonSetting? = nil) {
+            self.key = key
+            self.kind = kind
+            self.unit = unit
+            self.defaultValue = defaultValue
+            self.minimum = minimum
+            self.maximum = maximum
+            self.options = options
+            self.label = label
+            self.tooltip = tooltip
+            self.category = category
+            self.mode = mode
+            self.common = common
+        }
+
+        /// What kind of value a setting takes.
+        public struct Kind: RawRepresentable, Hashable, Sendable, Codable {
+            public var rawValue: String
+            public init(rawValue: String) { self.rawValue = rawValue }
+
+            public static let bool = Kind(rawValue: "bool")
+            public static let int = Kind(rawValue: "int")
+            public static let float = Kind(rawValue: "float")
+            public static let percent = Kind(rawValue: "percent")
+            /// A length, or a percentage of another setting (`"0.4"` or `"90%"`).
+            public static let floatOrPercent = Kind(rawValue: "float_or_percent")
+            public static let string = Kind(rawValue: "string")
+            /// One of ``Setting/options``.
+            public static let enumeration = Kind(rawValue: "enum")
+            public static let point = Kind(rawValue: "point")
+            public static let points = Kind(rawValue: "points")
+            public static let bools = Kind(rawValue: "bools")
+            public static let ints = Kind(rawValue: "ints")
+            public static let floats = Kind(rawValue: "floats")
+            public static let strings = Kind(rawValue: "strings")
+
+            public init(from decoder: any Decoder) throws {
+                rawValue = try decoder.singleValueContainer().decode(String.self)
+            }
+
+            public func encode(to encoder: any Encoder) throws {
+                var container = encoder.singleValueContainer()
+                try container.encode(rawValue)
+            }
+        }
+
+        /// One choice of an enumeration.
+        public struct Option: Sendable, Hashable, Codable {
+            /// The engine's value.
+            public var value: String
+            public var label: String
+            /// The common choice it means, such as `"tree"` for supports.
+            public var common: String?
+
+            public init(value: String, label: String, common: String? = nil) {
+                self.value = value
+                self.label = label
+                self.common = common
+            }
+        }
+
+        /// How deep in an app's settings the setting belongs.
+        public enum Mode: String, Sendable, Hashable, Codable {
+            case simple, advanced, expert
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case key, kind = "type", unit, defaultValue = "default", minimum = "min", maximum = "max"
+            case options = "enum", label, tooltip, category, mode, common
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            key = try container.decode(SettingKey.self, forKey: .key)
+            kind = try container.decode(Kind.self, forKey: .kind)
+            unit = try container.decodeIfPresent(String.self, forKey: .unit)
+            defaultValue = try container.decodeIfPresent(LooseString.self, forKey: .defaultValue)?.value
+            minimum = try container.decodeIfPresent(Double.self, forKey: .minimum)
+            maximum = try container.decodeIfPresent(Double.self, forKey: .maximum)
+            options = try container.decodeIfPresent([Option].self, forKey: .options) ?? []
+            label = try container.decode(String.self, forKey: .label)
+            tooltip = try container.decodeIfPresent(String.self, forKey: .tooltip)
+            category = try container.decodeIfPresent(String.self, forKey: .category)
+            mode = try container.decode(Mode.self, forKey: .mode)
+            common = try container.decodeIfPresent(CommonSetting.self, forKey: .common)
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(key, forKey: .key)
+            try container.encode(kind, forKey: .kind)
+            try container.encode(unit, forKey: .unit)
+            try container.encode(defaultValue, forKey: .defaultValue)
+            try container.encode(minimum, forKey: .minimum)
+            try container.encode(maximum, forKey: .maximum)
+            try container.encode(kind == .enumeration ? options : nil, forKey: .options)
+            try container.encode(label, forKey: .label)
+            try container.encode(tooltip, forKey: .tooltip)
+            try container.encode(category, forKey: .category)
+            try container.encode(mode, forKey: .mode)
+            try container.encode(common, forKey: .common)
+        }
+    }
+}
+
+/// A JSON scalar read as text: engines write defaults as strings, numbers, or booleans.
+private struct LooseString: Decodable {
+    var value: String?
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() {
+            value = nil
+        } else if let string = try? container.decode(String.self) {
+            value = string
+        } else if let bool = try? container.decode(Bool.self) {
+            value = bool ? "1" : "0"
+        } else if let number = try? container.decode(Double.self) {
+            value = SettingsSchema.Setting.format(number)
+        } else {
+            value = nil
+        }
+    }
+}
+
+// MARK: - Checking and converting values
+
+extension SettingsSchema.Setting {
+    /// A number as engines write it: no trailing `.0`.
+    static func format(_ number: Double) -> String {
+        if number == number.rounded(), abs(number) < 1e15 {
+            return String(Int64(number))
+        }
+        return String(number)
+    }
+
+    /// Checks an engine-native value against the setting's kind and limits.
+    func check(_ value: String) throws(SlicingSession.Error) {
+        func number(_ text: Substring) throws(SlicingSession.Error) -> Double {
+            guard let number = Double(text.trimmingCharacters(in: .whitespaces)), number.isFinite else {
+                throw .invalidSetting(key, reason: Localized.string("reason.notANumber", default: "“%@” isn’t a number.", value))
+            }
+            return number
+        }
+        func inRange(_ number: Double) throws(SlicingSession.Error) {
+            if let minimum, number < minimum {
+                throw .invalidSetting(key, reason: Localized.string(
+                    "reason.belowMinimum", default: "%@ is below the minimum, %@.", Self.format(number), Self.format(minimum)))
+            }
+            if let maximum, number > maximum {
+                throw .invalidSetting(key, reason: Localized.string(
+                    "reason.aboveMaximum", default: "%@ is above the maximum, %@.", Self.format(number), Self.format(maximum)))
+            }
+        }
+        switch kind {
+        case .int:
+            let parsed = try number(Substring(value))
+            guard parsed == parsed.rounded() else {
+                throw .invalidSetting(key, reason: Localized.string("reason.notWhole", default: "“%@” isn’t a whole number.", value))
+            }
+            try inRange(parsed)
+        case .float:
+            try inRange(try number(Substring(value)))
+        case .percent, .floatOrPercent:
+            let isPercent = value.hasSuffix("%")
+            let parsed = try number(isPercent ? value.dropLast() : Substring(value))
+            if kind == .percent || isPercent { try inRange(parsed) }
+        case .bool:
+            guard ["0", "1", "true", "false"].contains(value) else {
+                throw .invalidSetting(key, reason: Localized.string("reason.notOnOff", default: "“%@” isn’t on or off.", value))
+            }
+        case .enumeration:
+            guard options.isEmpty || options.contains(where: { $0.value == value }) else {
+                throw .invalidSetting(key, reason: Localized.string("reason.notAChoice", default: "“%@” isn’t one of the choices.", value))
+            }
+        default:
+            break
+        }
+    }
+
+    /// The engine-native value for a common setting's value, or `nil` when this key doesn't
+    /// take part (an enumeration with no matching choice, when another key handles it).
+    func engineValue(for value: SettingValue) throws(SlicingSession.Error) -> String? {
+        let mismatch = SlicingSession.Error.invalidSetting(
+            key, reason: Localized.string("reason.wrongKind", default: "The value doesn’t fit a setting of this kind (%@).", kind.rawValue))
+        switch (kind, value) {
+        case (.int, .number(let number)), (.float, .number(let number)), (.floatOrPercent, .number(let number)):
+            return Self.format(number)
+        case (.percent, .percent(let number)), (.floatOrPercent, .percent(let number)):
+            return Self.format(number) + "%"
+        case (.bool, .toggle(let on)):
+            return on ? "1" : "0"
+        case (.bool, .choice(let choice)):
+            return ["off", "none"].contains(choice) ? "0" : "1"
+        case (.enumeration, .choice(let choice)):
+            if let option = options.first(where: { $0.common == choice }) ?? options.first(where: { $0.value == choice }) {
+                return option.value
+            }
+            return nil
+        case (.string, .choice(let choice)):
+            return choice
+        default:
+            throw mismatch
+        }
+    }
+}
+
+extension SettingsSchema {
+    /// Engine-native values for common settings: every key each one maps to.
+    func engineValues(for common: [CommonSetting: SettingValue]) throws(SlicingSession.Error) -> [SettingKey: String] {
+        var values: [SettingKey: String] = [:]
+        for (setting, value) in common.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
+            let targets = settings(for: setting)
+            guard !targets.isEmpty else { throw .unsupportedSetting(setting) }
+            var handled = false
+            for target in targets {
+                guard let engineValue = try target.engineValue(for: value) else { continue }
+                try target.check(engineValue)
+                values[target.key] = engineValue
+                handled = true
+            }
+            if !handled, case .choice(let choice) = value {
+                throw .invalidSetting(targets[0].key, reason: Localized.string(
+                    "reason.noSuchChoice", default: "The slicer has no choice that means “%@”.", choice))
+            }
+        }
+        return values
+    }
+
+    /// Checks engine-native overrides: every key known, every value within its limits.
+    func check(_ overrides: [SettingKey: String]) throws(SlicingSession.Error) {
+        for (key, value) in overrides.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
+            guard let setting = self[key] else { throw .unknownSetting(key) }
+            try setting.check(value)
+        }
+    }
+}
