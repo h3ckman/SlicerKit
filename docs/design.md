@@ -21,7 +21,7 @@ _Status: proposed, revision 3 (2026-12-09, later). Decisions referenced as SK-xx
 ## The packages
 | Product (folder) | License | What's inside |
 |---|---|---|
-| `SlicerKit`, `SlicerKitABI`, `GCodeKit`, `GCodeKitUI`, `SlicerKitConformance` (repo root) | MPL-2.0 (SK-20) | The engine-neutral Swift API, the C ABI header, G-code parsing and preview, the conformance kit, a tiny C test engine, docs, the sample |
+| `SlicerKit`, `SlicerKitABI`, `GCodeKit`, `GCodeKitUI`, `Viewport`, `ViewportUI`, `SlicerKitConformance` (repo root) | MPL-2.0 (SK-20) | The engine-neutral Swift API, the C ABI header, G-code parsing and preview, the shared 3D viewport the preview uses (SK-32), the conformance kit, a tiny C test engine, docs, the sample |
 | `SlicerKitOrca` (`engines/orca`) | AGPL-3.0 | `OrcaSlicerEngine` (Swift adapter), `OrcaEngineCore` (prebuilt binary: ABI shim + OrcaSlicer's libslic3r + deps), bundled Orca profiles, build scripts, patch series |
 | `SlicerKitPrusa` (`engines/prusa`) | AGPL-3.0 | The same for PrusaSlicer (milestone M2) |
 
@@ -34,6 +34,8 @@ flowchart LR
   ORCA --> SK
   PRUSA --> SK
   GKUI --> GK["GCodeKit"]
+  GKUI --> VPUI["ViewportUI"]
+  VPUI --> VP["Viewport"]
   SK --> GK
   SK --> ABI["SlicerKitABI (C header)"]
   ORCA --> OBIN["OrcaEngineCore.xcframework"]
@@ -49,6 +51,7 @@ flowchart LR
 - **Engine package (Swift):** a few lines that hand SlicerKit the engine's entry point and bundled resources.
 - **Engine binary:** the ABI shim (C++) over the slicer's libslic3r and its dependencies, one dynamic framework per engine, exporting only its entry symbol (SK-22).
 - **GCodeKit (MPL-2.0):** G-code parsing, header metadata, the layer model, feature names mapped across dialects. **GCodeKitUI** adds the SwiftUI `GCodePreview` (Apple's Contacts/ContactsUI split), so GCodeKit itself stays portable.
+- **Viewport (MPL-2.0):** one camera and one set of gesture rules for every 3D view (Forge D-52, SK-32): `ViewportCamera` (Z-up turntable, home view fitted to the visible area, a `Codable` state), `ViewportInput` (what a touch, Pencil, pointer or key does), and the protocols a renderer implements (`ViewportRenderer`, `ViewportHitTesting`, `ViewportManipulating`). Portable, so the rules are tested on Linux. **ViewportUI** puts it on screen: UIKit gesture recognizers and key commands, AppKit events, SwiftUI overlays (`ViewportView`, `ViewportProxy`). GCodeKitUI's Metal renderer is one renderer; Forge's RealityKit plate canvas is another. Minimal by scope: no model rendering, editing, RealityKit or AR here.
 
 ## Swift API
 The public surface for 0.1 (`SlicingEngine`, `SlicingSession`, `Plate`, `GCodeFile`, common settings, the schema, `GCodePreview`), its concurrency and its limits: [`api.md`](api.md).
@@ -93,6 +96,8 @@ let package = Package(
         .library(name: "SlicerKitABI", targets: ["SlicerKitABI"]),           // for engine authors
         .library(name: "GCodeKit", targets: ["GCodeKit"]),
         .library(name: "GCodeKitUI", targets: ["GCodeKitUI"]),
+        .library(name: "Viewport", targets: ["Viewport"]),
+        .library(name: "ViewportUI", targets: ["ViewportUI"]),
         .library(name: "SlicerKitConformance", targets: ["SlicerKitConformance"]),
         .library(name: "SlicerKitOrca", targets: ["SlicerKitOrca"]),         // AGPL-3.0
         .library(name: "SlicerKitPrusa", targets: ["SlicerKitPrusa"]),       // AGPL-3.0 (M2)
@@ -100,7 +105,9 @@ let package = Package(
     targets: [
         .target(name: "SlicerKitABI", path: "abi"),
         .target(name: "GCodeKit"),
-        .target(name: "GCodeKitUI", dependencies: ["GCodeKit"]),
+        .target(name: "Viewport"),                                           // portable
+        .target(name: "ViewportUI", dependencies: ["Viewport"]),
+        .target(name: "GCodeKitUI", dependencies: ["GCodeKit", "Viewport", "ViewportUI"]),
         .target(name: "SlicerKit", dependencies: ["SlicerKitABI", "GCodeKit"]),
         .target(name: "SlicerKitConformance", dependencies: ["SlicerKit"]),
         engineCore("OrcaEngineCore", folder: "engines/orca", release: "engine-orca-2.5.3-r1", checksum: "<sha256>"),

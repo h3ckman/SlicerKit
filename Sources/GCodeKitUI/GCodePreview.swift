@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: MPL-2.0
 import GCodeKit
 import SwiftUI
+import ViewportUI
 
 /// A 3D preview of a G-code file, the way desktop slicers show one, made for touch.
 ///
 /// Extrusions are drawn as beads at their real width and height, colored by line type or
 /// by speed, fan, height, width, flow, or tool. A layer slider on the trailing edge shows a
-/// range of layers, and a move slider along the bottom steps through the top layer. Drag to
-/// orbit (the model follows the finger), drag with two fingers to pan, pinch to zoom, and
-/// double-tap to reset the view; pointers and keyboards work as in Forge's 3D canvas
-/// (⌥ arrows orbit, ⇧ arrows pan, ⌘+ and ⌘− zoom, ⌘0 resets, arrows move the sliders).
-/// The standard views (top, front, …) are in the view menu.
+/// range of layers, and a move slider along the bottom steps through the top layer. The
+/// camera and gestures are the shared viewport's (``Viewport/ViewportInput``), the same as
+/// in an app's other 3D views: drag to orbit (the model follows the finger), drag with two
+/// fingers to pan, pinch to zoom, and double-tap to reset the view; ⌥ arrows orbit, ⇧ arrows
+/// pan, ⌘+ and ⌘− zoom, ⌘0 resets, and plain arrows move the sliders. The standard views
+/// (top, front, …) are in the view menu.
 ///
 /// ```swift
 /// let document = try await GCodeDocument(contentsOf: url)
@@ -43,7 +45,7 @@ public struct GCodePreview: View {
     @State private var ownOptions = Options()
     @State private var ownCamera: Camera?
     @State private var loaded: GPUScene?
-    @State private var cameraRequest: CameraRequest?
+    @State private var renderer = PreviewGPU.shared.map { PreviewRenderer(gpu: $0) }
 
     @Environment(\.gcodePreviewPalette) private var palette
     @Environment(\.gcodePreviewControls) private var controls
@@ -79,8 +81,8 @@ public struct GCodePreview: View {
             } else if document.layers.isEmpty {
                 ContentUnavailableView(String(localized: "No Toolpath", bundle: .module, comment: "Empty G-code"),
                                        systemImage: "cube.transparent")
-            } else if let loaded, loaded.scene.toolpath === document.toolpath {
-                content(loaded)
+            } else if let loaded, let renderer, loaded.scene.toolpath === document.toolpath {
+                content(loaded, renderer: renderer)
             } else {
                 ProgressView()
             }
@@ -91,7 +93,10 @@ public struct GCodePreview: View {
             let scene = await Task.detached(priority: .userInitiated) {
                 GPUScene(scene: PreviewScene(document: document), gpu: gpu)
             }.value
-            if !Task.isCancelled { loaded = scene }
+            if !Task.isCancelled {
+                renderer?.scene = scene
+                loaded = scene
+            }
         }
     }
 
@@ -115,44 +120,49 @@ public struct GCodePreview: View {
 
     // MARK: Content
 
-    @ViewBuilder
-    private func content(_ loaded: GPUScene) -> some View {
+    private func content(_ loaded: GPUScene, renderer: PreviewRenderer) -> some View {
         let scene = loaded.scene
         let visibleLayers = scene.clamp(layers.wrappedValue)
-        let canvas = PreviewCanvas(
-            scene: loaded,
-            frame: frameState(scene, layers: visibleLayers),
-            camera: camera.wrappedValue,
-            setCamera: { camera.wrappedValue = $0 },
-            actions: actions(scene),
-            reduceMotion: reduceMotion,
-            request: cameraRequest,
-            onFrameTime: onFrameTime
-        )
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(String(localized: "G-code preview", bundle: .module, comment: "Accessibility label"))
-        .accessibilityValue(scene.accessibilitySummary(layers: visibleLayers, move: move.wrappedValue))
-        .accessibilityAdjustableAction { direction in
-            stepLayer(scene, by: direction == .increment ? 1 : -1)
-        }
-        .accessibilityAction(named: String(localized: "Reset View", bundle: .module, comment: "Accessibility action")) {
-            cameraRequest = CameraRequest(view: .iso)
-        }
-        .accessibilityAction(named: options.wrappedValue.showsTravelMoves
-                             ? String(localized: "Hide Travel Moves", bundle: .module, comment: "Accessibility action")
-                             : String(localized: "Show Travel Moves", bundle: .module, comment: "Accessibility action")) {
-            options.wrappedValue.showsTravelMoves.toggle()
-        }
-
-        if controls == .hidden {
-            canvas
-        } else {
-            canvas.overlay {
+        return ViewportView(camera: camera, renderer: renderer, onKeyPress: { keyPress($0, scene) }) { viewport in
+            PreviewCanvas(renderer: renderer, scene: loaded, frame: frameState(scene, layers: visibleLayers),
+                          onFrameTime: onFrameTime)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(String(localized: "G-code preview", bundle: .module, comment: "Accessibility label"))
+                .accessibilityValue(scene.accessibilitySummary(layers: visibleLayers, move: move.wrappedValue))
+                .accessibilityAdjustableAction { direction in
+                    stepLayer(scene, by: direction == .increment ? 1 : -1)
+                }
+                .accessibilityAction(named: String(localized: "Reset View", bundle: .module, comment: "Accessibility action")) {
+                    viewport.reset()
+                }
+                .accessibilityAction(named: options.wrappedValue.showsTravelMoves
+                                     ? String(localized: "Hide Travel Moves", bundle: .module, comment: "Accessibility action")
+                                     : String(localized: "Show Travel Moves", bundle: .module, comment: "Accessibility action")) {
+                    options.wrappedValue.showsTravelMoves.toggle()
+                }
+        } overlay: { viewport in
+            if controls != .hidden {
                 PreviewControls(scene: scene, layers: layers, move: move, options: options,
-                                tools: toolColors(scene), palette: palette,
-                                face: { cameraRequest = CameraRequest(view: $0) })
+                                tools: toolColors(scene), palette: palette, face: { viewport.face($0) })
             }
         }
+    }
+
+    /// Plain arrows step the layer slider (up, down) and the move slider (left, right), five at
+    /// a time with ⌃; Home and End jump to the top layer's first and last move.
+    private func keyPress(_ press: ViewportInput.KeyPress, _ scene: PreviewScene) -> Bool {
+        let step = press.modifiers.contains(.control) ? 5 : 1
+        switch press.key {
+        case .upArrow: stepLayer(scene, by: step)
+        case .downArrow: stepLayer(scene, by: -step)
+        case .rightArrow: stepMove(scene, by: step)
+        case .leftArrow: stepMove(scene, by: -step)
+        case .home, .end:
+            let top = scene.layers[scene.clamp(layers.wrappedValue).upperBound]
+            move.wrappedValue = press.key == .end ? nil : top.lowerBound
+        default: return false
+        }
+        return true
     }
 
     private func frameState(_ scene: PreviewScene, layers range: ClosedRange<Int>) -> FrameState {
@@ -167,17 +177,6 @@ public struct GCodePreview: View {
         }
         frame.colors = resolvedColors(scene)
         return frame
-    }
-
-    private func actions(_ scene: PreviewScene) -> CanvasActions {
-        CanvasActions(
-            stepLayer: { stepLayer(scene, by: $0) },
-            stepMove: { stepMove(scene, by: $0) },
-            moveToEnd: { end in
-                let top = scene.layers[scene.clamp(layers.wrappedValue).upperBound]
-                move.wrappedValue = end ? nil : top.lowerBound
-            }
-        )
     }
 
     private func stepLayer(_ scene: PreviewScene, by step: Int) {
@@ -228,12 +227,6 @@ public struct GCodePreview: View {
     #else
     private static let systemBackground = Color(nsColor: .underPageBackgroundColor)
     #endif
-}
-
-/// A one-shot request to turn the camera, from the view menu or VoiceOver.
-struct CameraRequest: Equatable {
-    let id = UUID()
-    let view: GCodePreview.Camera.View
 }
 
 @_spi(Benchmarks)

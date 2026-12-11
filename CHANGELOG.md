@@ -84,8 +84,19 @@ bumps the minor version. Each engine package notes its engine version and binary
   plates for Klipper and Marlin ([#7](https://github.com/h3ckman/SlicerKit/issues/7)).
 - `ExternalEngineTests`: SlicerKit's Swift API slices with any engine library named in the
   environment (skipped otherwise), so an engine's CI can prove SlicerKit drives it.
+- **Viewport and ViewportUI** (MPL-2.0; SK-32, Forge D-52,
+  [#36](https://github.com/h3ckman/SlicerKit/issues/36)): one camera and one set of gesture
+  rules for every 3D view. `Viewport` (portable): `ViewportCamera` (Z-up turntable, home view
+  fitted to the visible area, `project`, `ray`, `Codable`), `ViewportInput` (one finger orbits or
+  drags what it started on, long press and Apple Pencil pick up, two fingers pan and pinch,
+  two- and three-finger taps undo and redo, double tap resets, pointer, trackpad and keys), and
+  the `ViewportRenderer`, `ViewportHitTesting` and `ViewportManipulating` protocols with
+  `ViewportDragTarget`. `ViewportUI`: `ViewportView`, `ViewportProxy`,
+  `viewportObscuredInsets(_:)`.
 
 ### Fixed
+- GCodeKitUI on the Mac: trackpad scrolling pans with the fingers vertically too (it went the
+  other way).
 - GCodeKit: `G90` no longer turns off relative extrusion (`M83`); E is relative under `G91` or
   `M83`, as Klipper and Marlin read it.
 
@@ -101,3 +112,8 @@ bumps the minor version. Each engine package notes its engine version and binary
 - `Layer.moves` is a `GCodeDocument.Moves` collection, indexed from zero like an array, rather
   than an `Array`.
 - `GCodeDocument.layers` is read-only.
+- GCodeKitUI uses the shared viewport: `GCodePreview.Camera` is `ViewportCamera` and
+  `GCodePreview.Bounds` is `ViewportBounds` (same properties; `orbit(by:)` and `pan(by:viewHeight:)`
+  take screen points with y down, and the matrices are public). The preview's gestures,
+  keys, and home view behave as before; on iPad a second finger now takes over a one-finger
+  orbit as a pan and pinch.

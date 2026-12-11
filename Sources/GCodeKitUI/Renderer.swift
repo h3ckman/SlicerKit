@@ -3,6 +3,7 @@ import GCodeKit
 import Metal
 import MetalKit
 import simd
+import Viewport
 
 /// The Metal objects shared by every preview: device, queue, pipelines.
 final class PreviewGPU: @unchecked Sendable {
@@ -191,8 +192,9 @@ private struct Uniforms {
 
 /// Draws one preview into an `MTKView`.
 @MainActor
-final class PreviewRenderer: NSObject, MTKViewDelegate {
+final class PreviewRenderer: NSObject, MTKViewDelegate, ViewportRenderer {
     let gpu: PreviewGPU
+    weak var view: MTKView?
     var scene: GPUScene?
     var frame = FrameState()
     /// The camera to draw from; nil frames the print from the default angle.
@@ -212,6 +214,15 @@ final class PreviewRenderer: NSObject, MTKViewDelegate {
         view.isPaused = true
         view.enableSetNeedsDisplay = true
         view.delegate = self
+    }
+
+    /// The viewport's home view frames the printed toolpath.
+    var bounds: ViewportBounds? { scene?.scene.bounds }
+
+    func draw(from camera: ViewportCamera) {
+        guard camera != self.camera else { return }
+        self.camera = camera
+        view?.requestDraw()
     }
 
     /// The camera that frames the print in a view of this aspect ratio.

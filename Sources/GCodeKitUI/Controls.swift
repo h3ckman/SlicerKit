@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import GCodeKit
 import SwiftUI
+import ViewportUI
 
 /// The built-in controls over the canvas, placed the way desktop slicers place them: the
 /// legend top leading, the view menu top trailing, the layer slider on the trailing edge,

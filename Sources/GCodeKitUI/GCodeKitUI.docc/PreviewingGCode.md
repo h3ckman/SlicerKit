@@ -63,8 +63,10 @@ GCodePreview(document: document, layers: $layers, move: $move, options: $options
 
 `layers` holds indices into `document.layers`; `move` is an index into `document.moves` within
 the top layer, or `nil` for the whole layer. A `nil` camera frames the print from the default
-angle. ``GCodePreview/Camera`` uses the printer's coordinates (millimeters, Z up), so you can
-carry a viewpoint over from another 3D view.
+angle. ``GCodePreview/Camera`` is the shared viewport camera (`ViewportCamera`, in the
+printer's millimeters with Z up), so you can carry a viewpoint over from another 3D view built
+on `Viewport`, or save it (it's `Codable`). Set the binding inside `withAnimation` to animate
+the change.
 
 ### Match your app's colors
 

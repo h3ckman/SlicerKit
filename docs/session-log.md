@@ -2,6 +2,20 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-11: the shared viewport, steps 1 and 2 ([h3ckman/SlicerKit#36](https://github.com/h3ckman/SlicerKit/issues/36))
+- **Why:** Forge D-52: the plate canvas (forge-ios `ModelViewer`) and the G-code preview had two cameras and two gesture layers with copied numbers. One viewport for every 3D view, with renderers plugging in (forge `docs/plans/shared-viewport.md`, steps 1 and 2).
+- **Built:**
+  - `Viewport` (portable, MPL-2.0): `ViewportCamera` (the plate canvas's and the preview's conventions in one type, `Codable`, home view fitted to the visible area), `ViewportInput` (every gesture rule as plain calls), `ViewportRenderer`, `ViewportHitTesting`, `ViewportManipulating`, `ViewportDragTarget` (the drag precedence). 28 tests, written fresh (forge-ios's interaction tests are AGPL): camera conventions, home fitting above a bottom sheet, project and ray, orbit, pan, zoom, views, and the gesture precedence against a ray-cast fake plate.
+  - `ViewportUI`: `ViewportView` (a transparent UIKit or AppKit input view over any drawing, SwiftUI overlays on top), `ViewportProxy`, `viewportObscuredInsets(_:)`; `withAnimation { camera = nil }` animates a reset.
+  - `GCodeKitUI` on it: `Camera.swift`'s camera and `CanvasController`/`CanvasView` gone; `GCodePreview.Camera` is `ViewportCamera`; `PreviewRenderer` is a `ViewportRenderer`; the Metal view only draws.
+- **Apple's pieces** evaluated rule by rule (SK-32): RealityKit's camera controls and entity-targeted gestures, and SwiftUI's gestures, can't keep the rules (two-finger pan, finger counts, Pencil versus finger, mouse buttons, wheel versus trackpad, the handle/object precedence, Z-up, a shared home view, the Metal view); UIKit recognizers and key commands, AppKit events, `UIPencilInteraction`, SwiftUI overlays, Reduce Motion and transactions are used.
+- **Findings:**
+  - The Mac preview's trackpad scroll moved the view against the fingers vertically; the shared layer follows the fingers on both axes (reasoned from `NSEvent`'s deltas; not tried by hand).
+  - Swift's `simd` module isn't on Linux, so the camera's maths use `SIMD3` with small helpers, and the matrices sit behind `#if canImport(simd)`. `CGSize` comparisons on Darwin need `CoreGraphics` imported explicitly.
+  - In this sandbox, Xcode's macro plugin server can't start, so `xcodebuild` fails on `@State` and `@Observable`; `swift build --triple arm64-apple-ios17.0-simulator --sdk <simulator SDK> --disable-sandbox` builds the iOS slice instead. The simulator itself isn't reachable (CoreSimulator), Docker's daemon isn't running (no local Linux run), and the Metal rendering test skips (no device).
+- **Not done:** the preview benchmark isn't re-measured (no simulator here; `benchmarks.md`); Linux and the simulator are left to CI. forge's plan and `docs/log/` can't be written from this session: the edits are staged in the shared notes folder for the main session. forge-ios adopts `Viewport` at step 4, after a release Alex approves.
+- **Decisions touched:** SK-32 (new, Proposed).
+
 ## 2026-12-10 (night): our own engine, N0 ([h3ckman/SlicerKit#7](https://github.com/h3ckman/SlicerKit/issues/7))
 - **Why:** SK-29 and Forge D-32: start our own engine now, in Rust, AGPL-3.0 or commercial, clean-room, test-first, measured against other slicers from day one (D-41).
 - **Built** in `engines/native/` (a Rust workspace; `engines/native/README.md`):

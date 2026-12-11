@@ -185,8 +185,32 @@ public struct GCodeDocument: Sendable, Hashable {
 public struct GCodePreview: View {
     public init(document: GCodeDocument, layers: Binding<ClosedRange<Int>>? = nil, move: Binding<Int?>? = nil,
                 options: Binding<Options>? = nil, camera: Binding<Camera?>? = nil)
+    public typealias Camera = ViewportCamera                  // the shared viewport's camera
 }
 // .gcodePreviewPalette(_:)  (apps' feature-color tokens), .gcodePreviewControls(.hidden)
+
+// Viewport (MPL-2.0, portable; SK-32): one camera and one set of gesture rules for every 3D view
+public struct ViewportCamera: Hashable, Codable, Sendable {  // target, yaw, pitch, distance, verticalFieldOfView
+    public static func home(fitting: ViewportBounds, focus: SIMD3<Float>? = nil, in size: CGSize,
+                            obscured: ViewportInsets = .zero, yaw: Float = 0, pitch: Float = defaultPitch) -> ViewportCamera
+    public func project(_ point: SIMD3<Float>, in size: CGSize) -> (point: CGPoint, depth: Float)?
+    public func ray(through point: CGPoint, in size: CGSize) -> ViewportRay
+    public mutating func orbit(by: CGSize); pan(by:viewHeight:); zoom(by:limits:); func facing(_ view: View) -> ViewportCamera
+}
+@MainActor public final class ViewportInput {               // the gesture rules, as calls: dragBegan(_:at:location:), pinchBegan(), keyPressed(_:), …
+    public var camera: ViewportCamera? { get }               // nil at the home view, which refits until moved
+}
+@MainActor public protocol ViewportRenderer: AnyObject { var bounds: ViewportBounds? { get }; func draw(from: ViewportCamera) }
+@MainActor public protocol ViewportHitTesting: AnyObject { func hitTest(_:camera:in:) -> ViewportHit<Handle, Object> }
+@MainActor public protocol ViewportManipulating: ViewportHitTesting { beginDrag, continueDrag, endDrag, cancelDrag, tap, undo, redo }
+
+// ViewportUI (MPL-2.0, Apple platforms): the gesture layer on screen, and overlays
+public struct ViewportView<Content: View, Overlay: View>: View {
+    public init(camera: Binding<ViewportCamera?>, renderer: some ViewportRenderer, [interaction: some ViewportManipulating,]
+                onKeyPress: ((ViewportInput.KeyPress) -> Bool)? = nil,
+                content: (ViewportProxy) -> Content, overlay: (ViewportProxy) -> Overlay)
+}
+// ViewportProxy: camera, size, project(_:), reset(), face(_:); .viewportObscuredInsets(_:)
 ```
 
 **Concurrency:** the ABI's `job_run` blocks, so the session runs it on its own thread (never Swift's cooperative pool or the main actor) and feeds `outputs` from there. `cancel()` and task cancellation both call `job_cancel`. One request runs at a time per session. Two engines never slice at the same time in one app: each has its own thread pool, and memory is the limit.

@@ -19,10 +19,11 @@ Read first: `docs/design.md` → `docs/api.md` → `docs/engines.md` → `docs/k
 ## Layout
 | Path | What |
 |---|---|
-| `Package.swift` | Products `SlicerKit`, `SlicerKitABI`, `GCodeKit`, `GCodeKitUI`, `SlicerKitConformance` (M0/M1) |
+| `Package.swift` | Products `SlicerKit`, `SlicerKitABI`, `GCodeKit`, `GCodeKitUI`, `Viewport`, `ViewportUI`, `SlicerKitConformance` (M0/M1) |
 | `abi/` | `sk_engine.h` (the engine ABI, MPL-2.0), `schemas/` (JSON Schemas for the ABI documents, M1) |
 | `Sources/SlicerKit/` | The Swift API: `SlicingSession`, `SlicingEngine`, `NativeEngine`, profiles, common settings, schema; `PrivacyInfo.xcprivacy`, `Localizable.xcstrings`, DocC |
 | `Sources/GCodeKit/`, `Sources/GCodeKitUI/` | G-code parsing (portable) and the SwiftUI preview. **MPL-2.0, no AGPL-derived code** |
+| `Sources/Viewport/`, `Sources/ViewportUI/` | The shared 3D viewport (SK-32): camera and gesture rules (portable, tested on Linux), and their UIKit/AppKit/SwiftUI layer |
 | `Sources/SlicerKitConformance/` | The test suite every engine runs, with its fixtures |
 | `Tests/TestEngine/` | `SKTestEngine`: a tiny MPL-2.0 engine in C for tests (deterministic fake G-code) |
 | `Tests/` | Swift Testing for the core, GCodeKit, and GCodeKitUI (Apple only) |

@@ -80,71 +80,18 @@ struct PreviewSceneTests {
 
 @Suite("Preview camera")
 struct CameraTests {
-    typealias Camera = GCodePreview.Camera
-
-    func project(_ point: SIMD3<Float>, _ camera: Camera, aspect: Float) -> SIMD3<Float> {
-        let clip = camera.projectionMatrix(aspectRatio: aspect, near: 0.1, far: 10_000) * camera.viewMatrix * SIMD4(point, 1)
-        return SIMD3(clip.x, clip.y, clip.z) / clip.w
-    }
-
-    @Test("Yaw 0 looks from the front, pitch from above; the transform matches the position")
-    func conventions() {
-        let camera = Camera(target: .zero, yaw: 0, pitch: 0, distance: 100)
-        #expect(simd_distance(camera.position, SIMD3(0, -100, 0)) < 1e-3)
-        let right = Camera(target: .zero, yaw: .pi / 2, pitch: 0, distance: 100)
-        #expect(simd_distance(right.position, SIMD3(100, 0, 0)) < 1e-3)
-        let above = Camera(target: .zero, pitch: Camera.defaultPitch, distance: 100)
-        #expect(above.position.z > 0)
-        let transform = above.transform
-        #expect(simd_distance(SIMD3(transform.columns.3.x, transform.columns.3.y, transform.columns.3.z), above.position) < 1e-3)
-        #expect(project(.zero, above, aspect: 1).x.magnitude < 1e-4, "the target is in the middle of the view")
-    }
-
-    @Test("The home view shows the whole print at any aspect ratio")
-    func fitting() {
-        let bounds = GCodePreview.Bounds(min: SIMD3(10, 20, 0), max: SIMD3(60, 30, 40))
-        for aspect: Float in [0.46, 1, 2.2] {
-            let camera = Camera.fitting(bounds, aspectRatio: aspect)
-            for corner in 0..<8 {
-                let point = SIMD3(corner & 1 == 0 ? bounds.min.x : bounds.max.x, corner & 2 == 0 ? bounds.min.y : bounds.max.y,
-                                  corner & 4 == 0 ? bounds.min.z : bounds.max.z)
-                let ndc = project(point, camera, aspect: aspect)
-                #expect(abs(ndc.x) < 1 && abs(ndc.y) < 1, "corner \(corner) at aspect \(aspect)")
-            }
-        }
-    }
-
-    @Test("Pan keeps the point under the finger; the model follows the finger when orbiting; pitch clamps")
-    func gestures() {
-        var camera = Camera(target: SIMD3(50, 50, 10), yaw: 0.4, pitch: 0.5, distance: 120)
-        let height: Float = 800, aspect: Float = 0.5
-        let before = project(SIMD3(50, 50, 10), camera, aspect: aspect)
-        camera.pan(by: SIMD2(40, -20), viewHeight: height)
-        let after = project(SIMD3(50, 50, 10), camera, aspect: aspect)
-        // 40 points right of 800 tall is 40 / 400 of half the height, scaled by the aspect in x.
-        #expect(abs((after.x - before.x) - 40 / (height / 2) / aspect) < 1e-3)
-        #expect(abs((after.y - before.y) - -20 / (height / 2)) < 1e-3)
-
-        var turned = Camera(target: .zero, yaw: 0, pitch: 0, distance: 100)
-        turned.orbit(by: SIMD2(100, 0))
-        #expect(abs(turned.yaw - -100 * 0.4 * .pi / 180) < 1e-5, "0.4° per point, with the finger")
-        turned.orbit(by: SIMD2(0, -10_000))
-        #expect(turned.pitch == Camera.pitchRange.upperBound, "dragging down raises the camera")
-    }
-
-    @Test("Zoom stays within the limits; standard views face the right way")
-    func zoomAndViews() {
-        var camera = Camera(target: .zero, distance: 100)
-        let limits = Camera.distanceLimits(home: 100)
-        camera.zoom(by: 1_000, limits: limits)
-        #expect(camera.distance == limits.lowerBound)
-        camera.zoom(by: 0.0001, limits: limits)
-        #expect(camera.distance == 400)
-        #expect(camera.facing(.top).position.z > 399)
-        #expect(camera.facing(.rear).position.y > 399)
-        #expect(camera.facing(.left).position.x < -399)
-        let halfway = Camera(target: .zero, yaw: 3, distance: 100).interpolated(to: Camera(target: .zero, yaw: -3, distance: 100), t: 0.5)
-        #expect(abs(halfway.yaw) > 3, "turns the short way round")
+    @Test("The preview's camera is the shared viewport camera; its matrices agree with its projection")
+    func sharedCamera() {
+        let camera: GCodePreview.Camera = .fitting(GCodePreview.Bounds(min: .zero, max: SIMD3(40, 40, 20)), aspectRatio: 0.5)
+        let size = CGSize(width: 400, height: 800)
+        let point = SIMD3<Float>(30, 10, 15)
+        let clip = camera.projectionMatrix(aspectRatio: 0.5, near: 0.1, far: 10_000) * camera.viewMatrix * SIMD4(point, 1)
+        let ndc = SIMD2(clip.x, clip.y) / clip.w
+        let screen = camera.project(point, in: size)!.point
+        #expect(abs(Double(ndc.x + 1) / 2 * 400 - screen.x) < 0.01)
+        #expect(abs(Double(1 - ndc.y) / 2 * 800 - screen.y) < 0.01)
+        let transform = camera.transform
+        #expect(simd_distance(SIMD3(transform.columns.3.x, transform.columns.3.y, transform.columns.3.z), camera.position) < 1e-3)
     }
 }
 

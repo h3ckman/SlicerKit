@@ -16,6 +16,7 @@ _2026-12-10, [#13](https://github.com/h3ckman/SlicerKit/issues/13): Release buil
 
 - Parsing on the Mac itself (`swift test -c release`): 37 MB of OrcaSlicer output for ten copies at 0.12 mm (1.28 M moves) in 0.21 s.
 - The document took about 74 bytes per move in these runs, because the parser reserved columns for the file size. It now trims them after parsing; expect about 40 bytes per move.
+- 2026-12-11, [#36](https://github.com/h3ckman/SlicerKit/issues/36): the preview moved onto the shared viewport (SK-32). The GPU path is unchanged (same buffers, uniforms and draws); a camera change still reaches the renderer directly, outside SwiftUI's update, and the gesture layer is a transparent view over the Metal view. Not re-measured: this session's sandbox can't run the simulator, so the benchmark screen runs on the next simulator or device pass.
 - With every layer of the 60-mini plate in view, orbiting is vertex-bound: 4.8 M beads of 10 vertices. If devices confirm it, simpler beads or culling while orbiting are the levers.
 
 ## Our own engine against OrcaSlicer (N0)

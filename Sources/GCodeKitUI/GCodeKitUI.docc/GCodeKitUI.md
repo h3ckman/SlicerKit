@@ -47,5 +47,8 @@ works with G-code from any slicer, not only files SlicerKit made.
 
 ### Camera
 
+The preview's camera and gestures are the shared viewport's (`Viewport`), the same as in an
+app's other 3D views, so a camera can pass between them.
+
 - ``GCodePreview/Camera``
 - ``GCodePreview/Bounds``
