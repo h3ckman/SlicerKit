@@ -133,12 +133,23 @@ jobs:
 
       # Package.swift picks up build/OrcaEngineCore.xcframework, so this runs the core tests
       # and SlicerKitOrcaTests against the binary just built.
+      # The conformance kit's report goes to the scoreboard (scoreboard.yml records it).
       - name: Swift tests on the iOS Simulator
         working-directory: .
+        env:
+          TEST_RUNNER_SLICERKIT_RESULTS: ${{ runner.temp }}/scoreboard-results
         run: |
           sim=$(xcrun simctl list devices available -j \
                 | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
           xcodebuild test -scheme SlicerKit-Package -destination "id=$sim" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: scoreboard-results
+          path: ${{ runner.temp }}/scoreboard-results/*.json
+          if-no-files-found: ignore
+          retention-days: 30
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -229,7 +229,7 @@ extension ABISchemas {
                     "items": { "type": "number" },
                     "minItems": 16,
                     "maxItems": 16,
-                    "description": "4x4 affine transform in millimeters, column-major (simd order). Identity when absent."
+                    "description": "4x4 affine transform in millimeters, column-major (simd order), moving the model as authored relative to the center of the bed. Absent: the engine places the object."
                   },
                   "overrides": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Per-object engine-native settings." },
                   "copies": { "type": "integer", "minimum": 1, "description": "Instances of the object; sliced once, placed several times." }
@@ -327,7 +327,11 @@ extension ABISchemas {
                   "items": {
                     "type": "object",
                     "required": ["value", "label"],
-                    "properties": { "value": { "type": "string" }, "label": { "type": "string" } }
+                    "properties": {
+                      "value": { "type": "string" },
+                      "label": { "type": "string" },
+                      "common": { "type": ["string", "null"], "description": "The SlicerKit common value this choice means, for example \"tree\" for the supports setting." }
+                    }
                   }
                 },
                 "label": { "type": "string" },

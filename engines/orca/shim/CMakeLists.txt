@@ -35,6 +35,7 @@ add_library(OrcaEngineCore SHARED
     engine.cpp
     job.cpp
     profiles.cpp
+    settings.cpp
     shim.hpp
     include/sk_orca_engine.h
 )

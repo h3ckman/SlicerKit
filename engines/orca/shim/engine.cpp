@@ -56,9 +56,8 @@ const char *info_json() {
             {"license", "AGPL-3.0-only"},
             {"upstream", upstream},
             {"profile_format", "orca-json"},
-            // Only what the shim implements and has been tried. 3MF and OBJ input, thumbnails,
-            // estimates, and the settings schema come later (SlicerKit roadmap M1).
-            {"capabilities", {"cancel", "progress", "mesh_input", "input:stl", "object_labels",
+            // Only what the shim implements and has been tried.
+            {"capabilities", {"cancel", "progress", "estimate", "mesh_input", "input:stl", "object_labels",
                               "tree_supports", "organic_supports", "arachne_walls"}},
         };
         return document.dump();
@@ -119,18 +118,6 @@ void destroy(sk_engine *engine) {
     delete engine;
 }
 
-// ---------------------------------------------------------------- not yet
-
-sk_status settings_schema_json(sk_engine *, const char **out_json) {
-    if (out_json) *out_json = nullptr;
-    return fail(SK_ERR_UNSUPPORTED, "settings_schema_json: not implemented yet (SlicerKit M1)");
-}
-
-sk_status validate_config(sk_engine *, const char *, const char **out_issues_json) {
-    if (out_issues_json) *out_issues_json = nullptr;
-    return fail(SK_ERR_UNSUPPORTED, "validate_config: not implemented yet (SlicerKit M1)");
-}
-
 const sk_engine_vtable vtable = {
     SK_ABI_VERSION_MAJOR,
     SK_ABI_VERSION_MINOR,
@@ -138,10 +125,10 @@ const sk_engine_vtable vtable = {
     info_json,
     create,
     destroy,
-    settings_schema_json,
+    sk_orca::settings_schema_json,
     sk_orca::load_profiles,
     sk_orca::resolve_profiles,
-    validate_config,
+    sk_orca::validate_config,
     sk_orca::job_create,
     sk_orca::job_add_mesh,
     sk_orca::job_estimate,

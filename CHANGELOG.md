@@ -31,6 +31,12 @@ bumps the minor version. Each engine package notes its engine version and binary
     `localizedName` (`Localizable.xcstrings`); a privacy manifest.
   - Errors `.unsupportedSetting(_:)`; plates and configurations the engine can't handle (a
     model format, meshes, thumbnails) are refused when the session is created.
+- **SlicerKitOrca:** the settings schema from Orca's option registry (every option with its
+  type, unit, default, limits, choices, labels, and mode) with the common-setting mapping
+  (supports as `enable_support` + `support_type`, temperatures for every bed plate and the
+  first layer), `validate_config`, and `job_estimate` (capability `estimate`); the conformance
+  kit runs in its tests. Needs engine binary revision 2.
+- **ABI:** a settings schema's enum choices may say which common value they mean (`common`).
 - **SKTestEngine** implements the whole ABI: a settings schema, built-in and folder profiles,
   resolution, validation, meshes, transforms, copies, and estimates.
 - **GCodeKitUI** (Apple platforms): `GCodePreview`, a Metal-drawn 3D preview of a

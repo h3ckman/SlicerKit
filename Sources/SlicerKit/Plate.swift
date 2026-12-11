@@ -32,8 +32,9 @@ public struct Plate: Sendable, Hashable {
         public var name: String
         /// How many instances to print. Engines slice copies once and place instances.
         public var copies: Int
-        /// Moves the model on the plate, in millimeters. Where an engine arranges objects
-        /// itself, the translation is relative to its placement.
+        /// Moves the model on the plate, in millimeters, relative to the center of the bed:
+        /// a model with a translation of zero sits as authored around the bed's center.
+        /// A model left at ``Transform/identity`` is placed by the engine.
         public var transform: Transform
 
         /// A model file.
