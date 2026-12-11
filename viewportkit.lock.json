@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "repository": "https://github.com/h3ckman/ViewportKit",
-  "commit": "34f5f1221be882b9395aa95d3c6dbbd3661b463c",
+  "commit": "2591ef7d6674e55826337702884af827c8973645",
   "crate": "viewportkit-render",
   "binary": {
     "name": "ViewportKitRenderFFI",
