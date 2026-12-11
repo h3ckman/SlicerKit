@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Fuzzing hooks for cargo-fuzz (nightly Rust): `cargo +nightly fuzz run stl_read` from this folder.
+[package]
+name = "sk-native-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+sk-gcode = { path = "../crates/sk-gcode" }
+sk-native = { path = "../crates/sk-native" }
+
+# Its own workspace, so the engine's workspace builds on stable Rust without it.
+[workspace]
+
+[[bin]]
+name = "stl_read"
+path = "fuzz_targets/stl_read.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "slice_soup"
+path = "fuzz_targets/slice_soup.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "gcode_check"
+path = "fuzz_targets/gcode_check.rs"
+test = false
+doc = false
+bench = false

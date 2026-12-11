@@ -90,3 +90,6 @@ Runner image: `macos-26` by default; the `CORE_RUNNER` repository variable switc
 - [Scheduled workflows disabled after 60 days](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows)
 - [Allowing Actions to create pull requests](https://github.blog/changelog/2022-05-03-github-actions-prevent-github-actions-from-creating-and-approving-pull-requests/)
 - [Triggering a workflow from a workflow (GITHUB_TOKEN rules)](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
+
+### `native-engine.yml`: our own engine
+Runs on pull requests and pushes that touch `engines/native/`, `abi/`, or `Tests/SlicerKitTests/ExternalEngineTests.swift`; weekly and on demand for fuzzing. **Linux:** `cargo fmt`, `clippy -D warnings`, the tests, and the coverage gates (`engines/native/scripts/coverage.sh`: 100% of lines in the G-code writer and the checks, 95% overall). **macOS:** the C smoke test against `abi/sk_engine.h` (layout and a single exported symbol), SlicerKit's Swift API driving the library (`ExternalEngineTests`), and benchmarks of the shared fixtures uploaded as the `scoreboard-results` artifact. **Fuzzing** (nightly Rust, `cargo-fuzz`): two minutes per target. Toolchain: Rust 1.85.1 (`engines/native/rust-toolchain.toml`).

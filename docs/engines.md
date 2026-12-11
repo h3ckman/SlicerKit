@@ -23,6 +23,7 @@ It works like database drivers. In Java, apps code against JDBC's interfaces and
 |---|---|---|---|---|
 | OrcaSlicer | `SlicerKitOrca` | AGPL-3.0 | OrcaSlicer/OrcaSlicer 2.5.3, built from the fork h3ckman/OrcaCore (2.4.2 was first light) | M0: slices on the simulator through SlicerKit's Swift API |
 | PrusaSlicer | `SlicerKitPrusa` | AGPL-3.0 | prusa3d/PrusaSlicer, 2.9.7 (3.0 in alpha) | M2: a known iOS recipe for 2.9.6 exists |
+| Ours (`engines/native`) | `SlicerKitNative` (planned) | AGPL-3.0 or commercial | None: written from scratch in Rust (`native-engine.md`, SK-29) | N0: walls-only and spiral vase through `sk_engine.h` on macOS (`sk_native_engine`); not a product yet |
 
 Both descend from Slic3r: OrcaSlicer forked Bambu Studio, which forked PrusaSlicer. They share the pipeline and threading model but differ in setting names, profile formats, defaults, and features. That's what makes offering both worthwhile (and comparing them side by side).
 
@@ -169,7 +170,7 @@ Checks for capabilities an engine doesn't claim are skipped, not failed. A tiny 
 | Bambu Studio and vendor forks (for example Snapmaker Orca) | Slic3r | AGPL-3.0 | Same shim pattern; a vendor could ship its own engine package |
 | CuraEngine | Ultimaker | AGPL-3.0 | Possible but harder: Cura's settings are Python formulas evaluated by the Cura frontend, so the engine needs a settings resolver |
 | Kiri:Moto | GridSpace (JavaScript) | MIT | Could run as a custom (non-native) engine in JavaScriptCore; permissive, so an app using only it stays permissive |
-| SlicerKit Native (exploratory) | Ours (Swift) | Permissive if clean-room | A third flavor built for phones and every platform; implements `SlicingEngine` in Swift directly (`native-engine.md`, SK-29) |
+| SlicerKit Native | Ours (Rust, clean-room) | AGPL-3.0 or commercial | A third flavor built for phones and every platform, behind the same `sk_engine.h` (`engines/native`, `native-engine.md`, SK-29) |
 
 ## What an engine never does
 Touch the network, show UI, know about printers or project folders, keep global state that leaks between engine instances, write outside its directories, or let a C++ exception cross the boundary.

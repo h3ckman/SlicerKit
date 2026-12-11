@@ -17,3 +17,15 @@ _2026-12-10, [#13](https://github.com/h3ckman/SlicerKit/issues/13): Release buil
 - Parsing on the Mac itself (`swift test -c release`): 37 MB of OrcaSlicer output for ten copies at 0.12 mm (1.28 M moves) in 0.21 s.
 - The document took about 74 bytes per move in these runs, because the parser reserved columns for the file size. It now trims them after parsing; expect about 40 bytes per move.
 - With every layer of the 60-mini plate in view, orbiting is vertex-bound: 4.8 M beads of 10 vertices. If devices confirm it, simpler beads or culling while orbiting are the levers.
+
+## Our own engine against OrcaSlicer (N0)
+
+_2026-12-10, [#7](https://github.com/h3ckman/SlicerKit/issues/7): `sk-native bench --compare-orca` on an M3 Max (macOS 26.6), Release build, best of five; OrcaSlicer 2.5.3's CLI on the same model and settings (its time includes starting the app). Ender-3 Pro on Klipper, 0.20 mm, PLA. Raw results: `engines/native/bench/results/`._
+
+| Plate | Ours: wall time, peak memory | OrcaSlicer: wall time, peak memory | Filament, ours / Orca | Time from the G-code, ours / Orca |
+|---|---|---|---|---|
+| `cube_20mm`, 2 walls | 1.8 ms, 5.5 MB | 463 ms, 64 MB | 531 / 531 mm | 335 / 647 s |
+| `cylinder_20x30mm`, 2 walls | 32 ms, 8.2 MB | 303 ms, 90 MB | 623 / 623 mm | 385 / 758 s |
+| 80 mm vase, spiral | 56 ms, 9.6 MB | 261 ms, 105 MB | 2,550 / 2,588 mm | 1,902 / 3,122 s |
+
+Binaries: our engine library 1.2 MB (CLI 1.3 MB); OrcaSlicer's executable 344 MB. Times from the G-code are our time model applied to each file; on Orca's own files it agrees with Orca's estimate within 2%.

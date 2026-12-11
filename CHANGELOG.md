@@ -73,6 +73,11 @@ bumps the minor version. Each engine package notes its engine version and binary
   process, and filament with infill and supports as common settings, see the estimate, slice
   with stage progress and Cancel, then the print time, filament, layers, warnings, and
   provenance, with Preview and Share. It links SlicerKit, SlicerKitOrca, and GCodeKitUI.
+- **Our own engine, N0** (`engines/native`, AGPL-3.0 or commercial, not a product yet): a Rust
+  library, CLI and `sk_engine.h` library (`sk_native_engine`) slicing walls-only and spiral vase
+  plates for Klipper and Marlin ([#7](https://github.com/h3ckman/SlicerKit/issues/7)).
+- `ExternalEngineTests`: SlicerKit's Swift API slices with any engine library named in the
+  environment (skipped otherwise), so an engine's CI can prove SlicerKit drives it.
 
 ### Fixed
 - GCodeKit: `G90` no longer turns off relative extrusion (`M83`); E is relative under `G91` or

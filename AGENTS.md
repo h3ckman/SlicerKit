@@ -66,6 +66,7 @@ _Fill these in as they become real._
 - Try the Orca engine on the simulator without the Swift layer: `engines/orca/scripts/smoke/build-smoke.sh` (`docs/orca-build-notes.md`)
 - The sample: open `Examples/SlicingModels/SlicingModels.xcodeproj` (G-code preview for now; slicing with SlicerKitOrca joins it in M1)
 - Docs: `xcodebuild docbuild -scheme SlicerKit -destination 'generic/platform=iOS'`, then `docc process-archive transform-for-static-hosting`
+- Our own engine (`engines/native`, Rust): `cargo test --workspace` there; `scripts/abi-smoke.sh` for the C ABI; `target/release/sk-native slice|bench|check …` (`engines/native/README.md`)
 
 ## Definition of done
 Tests pass on Linux and the simulator · the conformance kit passes against the test engine · DocC + CHANGELOG updated · the sample still builds against SlicerKitOrca · no build outputs or secrets in the diff · ABI changes reflected in schemas, conformance, and `engines.md`.

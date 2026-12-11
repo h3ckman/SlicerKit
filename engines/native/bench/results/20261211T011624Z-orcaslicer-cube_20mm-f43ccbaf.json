@@ -1,0 +1,463 @@
+{
+  "binary_size_bytes": 344337344,
+  "checks": {
+    "passed": true,
+    "violations": [
+      {
+        "line": 51,
+        "message": "Z speed 150.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 80,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 104,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 128,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 152,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 176,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 201,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 225,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 249,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 273,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 297,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 321,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 345,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 369,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 393,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 417,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 442,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 466,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 490,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 514,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 538,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 562,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 586,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 610,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 634,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 659,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 683,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 706,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 730,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 754,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 778,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 802,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 826,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 850,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 874,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 898,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 922,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 946,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 970,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 994,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 1018,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 1042,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 1066,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 1090,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 1115,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 1139,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 1163,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 1187,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 1211,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      },
+      {
+        "line": 1235,
+        "message": "Z speed 49.0 mm/s above 5 mm/s (the firmware clamps it)",
+        "rule": "speeds_in_range",
+        "severity": "warning"
+      }
+    ]
+  },
+  "device": {
+    "cores": 14,
+    "cpu": "Apple M3 Max",
+    "memory_bytes": 38654705664,
+    "model": null
+  },
+  "engine": {
+    "id": "orcaslicer",
+    "name": "OrcaSlicer",
+    "revision": null,
+    "version": "2.5.3"
+  },
+  "estimate": {
+    "duration_s": 645.0,
+    "filament_g": 1.58,
+    "filament_mm": 530.88
+  },
+  "gcode": {
+    "bounds": {
+      "max": [
+        127.275,
+        127.275,
+        20.0
+      ],
+      "min": [
+        5.0,
+        20.0,
+        0.2
+      ]
+    },
+    "bytes": 87394,
+    "estimated_time_s": 647.4346919712567,
+    "extrude_mm": 15488.799999999814,
+    "extrude_moves": 802,
+    "features": {
+      "custom": {
+        "extrude_mm": 200.0,
+        "filament_mm": 13.36108,
+        "moves": 2
+      },
+      "innerWall": {
+        "extrude_mm": 7472.800000000006,
+        "filament_mm": 252.95700000000127,
+        "moves": 400
+      },
+      "outerWall": {
+        "extrude_mm": 7816.000000000054,
+        "filament_mm": 264.56100000000157,
+        "moves": 400
+      }
+    },
+    "filament_g": 1.5833731481528368,
+    "filament_mm": 530.8790799999999,
+    "generator": "OrcaSlicer 2.5.3",
+    "layers": 100,
+    "lines": 3202,
+    "max_feed_mm_s": 150.0,
+    "moves": 1010,
+    "reported": {
+      "duration_s": 645.0,
+      "filament_g": 1.58,
+      "filament_mm": 530.88
+    },
+    "retractions": 3,
+    "travel_mm": 467.2730891534871,
+    "travel_moves": 208
+  },
+  "model": {
+    "file": "fixture:cube_20mm",
+    "sha256": "94c6b0016360c1a9836b5df337405405a400275215db7940daef5fff39415966",
+    "size_mm": [
+      20.0,
+      20.0,
+      20.0
+    ],
+    "triangles": 12,
+    "volume_mm3": 7999.999999999999
+  },
+  "orca": {
+    "executable": "/Applications/OrcaSlicer.app/Contents/MacOS/OrcaSlicer",
+    "settings_files": [
+      "machine.json",
+      "process.json",
+      "filament.json"
+    ],
+    "unmapped": [
+      "square_corner_velocity",
+      "max_nozzle_temperature",
+      "max_bed_temperature"
+    ]
+  },
+  "peak_memory_bytes": 64405504,
+  "platform": {
+    "arch": "aarch64",
+    "os": "macos",
+    "os_version": "26.6.2"
+  },
+  "profile": {
+    "files": [
+      "profiles/creality-ender3pro-klipper.json",
+      "profiles/process-0.20mm-shell.json",
+      "profiles/filament-generic-pla.json"
+    ],
+    "sets": [],
+    "settings": {
+      "bed_depth": "235",
+      "bed_temperature": "60",
+      "bed_width": "235",
+      "bottom_layers": "0",
+      "fan_off_first_layers": "1",
+      "fan_speed": "100",
+      "filament_density": "1.24",
+      "filament_diameter": "1.75",
+      "filament_flow": "1",
+      "first_layer_height": "0.2",
+      "first_layer_speed": "25",
+      "gcode_flavor": "klipper",
+      "infill_density": "0%",
+      "inner_wall_speed": "60",
+      "label_objects": "1",
+      "layer_height": "0.2",
+      "line_width": "0.45",
+      "max_acceleration": "3000",
+      "max_bed_temperature": "100",
+      "max_nozzle_temperature": "250",
+      "max_print_height": "250",
+      "max_speed_xy": "300",
+      "max_speed_z": "5",
+      "nozzle_diameter": "0.4",
+      "nozzle_temperature": "210",
+      "outer_wall_speed": "45",
+      "retract_min_travel": "1.5",
+      "retraction_length": "5",
+      "retraction_speed": "40",
+      "seam_position": "aligned",
+      "solid_infill_speed": "60",
+      "spiral_vase": "0",
+      "square_corner_velocity": "5",
+      "top_layers": "0",
+      "travel_speed": "150",
+      "wall_count": "2",
+      "z_hop": "0"
+    },
+    "sha256": "f43ccbaf08b8c0e4d7814957f7916bcd7dd04f6a636473900c331fa6704b8b87"
+  },
+  "schema": "sk-bench/1",
+  "status": "ok",
+  "timestamp": "2026-12-11T01:16:24Z",
+  "timing": {
+    "runs_ms": [
+      462.60279199999997
+    ],
+    "stages_ms": null,
+    "wall_ms": 462.603
+  }
+}
