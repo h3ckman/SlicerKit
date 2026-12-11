@@ -41,14 +41,25 @@ if [ ! -x "$work/squashfs-root/AppRun" ]; then
 fi
 app="$work/squashfs-root/AppRun"
 
-# A preset's file by its "name", wherever the release keeps its profiles.
+# Release builds pack each vendor's profiles into <vendor>.opc (a ZIP package); a source
+# tree has them as folders. Unpack the two vendors these presets come from.
+packed="$work/profiles"
+rm -rf "$packed"
+mkdir -p "$packed"
+for vendor in Creality OrcaFilamentLibrary; do
+    archive=$(find "$work/squashfs-root" -name "$vendor.opc" | head -n 1)
+    if [ -n "$archive" ]; then
+        python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$archive" "$packed/$vendor"
+    fi
+done
+
+# A preset's file by its "name".
 profile() {
     local found
-    found=$(grep -rlE --include='*.json' "\"name\": *\"$1\"" "$work/squashfs-root" | head -n 1)
+    found=$(grep -rlE --include='*.json' "\"name\": *\"$1\"" "$packed" "$work/squashfs-root" 2>/dev/null | head -n 1)
     if [ -z "$found" ]; then
-        echo "No profile named \"$1\" in the AppImage. Its profiles:" >&2
-        find "$work/squashfs-root" -path '*profiles*' -maxdepth 4 | head -n 40 >&2
-        grep -rl --include='*.json' "Ender-3 Pro" "$work/squashfs-root" | head -n 10 >&2
+        echo "No profile named \"$1\" in the AppImage. Unpacked vendor files:" >&2
+        find "$packed" -maxdepth 3 2>/dev/null | head -n 40 >&2
         return 1
     fi
     echo "$found"
