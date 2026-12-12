@@ -18,22 +18,44 @@ namespace sk_orca {
 
 namespace {
 thread_local std::string t_error;
+thread_local std::string t_error_json;
 thread_local bool t_has_error = false;
 } // namespace
 
 sk_status fail(sk_status status, const std::string &message) {
     t_error = message;
+    t_error_json.clear();
     t_has_error = true;
+    return status;
+}
+
+sk_status fail(sk_status status, const ErrorDetail &detail) {
+    fail(status, detail.message);
+    json document = {{"code", detail.code}, {"message", detail.message}, {"objects", detail.objects},
+                     {"height_mm", nullptr}, {"setting", nullptr}};
+    if (detail.height_mm >= 0) document["height_mm"] = detail.height_mm;
+    if (!detail.setting.empty()) document["setting"] = detail.setting;
+    try {
+        t_error_json = document.dump();
+    } catch (const json::exception &) {
+        // Not valid UTF-8 (an object's name): last_error still has the message.
+        t_error_json.clear();
+    }
     return status;
 }
 
 void clear_error() {
     t_has_error = false;
     t_error.clear();
+    t_error_json.clear();
 }
 
 const char *last_error() {
     return t_has_error ? t_error.c_str() : nullptr;
+}
+
+const char *last_error_json() {
+    return t_has_error && !t_error_json.empty() ? t_error_json.c_str() : nullptr;
 }
 
 namespace {
@@ -137,6 +159,7 @@ const sk_engine_vtable vtable = {
     sk_orca::job_result_json,
     sk_orca::job_destroy,
     sk_orca::last_error,
+    sk_orca::last_error_json,
 };
 
 } // namespace

@@ -41,11 +41,23 @@ void reset_to_defaults(Slic3r::DynamicPrintConfig &config);
 
 // ---------------------------------------------------------------- errors
 
+// What went wrong, for last_error_json (abi/schemas/error.schema.json).
+struct ErrorDetail {
+    std::string code;                 // a stable identifier, such as "empty_first_layer"
+    std::string message;
+    std::vector<std::string> objects; // the plate's objects concerned, by name
+    double height_mm = -1;            // where in the print, or negative for unknown
+    std::string setting;              // the key at fault, or empty
+};
+
 // Records the message for last_error() on this thread and returns the status.
 sk_status fail(sk_status status, const std::string &message);
-// Clears last_error() at the start of a successful call.
+// Records the message and its detail for last_error() and last_error_json().
+sk_status fail(sk_status status, const ErrorDetail &detail);
+// Clears last_error() and last_error_json() at the start of a successful call.
 void clear_error();
 const char *last_error();
+const char *last_error_json();
 
 // ---------------------------------------------------------------- profiles
 

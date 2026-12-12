@@ -17,6 +17,7 @@
 #include <libslic3r/Exception.hpp>
 #include <libslic3r/GCode/GCodeProcessor.hpp>
 #include <libslic3r/GCode/ThumbnailData.hpp>
+#include <libslic3r/Layer.hpp>
 #include <libslic3r/Model.hpp>
 #include <libslic3r/Print.hpp>
 #include <libslic3r/PrintBase.hpp>
@@ -25,13 +26,16 @@
 #include <tbb/global_control.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <mutex>
 #include <new>
+#include <unordered_map>
 
 using namespace Slic3r;
 
@@ -45,6 +49,15 @@ struct ObjectSpec {
     Transform3d transform = Transform3d::Identity();
     int copies = 1;
     std::unique_ptr<Model> model;         // the file's contents, read at job_create
+};
+
+struct VertexHash {
+    size_t operator()(const std::array<uint32_t, 3> &key) const {
+        size_t hash = key[0];
+        hash = hash * 0x9e3779b97f4a7c15ull ^ key[1];
+        hash = hash * 0x9e3779b97f4a7c15ull ^ key[2];
+        return hash;
+    }
 };
 
 struct Warning {
@@ -211,6 +224,40 @@ void set_if_defined(DynamicPrintConfig &config, const std::string &key, ConfigOp
     else delete option;
 }
 
+// The name of the plate object a libslic3r object (a PrintObject or a ModelObject) belongs
+// to, or empty.
+std::string object_name(const ObjectBase *object) {
+    if (auto *print_object = dynamic_cast<const PrintObject *>(object)) return print_object->model_object()->name;
+    if (auto *model_object = dynamic_cast<const ModelObject *>(object)) return model_object->name;
+    return {};
+}
+
+const PrintObject *print_object_with_id(const Print &print, size_t id) {
+    for (const PrintObject *object : print.objects())
+        if (object->id().id == id) return object;
+    return nullptr;
+}
+
+// GCode::collect_layers_to_print throws SlicingErrors, one per object, and only for an
+// object whose first layer has nothing to print.
+ErrorDetail empty_first_layer(const Print &print, const SlicingErrors &errors) {
+    ErrorDetail detail{"empty_first_layer", print.slicing_errors_message(errors)};
+    for (const SlicingError &error : errors.errors_) {
+        const PrintObject *object = print_object_with_id(print, error.objectId());
+        if (object == nullptr) continue;
+        detail.objects.push_back(object->model_object()->name);
+        if (object->layer_count() > 0 && detail.height_mm < 0) detail.height_mm = object->get_layer(0)->print_z;
+    }
+    return detail;
+}
+
+ErrorDetail slicing_error(const Print &print, const SlicingError &error) {
+    ErrorDetail detail{"slicing", error.what()};
+    if (const PrintObject *object = print_object_with_id(print, error.objectId()))
+        detail.objects.push_back(object->model_object()->name);
+    return detail;
+}
+
 // Registers the running print for job_cancel; unregisters on scope exit.
 struct ActivePrint {
     sk_job *job;
@@ -317,16 +364,39 @@ sk_status job_add_mesh(sk_job *job, const char *mesh_name, const float *vertices
     if (vertex_count == 0 || index_count == 0 || index_count % 3 != 0)
         return fail(SK_ERR_INVALID_ARGUMENT, "job_add_mesh: the mesh needs vertices and whole triangles");
     try {
+        // Identical vertices become one, as Orca's STL reader does: the slicer chains each
+        // layer's outline along edges that triangles share, so a mesh sent as a triangle soup
+        // (three vertices per triangle, as many importers give it) would leave the outlines
+        // open and layers empty (h3ckman/SlicerKit#66). Triangles that collapse are dropped.
         indexed_triangle_set its;
         its.vertices.reserve(vertex_count);
-        for (size_t i = 0; i < vertex_count; ++i)
-            its.vertices.emplace_back(vertices[3 * i], vertices[3 * i + 1], vertices[3 * i + 2]);
+        std::vector<int> joined(vertex_count);
+        std::unordered_map<std::array<uint32_t, 3>, int, VertexHash> seen;
+        seen.reserve(vertex_count);
+        for (size_t i = 0; i < vertex_count; ++i) {
+            float point[3];
+            std::array<uint32_t, 3> key;
+            for (int axis = 0; axis < 3; ++axis) {
+                point[axis] = vertices[3 * i + axis];
+                if (!std::isfinite(point[axis]))
+                    return fail(SK_ERR_INVALID_ARGUMENT, "job_add_mesh: a vertex isn't a finite number");
+                if (point[axis] == 0) point[axis] = 0;  // -0 and 0 are the same point
+                std::memcpy(&key[axis], &point[axis], sizeof(float));
+            }
+            auto [entry, added] = seen.try_emplace(key, int(its.vertices.size()));
+            if (added) its.vertices.emplace_back(point[0], point[1], point[2]);
+            joined[i] = entry->second;
+        }
         its.indices.reserve(index_count / 3);
         for (size_t i = 0; i < index_count; i += 3) {
             if (indices[i] >= vertex_count || indices[i + 1] >= vertex_count || indices[i + 2] >= vertex_count)
                 return fail(SK_ERR_INVALID_ARGUMENT, "job_add_mesh: an index is out of range");
-            its.indices.emplace_back(int(indices[i]), int(indices[i + 1]), int(indices[i + 2]));
+            const int a = joined[indices[i]], b = joined[indices[i + 1]], c = joined[indices[i + 2]];
+            if (a == b || b == c || a == c) continue;
+            its.indices.emplace_back(a, b, c);
         }
+        if (its.indices.empty())
+            return fail(SK_ERR_INVALID_ARGUMENT, "job_add_mesh: every triangle has zero area");
         job->meshes[mesh_name] = TriangleMesh(std::move(its));
         clear_error();
         return SK_OK;
@@ -462,18 +532,41 @@ sk_status job_run(sk_job *job, sk_progress_fn progress, sk_log_fn log, void *con
         ActivePrint active(job, &print);
         if (job->cancelled) return SK_ERR_CANCELLED;
 
+        // Steps report their warnings through the status callback, some from worker threads.
+        std::mutex step_warnings_mutex;
+        std::vector<Warning> step_warnings;
         print.set_status_callback([&](const PrintBase::SlicingStatus &status) {
+            constexpr unsigned warning_flags = PrintBase::SlicingStatus::UPDATE_PRINT_STEP_WARNINGS |
+                                               PrintBase::SlicingStatus::UPDATE_PRINT_OBJECT_STEP_WARNINGS;
+            if ((status.flags & warning_flags) != 0 && !status.text.empty()) {
+                Warning warning{status.message_type == PrintStateBase::SlicingEmptyGcodeLayers ? "empty_layers" : "slice",
+                                status.text, {}};
+                if (status.flags & PrintBase::SlicingStatus::UPDATE_PRINT_OBJECT_STEP_WARNINGS)
+                    if (const PrintObject *object = print_object_with_id(print, status.warning_object_id.id))
+                        warning.objects.push_back(object->model_object()->name);
+                std::lock_guard<std::mutex> lock(step_warnings_mutex);
+                for (const Warning &seen : step_warnings)
+                    if (seen.message == warning.message) return;
+                step_warnings.push_back(std::move(warning));
+                return;
+            }
             if (status.percent >= 0) report(status.percent / 100.0, stage_for(status.percent));
         });
         print.apply(model, config);
         std::vector<StringObjectException> warnings;
         StringObjectException error = print.validate(&warnings);
-        if (!error.string.empty())
-            return fail(SK_ERR_INVALID_CONFIG, error.string);
+        if (!error.string.empty()) {
+            ErrorDetail detail{"validate", error.string};
+            std::string name = object_name(error.object);
+            if (!name.empty()) detail.objects.push_back(name);
+            detail.setting = error.opt_key;
+            return fail(SK_ERR_INVALID_CONFIG, detail);
+        }
         for (const StringObjectException &warning : warnings) {
             if (warning.string.empty()) continue;
             say(SK_LOG_WARNING, warning.string);
-            job->warnings.push_back({"validate", warning.string, {}});
+            std::string name = object_name(warning.object);
+            job->warnings.push_back({"validate", warning.string, name.empty() ? std::vector<std::string>() : std::vector<std::string>{name}});
         }
         if (print.empty())
             return fail(SK_ERR_OUTSIDE_BUILD_VOLUME, model.objects.empty() ? "" : model.objects.front()->name);
@@ -483,7 +576,24 @@ sk_status job_run(sk_job *job, sk_progress_fn progress, sk_log_fn log, void *con
         Model::setPrintSpeedTable(config, print.config());
 
         report(0.01, "slice");
-        print.process();
+        // The steps' warnings go with the result, or explain a failure in the log.
+        auto take_step_warnings = [&] {
+            std::lock_guard<std::mutex> lock(step_warnings_mutex);
+            for (Warning &warning : step_warnings) {
+                say(SK_LOG_WARNING, warning.message);
+                job->warnings.push_back(std::move(warning));
+            }
+            step_warnings.clear();
+        };
+        try {
+            print.process();
+        } catch (const SlicingErrors &errors) {
+            take_step_warnings();
+            return fail(SK_ERR_INVALID_CONFIG, empty_first_layer(print, errors));
+        } catch (const SlicingError &error) {
+            take_step_warnings();
+            return fail(SK_ERR_INVALID_CONFIG, slicing_error(print, error));
+        }
 
         GCodeProcessorResult result;
         wrote_file = true;
@@ -494,7 +604,18 @@ sk_status job_run(sk_job *job, sk_progress_fn progress, sk_log_fn log, void *con
             thumbnails = [&model, &filament_color](const ThumbnailsParams &params) {
                 return render_thumbnails(model, filament_color, params);
             };
-        print.export_gcode(job->gcode_path, &result, thumbnails);
+        try {
+            print.export_gcode(job->gcode_path, &result, thumbnails);
+        } catch (const SlicingErrors &errors) {
+            std::remove(job->gcode_path.c_str());
+            take_step_warnings();
+            return fail(SK_ERR_INVALID_CONFIG, empty_first_layer(print, errors));
+        } catch (const SlicingError &error) {
+            std::remove(job->gcode_path.c_str());
+            take_step_warnings();
+            return fail(SK_ERR_INVALID_CONFIG, slicing_error(print, error));
+        }
+        take_step_warnings();
 
         // Statistics.
         const auto normal = size_t(PrintEstimatedStatistics::ETimeMode::Normal);
@@ -529,7 +650,7 @@ sk_status job_run(sk_job *job, sk_progress_fn progress, sk_log_fn log, void *con
         return fail(SK_ERR_OUT_OF_MEMORY, "job_run: out of memory");
     } catch (const SlicingError &error) {
         if (wrote_file) std::remove(job->gcode_path.c_str());
-        return fail(SK_ERR_INVALID_CONFIG, error.what());
+        return fail(SK_ERR_INVALID_CONFIG, ErrorDetail{"slicing", error.what()});
     } catch (const std::exception &error) {
         if (wrote_file) std::remove(job->gcode_path.c_str());
         if (job->cancelled) return SK_ERR_CANCELLED;

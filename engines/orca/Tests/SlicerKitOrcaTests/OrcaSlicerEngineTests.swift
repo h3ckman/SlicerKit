@@ -197,6 +197,45 @@ struct OrcaSlicerEngineTests {
         #expect(cancelled)
     }
 
+    @Test("The twisted vase slices at 96 and 128 steps around, indexed or as a triangle soup (#66)",
+          arguments: [96, 128], [false, true])
+    func twistedVase(segments: Int, soup: Bool) async throws {
+        let fixture = ConformanceFixture.twistedVase(segments: segments)
+        let file = try await SlicingSession.slice(soup ? fixture.soupPlate : fixture.meshPlate, with: engine,
+                                                  configuration: try await configuration(),
+                                                  to: try folder().appendingPathComponent("\(fixture.id).gcode"))
+        #expect(file.layerCount == 450)
+        #expect(!file.warnings.contains { $0.code == "empty_layers" })
+    }
+
+    @Test("A cone on its tip fails with Orca's reason, the object, and the height")
+    func emptyFirstLayer() async throws {
+        // 20 mm tall, from a point on the bed to 20 mm across: nothing to print at 0.2 mm.
+        let sides = 64
+        var vertices: [SIMD3<Float>] = [[0, 0, 0], [0, 0, 20]]
+        var indices: [UInt32] = []
+        for i in 0..<sides {
+            let angle = Float(i) / Float(sides) * 2 * .pi
+            vertices.append([10 * cos(angle), 10 * sin(angle), 20])
+            let a = UInt32(2 + i), b = UInt32(2 + (i + 1) % sides)
+            indices += [0, b, a, 1, a, b]
+        }
+        let plate = Plate(models: [Plate.Model(mesh: Plate.Mesh(vertices: vertices, indices: indices), name: "Tip")])
+        let error = await #expect(throws: SlicingSession.Error.self) {
+            try await SlicingSession.slice(plate, with: engine, configuration: try await configuration(),
+                                           to: try folder().appendingPathComponent("tip.gcode"))
+        }
+        guard case .unprintable(let problem)? = error else {
+            Issue.record("expected unprintable, got \(String(describing: error))")
+            return
+        }
+        #expect(problem.code == "empty_first_layer")
+        #expect(problem.objects == ["Tip"])
+        #expect(problem.height == 0.2)
+        #expect(problem.message.hasPrefix("Tip: "))
+        #expect(error?.recoverySuggestion != nil)
+    }
+
     @Test("An unknown override fails with unknownSetting")
     func unknownOverride() async throws {
         let folder = try folder()
