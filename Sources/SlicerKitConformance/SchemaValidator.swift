@@ -189,7 +189,7 @@ struct SchemaValidator {
 /// The ABI's JSON Schemas (abi/schemas/), embedded in the conformance kit (EmbeddedSchemas.swift).
 enum ABISchemas {
     static let names = ["info", "create-options", "settings-schema", "catalog", "profile-selection", "config",
-                        "config-issues", "job", "job-estimate", "job-result"]
+                        "config-issues", "job", "job-estimate", "job-result", "error"]
 
     static func validator(_ name: String) throws -> SchemaValidator {
         guard let text = text[name] else { throw SchemaValidator.UnsupportedKeyword(keyword: "no schema named \(name)") }

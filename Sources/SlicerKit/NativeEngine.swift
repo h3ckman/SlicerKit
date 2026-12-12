@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import Foundation
-internal import SlicerKitABI
+package import SlicerKitABI
 
 /// An engine that implements SlicerKit's C ABI (`abi/sk_engine.h`).
 ///
@@ -100,6 +100,7 @@ enum EngineThread {
 package final class NativeLibrary: @unchecked Sendable {
     static let supportedMajorVersions: ClosedRange<UInt32> = SK_ABI_VERSION_MAJOR...SK_ABI_VERSION_MAJOR
 
+    /// SlicerKit's copy of the engine's table (`copy(of:)`), or nil when unavailable.
     let table: UnsafePointer<sk_engine_vtable>?
     let descriptor: EngineDescriptor
     let availability: EngineAvailability
@@ -141,10 +142,12 @@ package final class NativeLibrary: @unchecked Sendable {
         switch Self.checkedTable(entryPoint(SK_ABI_VERSION_MAJOR)) {
         case .failure(let reason):
             (table, descriptor, availability, infoJSON) = (nil, placeholder, .unavailable(reason), nil)
-        case .success(let table):
+        case .success(let engineTable):
+            let table = UnsafeMutablePointer<sk_engine_vtable>.allocate(capacity: 1)
+            table.initialize(to: Self.copy(of: engineTable))
             let info = table.pointee.info_json?().map { String(cString: $0) }
             let decoded = info.flatMap { try? ABIJSON.decode(EngineDescriptor.self, from: $0) }
-            self.table = table
+            self.table = UnsafePointer(table)
             self.infoJSON = info
             self.descriptor = decoded ?? placeholder
             if decoded == nil {
@@ -157,10 +160,29 @@ package final class NativeLibrary: @unchecked Sendable {
         }
     }
 
+    deinit {
+        table.map { UnsafeMutablePointer(mutating: $0).deallocate() }
+    }
+
+    /// The size of the 1.0 table: every engine's table has at least these fields.
+    package static let baseTableSize = MemoryLayout<sk_engine_vtable>.offset(of: \.last_error_json)!
+
+    /// The engine's table in SlicerKit's layout: the fields the engine's `struct_size`
+    /// covers, and nil for any a later minor version appends that the engine doesn't have.
+    /// Never reads past the engine's table. Call after `checkedTable` succeeds.
+    package static func copy(of engineTable: UnsafeRawPointer) -> sk_engine_vtable {
+        let size = engineTable.load(fromByteOffset: MemoryLayout<sk_engine_vtable>.offset(of: \.struct_size)!, as: Int.self)
+        var table = sk_engine_vtable()
+        withUnsafeMutableBytes(of: &table) { bytes in
+            bytes.copyMemory(from: UnsafeRawBufferPointer(start: engineTable, count: min(size, bytes.count)))
+        }
+        return table
+    }
+
     /// Checks the version fields before touching anything else in the table: a table from
     /// another major version may have a different layout.
     enum TableCheck {
-        case success(UnsafePointer<sk_engine_vtable>)
+        case success(UnsafeRawPointer)
         case failure(EngineAvailability.Reason)
     }
 
@@ -174,14 +196,13 @@ package final class NativeLibrary: @unchecked Sendable {
             return .failure(.abiMismatch(engine: major, supported: supportedMajorVersions))
         }
         // Minor versions only append fields, so a table at least as large as the 1.0 table
-        // has every field SlicerKit calls. Fields a later minor version appends must be
-        // checked against struct_size before use.
+        // has every field SlicerKit needs; copy(of:) leaves later fields it lacks nil.
         let sizeOffset = MemoryLayout<sk_engine_vtable>.offset(of: \.struct_size)!
         let size = base.load(fromByteOffset: sizeOffset, as: Int.self)
-        guard size >= MemoryLayout<sk_engine_vtable>.size else {
+        guard size >= baseTableSize else {
             return .failure(.abiMismatch(engine: major, supported: supportedMajorVersions))
         }
-        return .success(base.assumingMemoryBound(to: sk_engine_vtable.self))
+        return .success(base)
     }
 
     private static func isDirectory(_ url: URL?) -> Bool {
@@ -193,6 +214,12 @@ package final class NativeLibrary: @unchecked Sendable {
     /// The engine's message for the last failure on the calling thread.
     func lastError() -> String? {
         table?.pointee.last_error?().map { String(cString: $0) }
+    }
+
+    /// The engine's detail for the last failure on the calling thread (ABI 1.1), if it gave any.
+    func lastErrorDetail() -> ErrorDocument? {
+        guard let text = table?.pointee.last_error_json?().map({ String(cString: $0) }) else { return nil }
+        return try? ABIJSON.decode(ErrorDocument.self, from: text)
     }
 }
 
@@ -489,6 +516,7 @@ extension EngineInstance {
     /// error has room for one. Call on the thread that made the failing call.
     func mapFailure(_ status: sk_status, plate: Plate, memory: MemoryFigures?) -> SlicingSession.Error {
         let message = library.lastError()
+
         // The model a message is about, by name (the ABI's messages name objects, not indices).
         let named = message.flatMap { message in
             plate.models.filter { message.contains($0.name) }.max { $0.name.count < $1.name.count }
@@ -510,6 +538,15 @@ extension EngineInstance {
             return .insufficientMemory(estimated: memory?.estimated ?? 0,
                                        available: memory?.available ?? Instrumentation.availableMemory ?? 0)
         default:
+            // ABI 1.1 engines say what went wrong, where, and in which objects.
+            if let detail = library.lastErrorDetail() {
+                let problem = SlicingSession.Problem(code: detail.code, message: detail.message, objects: detail.objects ?? [],
+                                                     height: detail.heightMillimeters, setting: detail.setting.map { SettingKey(rawValue: $0) })
+                if let setting = problem.setting, problem.objects.isEmpty {
+                    return .invalidSetting(setting, reason: problem.message)
+                }
+                return .unprintable(problem)
+            }
             return .engine(message: message ?? "The engine failed (status \(status.rawValue)).")
         }
     }

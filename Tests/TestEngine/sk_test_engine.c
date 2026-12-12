@@ -31,6 +31,7 @@
 /* ---------------------------------------------------------------- last_error */
 
 static _Thread_local char sktest_error[512];
+static _Thread_local char sktest_error_json[1024];
 static _Thread_local int sktest_has_error;
 
 static sk_status sktest_fail(sk_status status, const char *format, ...) {
@@ -38,12 +39,17 @@ static sk_status sktest_fail(sk_status status, const char *format, ...) {
     va_start(arguments, format);
     vsnprintf(sktest_error, sizeof sktest_error, format, arguments);
     va_end(arguments);
+    sktest_error_json[0] = '\0';
     sktest_has_error = 1;
     return status;
 }
 
 static const char *sktest_last_error(void) {
     return sktest_has_error ? sktest_error : NULL;
+}
+
+static const char *sktest_last_error_json(void) {
+    return sktest_has_error && sktest_error_json[0] != '\0' ? sktest_error_json : NULL;
 }
 
 /* ---------------------------------------------------------------- string builder */
@@ -201,6 +207,7 @@ static const sktest_setting sktest_settings[] = {
     { "max_height", SKTEST_FLOAT, "mm", "250", 1, 2000, "Maximum height", NULL, "machine", "expert", NULL, NULL },
     { "sktest_cube_size", SKTEST_FLOAT, "mm", "20", 1, 1000, "Cube size", "Edge of the fake cube every object prints as.", "test", "expert", NULL, NULL },
     { "sktest_layer_delay_ms", SKTEST_FLOAT, "ms", "0", 0, 10000, "Delay per layer", "Sleep per layer, so tests can cancel mid-job.", "test", "expert", NULL, NULL },
+    { "sktest_fail_layer", SKTEST_INT, NULL, "0", 0, 100000, "Fail at layer", "Fail the job at this layer (1 is the first), with error detail; 0 never fails.", "test", "expert", NULL, NULL },
 };
 #define SKTEST_SETTING_COUNT (sizeof sktest_settings / sizeof sktest_settings[0])
 
@@ -656,6 +663,7 @@ struct sk_job {
     double layer_height;
     double cube_size;
     double layer_delay_ms;
+    double fail_layer;
     double bed_size;
     atomic_int cancelled;
     int has_result;
@@ -892,6 +900,7 @@ static sk_status sktest_job_create(sk_engine *engine, const char *job_json, sk_j
     if (status == SK_OK) status = sktest_read_setting(config, "layer_height", &job->layer_height);
     if (status == SK_OK) status = sktest_read_setting(config, "sktest_cube_size", &job->cube_size);
     if (status == SK_OK) status = sktest_read_setting(config, "sktest_layer_delay_ms", &job->layer_delay_ms);
+    if (status == SK_OK) status = sktest_read_setting(config, "sktest_fail_layer", &job->fail_layer);
     if (status == SK_OK) status = sktest_read_setting(config, "bed_size", &job->bed_size);
     if (status == SK_OK) status = sktest_read_setting(config, "max_height", &max_height);
     if (status == SK_OK && job->cube_size > max_height) {
@@ -1246,6 +1255,24 @@ static sk_status sktest_job_run(sk_job *job, sk_progress_fn progress, sk_log_fn 
             remove(job->gcode_path);
             return SK_ERR_CANCELLED;
         }
+        if (job->fail_layer >= 1 && i + 1 == (int)job->fail_layer) {
+            fclose(file);
+            remove(job->gcode_path);
+            const char *name = job->object_count > 0 ? job->objects[0].name : "";
+            sk_status status = sktest_fail(SK_ERR_INVALID_CONFIG, "%s: layer %d can't be printed (sktest_fail_layer)", name, i + 1);
+            sktest_buffer detail = { 0 };
+            sktest_appendf(&detail, "{\"code\":\"sktest_fail_layer\",\"message\":");
+            sktest_append_string(&detail, sktest_error);
+            sktest_appendf(&detail, ",\"objects\":[");
+            sktest_append_string(&detail, name);
+            sktest_appendf(&detail, "],\"height_mm\":%.2f,\"setting\":\"sktest_fail_layer\"}", (i + 1) * job->layer_height);
+            if (!detail.failed && detail.length < sizeof sktest_error_json) {
+                memcpy(sktest_error_json, detail.data, detail.length);
+                sktest_error_json[detail.length] = '\0';
+            }
+            free(detail.data);
+            return status;
+        }
         sktest_layer(&writer, job, i);
         sktest_sleep_ms(job->layer_delay_ms);
         if (progress != NULL) {
@@ -1323,6 +1350,7 @@ static const sk_engine_vtable sktest_vtable = {
     sktest_job_result_json,
     sktest_job_destroy,
     sktest_last_error,
+    sktest_last_error_json,
 };
 
 const struct sk_engine_vtable *sk_test_engine(uint32_t abi_major) {

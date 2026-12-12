@@ -47,6 +47,14 @@ public struct ConformanceFixture: Sendable, Hashable, Identifiable {
         Part(name: "cube_d", mesh: .cube(size: 10), translation: [15, 15, 0]),
     ])
 
+    /// A 90 mm vase, solid, whose cross-section is an eight-lobed star that bulges and turns a
+    /// sixth of a turn as it rises: 61 rings of `segments` points, closed by a fan at the base
+    /// and the rim. A smooth, many-sided outline (h3ckman/SlicerKit#66).
+    public static func twistedVase(segments: Int = 128) -> ConformanceFixture {
+        let id = "vase_twisted_\(segments)"
+        return ConformanceFixture(id: id, parts: [Part(name: id, mesh: twistedVaseMesh(rings: 61, segments: segments))])
+    }
+
     /// The fixtures every engine slices.
     public static let standard: [ConformanceFixture] = [.cube, .d20, .cylinder, .fourCubes]
 
@@ -68,6 +76,21 @@ public struct ConformanceFixture: Sendable, Hashable, Identifiable {
         })
     }
 
+    /// The plate with each mesh in memory the way many apps' STL importers give it: three
+    /// vertices per triangle, none shared, centered on its own bounds and placed by its
+    /// transform. Engines join the vertices themselves (`job_add_mesh` in `sk_engine.h`).
+    public var soupPlate: Plate {
+        Plate(models: parts.map { part in
+            let corners = part.mesh.indices.map { part.mesh.vertices[Int($0)] }
+            let low = corners.reduce(SIMD3<Float>(repeating: .infinity)) { pointwiseMin($0, $1) }
+            let high = corners.reduce(SIMD3<Float>(repeating: -.infinity)) { pointwiseMax($0, $1) }
+            let center = (low + high) / 2
+            let mesh = Plate.Mesh(vertices: corners.map { $0 - center }, indices: Array(0..<UInt32(corners.count)))
+            return Plate.Model(mesh: mesh, name: part.name, copies: part.copies,
+                               transform: .init(translation: part.translation + [0, 0, center.z]))
+        })
+    }
+
     // MARK: Meshes
 
     static func cylinder(diameter: Float, height: Float, sides: Int) -> Plate.Mesh {
@@ -86,6 +109,38 @@ public struct ConformanceFixture: Sendable, Hashable, Identifiable {
             indices += [0, b1, b0]          // bottom, facing down
             indices += [1, t0, t1]          // top, facing up
             indices += [b0, b1, t1, b0, t1, t0]
+        }
+        return Plate.Mesh(vertices: vertices, indices: indices)
+    }
+
+    static func twistedVaseMesh(rings: Int, segments: Int, height: Double = 90) -> Plate.Mesh {
+        func radius(_ angle: Double, _ z: Double) -> Double {
+            let t = z / height
+            let base = 22 + 10 * sin(.pi * (0.15 + 0.95 * t))
+            return base * (1 + 0.085 * cos(8 * (angle - t * 2 * .pi / 6)))
+        }
+        // The outline is centered on (r, r) so the model sits in the positive quadrant.
+        let offset = 36.0
+        var vertices: [SIMD3<Float>] = [[Float(offset), Float(offset), 0], [Float(offset), Float(offset), Float(height)]]
+        for ring in 0..<rings {
+            let z = Double(ring) / Double(rings - 1) * height
+            for i in 0..<segments {
+                let angle = Double(i) / Double(segments) * 2 * .pi
+                let r = radius(angle, z)
+                vertices.append([Float(offset + r * cos(angle)), Float(offset + r * sin(angle)), Float(z)])
+            }
+        }
+        func index(_ i: Int, _ ring: Int) -> UInt32 { UInt32(2 + ring * segments + i % segments) }
+        var indices: [UInt32] = []
+        for ring in 0..<(rings - 1) {
+            for i in 0..<segments {
+                let a = index(i, ring), b = index(i + 1, ring), c = index(i + 1, ring + 1), d = index(i, ring + 1)
+                indices += [a, b, c, a, c, d]
+            }
+        }
+        for i in 0..<segments {
+            indices += [0, index(i + 1, 0), index(i, 0)]                    // base, facing down
+            indices += [1, index(i, rings - 1), index(i + 1, rings - 1)]    // rim, facing up
         }
         return Plate.Mesh(vertices: vertices, indices: indices)
     }

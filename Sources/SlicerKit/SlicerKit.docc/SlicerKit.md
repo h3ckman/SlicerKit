@@ -78,6 +78,9 @@ GCodeKitUI product draws it in 3D.
 - ``GCodeFile``
 - ``PrintEstimate``
 - ``SlicingSession/ResolvedSettings``
+- ``SlicingSession/Warning``
+- ``SlicingSession/Error``
+- ``SlicingSession/Problem``
 - ``UniformTypeIdentifiers/UTType/gcode``
 
 ### Previewing G-code

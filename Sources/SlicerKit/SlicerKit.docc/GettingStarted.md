@@ -123,6 +123,22 @@ The outputs end after ``SlicingSession/Output/processingComplete`` or
 ``SlicingSession/Output/processingCancelled``. Call ``SlicingSession/cancel()`` to stop early;
 it returns at once.
 
+### Show why a slice failed
+
+A failure is a ``SlicingSession/Error``, with a localized description, and a reason and a
+suggestion where SlicerKit has them. When the engine accepted the plate but couldn't slice it,
+the error is ``SlicingSession/Error/unprintable(_:)``: its ``SlicingSession/Problem`` names the
+objects concerned and the height where the problem is, so you can point at the model.
+
+```swift
+catch let error as SlicingSession.Error {
+    if case .unprintable(let problem) = error {
+        highlight(objectsNamed: problem.objects, atHeight: problem.height)
+    }
+    showAlert(error.localizedDescription, detail: error.failureReason, suggestion: error.recoverySuggestion)
+}
+```
+
 ### Share the result
 
 ``GCodeFile`` is `Transferable`, so you can hand it to `ShareLink` or drag it out of your app.

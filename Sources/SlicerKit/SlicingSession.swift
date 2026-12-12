@@ -320,6 +320,29 @@ extension SlicingSession {
         }
     }
 
+    /// Why the engine couldn't slice a plate it accepted: what it found, where, and in which
+    /// objects, for an app to show next to the model.
+    public struct Problem: Sendable, Hashable {
+        /// A stable identifier from the engine, such as `empty_first_layer`.
+        public var code: String
+        /// The engine's explanation, in English.
+        public var message: String
+        /// Names of the plate's objects concerned, if the engine said.
+        public var objects: [String]
+        /// The height in millimeters where the problem is, if the engine said.
+        public var height: Double?
+        /// The setting at fault, if the engine said.
+        public var setting: SettingKey?
+
+        public init(code: String, message: String, objects: [String] = [], height: Double? = nil, setting: SettingKey? = nil) {
+            self.code = code
+            self.message = message
+            self.objects = objects
+            self.height = height
+            self.setting = setting
+        }
+    }
+
     /// One event from the session.
     public enum Output: Sendable {
         case requestProgress(Request, fractionComplete: Double)
@@ -365,6 +388,8 @@ extension SlicingSession {
         /// The slice needs more memory than the app has; byte counts are 0 where unknown.
         case insufficientMemory(estimated: Int64, available: Int64)
         case pathConflict(objects: [String], height: Double)
+        /// The engine accepted the plate but couldn't slice it, and said why.
+        case unprintable(Problem)
         /// `process(requests:)` was called while an earlier call was still running.
         case alreadyProcessing
         case engine(message: String)
@@ -400,6 +425,8 @@ extension SlicingSession {
                                  SettingsSchema.Setting.format(height), objects.joined(separator: ", "))
             case .alreadyProcessing:
                 Localized.string("error.alreadyProcessing", default: "The session is already slicing.")
+            case .unprintable(let problem):
+                problem.message
             case .engine(let message):
                 message
             }
@@ -410,6 +437,10 @@ extension SlicingSession {
             case .insufficientMemory(let estimated, let available) where estimated > 0 && available > 0:
                 Localized.string("reason.insufficientMemory", default: "The slice needs about %1$@; %2$@ is available.",
                                  Localized.bytes(estimated), Localized.bytes(available))
+            case .unprintable(let problem):
+                problem.height.map {
+                    Localized.string("reason.unprintable.height", default: "The problem is at %@ mm.", SettingsSchema.Setting.format($0))
+                }
             default:
                 nil
             }
@@ -436,7 +467,10 @@ extension SlicingSession {
                 Localized.string("recovery.pathConflict", default: "Move the objects apart.")
             case .alreadyProcessing:
                 Localized.string("recovery.alreadyProcessing", default: "Wait for the current slice to finish, or cancel it.")
-            case .engine:
+            case .unprintable(let problem) where problem.code == "empty_first_layer":
+                Localized.string("recovery.emptyFirstLayer",
+                                 default: "Make sure the model rests flat on the bed, or turn on supports.")
+            case .unprintable, .engine:
                 nil
             }
         }

@@ -212,6 +212,25 @@ struct SlicingSessionTests {
         }
     }
 
+    @Test("An engine's error detail (ABI 1.1) arrives as unprintable: what, where, and which objects")
+    func errorDetail() async throws {
+        let fixture = try Fixture()
+        var configuration = SlicingSession.Configuration()
+        configuration.overrides["sktest_fail_layer"] = "3"
+        let name = fixture.plate.models[0].name
+        let problem = SlicingSession.Problem(code: "sktest_fail_layer",
+                                             message: "\(name): layer 3 can't be printed (sktest_fail_layer)",
+                                             objects: [name], height: 0.6, setting: "sktest_fail_layer")
+        await #expect(throws: SlicingSession.Error.unprintable(problem)) {
+            try await SlicingSession.slice(fixture.plate, with: engine, configuration: configuration,
+                                           to: fixture.folder.appendingPathComponent("z.gcode"))
+        }
+        let error = SlicingSession.Error.unprintable(problem)
+        #expect(error.errorDescription == problem.message)
+        #expect(error.failureReason == "The problem is at 0.6 mm.")
+        #expect(SlicingSession.Error.unprintable(.init(code: "empty_first_layer", message: "x")).recoverySuggestion != nil)
+    }
+
     // MARK: Helpers
 
     /// Reads outputs until processing ends.

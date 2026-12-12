@@ -102,6 +102,20 @@ struct JobResultDocument: Codable, Equatable {
     }
 }
 
+/// `last_error_json`, ABI 1.1 (abi/schemas/error.schema.json).
+struct ErrorDocument: Codable, Equatable {
+    var code: String
+    var message: String
+    var objects: [String]?
+    var heightMillimeters: Double?
+    var setting: String?
+
+    enum CodingKeys: String, CodingKey {
+        case code, message, objects, setting
+        case heightMillimeters = "height_mm"
+    }
+}
+
 /// `job_estimate` (abi/schemas/job-estimate.schema.json).
 struct JobEstimateDocument: Codable, Equatable {
     var triangles: Int

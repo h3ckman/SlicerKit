@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:slicerkit:abi:1:error",
+  "$comment": "SPDX-License-Identifier: MPL-2.0",
+  "title": "Error detail (last_error_json, ABI 1.1)",
+  "description": "What went wrong in the last failing call on a thread, beyond last_error's message.",
+  "type": "object",
+  "required": ["code", "message"],
+  "properties": {
+    "code": { "type": "string", "minLength": 1, "description": "A stable identifier from the engine, such as \"empty_first_layer\"." },
+    "message": { "type": "string", "minLength": 1 },
+    "objects": { "type": "array", "items": { "type": "string" }, "description": "Names of the plate's objects concerned." },
+    "height_mm": { "type": ["number", "null"], "minimum": 0, "description": "Where in the print the problem is." },
+    "setting": { "type": ["string", "null"], "description": "The setting at fault, by the engine's key." }
+  }
+}
