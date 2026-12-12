@@ -12,7 +12,7 @@ It's shaped like an Apple framework (`docs/kit-conventions.md`), independent of 
 Read first: `docs/design.md` → `docs/api.md` → `docs/engines.md` → `docs/kit-conventions.md` → `docs/decisions.md` → `docs/roadmap.md`.
 
 ## Start of every session
-1. Read the files above and the newest entries in `docs/session-log.md`.
+1. Read the files above and the newest entries in `docs/log/` (one file per month).
 2. Before changing anything, write down your reading of the task, a short plan, and anything in the docs that looks wrong or out of date. Check claims about versions and tools against the real environment (`swift --version`, `xcodebuild -version`, the files on disk), not the docs. Plan mode is a good place for this.
 3. Keep to the order in `docs/roadmap.md` unless Alex says otherwise. The cross-repo plan and the handoff rules are in Forge's `docs/guides/working-with-claude.md`; `/kickoff` runs this checklist.
 
@@ -30,7 +30,7 @@ Read first: `docs/design.md` → `docs/api.md` → `docs/engines.md` → `docs/k
 | `viewportkit.lock.json` | The ViewportKit commit (and, once published, the release) whose renderer GCodeKitUI's wgpu path links; `scripts/build-viewportkit-render.sh` builds it |
 | `.github/workflows/` | One build workflow and one release watch per engine, triggered only by changes in its folder (`docs/ci.md`) |
 | `Examples/SlicingModels/` | Apple-style sample project (*Slicing models on iPhone and iPad*); depends on this package by relative path; has a preview benchmark screen |
-| `docs/` | `design.md`, `api.md`, `engines.md`, `kit-conventions.md`, `on-device.md`, `upstream.md`, `native-engine.md` (design as it stands); `decisions.md`, `roadmap.md`, `session-log.md`, `benchmarks.md` (working notes); `plans/` (plans spanning sessions, finished ones in `plans/done/`) |
+| `docs/` | `design.md`, `api.md`, `engines.md`, `kit-conventions.md`, `on-device.md`, `upstream.md`, `native-engine.md` (design as it stands); `decisions.md`, `roadmap.md`, `log/` (one file per month), `benchmarks.md` (working notes); `plans/` (plans spanning sessions, finished ones in `plans/done/`) |
 
 ## Working agreements
 - **Decisions:** check `docs/decisions.md` (SK-xx) before architectural choices; update an entry when you change it. **Session log:** a dated entry every session. **Roadmap:** tick `docs/roadmap.md`.
