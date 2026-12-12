@@ -136,7 +136,7 @@ Orca's fork: `orca-fork.md`; how the engine builds from it: `orca-build-notes.md
 Why not make the engine package itself a fork: Swift Package Manager clones a package's whole repository, so a package repo that carries a slicer's full history would make every app download it; GitHub leaves forks out of repository search by default; and one repo can't fork two parents. The forks still show up in each upstream's fork network, and the upstream PRs are the visibility that counts.
 
 ## Releases and versions
-- The package has one **SemVer version** (`0.1.0`, covering every product) and each engine has separate **engine binary releases** (`engine-orca-2.5.3-r1`), built by its CI and published by a person (`ci.md` in the engine folder). Swift-only changes reuse the current binary.
+- The package has one **SemVer version** (`0.1.0`, covering every product), and each version's GitHub release carries every engine binary (`ci.md`, SK-05). The Release workflow rebuilds an engine only when its build inputs changed; otherwise it re-attaches the current binary.
 - An engine package depends on SlicerKit with `from:` a minor version. An ABI major change is coordinated: SlicerKit supports the old and new major side by side for one minor release.
 - `engine.lock.json` (schema 2) records the engine id, upstream repo/tag/commit, toolchain, pinned dependencies, and which binary the package points at, plus a hash of the build inputs that CI checks.
 

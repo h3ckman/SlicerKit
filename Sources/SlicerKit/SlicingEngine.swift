@@ -66,7 +66,8 @@ public struct EngineDescriptor: Sendable, Hashable, Codable {
     public var name: String
     /// The engine's own version, for example `"2.5.3"`.
     public var version: String
-    /// The engine binary's revision (the `r<n>` of `engine-orca-2.5.3-r1`).
+    /// The engine binary's revision. It counts the builds of the binary, so G-code files with
+    /// the same version and revision came from the same binary.
     public var revision: Int
     /// SPDX license identifier, for example `"AGPL-3.0-only"`.
     public var license: String

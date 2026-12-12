@@ -20,7 +20,7 @@ Two tracks that run in parallel: the engine build takes hours, and the core does
 - [ ] Compare the G-code with desktop OrcaSlicer 2.5.3 using the same profiles; note differences
 - [x] `NOTICE.md` from what's linked (2026-12-10): the framework carries `LICENSE`, `NOTICE.md` and `Licenses/` (every dependency's licence files from the OrcaCore package, plus `engines/orca/licenses/` for libraries that keep their licence in their sources)
 - [ ] Check the binary's symbols for required-reason APIs; `PrivacyInfo.xcprivacy`
-- [ ] Turn on CI: `engine-build.yml` on a PR, then a manual run with `release=true` that leaves a draft release; enable `orca-release-watch.yml` (`docs/ci.md`)
+- [ ] Turn on CI: `engine-build.yml` on a PR, then a release that builds and attaches the engine; enable `orca-release-watch.yml` (`docs/ci.md`)
 
 **Track B, SlicerKit core (no engine needed):**
 - [ ] Create `~/Development/SlicerKit` from the seed; public repo (license per SK-20), gitleaks, `CONTRIBUTING.md`, `SECURITY.md`, code of conduct

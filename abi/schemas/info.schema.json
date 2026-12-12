@@ -10,7 +10,7 @@
     "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$", "description": "Lowercase engine id, for example \"orcaslicer\"." },
     "name": { "type": "string", "minLength": 1, "description": "Display name, for example \"OrcaSlicer\"." },
     "version": { "type": "string", "minLength": 1, "description": "The engine's own version, for example \"2.5.3\"." },
-    "revision": { "type": "integer", "minimum": 0, "description": "Engine binary revision (the r<n> of engine-orca-2.5.3-r1)." },
+    "revision": { "type": "integer", "minimum": 0, "description": "Engine binary revision: counts the builds of this engine's binary." },
     "license": { "type": "string", "minLength": 1, "description": "SPDX license expression of the engine binary." },
     "upstream": {
       "type": "object",

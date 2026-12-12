@@ -6,6 +6,15 @@ bumps the minor version. Each engine package notes its engine version and binary
 ## Unreleased
 
 ### Changed
+- **One release per version, with the engine binary attached** ([#62](https://github.com/h3ckman/SlicerKit/issues/62)):
+  from 0.1.3, `SlicerKitOrca`'s `OrcaEngineCore.xcframework.zip` is an asset of the SlicerKit
+  release itself, and `engine.lock.json` names it there. The Release workflow rebuilds the engine
+  only when its inputs changed (the binary revision counts those builds) and re-attaches it
+  otherwise. Versions up to 0.1.2 keep pointing at the `engine-orca-2.5.3-r<n>` releases.
+
+## 0.1.2 (2026-12-11)
+
+### Changed
 - **GCodePreview draws with ViewportKit's wgpu renderer by default** (SK-32, forge D-56): GCodeKitUI
   links `ViewportKitRenderFFI` from the ViewportKit 0.1.0 release that `viewportkit.lock.json` names.
   The Metal renderer stays as the fallback for builds or GPUs without wgpu, and for scenes wgpu

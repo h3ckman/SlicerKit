@@ -39,7 +39,7 @@ flowchart LR
   ORCA --> OBIN["OrcaEngineCore.xcframework"]
   PRUSA --> PBIN["PrusaEngineCore.xcframework"]
 ```
-- **One repo, one manifest (SK-30).** Swift Package Manager only reads a `Package.swift` at the repo root for URL dependencies, so every product is declared there. Each engine keeps its own folder, license, lock file, CI workflow, and binary releases (`engine-orca-2.5.3-r1`, `engine-prusa-2.9.7-r1`).
+- **One repo, one manifest (SK-30).** Swift Package Manager only reads a `Package.swift` at the repo root for URL dependencies, so every product is declared there. Each engine keeps its own folder, license, lock file, CI workflow, and binaries, attached to each SlicerKit release (SK-05).
 - **Trade-off:** SwiftPM may download every binary target in the package even for products an app doesn't use, so an Orca-only app could also fetch PrusaSlicer's binary (downloaded, not linked: no license effect). Measure in M0; package traits (Swift 6.1) may avoid it; if it ever matters, an engine folder splits into its own repo with its history (`git filter-repo`).
 - The core never contains engine code, so it can carry MPL-2.0 instead of AGPL; each engine folder carries its engine's license, and apps take on the licenses of the engines they link.
 
@@ -103,7 +103,7 @@ let package = Package(
         .target(name: "GCodeKitUI", dependencies: ["GCodeKit"]),
         .target(name: "SlicerKit", dependencies: ["SlicerKitABI", "GCodeKit"]),
         .target(name: "SlicerKitConformance", dependencies: ["SlicerKit"]),
-        engineCore("OrcaEngineCore", folder: "engines/orca", release: "engine-orca-2.5.3-r1", checksum: "<sha256>"),
+        engineCore("OrcaEngineCore", folder: "engines/orca", release: "0.1.3", checksum: "<sha256>"),
         .target(name: "SlicerKitOrca", dependencies: ["SlicerKit", "OrcaEngineCore"],
                 path: "engines/orca/Sources/SlicerKitOrca", resources: [.copy("Profiles")]),
         .target(name: "SKTestEngine", path: "Tests/TestEngine"),            // MPL-2.0 C engine for tests
@@ -144,7 +144,7 @@ A hidden Benchmark screen runs the fixtures through each linked engine. The DocC
 
 ## Versions and releases
 - **SlicerKit** has SemVer tags (`0.1.0`; 0.x while the API moves) and a `CHANGELOG.md`.
-- **Each engine package** has SemVer tags of its own plus **engine binary releases** (`engine-orca-2.5.3-r1`) that happen only when its build inputs change, built by its CI and published by a person; its `engine.lock.json` records which binary it points at.
+- **Each engine binary** is attached to the SlicerKit release it ships in (SK-05): the Release workflow rebuilds it only when its build inputs change and re-attaches it otherwise; its `engine.lock.json` records which release carries it and the binary's revision.
 - **Gate G1 (SK-26):** SlicerKit 0.1.0 with its OrcaSlicer engine published on GitHub: tags, the engine binary attached, DocC on GitHub Pages, the sample building from the published packages. Forge's slicing work (its Phase 2b) starts against those releases. **G2:** SlicerKit 0.2.0 with SlicerKitPrusa.
 - **1.0** means the API is frozen: after Forge 1.0 ships on it, both official engines pass conformance, and the DocC is complete.
 - `EngineInfo` in every `GCodeFile` names the SlicerKit version, the engine, and its binary revision.
@@ -164,7 +164,7 @@ Mostly automated in each engine folder (its `docs/ci.md`); people make the judgm
 4. **Shim:** fix it if libslic3r's internals changed. The ABI stays the same, so SlicerKit and apps don't change.
 5. **Profiles:** the bundled subset comes from the same fork commit; check apps' own profiles for renamed keys; update the common-setting mapping if a key moved.
 6. **Tests:** conformance, then golden expectations regenerated with the matching desktop CLI.
-7. **Release:** run the Engine build with `release=true`, publish its draft release, merge its PR, tag a minor version with the Release workflow. Apps get an update PR.
+7. **Release:** run the Release workflow for a minor version; it builds the engine binary and attaches it to the release. Apps get an update PR.
 
 ## Licensing
 - **SlicerKit (MPL-2.0, SK-20):** no engine code inside, so it can be MPL-2.0 instead of AGPL; it lets anyone build on the API, including with a permissive engine, and it's the part Apple-platform companies could adopt. GCodeKit is MPL-2.0 and written from scratch (SK-14). Until Alex decides, the core is treated as AGPL-3.0 like everything else (Forge D-14).
