@@ -6,11 +6,14 @@ bumps the minor version. Each engine package notes its engine version and binary
 ## Unreleased
 
 ### Changed
+- **GCodePreview draws with ViewportKit's wgpu renderer by default** (SK-32, forge D-56): GCodeKitUI
+  links `ViewportKitRenderFFI` from the ViewportKit 0.1.0 release that `viewportkit.lock.json` names.
+  The Metal renderer stays as the fallback for builds or GPUs without wgpu, and for scenes wgpu
+  refuses. `.gcodePreviewRenderer(.metal)` (SPI `Benchmarks`) still picks Metal.
 - **The wgpu G-code renderer moved to ViewportKit** (forge D-55, D-56, [#52](https://github.com/h3ckman/SlicerKit/issues/52)):
   `gpu/` is gone. GCodeKitUI's wgpu path (`.gcodePreviewRenderer(.wgpu)`) draws with ViewportKit's
   renderer and its G-code layer, built from the ViewportKit commit in `viewportkit.lock.json`
-  (`scripts/build-viewportkit-render.sh`, `build/ViewportKitRenderFFI.xcframework`); Metal stays
-  the default. GCodeKit's move buffer follows ViewportKit's spec and is tested against its vectors.
+  (`scripts/build-viewportkit-render.sh`, `build/ViewportKitRenderFFI.xcframework`). GCodeKit's move buffer follows ViewportKit's spec and is tested against its vectors.
 - **GCodePreview draws at up to 120 Hz** on ProMotion screens: both renderers take their frames from
   a display link that asks for the display's full rate while something changes and pauses when
   idle. On iPhone the app needs `CADisableMinimumFrameDurationOnPhone` (the sample sets it). The

@@ -2,6 +2,16 @@
 
 Newest first. Each entry: context · what changed · findings · decisions touched · next.
 
+## 2026-12-11 (night): wgpu is GCodePreview's default; the sample's list-opened preview loads ([#58](https://github.com/h3ckman/SlicerKit/issues/58))
+- **Why:** Alex ran the sample on an iPhone 18 Pro with both renderers and saw no difference in viewing or the G-code controls, which passes D-56's gate. His video also showed the bundled G-code, opened from the home list, stuck on "Reading G-code…".
+- **Changed:**
+  - `GCodePreview` draws with ViewportKit's wgpu G-code layer by default, and the Metal renderer is the fallback (SK-31, SK-32).
+  - `viewportkit.lock.json` names the ViewportKit 0.1.0 release asset, so GCodeKitUI links the renderer without a Rust build.
+  - The sample reads G-code in `AppModel` (`AppModel+GCode.swift`), not in the preview screen's task.
+- **Finding:**
+  - In a collapsed `NavigationSplitView` (iPhone), pushing the detail from the list starts the screen's `.task` and cancels it about 45 ms later, during the transition. It isn't started again, and the old code swallowed the `CancellationError`. Reproduced on the iPhone 18 Pro Max simulator and confirmed with `os_log`. Slice › Preview is a normal push and never hit it.
+  - This session's sandbox couldn't decode video (VideoToolbox's services are blocked); `ffmpeg`, installed by Alex, decodes on the CPU.
+- **Decisions touched:** SK-31, SK-32.
 ## 2026-12-11: release notes from the PRs (forge D-57, [h3ckman/forge#43](https://github.com/h3ckman/forge/issues/43))
 - **Why:** generated notes are PR titles, written for reviewers. Under forge D-57, each PR writes its own note for users.
 - **Built:** the PR template's `release-note` block; `pr-release-note.yml` runs forge's check, required on `main`. `release.yml` writes the body with forge's `tools/release/notes.py` (plus an optional intro) and falls back to generated notes, grouped by `.github/release.yml`, only for a first version. `orca-release-watch.yml` and `orca-engine-build.yml` write their PRs' notes and post the check's status. `docs/ci.md` covers the CHANGELOG step in the release PR, and `AGENTS.md` has the rule.

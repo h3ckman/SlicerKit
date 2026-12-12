@@ -35,6 +35,12 @@ final class AppModel {
     var infillDensity = 15.0
     var supports = Supports.processDefault
 
+    // MARK: G-code
+
+    /// The G-code file being read or shown (AppModel+GCode.swift).
+    var gcode: (source: UUID, reading: GCodeReading)?
+    var gcodeTask: Task<Void, Never>?
+
     // MARK: Estimate and slice
 
     /// The latest estimate, with the input it's for (AppModel+Slicing.swift).

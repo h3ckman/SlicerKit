@@ -48,7 +48,7 @@ print(file.estimate.duration, file.layerCount)
 ## Products
 | Product | Engine | License | Status |
 |---|---|---|---|
-| `SlicerKit`, `GCodeKit`, `GCodeKitUI` | None (API, G-code parsing and preview) | MPL-2.0 | Working: `GCodeKitUI`'s `GCodePreview` (Metal) since 2026-12-10 |
+| `SlicerKit`, `GCodeKit`, `GCodeKitUI` | None (API, G-code parsing and preview) | MPL-2.0 | Working: `GCodeKitUI`'s `GCodePreview` since 2026-12-10 (ViewportKit's wgpu renderer by default since 2026-12-11, Metal as the fallback) |
 | `SlicerKitOrca` | OrcaSlicer 2.5.x | AGPL-3.0 | Working on the simulator; first release next |
 | `SlicerKitPrusa` | PrusaSlicer 2.9.x | AGPL-3.0 | Planned: second |
 | `SlicerKitNative` | Our own, in Rust | AGPL-3.0 or commercial | Starting now; default for supported plates from N1, with a G-code guard and Orca as fallback; contributions take the Forge CLA |

@@ -7,19 +7,19 @@ import SwiftUI
 struct PreviewScreen: View {
     let source: GCodeSource
 
-    @State private var document: GCodeDocument?
-    @State private var failure: String?
-    /// Metal, or ViewportKit's wgpu G-code layer when this build links it (forge D-56).
-    @State private var renderer = GCodePreview.Renderer.metal
+    @Environment(AppModel.self) private var appModel
+    /// ViewportKit's wgpu G-code layer (the default), or GCodeKitUI's Metal renderer.
+    @State private var renderer = GCodePreview.Renderer.wgpu
 
     var body: some View {
+        let reading = appModel.reading(of: source)
         Group {
-            if let document {
+            if case .read(let document) = reading {
                 GCodePreview(document: document)
                     .gcodePreviewRenderer(renderer)
                     .id(renderer)
                     .ignoresSafeArea(edges: .bottom)
-            } else if let failure {
+            } else if case .failed(let failure) = reading {
                 ContentUnavailableView("Can't Read the File", systemImage: "exclamationmark.triangle",
                                        description: Text(failure))
             } else {
@@ -41,7 +41,7 @@ struct PreviewScreen: View {
             ToolbarItem(placement: .principal) {
                 VStack(spacing: 0) {
                     Text(source.name).font(.headline).lineLimit(1)
-                    if let document {
+                    if case .read(let document) = reading {
                         Text(summary(document.metadata, layers: document.layers.count))
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -49,17 +49,7 @@ struct PreviewScreen: View {
                 }
             }
         }
-        .task {
-            // Parsing a large file takes a moment; leaving the screen cancels it.
-            let scoped = source.isSecurityScoped && source.url.startAccessingSecurityScopedResource()
-            defer { if scoped { source.url.stopAccessingSecurityScopedResource() } }
-            do {
-                document = try await GCodeDocument(contentsOf: source.url)
-            } catch is CancellationError {
-            } catch {
-                failure = error.localizedDescription
-            }
-        }
+        .onAppear { appModel.read(source) }
     }
 
     private func summary(_ metadata: GCodeDocument.Metadata, layers: Int) -> String {

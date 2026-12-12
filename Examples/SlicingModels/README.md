@@ -140,7 +140,10 @@ a SHA-256 of the exact settings the engine sliced with.
 
 ## Read the G-code off the main actor
 
-`PreviewScreen` reads the file in a `task`, so leaving the screen cancels a long read.
+`PreviewScreen` asks `AppModel.read(_:)` for the file when it appears, and the model reads it in
+its own task. The read isn't tied to the screen's lifecycle: in a collapsed split view, SwiftUI
+can start a detail screen's task and cancel it during the transition without starting it again.
+Opening another file cancels the read in progress.
 `GCodeDocument(contentsOf:)` streams the file in chunks and keeps every move in compact
 columns, about 40 bytes per move.
 
@@ -159,9 +162,9 @@ and frame times while scrubbing a layer per frame and orbiting, at the display's
 (120 Hz on ProMotion, which `CADisableMinimumFrameDurationOnPhone` in the Info.plist allows on
 iPhone). Run it on a device: the simulator draws with the Mac's GPU.
 
-When the package has ViewportKit's renderer (`scripts/build-viewportkit-render.sh` at the
-repository's root), the benchmark measures Metal and then ViewportKit's wgpu G-code layer, and
-the preview screen's toolbar has a menu to switch between them.
+The preview draws with ViewportKit's wgpu renderer, GCodeKitUI's default. The benchmark
+measures GCodeKitUI's Metal renderer and then wgpu on the same plate, and the preview screen's
+toolbar has a menu to switch between them.
 
 ## About the bundled files
 
