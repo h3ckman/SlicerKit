@@ -265,6 +265,17 @@
         }
       }
     },
+    "reason.unprintable.height": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The problem is at %@ mm."
+          }
+        }
+      }
+    },
     "reason.wrongKind": {
       "extractionState": "manual",
       "localizations": {
@@ -283,6 +294,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wait for the current slice to finish, or cancel it."
+          }
+        }
+      }
+    },
+    "recovery.emptyFirstLayer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make sure the model rests flat on the bed, or turn on supports."
           }
         }
       }

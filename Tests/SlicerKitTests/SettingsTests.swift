@@ -26,7 +26,7 @@ struct SettingsTests {
         #expect(supports.kind == .enumeration)
         #expect(supports.options.map(\.common) == ["off", "normal", "tree"])
         #expect(schema["no_such_setting"] == nil)
-        #expect(schema.settings.count == 17)
+        #expect(schema.settings.count == 18)
         // Every common setting the engine maps is one SlicerKit knows.
         let mapped = Set(schema.settings.compactMap(\.common))
         #expect(mapped.isSubset(of: Set(CommonSetting.allCases)))

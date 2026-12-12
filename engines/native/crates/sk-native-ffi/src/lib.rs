@@ -40,7 +40,7 @@ pub const SK_LOG_WARNING: c_int = 2;
 pub const SK_LOG_ERROR: c_int = 3;
 
 pub const ABI_MAJOR: u32 = 1;
-pub const ABI_MINOR: u32 = 0;
+pub const ABI_MINOR: u32 = 1;
 
 pub type ProgressFn = Option<unsafe extern "C" fn(*mut c_void, f64, *const c_char)>;
 pub type LogFn = Option<unsafe extern "C" fn(*mut c_void, c_int, *const c_char)>;
@@ -66,6 +66,8 @@ pub struct SkEngineVtable {
     pub job_result_json: Option<unsafe extern "C" fn(*mut Job, *mut *const c_char) -> SkStatus>,
     pub job_destroy: Option<unsafe extern "C" fn(*mut Job)>,
     pub last_error: Option<extern "C" fn() -> *const c_char>,
+    // 1.1
+    pub last_error_json: Option<extern "C" fn() -> *const c_char>,
 }
 
 static VTABLE: SkEngineVtable = SkEngineVtable {
@@ -87,6 +89,7 @@ static VTABLE: SkEngineVtable = SkEngineVtable {
     job_result_json: Some(job_result_json),
     job_destroy: Some(job_destroy),
     last_error: Some(last_error),
+    last_error_json: Some(last_error_json),
 };
 
 /// The engine's one exported symbol: its table for ABI major version 1, or NULL.
@@ -165,6 +168,11 @@ extern "C" fn info_json() -> *const c_char {
 
 extern "C" fn last_error() -> *const c_char {
     LAST_ERROR.with(|e| e.borrow().as_ref().map_or(std::ptr::null(), |s| s.as_ptr()))
+}
+
+/// ABI 1.1: this engine's messages say all it knows, so there is no detail document.
+extern "C" fn last_error_json() -> *const c_char {
+    std::ptr::null()
 }
 
 /// One loaded engine (`sk_engine`).

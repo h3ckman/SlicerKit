@@ -189,7 +189,7 @@ final class Runner: @unchecked Sendable {
         guard let pointer = library.entryPoint(SK_ABI_VERSION_MAJOR) else {
             throw ConformanceFailure(description: "the entry point returned no table for major version \(SK_ABI_VERSION_MAJOR)")
         }
-        return UnsafeRawPointer(pointer).assumingMemoryBound(to: sk_engine_vtable.self).pointee
+        return NativeLibrary.copy(of: UnsafeRawPointer(pointer))
     }
 
     /// Runs `body` with a fresh `sk_engine` whose folders are in the scratch folder.
@@ -211,6 +211,13 @@ final class Runner: @unchecked Sendable {
         table.last_error?().map { String(cString: $0) }
     }
 
+    /// An engine that gives error detail (ABI 1.1) gives it in the documented shape.
+    private func requireValidErrorDetail(_ table: sk_engine_vtable) throws {
+        guard let detail = table.last_error_json?() else { return }
+        let problems = ABISchemas.problems(String(cString: detail), against: "error")
+        try require(problems.isEmpty, "last_error_json: " + problems.joined(separator: "; "))
+    }
+
     static func json(_ string: String) -> String {
         let data = (try? JSONEncoder().encode(string)) ?? Data("\"\"".utf8)
         return String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\\/", with: "/")
@@ -223,10 +230,13 @@ final class Runner: @unchecked Sendable {
             }
             let raw = UnsafeRawPointer(pointer)
             let major = raw.load(as: UInt32.self)
+            let minor = raw.load(fromByteOffset: MemoryLayout<sk_engine_vtable>.offset(of: \.abi_minor)!, as: UInt32.self)
             let size = raw.load(fromByteOffset: MemoryLayout<sk_engine_vtable>.offset(of: \.struct_size)!, as: Int.self)
             try require(major == SK_ABI_VERSION_MAJOR, "the table says major version \(major)")
-            try require(size >= MemoryLayout<sk_engine_vtable>.size,
-                        "struct_size \(size) is smaller than the 1.0 table (\(MemoryLayout<sk_engine_vtable>.size))")
+            try require(size >= NativeLibrary.baseTableSize,
+                        "struct_size \(size) is smaller than the 1.0 table (\(NativeLibrary.baseTableSize))")
+            let size11 = MemoryLayout<sk_engine_vtable>.offset(of: \.last_error_json)! + MemoryLayout<UnsafeRawPointer>.size
+            try require(minor < 1 || size >= size11, "abi_minor \(minor) with a struct_size (\(size)) too small for 1.1")
             try require(library.entryPoint(SK_ABI_VERSION_MAJOR + 1) == nil, "returns a table for an unknown major version")
             try require(library.entryPoint(0) == nil, "returns a table for major version 0")
         }
@@ -281,6 +291,7 @@ final class Runner: @unchecked Sendable {
                 if let job { table.job_destroy!(job) }
                 try require(status == SK_ERR_EMPTY_PLATE, "status \(status.rawValue)")
                 try require(lastError(table) != nil, "no last_error")
+                try requireValidErrorDetail(table)
             }
         }
         await check("abi.badJob", "A job document that isn't JSON fails with SK_ERR_INVALID_ARGUMENT") {
@@ -290,6 +301,7 @@ final class Runner: @unchecked Sendable {
                 if let job { table.job_destroy!(job) }
                 try require(status == SK_ERR_INVALID_ARGUMENT, "status \(status.rawValue)")
                 try require(lastError(table) != nil, "no last_error")
+                try requireValidErrorDetail(table)
             }
         }
     }
@@ -578,6 +590,18 @@ final class Runner: @unchecked Sendable {
             try require(mesh.file.layerCount == file.file.layerCount, "\(mesh.file.layerCount) layers from the mesh, \(file.file.layerCount) from the file")
             let ratio = mesh.file.estimate.filamentMillimeters / max(file.file.estimate.filamentMillimeters, 1e-9)
             try require(abs(ratio - 1) < 0.02, "the mesh uses \(ratio)× the filament of the file")
+        }
+        await check("jobs.meshSoup", "A mesh whose triangles share no vertices slices like the same file") {
+            guard capabilities.contains(.meshInput) else { throw ConformanceSkip(reason: "no mesh_input capability") }
+            guard library.abiMinor >= 1 else { throw ConformanceSkip(reason: "the engine predates ABI 1.1, which asks for it") }
+            let folder = try folder("soup")
+            // A smooth outline of many short edges: without joined vertices its layers fall apart.
+            let fixture = ConformanceFixture.twistedVase(segments: 128)
+            let file = try await slice(try fixture.plate(writingFilesTo: folder), into: folder, name: "file.gcode")
+            let soup = try await slice(fixture.soupPlate, into: folder, name: "soup.gcode")
+            try require(soup.file.layerCount == file.file.layerCount, "\(soup.file.layerCount) layers from the soup, \(file.file.layerCount) from the file")
+            let ratio = soup.file.estimate.filamentMillimeters / max(file.file.estimate.filamentMillimeters, 1e-9)
+            try require(abs(ratio - 1) < 0.02, "the soup uses \(ratio)× the filament of the file")
         }
         for (capability, format) in [(EngineCapability.objInput, ModelFileFormat.obj), (.threeMFInput, .threeMF)] {
             await check("jobs.\(format.checkName)", "A \(format.rawValue.uppercased()) file slices like the same STL") {

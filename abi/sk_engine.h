@@ -40,7 +40,7 @@ extern "C" {
 #endif
 
 #define SK_ABI_VERSION_MAJOR 1u
-#define SK_ABI_VERSION_MINOR 0u
+#define SK_ABI_VERSION_MINOR 1u
 
 /* One loaded engine: resources, profiles, caches. Use from one thread at a time. */
 typedef struct sk_engine sk_engine;
@@ -113,7 +113,9 @@ typedef struct sk_engine_vtable {
      * "preview_data"}, "options": {"label_objects", "thumbnails", "max_threads"}}. */
     sk_status (*job_create)(sk_engine *engine, const char *job_json, sk_job **out_job);
     /* An in-memory mesh for an object whose "mesh" field names it (no file needed):
-     * vertices are xyz float triples in millimeters, Z up; indices are triangles. */
+     * vertices are xyz float triples in millimeters, Z up; indices are triangles. Vertices
+     * may repeat (a triangle soup, as many STL importers give it): the engine treats
+     * identical vertices as one, as it would reading the same mesh from a file. */
     sk_status (*job_add_mesh)(sk_job *job, const char *mesh_name,
                               const float *vertices, size_t vertex_count,
                               const uint32_t *indices, size_t index_count);
@@ -131,6 +133,16 @@ typedef struct sk_engine_vtable {
 
     /* The message for the last failure on the calling thread, or NULL. */
     const char *(*last_error)(void);
+
+    /* ---- 1.1 ---- */
+
+    /* The last failure on the calling thread as a document, or NULL when there is none or
+     * the engine knows no more than last_error says: {"code", "message", "objects": [...],
+     * "height_mm", "setting"}. code is a stable identifier from the engine (such as
+     * "empty_first_layer"); objects names the plate's objects concerned; height_mm is where
+     * in the print the problem is, or null; setting is the key at fault, or null. Valid
+     * until the next call on that thread. May be NULL in the table. */
+    const char *(*last_error_json)(void);
 } sk_engine_vtable;
 
 /*

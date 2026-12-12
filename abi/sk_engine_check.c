@@ -14,3 +14,6 @@ _Static_assert(offsetof(sk_engine_vtable, abi_major) == 0,
 _Static_assert(offsetof(sk_engine_vtable, abi_minor) == sizeof(uint32_t),
                "abi_minor must follow abi_major");
 _Static_assert(SK_ABI_VERSION_MAJOR == 1u, "SlicerKit's Swift code implements ABI major 1");
+_Static_assert(offsetof(sk_engine_vtable, last_error_json) ==
+                   offsetof(sk_engine_vtable, last_error) + sizeof(void *),
+               "ABI 1.1 appends last_error_json right after the 1.0 table");

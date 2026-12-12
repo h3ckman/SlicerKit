@@ -62,10 +62,11 @@ The header is [`abi/sk_engine.h`](../abi/sk_engine.h). It's the same on every pl
 - **Plain C at the boundary:** integers, UTF-8 strings, JSON documents for anything structured, float/index buffers for in-memory meshes, opaque handles (`sk_engine`, `sk_job`).
 - **Ownership:** strings an engine returns stay valid until the next call on the same object or its destruction; callers copy what they keep.
 - **Threads:** an `sk_engine` is used from one thread at a time; `job_run` blocks on a thread the caller owns; the engine may use its own worker threads, capped by `max_threads`; `job_cancel` works from any thread and returns at once. An engine whose core keeps global state may run one job at a time per process and make the others wait (the Orca shim does: libslic3r fills process-wide tables while slicing); a waiting job still honors `job_cancel`.
-- **Errors:** an `sk_status` plus `last_error()` text. No exception crosses the boundary; a C++ failure becomes `SK_ERR_INTERNAL`, never a crash.
+- **Errors:** an `sk_status` plus `last_error()` text, and from ABI 1.1 `last_error_json()`: what went wrong as a document (`code`, `message`, the `objects` concerned, `height_mm`, the `setting` at fault), so an app can point at the model and the layer ([#66](https://github.com/h3ckman/SlicerKit/issues/66)). SlicerKit turns it into `SlicingSession.Error.unprintable(_:)` (or `invalidSetting` when only a setting is at fault). No exception crosses the boundary; a C++ failure becomes `SK_ERR_INTERNAL`, never a crash.
 - **Sandbox:** no network; reads only its resources and the inputs it's given; writes only to `temp_dir` and the job's output paths.
 - **Determinism:** the same inputs give the same G-code, so golden tests can compare it with desktop output.
-- **Versioning:** a major version may change anything. Minor versions only append fields to the table; callers check `struct_size` before using one.
+- **Versioning:** a major version may change anything. Minor versions only append fields to the table; callers check `struct_size` before using one. SlicerKit copies the part of an engine's table its `struct_size` covers and treats later fields as absent, so engines built for 1.0 keep working. 1.1 (SlicerKit 0.2.0) appends `last_error_json`.
+- **Meshes:** `job_add_mesh` takes indexed triangles, and a triangle soup (three vertices per triangle, none shared) is valid input: the engine joins identical vertices, as it would reading the same mesh from a file.
 
 ### Documents at the boundary
 | Call | JSON | Notes |
@@ -79,6 +80,7 @@ The header is [`abi/sk_engine.h`](../abi/sk_engine.h). It's the same on every pl
 | `job_create` | `{config, objects[{name, path or mesh, transform, overrides, copies}], outputs{gcode_path, resolved_settings, preview_data}, options{label_objects, thumbnails, max_threads}}` | `copies` become instances, not duplicates |
 | `job_estimate` | `{triangles, objects, peak_bytes_estimate, notes[]}` | Before running; feeds `SlicingSession.estimate()` |
 | `job_result_json` | `{gcode_path, statistics{duration_s, filament_mm, filament_g, layers}, warnings[{code, message, objects}], resolved_settings_sha256, preview_data_path}` | |
+| `last_error_json` (1.1) | `{code, message, objects[], height_mm, setting}` | After a failure, or NULL; codes are the engine's (Orca: `empty_first_layer`, `slicing`, `validate`) |
 
 The documents' JSON Schemas are in `abi/schemas/`; the conformance kit checks every engine's documents against them.
 
@@ -142,10 +144,10 @@ Why not make the engine package itself a fork: Swift Package Manager clones a pa
 
 ## The conformance kit
 `SlicerKitConformance` is a library product. An engine's test target runs `ConformanceSuite(engine:options:).run()` and records every failed check; the result is a `Codable` `ConformanceReport`, which CI keeps as a file per run (`SLICERKIT_RESULTS`) for the scoreboard. Checks, each with a stable id:
-- **ABI:** negotiation (major version, `struct_size`, no table for other majors), every slot filled, `info_json` and the settings schema valid against `abi/schemas/`, known capabilities only, `create` rejecting bad options with a message, `SK_ERR_EMPTY_PLATE` and `SK_ERR_INVALID_ARGUMENT` with `last_error`.
+- **ABI:** negotiation (major version, `struct_size`, no table for other majors), every slot filled, `info_json` and the settings schema valid against `abi/schemas/`, known capabilities only, `create` rejecting bad options with a message, `SK_ERR_EMPTY_PLATE` and `SK_ERR_INVALID_ARGUMENT` with `last_error` (and `last_error_json`, where given, valid against its schema).
 - **Settings:** the schema is consistent (unique keys, known common settings and choices, defaults within limits); every common setting the engine maps reaches its keys; an unknown override fails with `unknownSetting`.
 - **Profiles** (engines with a profile format): the bundled catalog loads and matches its schema; a selection resolves to the same SHA-256 every time.
-- **Jobs**, on four generated fixtures (`cube_20mm`, `d20_30mm`, `cylinder_20x30mm`, `plate_4x_cube_10mm`): monotonic progress to 1; the G-code parses with GCodeKit, has the layers the engine reported and extrudes what it reported (±5%); the print has the model's height and footprint; nothing is written beside the output; identical G-code from identical inputs after normalization; copies as instances (same layers, twice the filament); a mesh slices like its file; `estimate()` counts triangles and instances; `cancel()` ends the slice within 500 ms and removes the partial file.
+- **Jobs**, on four generated fixtures (`cube_20mm`, `d20_30mm`, `cylinder_20x30mm`, `plate_4x_cube_10mm`): monotonic progress to 1; the G-code parses with GCodeKit, has the layers the engine reported and extrudes what it reported (±5%); the print has the model's height and footprint; nothing is written beside the output; identical G-code from identical inputs after normalization; copies as instances (same layers, twice the filament); a mesh slices like its file, and so does a triangle soup of a 128-sided twisted vase (`jobs.meshSoup`); `estimate()` counts triangles and instances; `cancel()` ends the slice within 500 ms and removes the partial file.
 - **Errors:** unreadable models and objects off the bed map to `unreadableModel` and `outsideBuildVolume` naming the object.
 
 Checks for capabilities an engine doesn't claim are skipped, not failed. A tiny MPL-2.0 **test engine** in plain C (`Tests/TestEngine`, fake G-code, deterministic) implements the whole table and passes with no skips, so SlicerKit's own tests run on Linux and in seconds without a real engine.
