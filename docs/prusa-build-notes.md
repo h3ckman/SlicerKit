@@ -49,7 +49,7 @@ What we know before the first build (SlicerKit milestone M2). Keep it current as
 3. Handle what differs from Orca: heatshrink, LibBGCode, Clipper2, the stub headers.
 4. First light on the simulator, then the device; record sizes and times in SlicerKit's `docs/benchmarks.md`.
 5. The shim: schema from PrusaSlicer's option registry with the common-setting mapping, INI catalog and resolution, jobs, cancel, statistics. Export only `sk_prusa_engine`; package the dynamic framework.
-6. Conformance kit, then golden tests against the PrusaSlicer CLI of the same version; CI; `engine-prusa-2.9.7-r1`; SlicerKit 0.2.0 with SlicerKitPrusa (gate G2).
+6. Conformance kit, then golden tests against the PrusaSlicer CLI of the same version; CI; `engine-prusa-2.9.7-r1`; the SlicerKit release with SlicerKitPrusa (gate G2).
 
 ## Sources
 - PrusaSlicer's `deps/+*/*.cmake` recipes at tag `version_2.9.7`

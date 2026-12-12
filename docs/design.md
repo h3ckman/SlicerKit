@@ -145,7 +145,7 @@ A hidden Benchmark screen runs the fixtures through each linked engine. The DocC
 ## Versions and releases
 - **SlicerKit** has SemVer tags (`0.1.0`; 0.x while the API moves) and a `CHANGELOG.md`.
 - **Each engine binary** is attached to the SlicerKit release it ships in (SK-05): the Release workflow rebuilds it only when its build inputs change and re-attaches it otherwise; its `engine.lock.json` records which release carries it and the binary's revision.
-- **Gate G1 (SK-26):** SlicerKit 0.1.0 with its OrcaSlicer engine published on GitHub: tags, the engine binary attached, DocC on GitHub Pages, the sample building from the published packages. Forge's slicing work (its Phase 2b) starts against those releases. **G2:** SlicerKit 0.2.0 with SlicerKitPrusa.
+- **Gate G1 (SK-26):** SlicerKit 0.1.0 with its OrcaSlicer engine published on GitHub: tags, the engine binary attached, DocC on GitHub Pages, the sample building from the published packages. Forge's slicing work (its Phase 2b) starts against those releases. **G2:** the SlicerKit release that adds SlicerKitPrusa.
 - **1.0** means the API is frozen: after Forge 1.0 ships on it, both official engines pass conformance, and the DocC is complete.
 - `EngineInfo` in every `GCodeFile` names the SlicerKit version, the engine, and its binary revision.
 

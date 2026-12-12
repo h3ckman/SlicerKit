@@ -3,6 +3,21 @@
 SlicerKit follows [Semantic Versioning](https://semver.org); while it's 0.x, a breaking change
 bumps the minor version. Each engine package notes its engine version and binary revision.
 
+## 0.2.0 (2026-12-12)
+
+### Breaking
+- `SlicingSession.Error` gains the case `unprintable(_:)`: a `switch` over it with no `default` needs the new case. ([#66](https://github.com/h3ckman/SlicerKit/issues/66))
+
+### Added
+- When the engine can't slice a plate, SlicingSession.Error.unprintable says why, in which objects, and at what height, instead of a bare "Errors". ([#70](https://github.com/h3ckman/SlicerKit/pull/70))
+
+### Fixed
+- Models sent as in-memory meshes straight from an STL importer (no shared vertices) slice with OrcaSlicer instead of failing with an empty first layer. ([#70](https://github.com/h3ckman/SlicerKit/pull/70))
+
+### Under the hood
+- Each SlicerKit release carries its engine binary, and the tag's Package.swift names that release's own zip. ([#68](https://github.com/h3ckman/SlicerKit/pull/68))
+- Engine ABI 1.1 adds last_error_json; engines built for 1.0 keep working. The conformance kit checks triangle-soup meshes and error documents. ([#70](https://github.com/h3ckman/SlicerKit/pull/70))
+
 ## 0.1.3 (2026-12-11)
 
 ### Changed
