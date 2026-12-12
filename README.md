@@ -2,7 +2,7 @@
 
 Slice 3D models into G-code on iPhone and iPad: on device, private, with real slicer engines behind one Swift API.
 
-> **Status (2026-12-10): working, not yet released.** The Swift API, GCodeKit, and the OrcaSlicer 2.5.3 engine slice on the iPhone Simulator (all tests pass); CI builds and publishes releases. The first, **0.0.1**, proves the release chain end to end (OrcaCore's core → the engine binary → a tagged SlicerKit) so apps can build on releases; **0.1.0** is the first one we'll announce: the full API, `GCodeKitUI`, DocC, the sample app. How SlicerKit fits with the Forge app and our OrcaSlicer fork: [Forge in one page](https://github.com/h3ckman/forge/blob/main/docs/summary.md).
+> **Status (2026-12-10): working, not yet released.** The Swift API, GCodeKit, and the OrcaSlicer 2.5.3 engine slice on the iPhone Simulator (all tests pass); CI builds and publishes releases. The first, **0.0.1**, proves the release chain end to end (OrcaCore's core → the engine binary → a tagged SlicerKit) so apps can build on releases; **0.1.0** is the first one we'll announce: the full API, `GCodeKitUI`, DocC, the sample app. How SlicerKit fits with the Thingforge app and our OrcaSlicer fork: [Thingforge in one page](https://github.com/h3ckman/forge/blob/main/docs/summary.md).
 
 ## The big picture, kept focused
 SlicerKit aims to be *the* way Apple-platform apps slice, and later Android and the web too. That's a big goal, so it moves in gated steps and each one ships something usable:
@@ -69,6 +69,9 @@ Apps take on the license of the engines they link. The core contains no engine c
 - **What's next:** [`docs/roadmap.md`](docs/roadmap.md).
 - **Building the Orca engine:** `engines/orca/scripts/build-engine.sh` ([`docs/orca-build-notes.md`](docs/orca-build-notes.md)). The first build takes about 25 minutes; later ones, seconds to minutes.
 - **Coding agents:** [`AGENTS.md`](AGENTS.md); Claude Code runs `/kickoff`.
+
+## Used by
+[Thingforge](https://thingforge.app) ("Thingforge: Make It Real"), an iPhone and iPad 3D-printing studio that slices on the device with SlicerKit ([h3ckman/forge-ios](https://github.com/h3ckman/forge-ios); the project behind it is [Forge](https://github.com/h3ckman/forge)). SlicerKit is a library for any app and is never sold (forge D-38).
 
 ## Upstream
 An independent project, not affiliated with or endorsed by OrcaSlicer or Prusa Research. The engines are built from [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) (through our fork [h3ckman/OrcaCore](https://github.com/h3ckman/OrcaCore), which adds a core-only build per platform and offers it upstream) and, next, [PrusaSlicer](https://github.com/prusa3d/PrusaSlicer) the same way (both AGPL-3.0).
