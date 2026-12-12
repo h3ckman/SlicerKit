@@ -6,7 +6,7 @@ SlicerKitOrca's engine binary is built by the same script locally and in CI (`en
 ```
 fork change (h3ckman/OrcaCore, core/<tag>)
   → tag core-v2.5.3-rN           the fork's Core workflow publishes OrcaCore archives (per platform)
-  → release watch (daily)        PR pointing engine.lock.json at the new core; builds and tests
+  → release watch (hourly)       PR pointing engine.lock.json at the new core; builds and tests
                                  the engine on it and merges when that passes
 engine change (shim, Orca core, Orca version)
   → its PR's Engine build        builds and tests the engine; merge
@@ -41,7 +41,7 @@ The notes come from the **Release note** in each pull request merged since the l
 forge's reusable check (D-57), required on `main`: the PR description's `release-note` block holds one line per change (`New:`, `Improved:`, `Fixed:` or `Under the hood:`) or `none`, and the PR gets the matching `note:` label. Pull requests opened by `orca-release-watch.yml` and `orca-engine-build.yml` write their own note and post the check's status, since the built-in token starts no workflows.
 
 ### `orca-release-watch.yml`: notice new OrcaSlicer releases and Orca core releases
-GitHub Actions can't trigger on releases in another repository, so a scheduled job polls once a day.
+GitHub Actions can't trigger on releases in another repository, so it polls: for Orca cores every hour, for OrcaSlicer releases once a day.
 - **`check`** (`scripts/ci/latest-upstream-release.sh`): for a newer stable OrcaSlicer release it opens an issue: rebase the fork's commits onto the new tag as `core/<tag>`, move `engine.lock.json` to it, build, then release as above. The issue lists the dependency recipes Orca changed.
 - **`core`**: for a newer `core-v<version>-r<n>` release in the fork, it opens a PR that sets `fork.commit` and `fork.core` (release, archive URLs, SHA-256s; `macos` too when the release has a macOS archive, which the engine doesn't build yet).
 - **`engine`** calls the Engine build on that PR's branch (its `ref` input), since a PR the built-in token opens starts no workflows; **`merge`** merges the PR when it passes. A failed build leaves the PR open and the run red. The next release builds the engine on the merged core.

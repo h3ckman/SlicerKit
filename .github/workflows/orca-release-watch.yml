@@ -1,6 +1,6 @@
-# Checks once a day (1) whether OrcaSlicer published a new stable release: if so, it opens a
+# Checks (1) once a day whether OrcaSlicer published a new stable release: if so, it opens a
 # tracking issue, since the fork's commits get rebased onto the new tag as core/<tag>;
-# and (2) whether the fork published a newer Orca core: if so, it opens a PR that points
+# and (2) every hour whether the fork published a newer Orca core: if so, it opens a PR that points
 # engine.lock.json at it, builds and tests the engine on that branch (Engine build), and merges
 # the PR when that passes. A PR the built-in token opens starts no workflows, which is why this
 # workflow runs the build itself. A failed build leaves the PR open and the run red (docs/ci.md).
@@ -11,7 +11,8 @@ name: OrcaSlicer release watch
 
 on:
   schedule:
-    - cron: "17 9 * * *"   # daily at 09:17 UTC
+    - cron: "17 9 * * *"   # daily at 09:17 UTC: OrcaSlicer releases and Orca cores
+    - cron: "47 * * * *"   # hourly: Orca cores only (a few seconds when there's nothing new)
   workflow_dispatch:
 
 permissions:
@@ -24,6 +25,7 @@ defaults:
 
 jobs:
   check:
+    if: github.event.schedule != '47 * * * *'
     runs-on: ubuntu-latest
     permissions:
       contents: read
