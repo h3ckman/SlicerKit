@@ -3,7 +3,16 @@
 SlicerKit follows [Semantic Versioning](https://semver.org); while it's 0.x, a breaking change
 bumps the minor version. Each engine package notes its engine version and binary revision.
 
-## Unreleased
+## 0.1.3 (2026-12-11)
+
+### Changed
+- **GCodeKitUI takes the wgpu renderer from ViewportKit's package** ([#63](https://github.com/h3ckman/SlicerKit/issues/63), ViewportKit VK-13):
+  it depends on ViewportKit's `ViewportKitRender` product at the release `viewportkit.lock.json` names
+  (0.2.0, and its patch releases) instead of declaring the binary itself, so an app that also draws
+  with ViewportKit, like Thingforge's plate, links one copy and shares one GPU context.
+  CI's parity runs still link the commit the lock pins, from `build/`.
+
+## 0.1.2 (2026-12-11)
 
 ### Changed
 - **GCodePreview draws with ViewportKit's wgpu renderer by default** (SK-32, forge D-56): GCodeKitUI

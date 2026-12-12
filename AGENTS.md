@@ -27,7 +27,7 @@ Read first: `docs/design.md` → `docs/api.md` → `docs/engines.md` → `docs/k
 | `Tests/TestEngine/` | `SKTestEngine`: a tiny MPL-2.0 engine in C for tests (deterministic fake G-code) |
 | `Tests/` | Swift Testing for the core, GCodeKit, and GCodeKitUI (Apple only) |
 | `engines/<id>/` | One folder per engine: `engine.lock.json` (upstream release, fork commit, published binary), `shim/` (the C++ ABI shim and its CMake project, which includes the fork's build), `Sources/` (the Swift adapter), `Tests/`, `scripts/` (build, package, smoke test, CI helpers). Docs: `orca-build-notes.md`, `orca-fork.md`, `prusa-build-notes.md` |
-| `viewportkit.lock.json` | The ViewportKit commit (and, once published, the release) whose renderer GCodeKitUI's wgpu path links; `scripts/build-viewportkit-render.sh` builds it |
+| `viewportkit.lock.json` | The ViewportKit release whose `ViewportKitRender` product GCodeKitUI's wgpu path depends on (patch releases follow), and the commit `scripts/build-viewportkit-render.sh` builds for CI's parity runs |
 | `.github/workflows/` | One build workflow and one release watch per engine, triggered only by changes in its folder (`docs/ci.md`) |
 | `Examples/SlicingModels/` | Apple-style sample project (*Slicing models on iPhone and iPad*); depends on this package by relative path; has a preview benchmark screen |
 | `docs/` | `design.md`, `api.md`, `engines.md`, `kit-conventions.md`, `on-device.md`, `upstream.md`, `native-engine.md` (design as it stands); `decisions.md`, `roadmap.md`, `log/` (one file per month), `benchmarks.md` (working notes); `plans/` (plans spanning sessions, finished ones in `plans/done/`) |
