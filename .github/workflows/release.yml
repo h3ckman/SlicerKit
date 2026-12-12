@@ -1,65 +1,173 @@
-# Tags a SlicerKit version (SemVer, for SwiftPM) and creates its GitHub release. Started by
-# hand: publishing a version is a person's decision. Apps such as Forge follow published
-# versions only, so this is the step that hands a new engine or API to them.
+# Publishes a SlicerKit version (SemVer, for SwiftPM): one GitHub release with the engine
+# binaries attached. Started by hand: publishing a version is a person's decision. Apps such
+# as Forge follow published versions only, so this is the step that hands a new engine or API
+# to them.
+#
+#   1. engine: when the Orca engine's inputs (engines/orca/scripts/ci/inputs-hash.sh) changed
+#      since the binary engine.lock.json names, builds and tests a new one with the next
+#      binary revision (orca-engine-build.yml); otherwise reuses that binary after checking
+#      its checksum.
+#   2. publish: commits engine.lock.json pointing at this version's own release asset
+#      (…/releases/download/<version>/OrcaEngineCore.xcframework.zip, with its checksum), drafts
+#      the release on that commit with the zip and the notes, downloads the uploaded zip and
+#      checks it against the lock file, then publishes the release, which tags the commit. The
+#      same commit then goes to main (or, if main moved, a PR brings it there).
+#
+# So the tag's Package.swift always names a binary attached to the same release. dry_run does
+# everything up to publishing, then deletes the draft and its branch.
 #
 # The release body comes from the Release note in each pull request since the last version
 # (forge D-57, h3ckman/forge tools/release/notes.py); CHANGELOG.md gets the same entry in the
-# release PR beforehand (docs/releasing.md). "intro" is an optional hand-written paragraph.
-#
-# Before tagging it checks that every engine binary engine.lock.json names is a published
-# (not draft) release whose zip matches the recorded checksum, so a tag can never point
-# SwiftPM at a missing or different binary.
+# release PR beforehand (docs/ci.md). "intro" is an optional hand-written paragraph.
 name: Release
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "SlicerKit version to tag, without a v (for example 0.1.0)"
+        description: "SlicerKit version to release, without a v (for example 0.1.0)"
         required: true
       intro:
         description: "Optional paragraph to open the release notes"
         required: false
         default: ""
+      rebuild_engine:
+        description: "Build a new engine binary even if its inputs are unchanged (a new Xcode, say)"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Build, commit, draft and check, then delete the draft instead of publishing"
+        type: boolean
+        default: false
 
 permissions:
-  contents: write   # tag and release
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 defaults:
   run:
     shell: bash
 
 jobs:
-  release:
+  prepare:
+    name: Check the version and the engine
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      rebuild: ${{ steps.engine.outputs.rebuild }}
+      revision: ${{ steps.engine.outputs.revision }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check the version
         env:
           VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
           GH_TOKEN: ${{ github.token }}
         run: |
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$VERSION isn't MAJOR.MINOR.PATCH"; exit 1; }
+          if [ "$DRY_RUN" != true ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Release from main (or set dry_run)."; exit 1
+          fi
           if git ls-remote --exit-code --tags origin "refs/tags/$VERSION" >/dev/null; then
             echo "::error::$VERSION is already tagged"; exit 1
           fi
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "::error::$VERSION already has a release (a draft?); delete it first."; exit 1
+          fi
 
-      - name: Check the engine binaries
+      - name: Rebuild or reuse the Orca engine
+        id: engine
+        working-directory: engines/orca
         env:
-          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.rebuild_engine }}
         run: |
-          for lock in engines/*/engine.lock.json; do
-            release=$(jq -r '.binary.release // empty' "$lock")
-            [ -n "$release" ] || { echo "$lock: no engine release yet; its product is left out."; continue; }
-            url=$(jq -r .binary.url "$lock"); checksum=$(jq -r .binary.checksum "$lock")
-            draft=$(gh release view "$release" --json isDraft --jq .isDraft)
-            [ "$draft" = "false" ] || { echo "::error file=$lock::$release is still a draft; publish it first."; exit 1; }
-            actual=$(curl -fsSL "$url" | shasum -a 256 | cut -d' ' -f1)
-            [ "$actual" = "$checksum" ] || { echo "::error file=$lock::$release's zip doesn't match the recorded checksum."; exit 1; }
-            echo "$lock: $release is published and matches."
-          done
+          recorded=$(jq -r '.binary.inputs_hash // empty' engine.lock.json)
+          current=$(bash scripts/ci/inputs-hash.sh)
+          revision=$(jq -r '.binary.revision // 0' engine.lock.json)
+          if [ "$current" = "$recorded" ] && [ "$FORCE" != true ]; then
+            echo "Engine inputs match revision $revision ($(jq -r .binary.release engine.lock.json)): reusing its binary."
+            echo "rebuild=false" >> "$GITHUB_OUTPUT"
+            echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          else
+            echo "Engine inputs changed since revision $revision (or a rebuild was asked for): building revision $((revision + 1))."
+            echo "rebuild=true" >> "$GITHUB_OUTPUT"
+            echo "revision=$((revision + 1))" >> "$GITHUB_OUTPUT"
+          fi
+
+  engine:
+    name: Engine
+    needs: prepare
+    if: needs.prepare.outputs.rebuild == 'true'
+    uses: ./.github/workflows/orca-engine-build.yml
+    with:
+      revision: ${{ fromJSON(needs.prepare.outputs.revision) }}
+
+  publish:
+    name: ${{ inputs.dry_run && 'Dry run' || 'Publish' }}
+    needs: [prepare, engine]
+    if: always() && needs.prepare.result == 'success' && (needs.engine.result == 'success' || needs.engine.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write        # the release commit, the release and its tag
+      pull-requests: write   # the PR when main moved during the release
+      statuses: write        # the release-note check the release commit needs on main (forge D-57)
+    env:
+      VERSION: ${{ inputs.version }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      REBUILD: ${{ needs.prepare.outputs.rebuild }}
+      REVISION: ${{ needs.prepare.outputs.revision }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.prepare.outputs.rebuild == 'true'
+        with:
+          name: OrcaEngineCore.xcframework
+          path: assets
+
+      - name: Reuse the current engine binary
+        if: needs.prepare.outputs.rebuild != 'true'
+        run: |
+          url=$(jq -r .binary.url engines/orca/engine.lock.json)
+          checksum=$(jq -r .binary.checksum engines/orca/engine.lock.json)
+          mkdir -p assets
+          curl -fsSL -o assets/OrcaEngineCore.xcframework.zip "$url"
+          actual=$(shasum -a 256 assets/OrcaEngineCore.xcframework.zip | cut -d' ' -f1)
+          [ "$actual" = "$checksum" ] || { echo "::error::$url doesn't match engine.lock.json's checksum."; exit 1; }
+          echo "$checksum" > assets/OrcaEngineCore.xcframework.zip.sha256
+
+      - name: Point engine.lock.json at this release
+        run: |
+          lock=engines/orca/engine.lock.json
+          checksum=$(shasum -a 256 assets/OrcaEngineCore.xcframework.zip | cut -d' ' -f1)
+          [ "$checksum" = "$(tr -d '[:space:]' < assets/OrcaEngineCore.xcframework.zip.sha256)" ] \
+            || { echo "::error::The zip doesn't match its .sha256."; exit 1; }
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$VERSION/OrcaEngineCore.xcframework.zip"
+          inputs_hash=$(bash engines/orca/scripts/ci/inputs-hash.sh)
+          jq --argjson rev "$REVISION" --arg rel "$VERSION" --arg url "$url" --arg sum "$checksum" --arg h "$inputs_hash" \
+             '.binary.revision = $rev | .binary.release = $rel | .binary.url = $url | .binary.checksum = $sum | .binary.inputs_hash = $h' \
+             "$lock" > "$RUNNER_TEMP/lock.json" && mv "$RUNNER_TEMP/lock.json" "$lock"
+          git diff "$lock"
+
+      - name: Commit the release
+        id: commit
+        run: |
+          if [ "$DRY_RUN" = true ]; then branch="release/$VERSION-dry-run-$GITHUB_RUN_ID"; else branch="release/$VERSION"; fi
+          upstream=$(jq -r .upstream.tag engines/orca/engine.lock.json)
+          if [ "$REBUILD" = true ]; then engine="a new Orca engine binary (revision $REVISION, OrcaSlicer $upstream)"
+          else engine="the Orca engine binary of revision $REVISION (OrcaSlicer $upstream)"; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "SlicerKit $VERSION" -m "engine.lock.json names $engine, attached to the $VERSION release."
+          git push origin "HEAD:refs/heads/$branch"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -69,24 +177,68 @@ jobs:
 
       - name: Assemble the notes
         env:
-          VERSION: ${{ inputs.version }}
           INTRO: ${{ inputs.intro }}
-          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.commit.outputs.sha }}
         run: |
-          previous=$(gh api "repos/${{ github.repository }}/tags?per_page=100" --paginate --jq '.[].name' \
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --paginate --jq '.[].name' \
             | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | { cat; echo "$VERSION"; } | sort -V | grep -B1 -x "$VERSION" | head -1)
-          if [ "$previous" = "$VERSION" ]; then
-            echo "First version: GitHub's generated notes."; : > notes.md
-          else
-            python3 forge-tools/tools/release/notes.py assemble "${{ github.repository }}" "$previous" "${{ github.sha }}" \
-              --version "$VERSION" --tag "$VERSION" --intro "$INTRO" --out notes.md
-          fi
+          python3 forge-tools/tools/release/notes.py assemble "$GITHUB_REPOSITORY" "$previous" "$SHA" \
+            --version "$VERSION" --tag "$VERSION" --intro "$INTRO" --out notes.md
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Tag and release
+      # Nothing is public until the uploaded zip has been checked against the committed lock.
+      - name: Draft the release and check its engine zip
         env:
-          VERSION: ${{ inputs.version }}
-          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.commit.outputs.sha }}
         run: |
-          if [ -s notes.md ]; then notes=(--notes-file notes.md); else notes=(--generate-notes); fi
-          gh release create "$VERSION" --target "${{ github.sha }}" --title "SlicerKit $VERSION" "${notes[@]}"
+          gh release create "$VERSION" --draft --target "$SHA" --title "SlicerKit $VERSION" --notes-file notes.md \
+            assets/OrcaEngineCore.xcframework.zip assets/OrcaEngineCore.xcframework.zip.sha256
+          mkdir check
+          gh release download "$VERSION" --dir check --pattern OrcaEngineCore.xcframework.zip
+          git show "$SHA:engines/orca/engine.lock.json" > check/lock.json
+          want=$(jq -r .binary.checksum check/lock.json)
+          got=$(shasum -a 256 check/OrcaEngineCore.xcframework.zip | cut -d' ' -f1)
+          [ "$got" = "$want" ] || { echo "::error::The uploaded zip ($got) doesn't match the lock file ($want)."; exit 1; }
+          [ "$(jq -r .binary.url check/lock.json)" = "https://github.com/$GITHUB_REPOSITORY/releases/download/$VERSION/OrcaEngineCore.xcframework.zip" ] \
+            || { echo "::error::engine.lock.json doesn't name this release's asset."; exit 1; }
+          {
+            echo "### Engine binary"
+            echo "Revision $REVISION ($([ "$REBUILD" = true ] && echo built || echo reused)), checksum \`$want\`, at the commit $SHA."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Delete the dry run's draft and branch
+        if: always() && inputs.dry_run && steps.commit.outputs.branch
+        env:
+          BRANCH: ${{ steps.commit.outputs.branch }}
+        run: |
+          gh release delete "$VERSION" --yes || true
+          git push origin --delete "$BRANCH"
+          echo "Dry run: nothing published." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish the release
+        if: ${{ !inputs.dry_run }}
+        run: |
+          gh release edit "$VERSION" --draft=false --latest
+          url=$(jq -r .binary.url engines/orca/engine.lock.json)
+          got=$(curl -fsSL "$url" | shasum -a 256 | cut -d' ' -f1)
+          [ "$got" = "$(jq -r .binary.checksum engines/orca/engine.lock.json)" ] \
+            || { echo "::error::$url doesn't match the lock file after publishing."; exit 1; }
+          echo "Published $VERSION: $url" >> "$GITHUB_STEP_SUMMARY"
+
+      # main requires the release-note check (forge D-57), which the built-in token's push
+      # doesn't start, so the commit gets its status here.
+      - name: Bring the release commit to main
+        if: ${{ !inputs.dry_run }}
+        env:
+          BRANCH: ${{ steps.commit.outputs.branch }}
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state=success \
+            -f context="release-note / check" -f description="Release commit: the notes are the release's"
+          if git push origin "$SHA:refs/heads/main"; then
+            git push origin --delete "$BRANCH"
+          else
+            gh pr create --base main --head "$BRANCH" --title "SlicerKit $VERSION: engine.lock.json" \
+              --body "$(printf '%s\n\n## Release note\n```release-note\nnone\n```' \
+                "main moved while $VERSION was released; this brings its release commit (engine.lock.json naming the $VERSION release's engine zip) to main.")"
+          fi
