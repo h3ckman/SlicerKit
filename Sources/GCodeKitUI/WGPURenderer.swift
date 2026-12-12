@@ -4,6 +4,9 @@ import GCodeKit
 import MetalKit
 import OSLog
 import QuartzCore
+#if canImport(ViewportKitRender)
+import ViewportKitRender
+#endif
 import ViewportKitRenderFFI
 import simd
 
@@ -25,7 +28,8 @@ struct WGPURendererError: Error, CustomStringConvertible {
     }
 }
 
-/// The wgpu device, shared by every preview.
+/// The wgpu device, shared by every preview, and with an app's other wgpu views when
+/// ViewportKit's package supplies the renderer (its `RenderContext.shared`).
 final class WGPUContext: @unchecked Sendable {
     let handle: OpaquePointer
     /// The GPU and API, such as "Apple M3 Max (Metal)".
@@ -37,6 +41,13 @@ final class WGPUContext: @unchecked Sendable {
     static let setup = Result { try WGPUContext() }
 
     private init() throws {
+        #if canImport(ViewportKitRender)
+        if let shared = RenderContext.shared {
+            handle = shared.handle
+            description = shared.adapterDescription
+            return
+        }
+        #endif
         var out: OpaquePointer?
         try WGPURendererError.check(vkr_context_create(&out))
         guard let out else { throw WGPURendererError(VKR_ERR_INTERNAL) }

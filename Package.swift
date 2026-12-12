@@ -47,38 +47,39 @@ func engine(_ folder: String, binary: String, product: String) -> (products: [Pr
 
 let orca = engine("engines/orca", binary: "OrcaEngineCore", product: "SlicerKitOrca")
 
-// GCodeKitUI's wgpu renderer: ViewportKit's renderer and its G-code layer (forge D-55, D-56),
-// as the XCFramework scripts/build-viewportkit-render.sh builds from the ViewportKit commit
-// viewportkit.lock.json pins, otherwise the published release the lock file names. Without
-// either, GCodeKitUI draws with Metal only.
-func wgpuRenderer() -> (dependencies: [Target.Dependency], targets: [Target], linker: [LinkerSetting]) {
+// GCodeKitUI's wgpu renderer: ViewportKit's renderer and its G-code layer (forge D-55, D-56).
+// Normally ViewportKit's ViewportKitRender product, at the release viewportkit.lock.json names,
+// so an app that also draws with ViewportKit links one copy (ViewportKit VK-13). CI's parity
+// runs build the commit the lock pins into build/ (scripts/build-viewportkit-render.sh), which
+// then links instead. Without either, GCodeKitUI draws with Metal only.
+func wgpuRenderer() -> (packages: [Package.Dependency], dependencies: [Target.Dependency], targets: [Target],
+                        linker: [LinkerSetting]) {
     #if canImport(Darwin)
     let name = "ViewportKitRenderFFI"
-    let binary: Target
+    let apple = TargetDependencyCondition.when(platforms: [.iOS, .macOS])
     if FileManager.default.fileExists(atPath: Context.packageDirectory + "/build/\(name).xcframework") {
-        binary = .binaryTarget(name: name, path: "build/\(name).xcframework")
-    } else if let data = FileManager.default.contents(atPath: Context.packageDirectory + "/viewportkit.lock.json"),
-              let lock = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let release = lock["binary"] as? [String: Any],
-              let url = release["url"] as? String, let checksum = release["checksum"] as? String {
-        binary = .binaryTarget(name: name, url: url, checksum: checksum)
-    } else {
-        return ([], [], [])
+        // What the Rust static library needs from the system (rustc --print native-static-libs).
+        let linker: [LinkerSetting] = ["Metal", "QuartzCore", "CoreGraphics", "Foundation"].map { .linkedFramework($0) }
+            + [.linkedLibrary("objc"), .linkedLibrary("iconv")]
+        return ([], [.target(name: name, condition: apple)], [.binaryTarget(name: name, path: "build/\(name).xcframework")], linker)
     }
-    // What the Rust static library needs from the system (rustc --print native-static-libs).
-    let linker: [LinkerSetting] = ["Metal", "QuartzCore", "CoreGraphics", "Foundation"].map { .linkedFramework($0) }
-        + [.linkedLibrary("objc"), .linkedLibrary("iconv")]
-    return ([.target(name: name, condition: .when(platforms: [.iOS, .macOS]))], [binary], linker)
+    guard let data = FileManager.default.contents(atPath: Context.packageDirectory + "/viewportkit.lock.json"),
+          let lock = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let repository = lock["repository"] as? String,
+          let release = (lock["binary"] as? [String: Any])?["release"] as? String,
+          let version = Version(release) else { return ([], [], [], []) }
+    return ([.package(url: repository, .upToNextMinor(from: version))],
+            [.product(name: "ViewportKitRender", package: "ViewportKit", condition: apple)], [], [])
     #else
-    return ([], [], [])
+    return ([], [], [], [])
     #endif
 }
 
 // GCodeKitUI: the SwiftUI preview and its Metal and wgpu renderers, on Apple platforms
 // only, so the portable targets still build on Linux (SK-25).
-func appleUI() -> (products: [Product], targets: [Target]) {
+func appleUI(_ wgpu: (packages: [Package.Dependency], dependencies: [Target.Dependency], targets: [Target],
+                        linker: [LinkerSetting])) -> (products: [Product], targets: [Target]) {
     #if canImport(Darwin)
-    let wgpu = wgpuRenderer()
     return (
         [.library(name: "GCodeKitUI", targets: ["GCodeKitUI"])],
         [
@@ -92,7 +93,9 @@ func appleUI() -> (products: [Product], targets: [Target]) {
     #endif
 }
 
-let ui = appleUI()
+let wgpu = wgpuRenderer()
+let ui = appleUI(wgpu)
+let packages: [Package.Dependency] = wgpu.packages
 
 #if canImport(Darwin)
 let appleResources = true
@@ -110,6 +113,7 @@ let package = Package(
         .library(name: "GCodeKit", targets: ["GCodeKit"]),
         .library(name: "SlicerKitConformance", targets: ["SlicerKitConformance"]),  // for engine test targets
     ] + ui.products + orca.products,
+    dependencies: packages,
     targets: [
         // The engine ABI. abi/sk_engine.h is the canonical header (engines vendor abi/ as is);
         // abi/ itself is the target folder and its public-header folder, so nothing is copied.
