@@ -1,20 +1,24 @@
 # Builds SlicerKitOrca's engine binary (OrcaEngineCore.xcframework) on GitHub-hosted macOS
 # runners with the same script used locally (engines/orca/scripts/build-engine.sh), on the
-# Orca core the fork publishes (engine.lock.json › fork.core).
+# Orca core the fork publishes (engine.lock.json › fork.core), and tests it on the iOS Simulator.
 #
-# Runs on pull requests that touch engine inputs, and on demand. With release=true it ends
-# in a DRAFT release plus a PR that points engine.lock.json (and so Package.swift) at it.
-# Publishing the release and merging stay human steps (docs/ci.md).
-# Standard runners are free for public repositories.
+# Runs on pull requests that touch engine inputs, and on demand. The Release workflow calls it
+# when the engine inputs changed since the binary engine.lock.json names, and attaches the
+# result to the SlicerKit release (docs/ci.md). Standard runners are free for public repositories.
 name: Engine build
 
 on:
   workflow_dispatch:
+  workflow_call:
     inputs:
-      release:
-        description: "Create a draft release and a PR with the new binary"
-        type: boolean
-        default: false
+      revision:
+        description: "The binary revision to build into the engine's identity (engine.lock.json › binary.revision)"
+        type: number
+        required: true
+    outputs:
+      checksum:
+        description: "SHA-256 of OrcaEngineCore.xcframework.zip (artifact OrcaEngineCore.xcframework)"
+        value: ${{ jobs.package.outputs.checksum }}
   pull_request:
     paths:
       - "engines/orca/**"
@@ -25,7 +29,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: engine-build-${{ github.ref }}
+  group: engine-build-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 # Runner image: macos-26 unless the CORE_RUNNER repository variable names another.
@@ -38,32 +42,6 @@ defaults:
     working-directory: engines/orca
 
 jobs:
-  # Fails a pull request whose engine inputs no longer match the binary engine.lock.json
-  # names. Fix: run this workflow with release=true on the branch and merge its PR.
-  # Skipped until the first engine release exists.
-  lock:
-    name: Lock file matches the engine inputs
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Compare the inputs hash with engine.lock.json
-        run: |
-          recorded=$(jq -r '.binary.inputs_hash // empty' engine.lock.json)
-          release=$(jq -r '.binary.release // empty' engine.lock.json)
-          if [ -z "$recorded" ]; then
-            echo "No engine release recorded yet; nothing to compare."
-            exit 0
-          fi
-          current=$(bash scripts/ci/inputs-hash.sh)
-          if [ "$current" != "$recorded" ]; then
-            echo "::error file=engines/orca/engine.lock.json::Engine inputs changed since $release. Run the Engine build with release=true on this branch (or undo the engine change)."
-            exit 1
-          fi
-          echo "Engine inputs match $release."
-
   slice:
     name: Build ${{ matrix.slice }}
     runs-on: ${{ vars.CORE_RUNNER || 'macos-26' }}
@@ -83,6 +61,16 @@ jobs:
           # GMP rebuilds gmp.info when checkout timestamps make it look stale; without
           # makeinfo that step fails (Error 127), so put Homebrew's on PATH.
           echo "$(brew --prefix texinfo)/bin" >> "$GITHUB_PATH"
+
+      # The revision is part of the engine's identity (sk_engine_info), so the shim reads it
+      # from the lock file at build time.
+      - name: Set the binary revision
+        if: inputs.revision
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: |
+          jq --argjson rev "$REVISION" '.binary.revision = $rev' engine.lock.json > "$RUNNER_TEMP/lock.json"
+          mv "$RUNNER_TEMP/lock.json" engine.lock.json
 
       # Downloads the fork's published Orca core named in engine.lock.json (fork.core); before
       # one exists, builds it from the locked fork commit.
@@ -164,66 +152,3 @@ jobs:
             engines/orca/build/OrcaEngineCore.xcframework.zip.sha256
           if-no-files-found: error
           retention-days: 30
-
-  release:
-    name: Draft release + PR
-    needs: package
-    if: inputs.release
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write        # draft release + branch
-      pull-requests: write   # PR with the updated lock file
-      statuses: write        # the release-note check, which this PR doesn't start (forge D-57)
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: OrcaEngineCore.xcframework
-          path: engines/orca/build
-
-      # Package.swift reads the binary's URL and checksum from engine.lock.json, so the PR
-      # changes only the lock file.
-      - name: Draft the release and open a PR
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CHECKSUM: ${{ needs.package.outputs.checksum }}
-        run: |
-          tag=$(jq -r .upstream.tag engine.lock.json)
-          prefix=$(jq -r '.upstream.tag_prefix // ""' engine.lock.json)
-          fork=$(jq -r .fork.repo engine.lock.json)
-          commit=$(jq -r .fork.commit engine.lock.json)
-          prev_tag=$(jq -r '.binary.release // ""' engine.lock.json)
-          rev=$(jq -r .binary.revision engine.lock.json)
-          # A new OrcaSlicer release starts again at r1.
-          case "$prev_tag" in engine-orca-"${tag#"$prefix"}"-r*) rev=$((rev + 1)) ;; *) rev=1 ;; esac
-          release="engine-orca-${tag#"$prefix"}-r$rev"
-          url="https://github.com/${{ github.repository }}/releases/download/$release/OrcaEngineCore.xcframework.zip"
-
-          gh release create "$release" --draft --target "${{ github.sha }}" \
-            --title "Engine $release (OrcaSlicer $tag)" \
-            --notes "OrcaSlicer $tag from $fork@${commit:0:10}, built by run ${{ github.run_id }}. Checksum: \`$CHECKSUM\`." \
-            build/OrcaEngineCore.xcframework.zip build/OrcaEngineCore.xcframework.zip.sha256
-
-          tmp=$(mktemp)
-          jq --argjson rev "$rev" --arg rel "$release" --arg url "$url" --arg sum "$CHECKSUM" \
-             '.binary.revision = $rev | .binary.release = $rel | .binary.url = $url | .binary.checksum = $sum' \
-             engine.lock.json > "$tmp" && mv "$tmp" engine.lock.json
-          # The hash covers the lock file without its binary block, so it can be taken now.
-          inputs_hash=$(bash scripts/ci/inputs-hash.sh)
-          jq --arg h "$inputs_hash" '.binary.inputs_hash = $h' engine.lock.json > "$tmp" && mv "$tmp" engine.lock.json
-
-          branch="engine/$release"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -c "$branch"
-          git add engine.lock.json
-          git commit -m "Engine $release (OrcaSlicer $tag)"
-          git push -u origin "$branch"
-          gh pr create --head "$branch" --title "Engine $release (OrcaSlicer $tag)" \
-            --body "$(printf '%s\n\n## Release note\n```release-note\n%s\n```' \
-              "Points SlicerKit at the draft release **$release** (OrcaSlicer $tag, $fork@${commit:0:10}). Before merging: publish the draft release. Then tag a SlicerKit version so apps pick it up (docs/ci.md)." \
-              "Under the hood: The Orca engine binary $release (OrcaSlicer $tag).")"
-          gh api "repos/${{ github.repository }}/statuses/$(git rev-parse HEAD)" -f state=success \
-            -f context="release-note / check" -f description="Automated PR: note in the description"
