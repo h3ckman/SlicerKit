@@ -54,10 +54,10 @@ fn negotiates_version_one_only() {
     assert!(sk_native_engine(0).is_null());
     assert!(sk_native_engine(2).is_null());
     let t = table();
-    assert_eq!((t.abi_major, t.abi_minor), (1, 0));
+    assert_eq!((t.abi_major, t.abi_minor), (1, 1));
     assert_eq!(t.struct_size, std::mem::size_of::<SkEngineVtable>());
-    // Two u32, a size_t, then 15 function pointers (abi/sk_engine.h).
-    assert_eq!(t.struct_size, 8 + std::mem::size_of::<usize>() + 15 * std::mem::size_of::<usize>());
+    // Two u32, a size_t, then 16 function pointers (abi/sk_engine.h).
+    assert_eq!(t.struct_size, 8 + std::mem::size_of::<usize>() + 16 * std::mem::size_of::<usize>());
 }
 
 #[test]
