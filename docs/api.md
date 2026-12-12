@@ -130,6 +130,7 @@ public final class SlicingSession: Sendable {
         case invalidSetting(SettingKey, reason: String)
         case insufficientMemory(estimated: Int64, available: Int64)
         case pathConflict(objects: [String], height: Double)
+        case unprintable(Problem)                              // code, message, objects, height, setting (ABI 1.1)
         case alreadyProcessing
         case engine(message: String)
     }
