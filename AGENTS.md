@@ -14,7 +14,7 @@ Read first: `docs/design.md` → `docs/api.md` → `docs/engines.md` → `docs/k
 ## Start of every session
 1. Read the files above and the newest entries in `docs/log/` (one file per month).
 2. Before changing anything, write down your reading of the task, a short plan, and anything in the docs that looks wrong or out of date. Check claims about versions and tools against the real environment (`swift --version`, `xcodebuild -version`, the files on disk), not the docs. Plan mode is a good place for this.
-3. Keep to the order in `docs/roadmap.md` unless Alex says otherwise. The cross-repo plan and the handoff rules are in Forge's `docs/guides/working-with-claude.md`; `/kickoff` runs this checklist.
+3. Keep to the order in `docs/roadmap.md` unless Alex says otherwise. The cross-repo plan and the handoff rules are in forge's `docs/guides/working-with-claude.md`; `/kickoff` runs this checklist.
 
 ## Layout
 | Path | What |
@@ -46,16 +46,16 @@ Read first: `docs/design.md` → `docs/api.md` → `docs/engines.md` → `docs/k
 - **Commits in the OrcaSlicer fork are upstream-quality** (SK-21): one topic per commit, OrcaSlicer's message style (check its `git log`), guarded so desktop builds are untouched; its issues live in the fork (`h3ckman/OrcaCore`).
 - **Keep the repos in sync:** when a change here affects another repo (forge, forge-ios, forge-android, SlicerKit, ViewportKit: docs, decisions, paths, shared settings), update that repo in the same session and say so in forge's `docs/log/`.
 - **App-agnostic:** no printer networking, project folders, or app UI. SlicerKit never touches the network.
-- **Use as much or as little as you want (Forge D-36):** each product is usable alone: the core with any engine, an engine package without the others, `GCodeKit` without slicing (parse or preview any G-code), the `*UI` products optional. Never make one product require another that an app may not use.
+- **Use as much or as little as you want (forge D-36):** each product is usable alone: the core with any engine, an engine package without the others, `GCodeKit` without slicing (parse or preview any G-code), the `*UI` products optional. Never make one product require another that an app may not use.
 - **On-device limits are part of the feature:** anything that grows with model size gets an estimate, a budget, or a cancel path (`docs/on-device.md`).
 - **License boundary:** everything here is written from scratch for SlicerKit. Never paste code from AGPL sources (OrcaSlicer, PrusaSlicer, archived iOS ports) into this repo.
 - **Every public API change** gets a test, a DocC update, and a `CHANGELOG.md` line. SemVer 0.x: a breaking change bumps the minor version.
-- **Apps consume published versions** (Forge pins releases, SK-11, SK-26), so keep `main` releasable and tag when a change is done.
+- **Apps consume published versions** (Thingforge pins releases, SK-11, SK-26), so keep `main` releasable and tag when a change is done.
 - **Releases (Alex, 2026-12-11):** library and asset releases are routine: SlicerKit, ViewportKit, OrcaCore cores, engine and Rust binaries, the AI model and other GitHub release assets. Publish them without asking once their tests pass. Ask Alex before anything that ships an app to the public: App Store, TestFlight or Google Play builds and submissions, store listings, public app downloads, and announcements.
 - **Ask Alex before** contacting the OrcaSlicer or PrusaSlicer maintainers, or changing licenses or public API names after 0.1.0.
 
 ## Hard constraints
-- **License (SK-20, Forge D-23):** this repo is **MPL-2.0** (core, `abi/`, GCodeKit, GCodeKitUI, the test engine); each engine folder is **AGPL-3.0** with its own `LICENSE`. Every source file starts with its SPDX line. MPL code never contains AGPL-derived code. Check the license of every new dependency, snippet, or asset against Forge D-23 before it lands.
+- **License (SK-20, forge D-23):** this repo is **MPL-2.0** (core, `abi/`, GCodeKit, GCodeKitUI, the test engine); each engine folder is **AGPL-3.0** with its own `LICENSE`. Every source file starts with its SPDX line. MPL code never contains AGPL-derived code. Check the license of every new dependency, snippet, or asset against Forge D-23 before it lands.
 - **Never commit** build outputs (`build/`, `.build/`, `*.xcframework`), downloaded sources, or secrets.
 - **CI:** GitHub-hosted runners only, never self-hosted (public repo); actions pinned by SHA; least-privilege `permissions`.
 - **Commits carry no Claude attribution:** no `Co-Authored-By: Claude` trailer or similar lines in commit messages or PR descriptions (Alex, 2026-12-09).
