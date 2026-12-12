@@ -1,7 +1,7 @@
 # SlicerKit decisions
 
 Statuses: **Decided** (build on it) · **Proposed** (default unless Alex objects) · **Open** (needs Alex) · **Superseded**.
-Change an entry in place (status, date, rationale) and note it in `session-log.md`.
+Change an entry in place (status, date, rationale) and note it in the month's log (`log/`).
 
 _Revision 3 (2026-12-09, later): SlicerKit becomes the engine-neutral core; each slicer is an engine package (SK-19; one repo since SK-30); PrusaSlicer is the second engine (SK-24); the core is proposed MIT (SK-20; decided MPL-2.0 later); publishing 0.1.0 is Forge's gate (SK-26)._
 
