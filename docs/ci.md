@@ -6,7 +6,8 @@ SlicerKitOrca's engine binary is built by the same script locally and in CI (`en
 ```
 fork change (h3ckman/OrcaCore, core/<tag>)
   → tag core-v2.5.3-rN           the fork's Core workflow publishes OrcaCore archives (per platform)
-  → release watch (daily)        PR pointing engine.lock.json at the new core
+  → release watch (daily)        PR pointing engine.lock.json at the new core; builds and tests
+                                 the engine on it and merges when that passes
 engine change (shim, Orca core, Orca version)
   → its PR's Engine build        builds and tests the engine; merge
   → Release workflow (a person)  SlicerKit X.Y.Z: rebuilds the engine if its inputs changed (or reuses
@@ -42,7 +43,8 @@ forge's reusable check (D-57), required on `main`: the PR description's `release
 ### `orca-release-watch.yml`: notice new OrcaSlicer releases and Orca core releases
 GitHub Actions can't trigger on releases in another repository, so a scheduled job polls once a day.
 - **`check`** (`scripts/ci/latest-upstream-release.sh`): for a newer stable OrcaSlicer release it opens an issue: rebase the fork's commits onto the new tag as `core/<tag>`, move `engine.lock.json` to it, build, then release as above. The issue lists the dependency recipes Orca changed.
-- **`core`**: for a newer `core-v<version>-r<n>` release in the fork, it opens a PR that sets `fork.commit` and `fork.core` (release, archive URLs, SHA-256s). Run the Engine build on that branch to test it (a PR the built-in token opens starts no workflows), then merge; the next release builds the engine on it.
+- **`core`**: for a newer `core-v<version>-r<n>` release in the fork, it opens a PR that sets `fork.commit` and `fork.core` (release, archive URLs, SHA-256s; `macos` too when the release has a macOS archive, which the engine doesn't build yet).
+- **`engine`** calls the Engine build on that PR's branch (its `ref` input), since a PR the built-in token opens starts no workflows; **`merge`** merges the PR when it passes. A failed build leaves the PR open and the run red. The next release builds the engine on the merged core.
 
 ### In the fork: `core.yml`
 Pushing a tag `core-v<version>-r<n>` on a `core/<tag>` branch builds Orca's core for every platform and slice in its matrix (iOS device and simulator so far; macOS, Android and WebAssembly next) with `build_core.sh -P <platform> -a` and publishes one release with an archive per slice, `OrcaCore-<version>-<platform>-<slice>.tar.xz`, and their SHA-256s. The tag carries the workflow file, which a manual start couldn't (it would need the file on the fork's `main`). Orca's own workflows are disabled in the fork.

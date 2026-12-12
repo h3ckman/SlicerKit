@@ -4,7 +4,8 @@
 #
 # Runs on pull requests that touch engine inputs, and on demand. The Release workflow calls it
 # when the engine inputs changed since the binary engine.lock.json names, and attaches the
-# result to the SlicerKit release (docs/ci.md). Standard runners are free for public repositories.
+# result to the SlicerKit release; the Orca release watch calls it on the branch of the PR it
+# opens for a new Orca core (docs/ci.md). Standard runners are free for public repositories.
 name: Engine build
 
 on:
@@ -12,9 +13,13 @@ on:
   workflow_call:
     inputs:
       revision:
-        description: "The binary revision to build into the engine's identity (engine.lock.json › binary.revision)"
+        description: "The binary revision to build into the engine's identity (engine.lock.json › binary.revision); 0 keeps the lock file's"
         type: number
-        required: true
+        default: 0
+      ref:
+        description: "The branch or commit to build; empty builds the caller's"
+        type: string
+        default: ""
     outputs:
       checksum:
         description: "SHA-256 of OrcaEngineCore.xcframework.zip (artifact OrcaEngineCore.xcframework)"
@@ -52,6 +57,8 @@ jobs:
         slice: [ios, ios-simulator]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Select Xcode and install build tools
         run: |
@@ -96,6 +103,8 @@ jobs:
       checksum: ${{ steps.pack.outputs.checksum }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Select Xcode
         run: |

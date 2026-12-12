@@ -1,7 +1,9 @@
 # Checks once a day (1) whether OrcaSlicer published a new stable release: if so, it opens a
 # tracking issue, since the fork's commits get rebased onto the new tag as core/<tag>;
-# and (2) whether the fork published a newer Orca core for iOS: if so, it opens a PR that
-# points engine.lock.json at it (docs/ci.md).
+# and (2) whether the fork published a newer Orca core: if so, it opens a PR that points
+# engine.lock.json at it, builds and tests the engine on that branch (Engine build), and merges
+# the PR when that passes. A PR the built-in token opens starts no workflows, which is why this
+# workflow runs the build itself. A failed build leaves the PR open and the run red (docs/ci.md).
 # GitHub can't trigger on another repository's releases, so this polls.
 # Note: GitHub disables scheduled workflows in public repos after 60 days without
 # repository activity; re-enable it from the Actions tab if that happens.
@@ -79,6 +81,9 @@ jobs:
   core:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      branch: ${{ steps.pr.outputs.branch }}
+      latest: ${{ steps.pr.outputs.latest }}
     permissions:
       contents: write        # the branch
       pull-requests: write   # the PR
@@ -87,6 +92,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Point engine.lock.json at the fork's newest core release
+        id: pr
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -108,10 +114,15 @@ jobs:
           tmp=$(mktemp)
           cp engine.lock.json "$tmp"
           jq --arg rel "$latest" --arg commit "$commit" '.fork.commit = $commit | .fork.core.release = $rel' "$tmp" > engine.lock.json
-          for slice in ios:device ios-simulator:simulator; do
-            name="OrcaCore-$version-ios-${slice#*:}.tar.xz"
+          # ios and ios-simulator are required; macos only when the release has it (from r5).
+          for slice in ios:ios-device ios-simulator:ios-simulator macos:macos-arm64; do
+            name="OrcaCore-$version-${slice#*:}.tar.xz"
             url="https://github.com/$fork/releases/download/$latest/$name"
-            sha=$(curl -fsSL "$url.sha256")
+            if ! sha=$(curl -fsSL "$url.sha256"); then
+              [ "${slice%%:*}" = macos ] && { echo "No macOS archive in $latest."; continue; }
+              echo "::error::$name.sha256 is missing from $latest"; exit 1
+            fi
+            sha=${sha%% *}
             cp engine.lock.json "$tmp"
             jq --arg s "${slice%%:*}" --arg url "$url" --arg sha "$sha" \
                '.fork.core[$s] = {url: $url, sha256: $sha}' "$tmp" > engine.lock.json
@@ -123,7 +134,39 @@ jobs:
           git push -u origin "orca-core/$latest"
           gh pr create --head "orca-core/$latest" --title "Use the Orca core $latest" --body \
             "$(printf '%s\n\n%s\n```release-note\n%s\n```' \
-              "Points engine.lock.json at [$latest](https://github.com/$fork/releases/tag/$latest) from \`$branch\` (\`${commit:0:10}\`), with the archives' SHA-256. Run the Engine build on this branch to test it (a PR the built-in token opens starts no workflows); once merged, the next Release builds the engine binary on it and attaches it to the SlicerKit release." \
+              "Points engine.lock.json at [$latest](https://github.com/$fork/releases/tag/$latest) from \`$branch\` (\`${commit:0:10}\`), with the archives' SHA-256. This workflow builds and tests the engine on this branch and merges the PR when that passes; once merged, the next Release builds the engine binary on it and attaches it to the SlicerKit release." \
               "## Release note" "Under the hood: The Orca engine is built on the Orca core $latest.")"
           gh api "repos/${{ github.repository }}/statuses/$(git rev-parse HEAD)" -f state=success \
             -f context="release-note / check" -f description="Automated PR: note in the description"
+          { echo "branch=orca-core/$latest"; echo "latest=$latest"; } >> "$GITHUB_OUTPUT"
+
+  engine:
+    name: Build and test the engine on the new core
+    needs: core
+    if: needs.core.outputs.branch != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/orca-engine-build.yml
+    with:
+      ref: ${{ needs.core.outputs.branch }}
+
+  merge:
+    name: Merge the PR
+    needs: [core, engine]
+    if: needs.engine.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Merge it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ needs.core.outputs.branch }}
+          LATEST: ${{ needs.core.outputs.latest }}
+        working-directory: .
+        run: |
+          number=$(gh pr view "$BRANCH" --json number --jq .number)
+          gh pr merge "$number" --squash --delete-branch --subject "Use the Orca core $LATEST (#$number)"
