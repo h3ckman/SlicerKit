@@ -2,7 +2,7 @@
 
 Slice 3D models into G-code on iPhone and iPad: on device, private, with real slicer engines behind one Swift API.
 
-> **Status (2026-12-10): working, not yet released.** The Swift API, GCodeKit, and the OrcaSlicer 2.5.3 engine slice on the iPhone Simulator (all tests pass); CI builds and publishes releases. The first, **0.0.1**, proves the release chain end to end (OrcaCore's core → the engine binary → a tagged SlicerKit) so apps can build on releases; **0.1.0** is the first one we'll announce: the full API, `GCodeKitUI`, DocC, the sample app. How SlicerKit fits with the Thingforge app and our OrcaSlicer fork: [Thingforge in one page](https://github.com/h3ckman/forge/blob/main/docs/summary.md).
+How SlicerKit fits with the Thingforge app and our OrcaSlicer fork: [Thingforge in one page](https://github.com/h3ckman/forge/blob/main/docs/summary.md).
 
 ## The big picture, kept focused
 SlicerKit aims to be *the* way Apple-platform apps slice, and later Android and the web too. That's a big goal, so it moves in gated steps and each one ships something usable:
@@ -51,7 +51,7 @@ print(file.estimate.duration, file.layerCount)
 | `SlicerKit`, `GCodeKit`, `GCodeKitUI` | None (API, G-code parsing and preview) | MPL-2.0 | Working: `GCodeKitUI`'s `GCodePreview` since 2026-12-10 (ViewportKit's wgpu renderer by default since 2026-12-11, Metal as the fallback) |
 | `SlicerKitOrca` | OrcaSlicer 2.5.x | AGPL-3.0 | Working on the simulator; first release next |
 | `SlicerKitPrusa` | PrusaSlicer 2.9.x | AGPL-3.0 | Planned: second |
-| `SlicerKitNative` | Our own, in Rust | AGPL-3.0 or commercial | Starting now; default for supported plates from N1, with a G-code guard and Orca as fallback; contributions take the Forge CLA |
+| `SlicerKitNative` | Our own, in Rust | AGPL-3.0 or commercial | Starting now; default for supported plates from N1, with a G-code guard and Orca as fallback; contributions take the CLA |
 
 Apps take on the license of the engines they link. The core contains no engine code. License files: [`LICENSE`](LICENSE) (MPL-2.0) at the root, and `LICENSE` (AGPL-3.0) in each engine folder. Each engine binary carries its third-party notices ([`engines/orca/NOTICE.md`](engines/orca/NOTICE.md)); apps pass them on. MPL-2.0 lets any app use the core and GCodeKit, closed apps included; changes to these files are shared back.
 
@@ -71,7 +71,7 @@ Apps take on the license of the engines they link. The core contains no engine c
 - **Coding agents:** [`AGENTS.md`](AGENTS.md); Claude Code runs `/kickoff`.
 
 ## Used by
-[Thingforge](https://thingforge.app) ("Thingforge: Make It Real"), an iPhone and iPad 3D-printing studio that slices on the device with SlicerKit ([h3ckman/forge-ios](https://github.com/h3ckman/forge-ios); the project behind it is [Forge](https://github.com/h3ckman/forge)). SlicerKit is a library for any app and is never sold (forge D-38).
+[Thingforge](https://thingforge.app) ("Thingforge: Make It Real"), an iPhone and iPad 3D-printing studio that slices on the device with SlicerKit ([h3ckman/forge-ios](https://github.com/h3ckman/forge-ios)). SlicerKit is a library for any app and is never sold (forge D-38).
 
 ## Upstream
 An independent project, not affiliated with or endorsed by OrcaSlicer or Prusa Research. The engines are built from [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) (through our fork [h3ckman/OrcaCore](https://github.com/h3ckman/OrcaCore), which adds a core-only build per platform and offers it upstream) and, next, [PrusaSlicer](https://github.com/prusa3d/PrusaSlicer) the same way (both AGPL-3.0).
