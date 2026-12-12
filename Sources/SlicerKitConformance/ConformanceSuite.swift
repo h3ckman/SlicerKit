@@ -593,6 +593,7 @@ final class Runner: @unchecked Sendable {
         }
         await check("jobs.meshSoup", "A mesh whose triangles share no vertices slices like the same file") {
             guard capabilities.contains(.meshInput) else { throw ConformanceSkip(reason: "no mesh_input capability") }
+            guard library.abiMinor >= 1 else { throw ConformanceSkip(reason: "the engine predates ABI 1.1, which asks for it") }
             let folder = try folder("soup")
             // A smooth outline of many short edges: without joined vertices its layers fall apart.
             let fixture = ConformanceFixture.twistedVase(segments: 128)

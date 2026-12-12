@@ -211,6 +211,10 @@ package final class NativeLibrary: @unchecked Sendable {
         return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) && isDirectory.boolValue
     }
 
+    /// The ABI minor version the engine implements (0 when unavailable), for checks that
+    /// apply from a minor version on.
+    package var abiMinor: UInt32 { table?.pointee.abi_minor ?? 0 }
+
     /// The engine's message for the last failure on the calling thread.
     func lastError() -> String? {
         table?.pointee.last_error?().map { String(cString: $0) }

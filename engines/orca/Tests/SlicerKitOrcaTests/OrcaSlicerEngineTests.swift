@@ -197,8 +197,12 @@ struct OrcaSlicerEngineTests {
         #expect(cancelled)
     }
 
+    /// Whether the engine binary has the shim of ABI 1.1 (error detail, joined vertices); the
+    /// published binary may be older than these sources until the next release.
+    static let hasABI11 = OrcaSlicerEngine().nativeEngine.library.abiMinor >= 1
+
     @Test("The twisted vase slices at 96 and 128 steps around, indexed or as a triangle soup (#66)",
-          arguments: [96, 128], [false, true])
+          .enabled(if: hasABI11), arguments: [96, 128], [false, true])
     func twistedVase(segments: Int, soup: Bool) async throws {
         let fixture = ConformanceFixture.twistedVase(segments: segments)
         let file = try await SlicingSession.slice(soup ? fixture.soupPlate : fixture.meshPlate, with: engine,
@@ -208,7 +212,7 @@ struct OrcaSlicerEngineTests {
         #expect(!file.warnings.contains { $0.code == "empty_layers" })
     }
 
-    @Test("A cone on its tip fails with Orca's reason, the object, and the height")
+    @Test("A cone on its tip fails with Orca's reason, the object, and the height", .enabled(if: hasABI11))
     func emptyFirstLayer() async throws {
         // 20 mm tall, from a point on the bed to 20 mm across: nothing to print at 0.2 mm.
         let sides = 64
