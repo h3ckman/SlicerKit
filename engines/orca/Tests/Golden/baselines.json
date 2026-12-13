@@ -1,18 +1,237 @@
 {
   "about" : "The golden cases and what the Orca engine gave for each when last recorded. Edit the cases by hand; re-record the results with engines/orca/scripts/golden/baselines.sh --record (README.md).",
   "cases" : [
-    { "id" : "cube_20mm", "process" : "0.20mm Standard @Creality Ender3 Pro 0.4", "why" : "Flat walls, solid top and bottom, sparse infill." },
-    { "id" : "d20_30mm", "process" : "0.20mm Standard @Creality Ender3 Pro 0.4", "why" : "Sloped walls and overhangs." },
-    { "id" : "cylinder_20x30mm", "process" : "0.20mm Standard @Creality Ender3 Pro 0.4", "why" : "Curves." },
-    { "id" : "plate_4x_cube_10mm", "process" : "0.20mm Standard @Creality Ender3 Pro 0.4", "why" : "Several objects on one plate." },
-    { "id" : "mini_32mm", "process" : "0.12mm Fine @Creality Ender3 Pro 0.4", "why" : "Small curved detail at 0.12 mm layers." },
-    { "id" : "vase_twisted_128", "input" : "soup", "overrides" : { "spiral_mode" : "1", "sparse_infill_density" : "0%", "top_shell_layers" : "0", "wall_loops" : "1" }, "process" : "0.20mm Standard @Creality Ender3 Pro 0.4", "why" : "Spiral vase mode, from a triangle soup: the vase that sliced empty before 0.2.0 (#66)." },
-    { "id" : "knurl_25x20mm", "process" : "0.20mm Standard @Creality Ender3 Pro 0.4", "why" : "Fine surface texture." },
-    { "filament" : "Generic TPU @System", "id" : "wave_spring_36mm", "process" : "0.20mm Standard @Creality Ender3 Pro 0.4", "why" : "A thin part that flexes, in a flexible filament." }
+    {
+      "expected" : {
+        "filament_g" : 3.98,
+        "filament_mm" : 1334.68,
+        "height_mm" : 20,
+        "layers" : 100,
+        "settings" : {
+          "bottom_shell_layers" : "5",
+          "enable_support" : "0",
+          "filament_type" : "PLA",
+          "initial_layer_print_height" : "0.2",
+          "layer_height" : "0.2",
+          "nozzle_temperature" : "220",
+          "sparse_infill_density" : "15%",
+          "sparse_infill_pattern" : "crosshatch",
+          "spiral_mode" : "0",
+          "top_shell_layers" : "7",
+          "wall_loops" : "2"
+        },
+        "time_s" : 1419
+      },
+      "id" : "cube_20mm",
+      "process" : "0.20mm Standard @Creality Ender3 Pro 0.4",
+      "why" : "Flat walls, solid top and bottom, sparse infill."
+    },
+    {
+      "expected" : {
+        "filament_g" : 4.18,
+        "filament_mm" : 1402.89,
+        "height_mm" : 23.8,
+        "layers" : 119,
+        "settings" : {
+          "bottom_shell_layers" : "5",
+          "enable_support" : "0",
+          "filament_type" : "PLA",
+          "initial_layer_print_height" : "0.2",
+          "layer_height" : "0.2",
+          "nozzle_temperature" : "220",
+          "sparse_infill_density" : "15%",
+          "sparse_infill_pattern" : "crosshatch",
+          "spiral_mode" : "0",
+          "top_shell_layers" : "7",
+          "wall_loops" : "2"
+        },
+        "time_s" : 1678
+      },
+      "id" : "d20_30mm",
+      "process" : "0.20mm Standard @Creality Ender3 Pro 0.4",
+      "why" : "Sloped walls and overhangs."
+    },
+    {
+      "expected" : {
+        "filament_g" : 4.29,
+        "filament_mm" : 1439.41,
+        "height_mm" : 30,
+        "layers" : 150,
+        "settings" : {
+          "bottom_shell_layers" : "5",
+          "enable_support" : "0",
+          "filament_type" : "PLA",
+          "initial_layer_print_height" : "0.2",
+          "layer_height" : "0.2",
+          "nozzle_temperature" : "220",
+          "sparse_infill_density" : "15%",
+          "sparse_infill_pattern" : "crosshatch",
+          "spiral_mode" : "0",
+          "top_shell_layers" : "7",
+          "wall_loops" : "2"
+        },
+        "time_s" : 1543
+      },
+      "id" : "cylinder_20x30mm",
+      "process" : "0.20mm Standard @Creality Ender3 Pro 0.4",
+      "why" : "Curves."
+    },
+    {
+      "expected" : {
+        "filament_g" : 2.94,
+        "filament_mm" : 986.51,
+        "height_mm" : 10,
+        "layers" : 50,
+        "settings" : {
+          "bottom_shell_layers" : "5",
+          "enable_support" : "0",
+          "filament_type" : "PLA",
+          "initial_layer_print_height" : "0.2",
+          "layer_height" : "0.2",
+          "nozzle_temperature" : "220",
+          "sparse_infill_density" : "15%",
+          "sparse_infill_pattern" : "crosshatch",
+          "spiral_mode" : "0",
+          "top_shell_layers" : "7",
+          "wall_loops" : "2"
+        },
+        "time_s" : 1347
+      },
+      "id" : "plate_4x_cube_10mm",
+      "process" : "0.20mm Standard @Creality Ender3 Pro 0.4",
+      "why" : "Several objects on one plate."
+    },
+    {
+      "expected" : {
+        "filament_g" : 2.91,
+        "filament_mm" : 974.59,
+        "height_mm" : 31.76,
+        "layers" : 264,
+        "settings" : {
+          "bottom_shell_layers" : "5",
+          "enable_support" : "0",
+          "filament_type" : "PLA",
+          "initial_layer_print_height" : "0.2",
+          "layer_height" : "0.12",
+          "nozzle_temperature" : "220",
+          "sparse_infill_density" : "15%",
+          "sparse_infill_pattern" : "crosshatch",
+          "spiral_mode" : "0",
+          "top_shell_layers" : "7",
+          "wall_loops" : "2"
+        },
+        "time_s" : 1891
+      },
+      "id" : "mini_32mm",
+      "process" : "0.12mm Fine @Creality Ender3 Pro 0.4",
+      "why" : "Small curved detail at 0.12 mm layers."
+    },
+    {
+      "expected" : {
+        "filament_g" : 11.43,
+        "filament_mm" : 3831.13,
+        "height_mm" : 90,
+        "layers" : 451,
+        "settings" : {
+          "bottom_shell_layers" : "5",
+          "enable_support" : "0",
+          "filament_type" : "PLA",
+          "initial_layer_print_height" : "0.2",
+          "layer_height" : "0.2",
+          "nozzle_temperature" : "220",
+          "sparse_infill_density" : "0%",
+          "sparse_infill_pattern" : "crosshatch",
+          "spiral_mode" : "1",
+          "top_shell_layers" : "0",
+          "wall_loops" : "1"
+        },
+        "time_s" : 3150
+      },
+      "id" : "vase_twisted_128",
+      "input" : "soup",
+      "overrides" : {
+        "sparse_infill_density" : "0%",
+        "spiral_mode" : "1",
+        "top_shell_layers" : "0",
+        "wall_loops" : "1"
+      },
+      "process" : "0.20mm Standard @Creality Ender3 Pro 0.4",
+      "why" : "Spiral vase mode, from a triangle soup: the vase that sliced empty before 0.2.0 (#66)."
+    },
+    {
+      "expected" : {
+        "filament_g" : 4.5,
+        "filament_mm" : 1509.34,
+        "height_mm" : 20,
+        "layers" : 100,
+        "settings" : {
+          "bottom_shell_layers" : "5",
+          "enable_support" : "0",
+          "filament_type" : "PLA",
+          "initial_layer_print_height" : "0.2",
+          "layer_height" : "0.2",
+          "nozzle_temperature" : "220",
+          "sparse_infill_density" : "15%",
+          "sparse_infill_pattern" : "crosshatch",
+          "spiral_mode" : "0",
+          "top_shell_layers" : "7",
+          "wall_loops" : "2"
+        },
+        "time_s" : 1940
+      },
+      "id" : "knurl_25x20mm",
+      "process" : "0.20mm Standard @Creality Ender3 Pro 0.4",
+      "why" : "Fine surface texture."
+    },
+    {
+      "expected" : {
+        "filament_g" : 0.64,
+        "filament_mm" : 215.48,
+        "height_mm" : 6,
+        "layers" : 30,
+        "settings" : {
+          "bottom_shell_layers" : "5",
+          "enable_support" : "0",
+          "filament_type" : "TPU",
+          "initial_layer_print_height" : "0.2",
+          "layer_height" : "0.2",
+          "nozzle_temperature" : "240",
+          "sparse_infill_density" : "15%",
+          "sparse_infill_pattern" : "crosshatch",
+          "spiral_mode" : "0",
+          "top_shell_layers" : "7",
+          "wall_loops" : "2"
+        },
+        "time_s" : 358
+      },
+      "filament" : "Generic TPU @System",
+      "id" : "wave_spring_36mm",
+      "process" : "0.20mm Standard @Creality Ender3 Pro 0.4",
+      "why" : "A thin part that flexes, in a flexible filament."
+    }
   ],
   "filament" : "Generic PLA @System",
-  "overrides" : { "curr_bed_type" : "Textured PEI Plate" },
+  "overrides" : {
+    "curr_bed_type" : "Textured PEI Plate"
+  },
   "printer" : "Creality Ender-3 Pro 0.4 nozzle",
-  "settings" : [ "bottom_shell_layers", "enable_support", "filament_type", "initial_layer_print_height", "layer_height", "nozzle_temperature", "sparse_infill_density", "sparse_infill_pattern", "spiral_mode", "top_shell_layers", "wall_loops" ],
-  "tolerances" : { "filament" : 0.002, "height_mm" : 0.01, "time" : 0.01 }
+  "recorded_with" : "OrcaSlicer 2.5.3 r5",
+  "settings" : [
+    "bottom_shell_layers",
+    "enable_support",
+    "filament_type",
+    "initial_layer_print_height",
+    "layer_height",
+    "nozzle_temperature",
+    "sparse_infill_density",
+    "sparse_infill_pattern",
+    "spiral_mode",
+    "top_shell_layers",
+    "wall_loops"
+  ],
+  "tolerances" : {
+    "filament" : 0.002,
+    "height_mm" : 0.01,
+    "time" : 0.01
+  }
 }
