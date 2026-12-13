@@ -29,7 +29,6 @@ Every doc in one place. Read top to bottom the first time; after that, jump to w
 | [`native-engine.md`](native-engine.md) | Our own engine (decided): AGPL-3.0 or commercial, fast everywhere, Rust favoured by benchmark |
 | [`profiles.md`](profiles.md) | Our own profile library (planned): built from every open profile source, engine-neutral, exported to each engine |
 | [`slicers/`](slicers/README.md) | The slicer family: history from Skeinforge to Orca's vendor forks, where the big algorithms came from, closed and cloud slicers, engines compared |
-| [`log/`](log/) | What happened, session by session, one file per month (newest first) |
 | [`plans/`](plans/README.md) | Plans for work spanning sessions; finished ones in `plans/done/` |
 
 ```mermaid

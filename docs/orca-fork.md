@@ -39,7 +39,7 @@ Others have done parts of this. **We take the best of it into our own fork and d
 - **Leave out:** OpenSSL 1.1.1 (its license conflicts with the GPL family; we map MD5 to CommonCrypto), the embedded Python plugin runtime, their C++ "mobile" facade in `src/mobile/core` (SlicerKit's ABI shim does that job), and their app (`mobile/`, a JavaScript monorepo, with AltStore PAL and App Store Connect workflows: they ship an app).
 - **Make ours better:** build from release tags, not a moving `main`; check every output against the script build; CI on every `core/<tag>` branch; documented flags (`orca-build-notes.md`); keep the fork current with Orca releases (theirs is ~1,300 commits behind).
 
-Also: upstream PR [#16068](https://github.com/OrcaSlicer/OrcaSlicer/pull/16068) (merged) added missing includes, so `SLIC3R_PCH=OFF` builds work better on recent Orca. Vendor slicers (Snapmaker, Creality, Elegoo, Flashforge, Anycubic) are AGPL but too divergent to cherry-pick from; no fork found with a retraction cap. Full survey notes: the 2026-12-09 session log.
+Also: upstream PR [#16068](https://github.com/OrcaSlicer/OrcaSlicer/pull/16068) (merged) added missing includes, so `SLIC3R_PCH=OFF` builds work better on recent Orca. Vendor slicers (Snapmaker, Creality, Elegoo, Flashforge, Anycubic) are AGPL but too divergent to cherry-pick from; no fork found with a retraction cap. Full survey notes: the 2026-12-09 entry of the old session log (`docs/session-log.md` in git history).
 
 ## Moving to a new OrcaSlicer release
 The release watch opens an issue (`ci.md`). Then:
