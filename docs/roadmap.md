@@ -8,7 +8,7 @@ Covers the core (SlicerKit) and the official engines (SlicerKitOrca, SlicerKitPr
 Two tracks that run in parallel: the engine build takes hours, and the core doesn't need it.
 
 **Track A, SlicerKitOrca: day one, start the first local build.** It runs for hours (Boost alone is 20–40 minutes per slice), so kick it off before anything else.
-- [x] From `engines/orca`: `scripts/build-core.sh --slice ios-simulator` (then `--slice ios`) (2026-12-10). Log every fix the scripts need in `docs/log/` and fold it back into `scripts/`
+- [x] From `engines/orca`: `scripts/build-core.sh --slice ios-simulator` (then `--slice ios`) (2026-12-10). Fold every fix the scripts need back into `scripts/`
 - [x] `LICENSE` files (2026-12-09): MPL-2.0 at the root, AGPL-3.0 in each engine folder; SPDX lines in the ABI header and the Orca scripts and shim
 - [ ] Repo hygiene on `github.com/h3ckman/SlicerKit`: gitleaks pre-commit hook + CI check, OrcaSlicer's `.clang-format`/`.clang-tidy` for `shim/`, `CONTRIBUTING.md` (DCO)
 - [x] First light on 2.4.2 (2026-12-10: simulator slice 69 MB merged, [#4](https://github.com/h3ckman/SlicerKit/issues/4); device slice and XCFramework 41.7 MB zipped: [#9](https://github.com/h3ckman/SlicerKit/issues/9)): both slices build; `scripts/package-xcframework.sh` produces `build/OrcaEngineCore.xcframework` (static for now); record the zipped size ([h3ckman/SlicerKit#4](https://github.com/h3ckman/SlicerKit/issues/4))
@@ -29,7 +29,7 @@ Two tracks that run in parallel: the engine build takes hours, and the core does
 - [ ] `NativeEngine` + `SlicingSession` skeleton (engine thread, outputs, progress, cancel) passing tests against the test engine
 - [ ] CI: `swift build` + `swift test` on Linux and on an iOS Simulator for every PR
 
-**Exit:** a cube sliced on the iPhone from Swift with OrcaSlicer 2.5.3 through the ABI; SlicerKit's tests green on Linux and the simulator; a CI run that produces a draft engine release; numbers in the session logs.
+**Exit:** a cube sliced on the iPhone from Swift with OrcaSlicer 2.5.3 through the ABI; SlicerKit's tests green on Linux and the simulator; a CI run that produces a draft engine release; numbers in the issues.
 
 ## M1: 0.1.0 → gate G1 (M/L)
 Goal: releases Forge and other apps can depend on.
