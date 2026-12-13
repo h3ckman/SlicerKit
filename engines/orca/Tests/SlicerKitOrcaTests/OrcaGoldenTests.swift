@@ -5,19 +5,16 @@ import SlicerKitConformance
 import SlicerKitOrca
 import Testing
 
-/// OrcaSlicer on the device against the desktop OrcaSlicer of the same release: each
-/// conformance fixture sliced here with the same profiles must match the desktop app's
+/// OrcaSlicer on the device against the desktop OrcaSlicer of the same release: each golden
+/// case (`Golden/baselines.json`) sliced here with its profiles must match the desktop app's
 /// G-code (orca-golden.yml slices it with the desktop command line on Linux).
 ///
 /// SLICERKIT_GOLDEN_DIR (TEST_RUNNER_SLICERKIT_GOLDEN_DIR under xcodebuild) names the folder
-/// of desktop G-code, one `<fixture id>.gcode` per fixture; without it the suite is skipped.
+/// of desktop G-code, one `<case id>.gcode` per case; without it the suite is skipped.
 /// The comparisons go to SLICERKIT_GOLDEN_REPORT as `golden-orcaslicer.json` when it's set.
 @Suite("OrcaSlicer against the desktop app",
        .enabled(if: OrcaSlicerEngine().availability == .available && Golden.folder != nil))
 struct OrcaGoldenTests {
-
-    /// The same on both sides; orca-golden.yml passes it to the desktop command line.
-    static let overrides: [SettingKey: String] = ["curr_bed_type": "Textured PEI Plate"]
 
     /// Settings that differ for reasons other than slicing: what the engine sets for itself on
     /// a phone (job.cpp: no post-processing scripts, thumbnails only when asked for, object
@@ -34,14 +31,9 @@ struct OrcaGoldenTests {
     @Test("Every fixture matches the desktop app's G-code")
     func matchesDesktop() async throws {
         let golden = try #require(Golden.folder)
+        let cases = try GoldenCases.load()
         let engine = OrcaSlicerEngine()
         let library = try await engine.bundledProfiles
-        let printer = try library.printer(named: OrcaSlicerEngineTests.printerName)
-        var configuration = SlicingSession.Configuration(
-            printer: printer,
-            process: try library.process(named: OrcaSlicerEngineTests.processName, for: printer),
-            filament: try library.filament(named: OrcaSlicerEngineTests.filamentName, for: printer))
-        configuration.overrides = Self.overrides
 
         var tolerances = GoldenComparison.Tolerances()
         tolerances.ignoredSettings = Self.ignoredSettings
@@ -49,7 +41,8 @@ struct OrcaGoldenTests {
         defer { try? FileManager.default.removeItem(at: work) }
 
         var comparisons: [String: GoldenComparison] = [:]
-        for fixture in ConformanceFixture.standard {
+        for item in cases.cases {
+            let fixture = try cases.fixture(item)
             let reference = golden.appendingPathComponent("\(fixture.id).gcode")
             guard FileManager.default.fileExists(atPath: reference.path) else {
                 Issue.record("\(fixture.id): no desktop G-code at \(reference.path)")
@@ -58,9 +51,8 @@ struct OrcaGoldenTests {
             let folder = work.appendingPathComponent(fixture.id, isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             // The desktop command line arranges the models, so the engine does too.
-            var plate = try fixture.plate(writingFilesTo: folder)
-            for index in plate.models.indices { plate.models[index].transform = .identity }
-            let file = try await SlicingSession.slice(plate, with: engine, configuration: configuration,
+            let file = try await SlicingSession.slice(try cases.plate(item, writingFilesTo: folder), with: engine,
+                                                      configuration: try cases.configuration(for: item, in: library),
                                                       to: folder.appendingPathComponent("device.gcode"))
 
             var fixtureTolerances = tolerances
@@ -77,21 +69,9 @@ struct OrcaGoldenTests {
             }
         }
 
-        if let folder = ProcessInfo.processInfo.environment["SLICERKIT_GOLDEN_REPORT"], !folder.isEmpty {
-            let directory = URL(fileURLWithPath: folder, isDirectory: true)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            try encoder.encode(Report(engine: engine.descriptor, comparisons: comparisons))
-                .write(to: directory.appendingPathComponent("golden-orcaslicer.json"))
-        }
-    }
-}
-
-private enum Golden {
-    static var folder: URL? {
-        ProcessInfo.processInfo.environment["SLICERKIT_GOLDEN_DIR"].flatMap {
-            $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true)
-        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try Golden.writeReport(try encoder.encode(Report(engine: engine.descriptor, comparisons: comparisons)),
+                               named: "golden-orcaslicer.json")
     }
 }

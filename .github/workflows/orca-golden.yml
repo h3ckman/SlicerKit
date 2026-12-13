@@ -1,9 +1,10 @@
 name: Orca golden tests
 
-# OrcaSlicer on the device against the desktop OrcaSlicer of the same release (docs/ci.md):
-# Linux slices the conformance fixtures with the desktop app's command line, and the iOS
-# Simulator slices them with the engine binary engine.lock.json names and compares the two
-# (engines/orca/Tests/SlicerKitOrcaTests/OrcaGoldenTests.swift).
+# OrcaSlicer on the device against the desktop OrcaSlicer of the same release, and against the
+# results recorded in engines/orca/Tests/Golden/baselines.json (docs/ci.md): Linux slices the
+# golden cases with the desktop app's command line, and the iOS Simulator slices them with the
+# engine binary engine.lock.json names, compares the two (OrcaGoldenTests.swift) and checks the
+# recorded baselines (OrcaBaselineTests.swift).
 
 on:
   workflow_dispatch:
@@ -15,7 +16,10 @@ on:
     paths:
       - "engines/orca/engine.lock.json"
       - "engines/orca/scripts/golden/**"
+      - "engines/orca/Tests/Golden/**"
       - "engines/orca/Tests/SlicerKitOrcaTests/OrcaGoldenTests.swift"
+      - "engines/orca/Tests/SlicerKitOrcaTests/OrcaBaselineTests.swift"
+      - "engines/orca/Tests/SlicerKitOrcaTests/GoldenCases.swift"
       - "Sources/SlicerKitConformance/**"
       - "Sources/conformance-fixtures/**"
       - ".github/workflows/orca-golden.yml"
@@ -42,7 +46,7 @@ jobs:
     container: swift:6.4.3-noble@sha256:2bc2056cd84d930f86b8a292858f7696b0e469e95d06cd74f4a542666dd32222
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: swift run conformance-fixtures fixtures
+      - run: swift run conformance-fixtures --extended fixtures
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fixtures
@@ -102,6 +106,17 @@ jobs:
                 | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
           xcodebuild test -scheme SlicerKit-Package -destination "id=$sim" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             -only-testing:SlicerKitOrcaTests
+
+      - name: Show the baselines that moved
+        if: always()
+        env:
+          DIFF: ${{ runner.temp }}/golden-report/baselines-diff.md
+        run: |
+          if [ -s "$DIFF" ]; then
+            { echo "### Golden baselines that moved"; echo; cat "$DIFF"; echo
+              echo "The measured file is \`baselines.json\` in the golden-report artifact; re-record with \`engines/orca/scripts/golden/baselines.sh --record\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

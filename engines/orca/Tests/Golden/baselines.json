@@ -1,0 +1,18 @@
+{
+  "about" : "The golden cases and what the Orca engine gave for each when last recorded. Edit the cases by hand; re-record the results with engines/orca/scripts/golden/baselines.sh --record (README.md).",
+  "cases" : [
+    { "id" : "cube_20mm", "process" : "0.20mm Standard @Creality Ender3 Pro 0.4", "why" : "Flat walls, solid top and bottom, sparse infill." },
+    { "id" : "d20_30mm", "process" : "0.20mm Standard @Creality Ender3 Pro 0.4", "why" : "Sloped walls and overhangs." },
+    { "id" : "cylinder_20x30mm", "process" : "0.20mm Standard @Creality Ender3 Pro 0.4", "why" : "Curves." },
+    { "id" : "plate_4x_cube_10mm", "process" : "0.20mm Standard @Creality Ender3 Pro 0.4", "why" : "Several objects on one plate." },
+    { "id" : "mini_32mm", "process" : "0.12mm Fine @Creality Ender3 Pro 0.4", "why" : "Small curved detail at 0.12 mm layers." },
+    { "id" : "vase_twisted_128", "input" : "soup", "overrides" : { "spiral_mode" : "1", "sparse_infill_density" : "0%", "top_shell_layers" : "0", "wall_loops" : "1" }, "process" : "0.20mm Standard @Creality Ender3 Pro 0.4", "why" : "Spiral vase mode, from a triangle soup: the vase that sliced empty before 0.2.0 (#66)." },
+    { "id" : "knurl_25x20mm", "process" : "0.20mm Standard @Creality Ender3 Pro 0.4", "why" : "Fine surface texture." },
+    { "filament" : "Generic TPU @System", "id" : "wave_spring_36mm", "process" : "0.20mm Standard @Creality Ender3 Pro 0.4", "why" : "A thin part that flexes, in a flexible filament." }
+  ],
+  "filament" : "Generic PLA @System",
+  "overrides" : { "curr_bed_type" : "Textured PEI Plate" },
+  "printer" : "Creality Ender-3 Pro 0.4 nozzle",
+  "settings" : [ "bottom_shell_layers", "enable_support", "filament_type", "initial_layer_print_height", "layer_height", "nozzle_temperature", "sparse_infill_density", "sparse_infill_pattern", "spiral_mode", "top_shell_layers", "wall_loops" ],
+  "tolerances" : { "filament" : 0.002, "height_mm" : 0.01, "time" : 0.01 }
+}

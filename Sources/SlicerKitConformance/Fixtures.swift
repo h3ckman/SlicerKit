@@ -55,8 +55,28 @@ public struct ConformanceFixture: Sendable, Hashable, Identifiable {
         return ConformanceFixture(id: id, parts: [Part(name: id, mesh: twistedVaseMesh(rings: 61, segments: segments))])
     }
 
+    /// A 32 mm figure on a 25 mm round base, turned like a chess piece: a robe with five
+    /// folds, shoulders, a neck and a head, none overhanging more than 45°. Small curved
+    /// detail for fine layers.
+    public static let mini = ConformanceFixture(id: "mini_32mm", parts: [Part(name: "mini_32mm", mesh: miniMesh())])
+
+    /// A 25 mm by 20 mm cylinder knurled all round: 40 ridges 0.6 mm deep that cross in
+    /// diamonds every 4 mm of height. Fine surface texture.
+    public static let knurledCylinder = ConformanceFixture(id: "knurl_25x20mm",
+                                                           parts: [Part(name: "knurl_25x20mm", mesh: knurledCylinderMesh())])
+
+    /// A 36 mm wave spring 6 mm tall: a closed band 0.8 mm thick (measured along the radius)
+    /// that waves in and out six times. A thin part meant to flex.
+    public static let waveSpring = ConformanceFixture(id: "wave_spring_36mm", parts: [Part(name: "wave_spring_36mm", mesh: waveSpringMesh())])
+
     /// The fixtures every engine slices.
     public static let standard: [ConformanceFixture] = [.cube, .d20, .cylinder, .fourCubes]
+
+    /// ``standard`` and models that exercise particular parts of a slicer: fine detail
+    /// (``mini``), a smooth outline for spiral vase mode (``twistedVase(segments:)`` at 128),
+    /// surface texture (``knurledCylinder``) and thin walls (``waveSpring``). Engines'
+    /// golden tests slice these with the profiles each model calls for.
+    public static let extended: [ConformanceFixture] = standard + [.mini, .twistedVase(segments: 128), .knurledCylinder, .waveSpring]
 
     /// Writes each part as a binary STL in `folder` and returns a plate of those files.
     public func plate(writingFilesTo folder: URL) throws -> Plate {
@@ -120,27 +140,88 @@ public struct ConformanceFixture: Sendable, Hashable, Identifiable {
             return base * (1 + 0.085 * cos(8 * (angle - t * 2 * .pi / 6)))
         }
         // The outline is centered on (r, r) so the model sits in the positive quadrant.
-        let offset = 36.0
-        var vertices: [SIMD3<Float>] = [[Float(offset), Float(offset), 0], [Float(offset), Float(offset), Float(height)]]
-        for ring in 0..<rings {
+        return stackedRings(center: [36, 36], segments: segments, levels: (0..<rings).map { ring in
             let z = Double(ring) / Double(rings - 1) * height
+            return (z, { radius($0, z) })
+        })
+    }
+
+    static func miniMesh(segments: Int = 120) -> Plate.Mesh {
+        // The outline from the base's rim up to the top of the head: (radius, height) in mm.
+        // The step at 2.4 mm is the base's top; the robe folds between the base and the waist.
+        let outline: [(r: Double, z: Double)] = [
+            (12.5, 0), (12.5, 2.4), (8, 2.4), (7.6, 6), (7, 12), (6.2, 16), (6, 18), (7.5, 21), (6.5, 22.6),
+            (5, 23.5), (2.6, 24.5), (2.6, 25.5), (4, 27), (4.4, 28.5), (4, 30), (3, 31.2), (1.5, 31.8),
+        ]
+        return stackedRings(center: [12.5, 12.5], segments: segments, levels: outline.map { point in
+            let folds = point.z > 2.4 && point.z < 18 ? 0.05 * sin(.pi * (point.z - 2.4) / 15.6) : 0
+            return (point.z, { point.r * (1 + folds * cos(5 * $0)) })
+        })
+    }
+
+    static func knurledCylinderMesh(segments: Int = 320, height: Double = 20) -> Plate.Mesh {
+        let rings = Int(height / 0.25) + 1
+        return stackedRings(center: [12.8, 12.8], segments: segments, levels: (0..<rings).map { ring in
+            let z = Double(ring) / Double(rings - 1) * height
+            return (z, { 12.5 + 0.3 * sin(40 * $0) * cos(2 * .pi * z / 4) })
+        })
+    }
+
+    static func waveSpringMesh(segments: Int = 360, height: Float = 6) -> Plate.Mesh {
+        let center = 18.0
+        func loop(_ offset: Double) -> [SIMD2<Float>] {
+            (0..<segments).map { i in
+                let angle = Double(i) / Double(segments) * 2 * .pi
+                let r = 16 + 1.5 * sin(6 * angle) + offset
+                return [Float(center + r * cos(angle)), Float(center + r * sin(angle))]
+            }
+        }
+        let outer = loop(0.4), inner = loop(-0.4), n = UInt32(segments)
+        // Outer bottom, outer top, inner bottom, inner top: `segments` vertices each.
+        var vertices: [SIMD3<Float>] = []
+        for (points, z) in [(outer, 0), (outer, height), (inner, 0), (inner, height)] {
+            vertices += points.map { [$0.x, $0.y, z] }
+        }
+        var indices: [UInt32] = []
+        for i in 0..<n {
+            let j = (i + 1) % n
+            let (ob0, ob1, ot0, ot1) = (i, j, n + i, n + j)
+            let (ib0, ib1, it0, it1) = (2 * n + i, 2 * n + j, 3 * n + i, 3 * n + j)
+            indices += [ob0, ob1, ot1, ob0, ot1, ot0]   // outside, facing out
+            indices += [ib0, it1, ib1, ib0, it0, it1]   // inside, facing the axis
+            indices += [ot0, ot1, it1, ot0, it1, it0]   // top, facing up
+            indices += [ob0, ib1, ob1, ob0, ib0, ib1]   // bottom, facing down
+        }
+        return Plate.Mesh(vertices: vertices, indices: indices)
+    }
+
+    /// A closed solid from horizontal outlines stacked bottom to top: each level is a height
+    /// and a radius for each angle around `center`, sampled at `segments` angles. Neighboring
+    /// levels are joined by quads, and the lowest and highest are closed by a fan to their
+    /// center. Vertices: the bottom center, the top center, then each level's ring.
+    static func stackedRings(center: SIMD2<Double>, segments: Int,
+                             levels: [(z: Double, radius: (Double) -> Double)]) -> Plate.Mesh {
+        let bottom = levels[0].z, top = levels[levels.count - 1].z
+        var vertices: [SIMD3<Float>] = [[Float(center.x), Float(center.y), Float(bottom)],
+                                        [Float(center.x), Float(center.y), Float(top)]]
+        for level in levels {
             for i in 0..<segments {
                 let angle = Double(i) / Double(segments) * 2 * .pi
-                let r = radius(angle, z)
-                vertices.append([Float(offset + r * cos(angle)), Float(offset + r * sin(angle)), Float(z)])
+                let r = level.radius(angle)
+                vertices.append([Float(center.x + r * cos(angle)), Float(center.y + r * sin(angle)), Float(level.z)])
             }
         }
         func index(_ i: Int, _ ring: Int) -> UInt32 { UInt32(2 + ring * segments + i % segments) }
         var indices: [UInt32] = []
-        for ring in 0..<(rings - 1) {
+        for ring in 0..<(levels.count - 1) {
             for i in 0..<segments {
                 let a = index(i, ring), b = index(i + 1, ring), c = index(i + 1, ring + 1), d = index(i, ring + 1)
                 indices += [a, b, c, a, c, d]
             }
         }
         for i in 0..<segments {
-            indices += [0, index(i + 1, 0), index(i, 0)]                    // base, facing down
-            indices += [1, index(i, rings - 1), index(i + 1, rings - 1)]    // rim, facing up
+            indices += [0, index(i + 1, 0), index(i, 0)]                                  // base, facing down
+            indices += [1, index(i, levels.count - 1), index(i + 1, levels.count - 1)]    // top, facing up
         }
         return Plate.Mesh(vertices: vertices, indices: indices)
     }

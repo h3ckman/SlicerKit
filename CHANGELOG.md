@@ -3,6 +3,14 @@
 SlicerKit follows [Semantic Versioning](https://semver.org); while it's 0.x, a breaking change
 bumps the minor version. Each engine package notes its engine version and binary revision.
 
+## Unreleased
+
+### Added
+- `ConformanceFixture.extended`: the standard fixtures plus a small figure (a mini), the twisted vase, a knurled cylinder and a thin wave spring, generated in code; `conformance-fixtures --extended` writes them as STL. ([#77](https://github.com/h3ckman/SlicerKit/issues/77))
+
+### Under the hood
+- The Orca engine's golden results are recorded in `engines/orca/Tests/Golden/baselines.json` and checked whenever the engine is tested; `baselines.sh --record` re-records them, and the Orca core watch leaves its PR for review when they move. ([#77](https://github.com/h3ckman/SlicerKit/issues/77))
+
 ## 0.2.0 (2026-12-12)
 
 ### Breaking

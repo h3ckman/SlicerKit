@@ -2,8 +2,11 @@
 # tracking issue, since the fork's commits get rebased onto the new tag as core/<tag>;
 # and (2) every hour whether the fork published a newer Orca core: if so, it opens a PR that points
 # engine.lock.json at it, builds and tests the engine on that branch (Engine build), and merges
-# the PR when that passes. A PR the built-in token opens starts no workflows, which is why this
-# workflow runs the build itself. A failed build leaves the PR open and the run red (docs/ci.md).
+# the PR when that passes and the golden baselines haven't moved. When they moved, it commits
+# the re-recorded engines/orca/Tests/Golden/baselines.json to the PR, puts the changes in its
+# description and leaves it for a person to review. A PR the built-in token opens starts no
+# workflows, which is why this workflow runs the build itself. A failed build leaves the PR open
+# and the run red (docs/ci.md).
 # GitHub can't trigger on another repository's releases, so this polls.
 # Note: GitHub disables scheduled workflows in public repos after 60 days without
 # repository activity; re-enable it from the Actions tab if that happens.
@@ -136,7 +139,7 @@ jobs:
           git push -u origin "orca-core/$latest"
           gh pr create --head "orca-core/$latest" --title "Use the Orca core $latest" --body \
             "$(printf '%s\n\n%s\n```release-note\n%s\n```' \
-              "Points engine.lock.json at [$latest](https://github.com/$fork/releases/tag/$latest) from \`$branch\` (\`${commit:0:10}\`), with the archives' SHA-256. This workflow builds and tests the engine on this branch and merges the PR when that passes; once merged, the next Release builds the engine binary on it and attaches it to the SlicerKit release." \
+              "Points engine.lock.json at [$latest](https://github.com/$fork/releases/tag/$latest) from \`$branch\` (\`${commit:0:10}\`), with the archives' SHA-256. This workflow builds and tests the engine on this branch and merges the PR when that passes and the golden baselines (\`engines/orca/Tests/Golden/baselines.json\`) have not moved; once merged, the next Release builds the engine binary on it and attaches it to the SlicerKit release." \
               "## Release note" "Under the hood: The Orca engine is built on the Orca core $latest.")"
           gh api "repos/${{ github.repository }}/statuses/$(git rev-parse HEAD)" -f state=success \
             -f context="release-note / check" -f description="Automated PR: note in the description"
@@ -151,11 +154,65 @@ jobs:
     uses: ./.github/workflows/orca-engine-build.yml
     with:
       ref: ${{ needs.core.outputs.branch }}
+      record-baselines: true
+
+  review:
+    name: Leave the PR for review (the baselines moved)
+    needs: [core, engine]
+    if: needs.engine.result == 'success' && needs.engine.outputs.baselines-moved == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write        # the re-recorded baselines
+      pull-requests: write   # the description
+      statuses: write        # the release-note check on the new commit
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.core.outputs.branch }}
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: baselines
+          path: ${{ runner.temp }}/baselines
+
+      - name: Commit the baselines and describe the change
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ needs.core.outputs.branch }}
+          LATEST: ${{ needs.core.outputs.latest }}
+          MEASURED: ${{ runner.temp }}/baselines
+        run: |
+          cp "$MEASURED/baselines.json" engines/orca/Tests/Golden/baselines.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Re-record the golden baselines on the Orca core $LATEST"
+          git push origin "HEAD:$BRANCH"
+          number=$(gh pr view "$BRANCH" --json number --jq .number)
+          {
+            gh pr view "$number" --json body --jq .body
+            echo
+            echo "## The golden baselines moved"
+            echo
+            echo "The engine built on $LATEST slices the golden cases differently from the recorded baselines, beyond their tolerances, so this PR waits for a person instead of merging itself. The re-recorded \`engines/orca/Tests/Golden/baselines.json\` is in this PR; its diff shows every number. Beyond the tolerances:"
+            echo
+            cat "$MEASURED/baselines-diff.md"
+            echo
+            echo "Merge it if the changes are expected from the new core; otherwise fix the core or the shim."
+          } > body.md
+          gh pr edit "$number" --body-file body.md
+          gh api "repos/$GH_REPO/statuses/$(git rev-parse HEAD)" -f state=success \
+            -f context="release-note / check" -f description="Automated PR: note in the description"
+          echo "::warning::The golden baselines moved on $LATEST; PR #$number is left for review."
 
   merge:
     name: Merge the PR
     needs: [core, engine]
-    if: needs.engine.result == 'success'
+    if: needs.engine.result == 'success' && needs.engine.outputs.baselines-moved != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
