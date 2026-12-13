@@ -52,3 +52,5 @@ framework, and the same report feeds the engines' scoreboard. Apps don't link it
 ### Fixtures
 
 - ``ConformanceFixture``
+- ``ConformanceFixture/standard``
+- ``ConformanceFixture/extended``

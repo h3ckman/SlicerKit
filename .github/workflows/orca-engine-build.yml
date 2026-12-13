@@ -20,10 +20,17 @@ on:
         description: "The branch or commit to build; empty builds the caller's"
         type: string
         default: ""
+      record-baselines:
+        description: "Re-record the golden baselines instead of failing when they move (artifact baselines)"
+        type: boolean
+        default: false
     outputs:
       checksum:
         description: "SHA-256 of OrcaEngineCore.xcframework.zip (artifact OrcaEngineCore.xcframework)"
         value: ${{ jobs.package.outputs.checksum }}
+      baselines-moved:
+        description: "'true' when the engine's golden results moved beyond the recorded baselines' tolerances"
+        value: ${{ jobs.package.outputs.baselines-moved }}
   pull_request:
     paths:
       - "engines/orca/**"
@@ -101,6 +108,7 @@ jobs:
     timeout-minutes: 60
     outputs:
       checksum: ${{ steps.pack.outputs.checksum }}
+      baselines-moved: ${{ steps.baselines.outputs.moved }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -134,16 +142,39 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       # Package.swift picks up build/OrcaEngineCore.xcframework, so this runs the core tests
-      # and SlicerKitOrcaTests against the binary just built.
-      # The conformance kit's report goes to the scoreboard (scoreboard.yml records it).
+      # and SlicerKitOrcaTests against the binary just built, the recorded golden baselines
+      # included. The conformance kit's report goes to the scoreboard (scoreboard.yml records it).
       - name: Swift tests on the iOS Simulator
         working-directory: .
         env:
           TEST_RUNNER_SLICERKIT_RESULTS: ${{ runner.temp }}/scoreboard-results
+          TEST_RUNNER_SLICERKIT_GOLDEN_REPORT: ${{ runner.temp }}/baselines
+          TEST_RUNNER_SLICERKIT_BASELINES_RECORD: ${{ inputs.record-baselines && '1' || '' }}
         run: |
           sim=$(xcrun simctl list devices available -j \
                 | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
           xcodebuild test -scheme SlicerKit-Package -destination "id=$sim" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES
+
+      - name: Report the golden baselines
+        id: baselines
+        if: always()
+        env:
+          DIFF: ${{ runner.temp }}/baselines/baselines-diff.md
+        run: |
+          if [ -s "$DIFF" ]; then
+            echo "moved=true" >> "$GITHUB_OUTPUT"
+            { echo "### Golden baselines that moved"; echo; cat "$DIFF"; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "moved=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: baselines
+          path: ${{ runner.temp }}/baselines
+          if-no-files-found: ignore
+          retention-days: 30
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
