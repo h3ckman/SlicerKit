@@ -154,7 +154,7 @@ A hidden Benchmark screen runs the fixtures through each linked engine. The DocC
 - `Forge-dev.xcworkspace` (in the `forge-ios` app repo) holds the app project plus the local `forge` and SlicerKit checkouts, so changes in any of them build together immediately.
 - Forge's committed dependencies are **published versions** (`upToNextMinor` from 0.1.0), never `main` (Forge D-21). Finishing a cross-repo change means tagging SlicerKit, then moving Forge's version.
 - **Engine changes:** run the engine folder's `scripts/build-engine.sh`; the manifest picks up the local binary; CI builds the release candidate; publish it, then tag SlicerKit (`docs/ci.md`).
-- **Claude Code:** start in the repo you're changing; add the others with `--add-dir`, and set `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` so their `CLAUDE.md` files load too. The cross-repo handoff lives in Forge's `docs/guides/working-with-claude.md`.
+- **Claude Code:** one session per repo. A session reads the other repos by path when it needs the context and writes only in its own; a change across repos is one linked PR per repo. The cross-repo handoff lives in Forge's `docs/guides/working-with-claude.md`.
 
 ## Updating an engine's upstream
 Mostly automated in each engine folder (its `docs/ci.md`); people make the judgment calls:
