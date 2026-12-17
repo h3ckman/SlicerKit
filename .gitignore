@@ -11,6 +11,8 @@ build/
 # Xcode and SwiftPM
 .build/
 .swiftpm/
+# A library never pins its dependencies for the apps that use it
+/Package.resolved
 DerivedData/
 xcuserdata/
 *.xcuserstate
