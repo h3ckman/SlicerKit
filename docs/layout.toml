@@ -22,9 +22,9 @@ docpath = ["docs/decisions/*",
            # Our own engine names its own docs/ folder (engines/native/docs/).
            "engines/native/**",
            # Code and workflow comments that name a moved doc: their next code change updates them,
-           # so this docs change starts no build (h3ckman/SlicerKit#87).
+           # so this docs change starts no build (h3ckman/SlicerKit#88).
            "Package.swift", "Sources/SlicerKit/*.swift", "Sources/SlicerKitConformance/ConformanceSuite.swift",
            "Tests/GCodeKitUITests/PreviewBenchmarkTests.swift", "abi/sk_engine.h", "engines/orca/shim/*.cpp",
            ".github/workflows/*.yml",
-           # The repo's own kickoff skill; .claude/skills changes outside the sandbox (h3ckman/SlicerKit#87).
+           # The repo's own kickoff skill; .claude/skills changes outside the sandbox (h3ckman/SlicerKit#88).
            ".claude/skills/kickoff/SKILL.md"]
