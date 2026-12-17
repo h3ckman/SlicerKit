@@ -1,6 +1,6 @@
 # Building PrusaSlicer's libslic3r for Apple platforms
 
-What we know before the first build (SlicerKit milestone M2). Keep it current as the build happens. Shared lessons about libslic3r on iOS (toolchain, Boost ABI defines, sandbox paths, memory) are in `docs/orca-build-notes.md`; this page covers what's different for PrusaSlicer.
+What we know before the first build (SlicerKit milestone M2). Keep it current as the build happens. Shared lessons about libslic3r on iOS (toolchain, Boost ABI defines, sandbox paths, memory) are in `docs/engines/orca-build-notes.md`; this page covers what's different for PrusaSlicer.
 
 **How it will be built.** The same way as the Orca engine: a fork of PrusaSlicer that adds an iOS mode to its own CMake, a published core, and our shim (SK-21, `orca-build-notes.md`). An earlier open-source iOS port showed PrusaSlicer **2.9.6** runs and slices real prints on an iPhone 14 Pro, so the risk is the build, not the engine.
 
@@ -47,7 +47,7 @@ What we know before the first build (SlicerKit milestone M2). Keep it current as
 1. Fill `engines/prusa/` from the `engines/orca` layout (`shim/` with its CMake project, `scripts/`, `Sources/`, `Tests/`, a copy of the workflows), keeping `engine.lock.json`'s engine block.
 2. Fork PrusaSlicer; branch `ios/version_2.9.7`; add iOS support to its own `deps/` and CMake as topic commits, the way the Orca fork does (`orca-build-notes.md` › *What the fork changes*), using the archived recipe as a guide.
 3. Handle what differs from Orca: heatshrink, LibBGCode, Clipper2, the stub headers.
-4. First light on the simulator, then the device; record sizes and times in SlicerKit's `docs/benchmarks.md`.
+4. First light on the simulator, then the device; record sizes and times in SlicerKit's `docs/design/benchmarks.md`.
 5. The shim: schema from PrusaSlicer's option registry with the common-setting mapping, INI catalog and resolution, jobs, cancel, statistics. Export only `sk_prusa_engine`; package the dynamic framework.
 6. Conformance kit, then golden tests against the PrusaSlicer CLI of the same version; CI; `engine-prusa-2.9.7-r1`; the SlicerKit release with SlicerKitPrusa (gate G2).
 

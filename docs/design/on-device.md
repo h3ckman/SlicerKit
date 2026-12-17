@@ -37,7 +37,7 @@ Sustained multi-core work warms a phone and the system throttles it. SlicerKit e
 iOS apps can't move the engine into a helper process, so a crash in libslic3r is a crash in the app. SlicerKit's defenses:
 - **No exception crosses the ABI.** Every function in an engine's shim catches everything and returns an `sk_status` plus a message; the conformance kit checks the error paths.
 - **Validate before the engine sees it:** NaN or infinite vertices, empty or degenerate meshes, absurd sizes, triangle counts over budget, unknown setting keys, values out of range.
-- **Known sharp edges in libslic3r:** `Print::export_gcode` writes path-conflict results without a null check, so always pass a result object; reset the print's cancel state before each slice; see `docs/orca-build-notes.md` › *Using libslic3r*.
+- **Known sharp edges in libslic3r:** `Print::export_gcode` writes path-conflict results without a null check, so always pass a result object; reset the print's cancel state before each slice; see `docs/engines/orca-build-notes.md` › *Using libslic3r*.
 - **Fuzz and sanitize on the Mac:** each engine's shim tests run under AddressSanitizer and UndefinedBehaviorSanitizer and take malformed meshes and configs.
 - **Diagnostics without third parties:** apps can collect crash, hang, and memory diagnostics with MetricKit, which stays on device unless the person shares it.
 
@@ -47,7 +47,7 @@ iOS apps can't move the engine into a helper process, so a crash in libslic3r is
 - Budgets below apply per engine; the cross-engine report shows where they differ.
 
 ## Size and startup
-- Each engine binary's size is recorded every release (`docs/benchmarks.md`).
+- Each engine binary's size is recorded every release (`docs/design/benchmarks.md`).
 - Orca's full profile library is about 12,000 small JSON files; PrusaSlicer's vendor bundles are a few MB of INI. Each engine package bundles a curated subset; a larger library would ship packed into one archive or database, because thousands of loose files slow down installs and first loads.
 - Profiles load lazily: the library indexes names on first use and resolves `inherits` chains only for the profiles a slice uses.
 
@@ -64,8 +64,8 @@ SlicerKit doesn't refuse older devices; it reports what fits. For apps that want
 
 ## How we measure
 - **On real devices,** since simulators say little about phone performance and GitHub's runners have no devices: XCTest performance tests with clock, memory, and CPU metrics, run from Xcode on Alex's iPhone and iPad, plus the sample app's Benchmark screen (duration, peak `phys_footprint`, thermal state).
-- **Per release:** results go into `docs/benchmarks.md` as a matrix (engine × device × fixture × profile) with OS, engine version, and binary revision; a regression over 20% blocks the release until explained.
-- **Other platforms, right after G1:** Android flagships and the web get the same fixtures once M4's packages exist. Expect more variance and throttling on Android, and lower ceilings in the browser (WebAssembly memory is capped and threads need cross-origin isolation); Forge's `docs/platforms.md` has the plan.
+- **Per release:** results go into `docs/design/benchmarks.md` as a matrix (engine × device × fixture × profile) with OS, engine version, and binary revision; a regression over 20% blocks the release until explained.
+- **Other platforms, right after G1:** Android flagships and the web get the same fixtures once M4's packages exist. Expect more variance and throttling on Android, and lower ceilings in the browser (WebAssembly memory is capped and threads need cross-origin isolation); Forge's [platforms doc](https://github.com/h3ckman/forge/blob/main/docs/platforms.md) has the plan.
 - **Signposts:** each slicing stage is an `OSSignposter` interval, so Instruments shows where time goes.
 
 ## Sources
@@ -74,4 +74,4 @@ SlicerKit doesn't refuse older devices; it reports what fits. For apps that want
 - [`BGContinuedProcessingTask`](https://developer.apple.com/documentation/backgroundtasks/bgcontinuedprocessingtask)
 - [Apple Intelligence device list (summary)](https://www.eweek.com/news/apple-intelligence-supported-devices/)
 - [OrcaSlicer 2.5.1 release notes](https://newreleases.io/project/github/OrcaSlicer/OrcaSlicer/release/v2.5.1)
-- The earlier iOS port's notes: its `CHANGELOG.md` and `PROGRESS.md` on the `main` and `PrusaSlicerVersion` branches (archived; see `docs/orca-build-notes.md`)
+- The earlier iOS port's notes: its `CHANGELOG.md` and `PROGRESS.md` on the `main` and `PrusaSlicerVersion` branches (archived; see `docs/engines/orca-build-notes.md`)

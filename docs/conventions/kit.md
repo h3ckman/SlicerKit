@@ -1,6 +1,8 @@
 # Following Apple's Kit pattern
 
-SlicerKit should read like an Apple framework: one `import`, a capability check, a session object that does the long work and reports through an async sequence, value types for what goes in and comes out, nested types for options and errors, SwiftUI views beside the model API, and DocC with articles and a sample project. When you add API, find the Apple framework that already solved the same shape of problem and copy its shape. This page is the reference; `api.md` has the full API sketch.
+**Status:** Current · **Updated:** 2026-12-17
+
+SlicerKit should read like an Apple framework: one `import`, a capability check, a session object that does the long work and reports through an async sequence, value types for what goes in and comes out, nested types for options and errors, SwiftUI views beside the model API, and DocC with articles and a sample project. When you add API, find the Apple framework that already solved the same shape of problem and copy its shape. This page is the reference; `../design/api.md` has the full API sketch. Every public API follows it (SK-15). Cite its rules as `KIT-n`; numbers never change. Each rule ends with the check that covers it; "Review" means a person looks in the PR.
 
 ## The closest models
 - **RealityKit's `PhotogrammetrySession`** is the template for `SlicingSession`. Both turn input files into an output file with long on-device processing and progress. Its shape: a static `isSupported`, `init(input:configuration:)`, `process(requests:)`, an `outputs` async sequence of an `Output` enum, and nested `Request`, `Result`, `Configuration`, and `Error` types.
@@ -30,7 +32,7 @@ SlicerKit should read like an Apple framework: one `import`, a capability check,
 | System types for files | `URL`, `UTType`, `Transferable` | `URL` everywhere; `UTType` constants for G-code and 3MF; `GCodeFile: Transferable` for the share sheet and drag and drop |
 | Availability annotations and gentle deprecation | `@available(iOS 18, *)`, `@available(*, deprecated, renamed:)` | Same: keep a renamed API for a full minor version before removing it |
 | Unified logging and signposts | `Logger(subsystem:category:)`, `OSSignposter` | Subsystem `SlicerKit`; a signpost interval per slicing stage, so Instruments shows the timeline |
-| Privacy manifest, signed binary | `PrivacyInfo.xcprivacy` in SDKs; signed XCFrameworks (Xcode 15+) | A manifest in SlicerKit and each engine package; engine XCFrameworks signed (`design.md` › Distribution) |
+| Privacy manifest, signed binary | `PrivacyInfo.xcprivacy` in SDKs; signed XCFrameworks (Xcode 15+) | A manifest in SlicerKit and each engine package; engine XCFrameworks signed (`../design/overview.md` › Distribution) |
 | Localized user-facing text | String Catalogs | `Localizable.xcstrings` for error messages and stage names |
 | Docs and sample code | DocC landing page, Essentials, articles, tutorials, sample projects, "Updates" pages | Same structure (below) |
 
@@ -72,10 +74,21 @@ let file = try await SlicingSession.slice(plate, with: engine, configuration: co
 ```
 
 ## Naming
-- No prefixes; modern Swift frameworks don't use them (`Entity`, `Product`). Nest instead: `SlicingSession.Request`, not `SKSliceRequest`.
-- Follow the Swift API Design Guidelines: clarity at the point of use, argument labels that read as a phrase (`process(requests:)`, `filament(named:for:)`).
-- Engine-native names appear only as `SettingKey` raw values and in profile files. The Swift surface says *printer*, *process*, and *filament*.
-- Engine packages are `SlicerKit<Engine>` (`SlicerKitOrca`); their types are `<Engine>Engine` (`OrcaSlicerEngine`); engine ids are lowercase (`orcaslicer`). Apps call them *slicers* in the UI; *driver* is only an analogy (SK-28).
+### 1. No prefixes; nest instead
+No prefixes; modern Swift frameworks don't use them (`Entity`, `Product`). Nest instead: `SlicingSession.Request`, not `SKSliceRequest`.
+**Check:** Review.
+
+### 2. Follow the Swift API Design Guidelines
+Follow the Swift API Design Guidelines: clarity at the point of use, argument labels that read as a phrase (`process(requests:)`, `filament(named:for:)`).
+**Check:** Review.
+
+### 3. Engine-native names stay out of the Swift surface
+Engine-native names appear only as `SettingKey` raw values and in profile files. The Swift surface says *printer*, *process*, and *filament*.
+**Check:** Review.
+
+### 4. Engine package, type and id names
+Engine packages are `SlicerKit<Engine>` (`SlicerKitOrca`); their types are `<Engine>Engine` (`OrcaSlicerEngine`); engine ids are lowercase (`orcaslicer`). Apps call them *slicers* in the UI; *driver* is only an analogy (SK-28).
+**Check:** Review.
 
 ## Documentation, Apple style
 - **A DocC catalog per product.** The landing page has a one-line abstract, an overview, and topic groups: *Essentials* (Getting Started, `SlicingSession`), *Profiles*, *Results*, *Previewing G-code*, *Errors*.
@@ -84,13 +97,33 @@ let file = try await SlicingSession.slice(plate, with: engine, configuration: co
 - **Sample code** named the way Apple names samples (*Slicing models on iPhone and iPad*), with an Apple-format README (Overview, Configure the sample code project, then sections that walk through the code). It's a universal app with an iPhone and an iPad layout.
 
 ## Checklist for new API
-1. Which Apple API has this shape? Name it in the PR description.
-2. Value types in and out, `Sendable`, nested where they belong.
-3. Async and cancellable; anything that can take over a second reports progress.
-4. Failures are cases of the owning type's `Error` enum, with a localized description and a recovery suggestion.
-5. Symbol docs plus the matching article; the sample project still builds.
-6. Same behavior on iPhone, iPad, and Mac: no UIKit-only types in the engine API, and nothing Apple-only in the portable targets (SK-25).
-7. Engine-neutral: it works with every engine, or it checks `descriptor.capabilities` and fails with `.unsupported`.
+### 5. Name the Apple API with this shape
+Which Apple API has this shape? Name it in the PR description.
+**Check:** Review.
+
+### 6. Value types in and out
+Value types in and out, `Sendable`, nested where they belong.
+**Check:** Review.
+
+### 7. Async, cancellable, with progress
+Async and cancellable; anything that can take over a second reports progress.
+**Check:** Review.
+
+### 8. Failures are cases of an Error enum
+Failures are cases of the owning type's `Error` enum, with a localized description and a recovery suggestion.
+**Check:** Review.
+
+### 9. Symbol docs and an article
+Symbol docs plus the matching article; the sample project still builds.
+**Check:** Review.
+
+### 10. Same behavior on iPhone, iPad and Mac
+Same behavior on iPhone, iPad, and Mac: no UIKit-only types in the engine API, and nothing Apple-only in the portable targets (SK-25).
+**Check:** Review.
+
+### 11. Engine-neutral
+Engine-neutral: it works with every engine, or it checks `descriptor.capabilities` and fails with `.unsupported`.
+**Check:** Review.
 
 ## Sources
 - [PhotogrammetrySession](https://developer.apple.com/documentation/realitykit/photogrammetrysession) and [Creating 3D objects from photographs](https://developer.apple.com/documentation/realitykit/creating-3d-objects-from-photographs)

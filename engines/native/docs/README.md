@@ -1,7 +1,7 @@
 # Specs for our own engine
 
 Every algorithm in `engines/native` is written here in words, with its sources, **before** its code
-(the clean-room line in [`docs/native-engine.md`](../../../docs/native-engine.md) › *License*). Code is
+(the clean-room line in [`docs/engines/native.md`](../../../docs/engines/native.md) › *License*). Code is
 written from these pages; tests are written from their *Invariants* sections first.
 
 Allowed sources: papers, documentation, format specifications, how slicers behave, and the G-code they

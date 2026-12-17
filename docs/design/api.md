@@ -1,8 +1,8 @@
 # SlicerKit Swift API (public surface for 0.1)
 
-_Status: implemented for 0.1 (revision 4, 2026-12-10; the code and its DocC are the reference, this page is the overview). The products, layers, testing and releases are in [`design.md`](design.md); how engines plug in, in [`engines.md`](engines.md); decisions as SK-xx in [`decisions.md`](decisions.md)._
+_Status: implemented for 0.1 (revision 4, 2026-12-10; the code and its DocC are the reference, this page is the overview). The products, layers, testing and releases are in [`overview.md`](overview.md); how engines plug in, in [`../engines/overview.md`](../engines/overview.md); decisions as SK-xx in [`../decisions/README.md`](../decisions/README.md)._
 
-Shaped after `PhotogrammetrySession` (SK-06, `kit-conventions.md`). Names may still shift during M1; the shape stays.
+Shaped after `PhotogrammetrySession` (SK-06, `../conventions/kit.md`). Names may still shift during M1; the shape stays.
 ```swift
 import SlicerKit
 import SlicerKitOrca                                   // or SlicerKitPrusa, or both
@@ -84,7 +84,7 @@ public final class SlicingSession: Sendable {
                                                                // like the test engine, take overrides alone)
         public var process: ProcessProfile
         public var filament: FilamentProfile
-        public var common: [CommonSetting: SettingValue]       // portable intents (engines.md)
+        public var common: [CommonSetting: SettingValue]       // portable intents (../engines/overview.md)
         public var overrides: [SettingKey: String]             // engine-native keys and values
         public var labelsObjects: Bool = true                  // Klipper's exclude_object
         public var thumbnails: [ThumbnailSpecification] = []
@@ -164,7 +164,7 @@ public final class ProfileLibrary: Sendable {                  // one engine's c
     public func matchingPrinter(for other: PrinterProfile) -> PrinterProfile?   // across engines, by vendor and model
 }
 
-public struct CommonSetting: RawRepresentable, Hashable, Sendable {  // engines.md › Common settings
+public struct CommonSetting: RawRepresentable, Hashable, Sendable {  // ../engines/overview.md › Common settings
     public static let layerHeight, wallCount, infillDensity, supports, brimWidth, nozzleTemperature: CommonSetting
     // … 13 in all (CommonSetting.allCases)
 }

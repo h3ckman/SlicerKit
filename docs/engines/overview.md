@@ -23,7 +23,7 @@ It works like database drivers. In Java, apps code against JDBC's interfaces and
 |---|---|---|---|---|
 | OrcaSlicer | `SlicerKitOrca` | AGPL-3.0 | OrcaSlicer/OrcaSlicer 2.5.3, built from the fork h3ckman/OrcaCore (2.4.2 was first light) | M0: slices on the simulator through SlicerKit's Swift API |
 | PrusaSlicer | `SlicerKitPrusa` | AGPL-3.0 | prusa3d/PrusaSlicer, 2.9.7 (3.0 in alpha) | M2: a known iOS recipe for 2.9.6 exists |
-| Ours (`engines/native`) | `SlicerKitNative` (planned) | AGPL-3.0 or commercial | None: written from scratch in Rust (`native-engine.md`, SK-29) | N0: walls-only and spiral vase through `sk_engine.h` on macOS (`sk_native_engine`); not a product yet |
+| Ours (`engines/native`) | `SlicerKitNative` (planned) | AGPL-3.0 or commercial | None: written from scratch in Rust (`native.md`, SK-29) | N0: walls-only and spiral vase through `sk_engine.h` on macOS (`sk_native_engine`); not a product yet |
 
 Both descend from Slic3r: OrcaSlicer forked Bambu Studio, which forked PrusaSlicer. They share the pipeline and threading model but differ in setting names, profile formats, defaults, and features. That's what makes offering both worthwhile (and comparing them side by side).
 
@@ -57,7 +57,7 @@ flowchart TB
 The engine's C++ shim does the engine-specific work (settings schema export, profile resolution, slicing, statistics). The Swift adapter in each engine package is a few lines: it hands SlicerKit the entry point and the bundled resources. SlicerKit's own Swift code drives every native engine through the same table. Engine-specific logic lives in C++ inside the engine so Android and the web can reuse it later; SlicerKit doesn't reimplement it in Swift.
 
 ## The contract (ABI v1)
-The header is [`abi/sk_engine.h`](../abi/sk_engine.h). It's the same on every platform: iOS today, macOS next, Android and the web right after 0.1.0 (Forge D-40). An engine's shim is portable C++ written once against it; only the packaging differs per platform (*Packaging per platform* below). In short:
+The header is [`abi/sk_engine.h`](../../abi/sk_engine.h). It's the same on every platform: iOS today, macOS next, Android and the web right after 0.1.0 (Forge D-40). An engine's shim is portable C++ written once against it; only the packaging differs per platform (*Packaging per platform* below). In short:
 - **One exported function per engine**, named for it (`sk_orca_engine`, `sk_prusa_engine`), returning a table of function pointers for a requested ABI major version. Everything else in the binary is hidden, so two forks of libslic3r (same C++ symbols) can coexist in one app (SK-22).
 - **Plain C at the boundary:** integers, UTF-8 strings, JSON documents for anything structured, float/index buffers for in-memory meshes, opaque handles (`sk_engine`, `sk_job`).
 - **Ownership:** strings an engine returns stay valid until the next call on the same object or its destruction; callers copy what they keep.
@@ -121,7 +121,7 @@ Engines declare what they support, and apps hide what isn't there: `cancel`, `es
 **Who publishes what (Forge D-40).** Two layers, and nothing moves between the repos:
 - **The fork** (OrcaCore for Orca, AGPL) publishes the **raw core** per platform and slice on GitHub Releases: libslic3r, its dependencies, headers and licences, for C++ developers and for SlicerKit.
 - **SlicerKit** publishes the **ready-to-use packages**: the engine-neutral API plus each engine (shim and core) behind `sk_engine.h`, on SwiftPM, Maven Central and npm. Engine-neutral parts (API, ABI header, conformance kit, the bindings' engine-neutral code) are MPL-2.0; engine packages are AGPL-3.0 (Forge D-23).
-- **The pipeline:** the fork's `core.yml` (a tag builds every platform) → SlicerKit's release watch opens a PR → SlicerKit's engine workflow packages each platform → registries (`ci.md`). One recipe and one matrix row per platform.
+- **The pipeline:** the fork's `core.yml` (a tag builds every platform) → SlicerKit's release watch opens a PR → SlicerKit's engine workflow packages each platform → registries (`../guides/ci.md`). One recipe and one matrix row per platform.
 - **Upstream** gets the recipe (and the release workflow, if they want it), not SlicerKit's packaging. If OrcaSlicer publishes cores itself, `engine.lock.json` points at upstream's releases and nothing else changes.
 
 On Apple platforms a separate dynamic framework per engine is what keeps two libslic3r forks apart: each image binds its own internal symbols, and only the uniquely named entry point is visible. The fallback, if a framework ever doesn't fit, is a single-object prelink (`ld -r` with an exported-symbols list) of each engine's static libraries. Linking two engines' plain static libraries into one app fails with duplicate `Slic3r` symbols, which is why an earlier iOS port ruled out shipping both.
@@ -138,7 +138,7 @@ Orca's fork: `orca-fork.md`; how the engine builds from it: `orca-build-notes.md
 Why not make the engine package itself a fork: Swift Package Manager clones a package's whole repository, so a package repo that carries a slicer's full history would make every app download it; GitHub leaves forks out of repository search by default; and one repo can't fork two parents. The forks still show up in each upstream's fork network, and the upstream PRs are the visibility that counts.
 
 ## Releases and versions
-- The package has one **SemVer version** (`0.1.0`, covering every product), and each version's GitHub release carries every engine binary (`ci.md`, SK-05). The Release workflow rebuilds an engine only when its build inputs changed; otherwise it re-attaches the current binary.
+- The package has one **SemVer version** (`0.1.0`, covering every product), and each version's GitHub release carries every engine binary (`../guides/ci.md`, SK-05). The Release workflow rebuilds an engine only when its build inputs changed; otherwise it re-attaches the current binary.
 - An engine package depends on SlicerKit with `from:` a minor version. An ABI major change is coordinated: SlicerKit supports the old and new major side by side for one minor release.
 - `engine.lock.json` (schema 2) records the engine id, upstream repo/tag/commit, toolchain, pinned dependencies, and which binary the package points at, plus a hash of the build inputs that CI checks.
 
@@ -166,7 +166,7 @@ Checks for capabilities an engine doesn't claim are skipped, not failed. A tiny 
 5. **Package** with a CMake project in `shim/` that includes the fork's build and links the shim into a dynamic framework, with the entry header and a framework module map (`shim/include/`); then an XCFramework.
 6. **Write the Swift adapter** (`engines/<id>/Sources/SlicerKit<Engine>/`) and add its products to the root `Package.swift`: a type conforming to `SlicingEngine` that passes the entry point and the bundled profiles.
 7. **Run the conformance kit**, then golden tests against the upstream desktop CLI of the same version.
-8. **Benchmark** on the floor device; add the numbers to SlicerKit's `docs/benchmarks.md`.
+8. **Benchmark** on the floor device; add the numbers to SlicerKit's `docs/design/benchmarks.md`.
 9. **Set up CI** (engine build, release watch) and publish a release.
 10. **Open a PR to SlicerKit**: add the engine folder here, or, for an engine kept in its own repo, list it in this page's table.
 
@@ -178,7 +178,7 @@ Checks for capabilities an engine doesn't claim are skipped, not failed. A tiny 
 | Bambu Studio and vendor forks (for example Snapmaker Orca) | Slic3r | AGPL-3.0 | Same shim pattern; a vendor could ship its own engine package |
 | CuraEngine | Ultimaker | AGPL-3.0 | Possible but harder: Cura's settings are Python formulas evaluated by the Cura frontend, so the engine needs a settings resolver |
 | Kiri:Moto | GridSpace (JavaScript) | MIT | Could run as a custom (non-native) engine in JavaScriptCore; permissive, so an app using only it stays permissive |
-| SlicerKit Native | Ours (Rust, clean-room) | AGPL-3.0 or commercial | A third flavor built for phones and every platform, behind the same `sk_engine.h` (`engines/native`, `native-engine.md`, SK-29) |
+| SlicerKit Native | Ours (Rust, clean-room) | AGPL-3.0 or commercial | A third flavor built for phones and every platform, behind the same `sk_engine.h` (`engines/native`, `native.md`, SK-29) |
 
 ## What an engine never does
 Touch the network, show UI, know about printers or project folders, keep global state that leaks between engine instances, write outside its directories, or let a C++ exception cross the boundary.

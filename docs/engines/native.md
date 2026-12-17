@@ -2,7 +2,7 @@
 
 _Status: **decided** (SK-29; Alex, 2026-12-10): we write our own engine from scratch and **start now**, in parallel with SlicerKit 0.1 and Forge's beta. It becomes the default engine for every plate whose settings it supports as soon as N1 lands, with a G-code guard and Orca as the automatic fallback, and then the Forge apps' on-device engine in the App Store (Forge D-32, D-38). License **AGPL-3.0 or commercial** (dual licensing), written clean-room (Alex, 2026-12-10, Forge D-32); the project holds the rights, so it's also the cleanest route to App Store and paid builds (Forge D-38)._
 
-**N0 landed (2026-12-10, [h3ckman/SlicerKit#7](https://github.com/h3ckman/SlicerKit/issues/7)):** a Rust workspace in `engines/native/` (library, CLI, `sk_engine.h` as a macOS `cdylib`), walls-only and spiral vase, Klipper and Marlin; results and what's next in *N0 results* below and in [`engines/native/README.md`](../engines/native/README.md).
+**N0 landed (2026-12-10, [h3ckman/SlicerKit#7](https://github.com/h3ckman/SlicerKit/issues/7)):** a Rust workspace in `engines/native/` (library, CLI, `sk_engine.h` as a macOS `cdylib`), walls-only and spiral vase, Klipper and Marlin; results and what's next in *N0 results* below and in [`engines/native/README.md`](../../engines/native/README.md).
 
 **Contributions and location (Alex, 2026-12-10):** the code lives in **`engines/native/`** in this repo, with its own `LICENSE` (AGPL-3.0, with the commercial option) and README calling out the difference: outside contributions there take the **Forge CLA** (a licence grant, no assignment; Forge D-23, D-32), while the rest of SlicerKit keeps the DCO. The CLA bot checks only pull requests that touch that folder. Because contributors grant the rights, the licence of future versions can change later without moving any code; released versions keep the licence they were released with.
 
@@ -185,7 +185,7 @@ _One line per lesson, with the date: memory peaks, slow stages, settings that co
 
 They stack: 1 now, 3 as the first native payoff, 4 if the numbers say so.
 
-## Open questions (Forge `docs/decisions/questions.md`, question 15)
+## Open questions (Forge's [open questions](https://github.com/h3ckman/forge/blob/main/docs/decisions/questions.md), question 15)
 1. ~~License~~: AGPL-3.0 or commercial, clean-room (2026-12-10; was MPL-2.0 earlier the same day).
 2. ~~Timing~~: the spike right after the MVP (2026-12-09).
 3. Name: `SlicerKitNative`, shown in apps as "Native (Beta)"?

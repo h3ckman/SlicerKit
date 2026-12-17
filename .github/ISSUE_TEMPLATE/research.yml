@@ -18,7 +18,7 @@ body:
     id: findings
     attributes:
       label: Findings
-      description: Filled in as we learn; the lasting result goes into docs/research/ or a decision, linked here.
+      description: Filled in as we learn; the lasting result goes into forge's research docs or a decision, linked here.
   - type: dropdown
     id: size
     attributes:
