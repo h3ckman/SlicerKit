@@ -1,6 +1,6 @@
 # Sanity checks on G-code (2026-12-10)
 
-**Sources:** the safety net in [`docs/engines/native.md`](../../../docs/engines/native.md) › *The
+**Sources:** the safety net in [`docs/native-engine.md`](../../../docs/native-engine.md) › *The
 safety net* (the G-code guard's rules), the RepRap wiki's *G-code* page, and firmware behaviour
 documented by Klipper (`min_extrude_temp`, `max_extrude_cross_section`) and Marlin (cold-extrusion
 prevention, `EXTRUDE_MINTEMP`).

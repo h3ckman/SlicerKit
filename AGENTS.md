@@ -1,6 +1,6 @@
 # Agent guide: SlicerKit
 
-**SlicerKit** is the engine-neutral core of a family of Swift packages that slice 3D models into G-code on iPhone and iPad (Mac next), on device: the Swift API, the C ABI every engine implements (`abi/sk_engine.h`), G-code parsing, checking and preview, and the conformance kit. **The core contains no slicer engine.** Engines live in `engines/<id>/` and ship as their own products (`SlicerKitOrca`, `SlicerKitPrusa`), each with its own license, lock file, scripts and binary release ([`docs/engines/overview.md`](docs/engines/overview.md)). Its scope is slicing and the G-code that comes out of it (`CONV-1`); 3D viewing is ViewportKit's.
+**SlicerKit** is the engine-neutral core of a family of Swift packages that slice 3D models into G-code on iPhone and iPad (Mac next), on device: the Swift API, the C ABI every engine implements (`abi/sk_engine.h`), G-code parsing, checking and preview, and the conformance kit. **The core contains no slicer engine.** Engines live in `engines/<id>/` and ship as their own products (`SlicerKitOrca`, `SlicerKitPrusa`), each with its own license, lock file, scripts and binary release ([`docs/engines.md`](docs/engines.md)). Its scope is slicing and the G-code that comes out of it (`CONV-1`); 3D viewing is ViewportKit's.
 
 This file is the start for every agent, and for people too. The plan and decisions for every Forge repo live in [forge](https://github.com/h3ckman/forge) (decisions `D-nn`); clone it beside this repo as `../forge`. Read it by path; changes there run in a session there.
 
@@ -25,10 +25,10 @@ One line each; the rule itself is in `CONVENTIONS.md` or the rulebook named.
 | What | Where |
 |---|---|
 | The rules, the rulebooks | `CONVENTIONS.md`, [`docs/conventions/`](docs/conventions/) |
-| The design, the API, on-device limits | [`docs/design/`](docs/design/overview.md) |
-| How engines plug in, building each engine | [`docs/engines/`](docs/engines/overview.md) |
+| The design, the API, on-device limits | [`docs/design/`](docs/design/overview.md), [`docs/on-device.md`](docs/on-device.md) |
+| How engines plug in, building each engine | [`docs/engines.md`](docs/engines.md), [`docs/engines/`](docs/engines/orca-build-notes.md), [`docs/native-engine.md`](docs/native-engine.md) |
 | Decisions, the roadmap, plans | [`docs/decisions/`](docs/decisions/README.md), [`docs/roadmap.md`](docs/roadmap.md), [`docs/plans/`](docs/plans/README.md) |
-| CI, engine builds and releases | [`docs/guides/ci.md`](docs/guides/ci.md), `.github/workflows/` (one build and one release watch per engine) |
+| CI, engine builds and releases | [`docs/ci.md`](docs/ci.md), `.github/workflows/` (one build and one release watch per engine) |
 | Products | `Package.swift`: `SlicerKit`, `SlicerKitABI`, `GCodeKit`, `GCodeKitUI`, `SlicerKitConformance`, one per engine |
 | The Swift API, G-code, conformance | `Sources/SlicerKit/`, `Sources/GCodeKit/`, `Sources/GCodeKitUI/`, `Sources/SlicerKitConformance/` |
 | Tests, the C test engine | `Tests/`, `Tests/TestEngine/` (`SKTestEngine`, MPL-2.0) |

@@ -1,13 +1,15 @@
 # The docs check's layout for SlicerKit. Format: forge tools/docs/checks/config.py.
 version = 1
 
-# Docs allowed directly in docs/ (loose). Only the map and the roadmap sit there (forge DOC-12).
-loose = ["README.md", "roadmap.md"]
+# Docs allowed directly in docs/ (loose): the map and the roadmap (forge DOC-12), and the docs that
+# code, workflows and the engine folders name by path. Moving those would edit files whose changes
+# start macOS CI and engine builds (director's Ruling on h3ckman/SlicerKit#87).
+loose = ["README.md", "roadmap.md", "benchmarks.md", "ci.md", "engines.md", "native-engine.md", "on-device.md"]
 
 # Area folders hold kept-current docs, at least three each (area).
 areas = ["design", "engines", "slicers"]
 # Other folders allowed directly in docs/, with no minimum (folder).
-folders = ["conventions", "decisions", "guides", "plans"]
+folders = ["conventions", "decisions", "plans"]
 
 # Checks named here fail; the rest warn. Every layout check fails.
 fail = ["loose", "folder", "area", "depth", "name", "dated", "stutter", "docpath", "sibling", "rule",
@@ -20,11 +22,4 @@ name = ["docs/decisions/SK-*.md"]
 # Decisions record what was planned and what was removed, so they name docs that are gone.
 docpath = ["docs/decisions/*",
            # Our own engine names its own docs/ folder (engines/native/docs/).
-           "engines/native/**",
-           # Code and workflow comments that name a moved doc: their next code change updates them,
-           # so this docs change starts no build (h3ckman/SlicerKit#88).
-           "Package.swift", "Sources/SlicerKit/*.swift", "Sources/SlicerKitConformance/ConformanceSuite.swift",
-           "Tests/GCodeKitUITests/PreviewBenchmarkTests.swift", "abi/sk_engine.h", "engines/orca/shim/*.cpp",
-           ".github/workflows/*.yml",
-           # The repo's own kickoff skill; .claude/skills changes outside the sandbox (h3ckman/SlicerKit#88).
-           ".claude/skills/kickoff/SKILL.md"]
+           "engines/native/**"]
