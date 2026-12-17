@@ -18,3 +18,5 @@ xcuserdata/
 .DS_Store
 __pycache__/
 .claude/settings.local.json
+# Claude Code worktrees
+.claude/worktrees/
