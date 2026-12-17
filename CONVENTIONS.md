@@ -69,7 +69,7 @@ Apps pin releases (SK-11, SK-26), so keep `main` releasable and tag when a chang
 **Check:** Review.
 
 ### 13. CI on GitHub-hosted runners
-GitHub-hosted runners only, never self-hosted (public repo); actions pinned by SHA; least-privilege `permissions` ([`docs/ci.md`](docs/ci.md)).
+GitHub-hosted runners only, never self-hosted (public repo); actions pinned by SHA; least-privilege `permissions` ([`docs/guides/ci.md`](docs/guides/ci.md)).
 **Check:** actionlint in `scripts/check.sh`; Review.
 
 ## Agents

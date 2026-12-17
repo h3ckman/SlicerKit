@@ -74,7 +74,7 @@ flowchart LR
 
 ## What it means for SlicerKit and our engine
 1. **Build on Orca now** (SlicerKitOrca, via [OrcaCore](https://github.com/h3ckman/OrcaCore)): it's the engine most open-printer users trust and most vendors fork, and its changes for new platforms can go upstream.
-2. **Our own engine has to be different in kind, not a younger libslic3r** ([`../native-engine.md`](../native-engine.md)): clean-room and dual-licensed (AGPL-3.0 or commercial, so it can ship in store builds), small, fast on any device, and incremental, so previews update while you drag a setting. No engine in either family is built that way.
+2. **Our own engine has to be different in kind, not a younger libslic3r** ([`../engines/native.md`](../engines/native.md)): clean-room and dual-licensed (AGPL-3.0 or commercial, so it can ship in store builds), small, fast on any device, and incremental, so previews update while you drag a setting. No engine in either family is built that way.
 3. **Implement from papers, not code** ([`algorithms.md`](algorithms.md)): clean-room, with a written spec per algorithm.
 4. **Measure everything in public** (the scoreboard, Forge D-41): prints and numbers, not claims.
 5. **Don't try to sell the slicer** ([`closed-source.md`](closed-source.md)): Simplify3D and KISSlicer show where that goes. SlicerKit stays free; Forge earns from what surrounds slicing (Forge D-38).

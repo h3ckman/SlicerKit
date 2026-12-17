@@ -1,6 +1,6 @@
 # Our own profile library (planned)
 
-_Status: planned (Alex, 2026-12-10; Forge D-44). Not built yet. Today each engine package reads its own upstream profiles ([`../engines.md`](../engines.md) › Profiles and G-code dialects); this is the library that replaces that for our own engine and feeds the others._
+_Status: planned (Alex, 2026-12-10; Forge D-44). Not built yet. Today each engine package reads its own upstream profiles ([`overview.md`](overview.md) › Profiles and G-code dialects); this is the library that replaces that for our own engine and feeds the others._
 
 ## The idea
 Thousands of printer, material and quality profiles already exist in the open slicers, tuned by vendors and communities over a decade of real prints. Their **settings mean nearly the same thing** across the Slic3r family (PrusaSlicer, Bambu Studio and OrcaSlicer share libslic3r's ancestry, with keys renamed here and there), and Cura's map onto them too. So we build **one engine-neutral library** from all of them: every value with its sources, merged where sources agree, and exported to whatever engine slices (Orca JSON, PrusaSlicer INI, our own engine's native format).
@@ -19,7 +19,7 @@ Thousands of printer, material and quality profiles already exist in the open sl
 - **Take: facts.** Bed size and shape, kinematics, firmware flavour, nozzle and filament diameters, speed and acceleration limits, temperatures, retraction, flow and pressure-advance values, densities. Facts aren't protected by copyright in the US. The EU has a separate database right over substantial extraction from a database, so we take from many sources, record provenance, and validate rather than mirror any one database. **A lawyer reads this plan before the library ships.**
 - **Take freely:** `fdm_materials` (CC0).
 - **Don't take: expression.** Start and end G-code, macros, comments, descriptions and naming schemes are written by people and stay with their licences. We write our own start/end templates per firmware (Klipper `PRINT_START`-style macros, Marlin, RepRapFirmware), with the user's own macros preferred.
-- **Never copy code** from the slicers that read these files ([`../native-engine.md`](../native-engine.md) is clean-room).
+- **Never copy code** from the slicers that read these files ([`native.md`](native.md) is clean-room).
 
 ## The schema: layers, from Cura's container stack
 Cura's best idea for profiles is a stack where each layer overrides the one below. Ours:
@@ -33,7 +33,7 @@ Cura's best idea for profiles is a stack where each layer overrides the one belo
 | **Intent** | What the print is for | Visual, Engineering, Draft (Cura's intents) |
 | **User** | Your overrides and calibration results | PA 0.045 from Forge's calibration |
 
-Keys are **SlicerKit's common settings** ([`../engines.md`](../engines.md) › Common settings), extended to cover everything the sources share, plus namespaced extensions for what only one engine has (`orca.*`, `prusa.*`, `cura.*`). **Derived settings are expressions**, Cura-style (`wall_line_width = 1.05 * nozzle_diameter`), so changing the nozzle updates what depends on it, and our engine knows which stages to re-run.
+Keys are **SlicerKit's common settings** ([`overview.md`](overview.md) › Common settings), extended to cover everything the sources share, plus namespaced extensions for what only one engine has (`orca.*`, `prusa.*`, `cura.*`). **Derived settings are expressions**, Cura-style (`wall_line_width = 1.05 * nozzle_diameter`), so changing the nozzle updates what depends on it, and our engine knows which stages to re-run.
 
 ## The pipeline
 1. **Importers** (one per source) resolve inheritance and read values with their source, version and file.
@@ -44,7 +44,7 @@ Keys are **SlicerKit's common settings** ([`../engines.md`](../engines.md) › C
 6. **Validation:** schema checks, round-trips (import → export → import), golden slices on the scoreboard, and later the opt-in print records adjusting defaults (Forge D-41).
 
 ## Settings → G-code: learning what profiles actually do
-Profiles say what people set; G-code shows what the printer is told. Studying the two together, at scale, tells us what every setting really means in each engine, which keys are truly equivalent across engines, and which profiles are known to print well. It's black-box work on the slicers' **output**, so it stays on the right side of the clean-room line ([`../native-engine.md`](../native-engine.md)).
+Profiles say what people set; G-code shows what the printer is told. Studying the two together, at scale, tells us what every setting really means in each engine, which keys are truly equivalent across engines, and which profiles are known to print well. It's black-box work on the slicers' **output**, so it stays on the right side of the clean-room line ([`native.md`](native.md)).
 
 **The corpus**
 - Every profile in the open sources above, resolved.

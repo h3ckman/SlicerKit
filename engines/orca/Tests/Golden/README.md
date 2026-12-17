@@ -1,6 +1,6 @@
 # Golden cases and recorded baselines
 
-_The Orca engine's golden tests ([#42](https://github.com/h3ckman/SlicerKit/issues/42), [#77](https://github.com/h3ckman/SlicerKit/issues/77)). CI: [`docs/ci.md`](../../../../docs/ci.md) › `orca-golden.yml`._
+_The Orca engine's golden tests ([#42](https://github.com/h3ckman/SlicerKit/issues/42), [#77](https://github.com/h3ckman/SlicerKit/issues/77)). CI: [`docs/guides/ci.md`](../../../../docs/guides/ci.md) › `orca-golden.yml`._
 
 [`baselines.json`](baselines.json) lists the golden cases and what the engine gave for each when they were last recorded. Two checks use it:
 

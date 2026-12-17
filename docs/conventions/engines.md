@@ -2,7 +2,7 @@
 
 **Status:** Current · **Updated:** 2026-12-17
 
-The rules for `engines/<id>/`, the engine ABI (`abi/`) and the conformance kit in SlicerKit. How engines plug in is described in [`../engines.md`](../engines.md); the Swift API's rules are in [`swift.md`](swift.md) and [`kit.md`](kit.md). Cite these rules as `ENG-n`. Numbers never change: a retired rule keeps its number and says so, and a new rule takes the next number. Each rule ends with the check that covers it; "Review" means a person looks in the PR.
+The rules for `engines/<id>/`, the engine ABI (`abi/`) and the conformance kit in SlicerKit. How engines plug in is described in [`../engines/overview.md`](../engines/overview.md); the Swift API's rules are in [`swift.md`](swift.md) and [`kit.md`](kit.md). Cite these rules as `ENG-n`. Numbers never change: a retired rule keeps its number and says so, and a new rule takes the next number. Each rule ends with the check that covers it; "Review" means a person looks in the PR.
 
 ## The core stays engine-neutral
 
@@ -11,7 +11,7 @@ Nothing outside `engines/` may depend on one engine. Engine-specific logic goes 
 **Check:** Review; the core's tests run against the test engine.
 
 ### 2. One standard for every engine
-The conformance kit passes against the test engine and every engine whose inputs changed ([`../engines.md`](../engines.md), SK-27).
+The conformance kit passes against the test engine and every engine whose inputs changed ([`../engines/overview.md`](../engines/overview.md), SK-27).
 **Check:** `SlicerKitConformance` in each engine's tests.
 
 ## Changing the ABI
@@ -21,7 +21,7 @@ ABI changes (`abi/sk_engine.h`): minor versions only append to the table; caller
 **Check:** Review.
 
 ### 4. One change carries the schemas, the conformance kit and the docs
-Update the JSON Schemas (`abi/schemas/`) and the conformance kit in the same change; note it in [`../engines.md`](../engines.md) and the release note. Engines adopt it in their own folders.
+Update the JSON Schemas (`abi/schemas/`) and the conformance kit in the same change; note it in [`../engines/overview.md`](../engines/overview.md) and the release note. Engines adopt it in their own folders.
 **Check:** the conformance tests; Review.
 
 ## Engine sources and binaries

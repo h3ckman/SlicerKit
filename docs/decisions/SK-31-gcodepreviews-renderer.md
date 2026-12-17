@@ -20,7 +20,7 @@ The task allowed two renderers, both measured in a time box ([#13](https://githu
   - Scrubbing: 18.3 ms median, 41 ms p95.
   - Orbiting with every layer showing: 38 ms median, which is vertex-bound.
   - LowLevelMesh: built in 1.1 s, **1.92 GB** of mesh buffers. Scrubbing: 18.1 ms median, 50 ms p95. A phone would end the app at that size (about 6 GB per app on iPhones, usually less).
-- **Decision:** Metal. Memory decides it. On a phone, the app's limit binds before the GPU does (`../on-device.md`): a full plate at fine layers in RealityKit would take gigabytes, where Metal takes about 28 bytes per move. Metal also keeps scrubbing and recoloring free and stays on iOS 17. RealityKit wins on lighting and integration, which a toolpath preview barely uses. Forge's plate canvas stays in RealityKit (models, gizmos), with the same camera conventions.
+- **Decision:** Metal. Memory decides it. On a phone, the app's limit binds before the GPU does (`../design/on-device.md`): a full plate at fine layers in RealityKit would take gigabytes, where Metal takes about 28 bytes per move. Metal also keeps scrubbing and recoloring free and stays on iOS 17. RealityKit wins on lighting and integration, which a toolpath preview barely uses. Forge's plate canvas stays in RealityKit (models, gizmos), with the same camera conventions.
 - **Needs a real device:**
   - Frame time. The simulator renders with the Mac's GPU, caps at 60 Hz, and reports no GPU timestamps.
   - Thermal behaviour on long scrubs.

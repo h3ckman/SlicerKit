@@ -1,6 +1,6 @@
 # Where the big ideas came from
 
-_Researched 2026-12-10. Part of [the slicer family](README.md). The map our own engine needs ([`../native-engine.md`](../native-engine.md)): where each technique was published or first shipped, and how it travelled. Our engine is written clean-room (MPL-2.0), so it works **from the papers and documented behaviour**, never from AGPL code._
+_Researched 2026-12-10. Part of [the slicer family](README.md). The map our own engine needs ([`../engines/native.md`](../engines/native.md)): where each technique was published or first shipped, and how it travelled. Our engine is written clean-room (MPL-2.0), so it works **from the papers and documented behaviour**, never from AGPL code._
 
 | Idea | Origin | How it spread | For our engine |
 |---|---|---|---|

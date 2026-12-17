@@ -1,6 +1,6 @@
 # Settings and profiles (2026-12-10)
 
-**Sources:** SlicerKit's common settings (`docs/engines.md` › *Common settings*) and the ABI's JSON
+**Sources:** SlicerKit's common settings (`docs/engines/overview.md` › *Common settings*) and the ABI's JSON
 documents (`abi/schemas/`). Setting names follow SlicerKit's common vocabulary where one exists;
 the rest are ours, named for what they mean.
 

@@ -13,14 +13,14 @@ Two tracks that run in parallel: the engine build takes hours, and the core does
 - [ ] Repo hygiene on `github.com/h3ckman/SlicerKit`: gitleaks pre-commit hook + CI check, OrcaSlicer's `.clang-format`/`.clang-tidy` for `shim/`, `CONTRIBUTING.md` (DCO)
 - [x] First light on 2.4.2 (2026-12-10: simulator slice 69 MB merged, [#4](https://github.com/h3ckman/SlicerKit/issues/4); device slice and XCFramework 41.7 MB zipped: [#9](https://github.com/h3ckman/SlicerKit/issues/9)): both slices build; `scripts/package-xcframework.sh` produces `build/OrcaEngineCore.xcframework` (static for now); record the zipped size ([h3ckman/SlicerKit#4](https://github.com/h3ckman/SlicerKit/issues/4))
 - [x] Minimal shim in `shim/` (2026-12-10; a cube slices on the simulator through `scripts/smoke/`) implementing the ABI subset needed to slice: `info_json`, `create`, `load_profiles`, `resolve_profiles`, `job_create`, `job_run` with progress, `job_cancel`, `job_result_json`, `last_error` (`docs/engines/orca-build-notes.md` › *Using libslic3r*) ([h3ckman/SlicerKit#5](https://github.com/h3ckman/SlicerKit/issues/5))
-- [ ] Slice `cube_20mm.stl` from a Swift test through SlicerKit's `NativeEngine` (local packages) (done 2026-12-10 on the simulator: 0.27 s through `SlicingSession.slice`, [h3ckman/SlicerKit#10](https://github.com/h3ckman/SlicerKit/issues/10)); measure time and peak memory for the cube and a 0.12 mm mini on the iPhone 18 Pro; start SlicerKit's `docs/benchmarks.md`
+- [ ] Slice `cube_20mm.stl` from a Swift test through SlicerKit's `NativeEngine` (local packages) (done 2026-12-10 on the simulator: 0.27 s through `SlicingSession.slice`, [h3ckman/SlicerKit#10](https://github.com/h3ckman/SlicerKit/issues/10)); measure time and peak memory for the cube and a 0.12 mm mini on the iPhone 18 Pro; start SlicerKit's `docs/design/benchmarks.md`
 - [x] **Port to 2.5.3 in the fork** (2026-12-10, [h3ckman/OrcaCore#1](https://github.com/h3ckman/OrcaCore/issues/1)) (SK-21, `engines/orca-fork.md`): `h3ckman/OrcaCore`, branch `core/v2.5.3`, topics 1–5 as commits plus Orca's own CMake iOS mode (`deps/` and main `CMakeLists.txt`, `build_core.sh`); lock file CGAL 6.2.1, Assimp 5.4.3; compare with the script build (libraries, symbols, a cube slice) ([h3ckman/OrcaCore#1](https://github.com/h3ckman/OrcaCore/issues/1))
 - [x] Fork CI: Orca's own workflows disabled in the fork (2026-12-10); `.github/workflows/core.yml` publishes a prebuilt Orca core, one archive per platform (iOS so far), on a `core-v<version>-r<n>` tag, so the engine build only compiles the shim (first run: `core-v2.5.3-r1`)
 - [x] `engines/orca` builds from the fork's commit (2026-12-10, [#11](https://github.com/h3ckman/SlicerKit/issues/11)): the lock file records fork, branch, commit; `shim/CMakeLists.txt` includes the fork's build and makes the dynamic framework; `scripts/build-engine.sh`; the Engine build workflow and the release flow follow; step scripts and `patches/` deleted
 - [ ] Compare the G-code with desktop OrcaSlicer 2.5.3 using the same profiles; note differences
 - [x] `NOTICE.md` from what's linked (2026-12-10): the framework carries `LICENSE`, `NOTICE.md` and `Licenses/` (every dependency's licence files from the OrcaCore package, plus `engines/orca/licenses/` for libraries that keep their licence in their sources)
 - [ ] Check the binary's symbols for required-reason APIs; `PrivacyInfo.xcprivacy`
-- [ ] Turn on CI: `engine-build.yml` on a PR, then a release that builds and attaches the engine; enable `orca-release-watch.yml` (`docs/ci.md`)
+- [ ] Turn on CI: `engine-build.yml` on a PR, then a release that builds and attaches the engine; enable `orca-release-watch.yml` (`docs/guides/ci.md`)
 
 **Track B, SlicerKit core (no engine needed):**
 - [ ] Create `~/Development/SlicerKit` from the seed; public repo (license per SK-20), gitleaks, `CONTRIBUTING.md`, `SECURITY.md`, code of conduct
@@ -36,7 +36,7 @@ Goal: releases Forge and other apps can depend on.
 - [x] **0.0.1 first** (released 2026-12-11, then 0.0.2): today's API and the OrcaSlicer 2.5.3 engine through the whole release chain (OrcaCore `core-v2.5.3-r1` → engine release → `release.yml` tag), so Forge builds on releases (h3ckman/forge-ios#6). Not announced; 0.1.0 is the launch (Forge D-43)
 - [x] **SlicerKit:** the API per `design/api.md` and `conventions/kit.md`: `SlicingEngine`, `EngineDescriptor`, `availability`, `SlicingSession` (`process(requests:)`, `outputs`, `progress`, `estimate()`, `cancel()`, one-call `slice`), `Plate` (files and in-memory meshes), `GCodeFile` (`Transferable`), profile hashes, `CommonSetting`, `SettingsSchema`, `Configuration.carried(to:)`, `SlicingSession.Error` (2026-12-10, [#19](https://github.com/h3ckman/SlicerKit/issues/19); per-object overrides wait for an engine that supports them)
 - [x] **SlicerKit:** engine on its own thread; cancellation from `cancel()` and task cancellation; memory-pressure cancel; thread cap; signposts per stage; `Logger` subsystem; `Localizable.xcstrings` for errors and stage names (2026-12-10, [#19](https://github.com/h3ckman/SlicerKit/issues/19))
-- [x] **SlicerKit:** `SlicerKitConformance` complete (`engines.md`), passing against the test engine (2026-12-10, [#19](https://github.com/h3ckman/SlicerKit/issues/19))
+- [x] **SlicerKit:** `SlicerKitConformance` complete (`engines/overview.md`), passing against the test engine (2026-12-10, [#19](https://github.com/h3ckman/SlicerKit/issues/19))
 - [ ] **GCodeKit** (MPL-2.0, from scratch): streaming parse, layers, moves by feature, Orca/PrusaSlicer/Cura dialects and metadata; **GCodeKitUI**: `GCodePreview`
   - [x] Header-only metadata (`GCodeDocument.metadata(contentsOf:)`, head and tail only) and embedded thumbnails (PNG/JPG/QOI) ([h3ckman/SlicerKit#8](https://github.com/h3ckman/SlicerKit/issues/8))
   - [x] Streaming byte-level parse, compact columns (~40 bytes per move), features mapped across Orca/Bambu/Prusa/Cura, layer markers, widths, arcs, fan and tools (2026-12-10, [#13](https://github.com/h3ckman/SlicerKit/issues/13))
@@ -79,10 +79,10 @@ Alongside M1–M2; never blocks a release.
 - [ ] Lawyer review of the sourcing (facts, the EU database right) before the library ships
 
 ## M2: The second engine, and what Forge's slice screen needs → gate G2 (M/L)
-- [ ] **SlicerKitPrusa:** create `engines/prusa` from the `engines/orca` template (`engines.md` › *Adding an engine*); add an iOS mode to PrusaSlicer 2.9.7's own build in a PrusaSlicer fork, as for Orca (`docs/engines/prusa-build-notes.md`); first light on device and simulator
+- [ ] **SlicerKitPrusa:** create `engines/prusa` from the `engines/orca` template (`engines/overview.md` › *Adding an engine*); add an iOS mode to PrusaSlicer 2.9.7's own build in a PrusaSlicer fork, as for Orca (`docs/engines/prusa-build-notes.md`); first light on device and simulator
 - [ ] **SlicerKitPrusa:** shim (schema from PrusaSlicer's option registry, INI vendor bundles, ASCII G-code with object labels for Klipper), conformance, golden tests against the PrusaSlicer CLI of the same version, dynamic framework exporting only `sk_prusa_engine`, CI, `engine-prusa-2.9.7-r1`
 - [ ] **Two engines in one app:** the sample links both; slicing alternately with each works; `nm` shows only the two entry symbols; record the app-size cost
-- [ ] Cross-engine report: the fixtures through both engines on the floor device and Alex's iPad (time, filament, layers, peak memory) in `docs/benchmarks.md`
+- [ ] Cross-engine report: the fixtures through both engines on the floor device and Alex's iPad (time, filament, layers, peak memory) in `docs/design/benchmarks.md`
 - [ ] Object labels for Klipper's exclude-object verified in both engines' output
 - [ ] 3MF import; per-object overrides; support options as capabilities
 - [ ] Re-slice after a settings change reuses finished steps where libslic3r allows
@@ -97,26 +97,26 @@ Alongside M1–M2; never blocks a release.
 - [ ] With Alex's OK, once the fork builds cleanly: a GitHub Discussion on OrcaSlicer offering the core-only build and its platforms, then a PR from `core-build` if they want it; topics 4 and 5 as their own small PRs. PrusaSlicer the same way after G2
 
 ## M4: Android and WebAssembly packages, right after G1 (M/L)
-Starts right after G1, alongside M2 (Forge D-40). Nobody publishes either, and both are recipe work on top of what exists. The Forge apps for Android and the web still follow iOS 1.0 (Forge D-29); with these packages, those apps only need a UI. OrcaCore publishes the raw cores ([h3ckman/OrcaCore#5](https://github.com/h3ckman/OrcaCore/issues/5)); this repo packages them (`ci.md`).
+Starts right after G1, alongside M2 (Forge D-40). Nobody publishes either, and both are recipe work on top of what exists. The Forge apps for Android and the web still follow iOS 1.0 (Forge D-29); with these packages, those apps only need a UI. OrcaCore publishes the raw cores ([h3ckman/OrcaCore#5](https://github.com/h3ckman/OrcaCore/issues/5)); this repo packages them (`guides/ci.md`).
 - [ ] **Android engine:** SlicerKitOrca's shim on OrcaCore's Android archives (arm64-v8a; x86_64 for the emulator), a `.so` per ABI linked with 16 KB page alignment, exporting only `sk_orca_engine`; a JNI smoke test slices the cube on an Android device
 - [ ] **Android package:** an AAR with a Kotlin API over the ABI, published to **Maven Central** (engine-neutral parts MPL-2.0, the engine AGPL-3.0, Forge D-23)
 - [ ] **WebAssembly engine:** the same shim on OrcaCore's WebAssembly archive (Emscripten), slicing the cube in a test page with cross-origin isolation; record size, time, and memory
 - [ ] **Web package:** an **npm** package with a JS/TS API and types, the same licence split
 - [ ] SlicerKit's core and GCodeKit built with the Swift SDK for Android, at the same time; note what didn't port
 - [ ] **G-code preview** on Android and the web: ViewportKit's renderer and its G-code layer (forge D-56 steps 6 and 7) in a `SurfaceView` and a `<canvas>`, fed GCodeKit's move buffer, with a Compose and a canvas sample
-- [ ] Results and sizes in `docs/benchmarks.md`, `on-device.md` and the scoreboard
+- [ ] Results and sizes in `docs/design/benchmarks.md`, `design/on-device.md` and the scoreboard
 
 **Exit:** an Android app adds the AAR from Maven Central, and a web page the npm package, and each slices the cube.
 
 ## Native track (exploratory, SK-29)
-Never blocks Forge or the official engines. Details: `native-engine.md`.
+Never blocks Forge or the official engines. Details: `engines/native.md`.
 - [x] Alex decides the license and the timing (2026-12-10: **MPL-2.0**, clean-room; start now, in parallel; Forge D-32)
-- [x] **GCodeKit G-code guard** (engine-neutral, MPL-2.0): bounds, temperatures, heating before extruding, extrusion and speed limits, complete start/end; checks every file before it's sent, Orca's included ([`native-engine.md`](native-engine.md) › *The safety net*; done 2026-12-10, [#20](https://github.com/h3ckman/SlicerKit/issues/20))
+- [x] **GCodeKit G-code guard** (engine-neutral, MPL-2.0): bounds, temperatures, heating before extruding, extrusion and speed limits, complete start/end; checks every file before it's sent, Orca's included ([`engines/native.md`](engines/native.md) › *The safety net*; done 2026-12-10, [#20](https://github.com/h3ckman/SlicerKit/issues/20))
 - [ ] `engines/native/` with its own LICENSE and README (done 2026-12-10); a CLA check (CLA Assistant Lite) that runs only on pull requests touching that folder, once the Forge CLA text is final
 - [ ] **N0 starts now, in parallel** (Alex, 2026-12-10; SK-29): the Rust library and CLI with `sk_engine.h`; mesh → layers → walls; spiral vase and walls-only modes; Klipper and Marlin G-code; a quick Swift-vs-Rust check for showstoppers; prints of a vase and a cube shell
-  - [x] Library, CLI, `sk_engine.h` on macOS, walls-only and spiral vase, Klipper and Marlin, estimates, benchmarks against Orca, sanity checks (2026-12-10, [#7](https://github.com/h3ckman/SlicerKit/issues/7); `native-engine.md` › *N0 results*)
+  - [x] Library, CLI, `sk_engine.h` on macOS, walls-only and spiral vase, Klipper and Marlin, estimates, benchmarks against Orca, sanity checks (2026-12-10, [#7](https://github.com/h3ckman/SlicerKit/issues/7); `engines/native.md` › *N0 results*)
   - [ ] Prints of the vase and the cube shell on the Ender; the Swift-vs-Rust check; iOS slices (needs `rustup`)
-- [ ] **N1 Everyday:** walls, top/bottom, rectilinear/grid/gyroid infill, skirt and brim, retraction, travel, cooling, pressure advance, estimates; the **default engine** for every plate whose settings it supports, Orca slicing the rest automatically; then N2 quality and N3 advanced (`native-engine.md` › Milestones). Where its code lives (own repo or `engines/native`) is Alex's call before N0's first commit
+- [ ] **N1 Everyday:** walls, top/bottom, rectilinear/grid/gyroid infill, skirt and brim, retraction, travel, cooling, pressure advance, estimates; the **default engine** for every plate whose settings it supports, Orca slicing the rest automatically; then N2 quality and N3 advanced (`engines/native.md` › Milestones). Where its code lives (own repo or `engines/native`) is Alex's call before N0's first commit
 
 ## Later
 - Spike: OrcaSlicer 2.5's Design-tab CAD kernel (`SLIC3R_CAD`: OCCT + SolveSpace) for iOS; size and memory; if it fits, a separate product of SlicerKitOrca for Orca-compatible parametric models on device

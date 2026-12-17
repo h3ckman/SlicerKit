@@ -47,7 +47,7 @@ iOS apps can't move the engine into a helper process, so a crash in libslic3r is
 - Budgets below apply per engine; the cross-engine report shows where they differ.
 
 ## Size and startup
-- Each engine binary's size is recorded every release (`docs/benchmarks.md`).
+- Each engine binary's size is recorded every release (`docs/design/benchmarks.md`).
 - Orca's full profile library is about 12,000 small JSON files; PrusaSlicer's vendor bundles are a few MB of INI. Each engine package bundles a curated subset; a larger library would ship packed into one archive or database, because thousands of loose files slow down installs and first loads.
 - Profiles load lazily: the library indexes names on first use and resolves `inherits` chains only for the profiles a slice uses.
 
@@ -64,7 +64,7 @@ SlicerKit doesn't refuse older devices; it reports what fits. For apps that want
 
 ## How we measure
 - **On real devices,** since simulators say little about phone performance and GitHub's runners have no devices: XCTest performance tests with clock, memory, and CPU metrics, run from Xcode on Alex's iPhone and iPad, plus the sample app's Benchmark screen (duration, peak `phys_footprint`, thermal state).
-- **Per release:** results go into `docs/benchmarks.md` as a matrix (engine × device × fixture × profile) with OS, engine version, and binary revision; a regression over 20% blocks the release until explained.
+- **Per release:** results go into `docs/design/benchmarks.md` as a matrix (engine × device × fixture × profile) with OS, engine version, and binary revision; a regression over 20% blocks the release until explained.
 - **Other platforms, right after G1:** Android flagships and the web get the same fixtures once M4's packages exist. Expect more variance and throttling on Android, and lower ceilings in the browser (WebAssembly memory is capped and threads need cross-origin isolation); Forge's [platforms doc](https://github.com/h3ckman/forge/blob/main/docs/platforms.md) has the plan.
 - **Signposts:** each slicing stage is an `OSSignposter` interval, so Instruments shows where time goes.
 

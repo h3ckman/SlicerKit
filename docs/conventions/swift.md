@@ -27,7 +27,7 @@ Run it on its own thread, never on the cooperative pool or the main actor.
 ## Limits
 
 ### 5. On-device limits are part of the feature
-Anything that grows with model size gets an estimate, a budget, or a cancel path ([`../on-device.md`](../on-device.md), SK-17).
+Anything that grows with model size gets an estimate, a budget, or a cancel path ([`../design/on-device.md`](../design/on-device.md), SK-17).
 **Check:** Review.
 
 ## Public API
