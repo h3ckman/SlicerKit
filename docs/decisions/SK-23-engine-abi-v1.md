@@ -1,6 +1,6 @@
 # SK-23 · Engine ABI v1
 
-**Status:** Proposed (draft until 0.1.0) · **Updated:** 2026-12-09
+**Status:** Proposed (draft until 0.1.0) · **Date:** 2026-12-09
 
 **Decision:** **Engine ABI v1** (`abi/sk_engine.h`): one exported entry per engine returning a versioned function table; plain C, JSON documents, opaque handles; capabilities; settings schema from the engine's own registry
 

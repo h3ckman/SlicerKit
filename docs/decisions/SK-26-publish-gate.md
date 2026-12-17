@@ -1,6 +1,6 @@
 # SK-26 · Publish gate
 
-**Status:** **Decided** (Alex) · **Updated:** 2026-12-09
+**Status:** **Decided** (Alex, 2026-12-09) · **Date:** 2026-12-09
 
 **Decision:** **Publish gate:** SlicerKit 0.1.0 with SlicerKitOrca published on GitHub (tags, binary, DocC, sample builds from the releases) before Forge's slicing work; 1.0 when the API is frozen
 

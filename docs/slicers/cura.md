@@ -7,7 +7,7 @@ _Researched 2026-12-10. Part of [the slicer family](README.md). Cura is the othe
 |---|---|---|
 | **Research-driven algorithms** | Arachne walls, Lightning infill and tree supports started in Cura and spread to PrusaSlicer, Bambu and Orca | The field's R&D lab; UltiMaker funds it |
 | **A declarative settings model** | One schema (`fdmprinter.def.json`): **740 settings**, **357 with value formulas** (derived from other settings), **550 with enabled conditions**, **300 settable per model**; 706 machine definitions inherit from it | Settings as a dependency graph: the UI is generated from it, derived values update themselves, and an engine can know what a change affects |
-| **The container stack** | Machine → variant (nozzle) → material → quality → **intent** (Visual, Engineering, Draft) → user changes, each layer overriding the one below | Clear provenance of every value; easy "reset to profile"; the model for our profile library ([`../profiles.md`](../engines/profiles.md)) |
+| **The container stack** | Machine → variant (nozzle) → material → quality → **intent** (Visual, Engineering, Draft) → user changes, each layer overriding the one below | Clear provenance of every value; easy "reset to profile"; the model for our profile library ([`../engines/profiles.md`](../engines/profiles.md)) |
 | **Progressive disclosure** | "Recommended" mode (a few sliders) and "Custom" mode with visibility levels: basic, advanced, expert, all; search across settings | Beginners and experts in one app |
 | **Material profiles as a standard** | `fdm_materials`: XML profiles with GUIDs, brand, density, per-printer overrides; **public domain (CC0)**; NFC spools on UltiMaker printers carry the GUID | A shared identity for a spool; the cleanest data source for our materials |
 | **Mesh-based modifiers** | Per-model settings, support blockers, infill meshes, cutting meshes, anti-overhang meshes | Placing a shape to change settings in a region, intuitive on a touch screen |
@@ -26,7 +26,7 @@ _Researched 2026-12-10. Part of [the slicer family](README.md). Cura is the othe
 | From Cura | Into |
 |---|---|
 | Settings as a graph with expressions and conditions | Our engine's settings layer and SlicerKit's settings schema: the inspector is generated, derived values update, and the incremental engine re-runs only what a change touches ([`../engines/native.md`](../engines/native.md)) |
-| The container stack and intents | Our profile library's layers ([`../profiles.md`](../engines/profiles.md)); Forge's slice screen shows which layer each value came from |
+| The container stack and intents | Our profile library's layers ([`../engines/profiles.md`](../engines/profiles.md)); Forge's slice screen shows which layer each value came from |
 | Recommended vs Custom, visibility levels, search | Forge's slice screen: common settings first, then all settings by level (already the plan in Forge's `ui-design.md`) |
 | `fdm_materials` (CC0) | The first source of our material library |
 | Mesh modifiers and support blockers | Forge's Workspace tools for regions, on touch and Pencil |

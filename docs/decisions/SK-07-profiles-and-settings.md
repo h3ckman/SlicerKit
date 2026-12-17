@@ -1,6 +1,6 @@
 # SK-07 · Profiles and settings
 
-**Status:** Proposed (updated) · **Updated:** 2026-12-09
+**Status:** Proposed (updated) · **Date:** 2026-12-09
 
 **Decision:** Profiles stay in each engine's format; the engine resolves and SlicerKit hashes; curated subsets bundled per engine; **common settings** carry intent across engines
 

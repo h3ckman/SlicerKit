@@ -1,6 +1,6 @@
 # SK-09 · Testing
 
-**Status:** Proposed (updated) · **Updated:** 2026-12-09
+**Status:** Proposed (updated) · **Date:** 2026-12-09
 
 **Decision:** Tests: core against a C test engine (Linux + simulator), conformance per engine, golden vs each upstream's desktop CLI of the same version, on-device performance against budgets
 

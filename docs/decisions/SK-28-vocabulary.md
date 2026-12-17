@@ -1,6 +1,6 @@
 # SK-28 · Vocabulary
 
-**Status:** Proposed · **Updated:** 2026-12-09
+**Status:** Proposed · **Date:** 2026-12-09
 
 **Decision:** Vocabulary: **engine** in code and docs, **slicer** in app UI; "driver" only as the analogy (it means stepper drivers in 3D printing)
 

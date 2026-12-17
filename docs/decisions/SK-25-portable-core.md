@@ -1,6 +1,6 @@
 # SK-25 · Portable core
 
-**Status:** Proposed (Alex's direction) · **Updated:** 2026-12-09
+**Status:** Proposed (Alex's direction) · **Date:** 2026-12-09
 
 **Decision:** **Portable core:** SlicerKit and GCodeKit use no Apple-only frameworks (UI lives in `*UI` products); engine-specific logic lives in the engines' C++ shims; Linux CI from the start; Android (AAR) and web (npm) engine packages and the core on the Swift SDK for Android right after G1 (M4, Forge D-40)
 

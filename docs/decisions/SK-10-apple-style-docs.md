@@ -1,6 +1,6 @@
 # SK-10 · Apple-style docs
 
-**Status:** **Decided** (Alex) · **Updated:** 2026-12-08
+**Status:** **Decided** (Alex) · **Date:** 2026-12-08
 
 **Decision:** Apple-style docs: DocC catalogs + a sample project
 

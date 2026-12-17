@@ -1,6 +1,6 @@
 # SK-18 · Privacy manifests and signatures
 
-**Status:** Proposed · **Updated:** 2026-12-09
+**Status:** Proposed · **Date:** 2026-12-09
 
 **Decision:** Privacy manifest in SlicerKit and each engine package; signed XCFrameworks
 

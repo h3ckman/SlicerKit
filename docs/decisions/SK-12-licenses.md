@@ -1,6 +1,6 @@
 # SK-12 · Licenses
 
-**Status:** **Decided** (Forge D-14) for engines · **Updated:** 2026-12-09
+**Status:** **Decided** (Forge D-14) for engines · **Date:** 2026-12-09
 
 **Decision:** Engine packages AGPL-3.0 (their engines are); `NOTICE.md` per engine; each release reproducible from its tag. The core's license: SK-20
 

@@ -1,6 +1,6 @@
 # SK-08 · Platforms
 
-**Status:** Proposed · **Updated:** 2026-12-09
+**Status:** Proposed · **Date:** 2026-12-09
 
 **Decision:** Platforms: iOS/iPadOS device + simulator first (minimum iOS 17); macOS slices in M1; visionOS later. Recommended device floor A17 Pro / M1 (8 GB)
 

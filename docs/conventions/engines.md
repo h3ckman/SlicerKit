@@ -38,6 +38,6 @@ SlicerKit-specific code (the shim, packaging) stays in `engines/<id>/`, never in
 Each engine binary exports only its entry symbol (SK-22); a released binary is never rebuilt under the same name (SK-05).
 **Check:** the engine's build scripts; Review.
 
-### 8. No AGPL code in the core
-Never paste code from AGPL sources (OrcaSlicer, PrusaSlicer, archived iOS ports) outside an engine folder; MPL-2.0 code never contains AGPL-derived code (SK-20, forge D-23).
+### 8. Written from scratch, no AGPL code
+Everything here is written from scratch for SlicerKit. Never paste code from AGPL sources (OrcaSlicer, PrusaSlicer, archived iOS ports) into this repo; MPL-2.0 code never contains AGPL-derived code (SK-20, forge D-23).
 **Check:** Review.

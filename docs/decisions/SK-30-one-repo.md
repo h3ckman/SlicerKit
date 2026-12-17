@@ -1,6 +1,6 @@
 # SK-30 · One repo
 
-**Status:** **Decided** (Alex) · **Updated:** 2026-12-09
+**Status:** **Decided** (Alex, 2026-12-09) · **Date:** 2026-12-09
 
 **Decision:** **One repo for the core and every engine** (`github.com/h3ckman/SlicerKit`): one root `Package.swift`, engines in `engines/<id>/` with their own license, lock file, CI, and binary releases; split an engine out only if binary downloads ever become a problem
 

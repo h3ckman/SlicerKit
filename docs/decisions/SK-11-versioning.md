@@ -1,6 +1,6 @@
 # SK-11 · Versioning
 
-**Status:** Proposed (updated) · **Updated:** 2026-12-09
+**Status:** Proposed (updated) · **Date:** 2026-12-09
 
 **Decision:** SemVer 0.x tags + `CHANGELOG.md` per repo; apps (Forge included) depend on published versions; no submodules
 

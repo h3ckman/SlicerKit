@@ -1,6 +1,6 @@
 # SK-32 · The G-code renderer on wgpu
 
-**Status:** **Decided** (Alex, 2026-12-11, after an iPhone 18 Pro run: no difference he could see in viewing or the G-code controls); parity pixel-identical on Metal · **Updated:** 2026-12-11
+**Status:** **Decided** (Alex, 2026-12-11, after an iPhone 18 Pro run: no difference he could see in viewing or the G-code controls); parity pixel-identical on Metal · **Date:** 2026-12-11
 
 **Decision:** **GCodePreview draws with ViewportKit's wgpu renderer by default**: its G-code layer (forge D-55, D-56; begun here as `gpu/sk-gcode-render`) draws from the same 28 bytes a move, specified in ViewportKit's spec; GCodeKitUI links the binary from ViewportKit's release (`viewportkit.lock.json`)
 

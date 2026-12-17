@@ -1,6 +1,6 @@
 # SK-17 · On-device limits
 
-**Status:** Proposed · **Updated:** 2026-12-09
+**Status:** Proposed · **Date:** 2026-12-09
 
 **Decision:** **On-device limits handled on purpose:** memory estimate and budget, thread cap, background progress, crash containment, performance budgets measured on devices (`../design/on-device.md`)
 

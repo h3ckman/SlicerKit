@@ -1,6 +1,6 @@
 # SK-31 · GCodePreview's renderer
 
-**Status:** **Superseded as the default by SK-32** (Alex, 2026-12-11); it stays as the fallback where wgpu is unavailable or refuses a scene · **Updated:** 2026-12-11
+**Status:** **Superseded as the default by SK-32** (Alex, 2026-12-11); it stays as the fallback where wgpu is unavailable or refuses a scene · **Date:** 2026-12-11
 
 **Decision:** **GCodePreview's Metal renderer** (hand-written, not RealityKit's `LowLevelMesh`): moves go to the GPU once, 28 bytes each, and the vertex shader expands each into a bead
 

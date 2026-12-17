@@ -1,6 +1,6 @@
 # SK-29 · Our own engine, right after the MVP
 
-**Status:** **Decided** (Alex, 2026-12-10; Forge D-32, D-38). N0 landed 2026-12-10 ([#7](https://github.com/h3ckman/SlicerKit/issues/7)) · **Updated:** 2026-12-10
+**Status:** **Decided** (Alex, 2026-12-10; Forge D-32, D-38). N0 landed 2026-12-10 ([#7](https://github.com/h3ckman/SlicerKit/issues/7)) · **Date:** 2026-12-10
 
 **Decision:** **Our own engine** (`SlicerKitNative`, shown as "Native (Beta)"): written from scratch in **Rust** in `engines/native`, clean-room, **AGPL-3.0 or commercial**, contributions under the Forge CLA; built for phones (bounded memory, parallel, incremental); the default engine for supported plates from N1, behind the G-code guard, with Orca as the fallback (`../engines/native.md`)
 

@@ -1,6 +1,6 @@
 # SK-19 · Engine-neutral core, engines as packages
 
-**Status:** Proposed (Alex's direction) · **Updated:** 2026-12-09
+**Status:** Proposed (Alex's direction) · **Date:** 2026-12-09
 
 **Decision:** **Engine-neutral core, engines as packages** ("drivers"): SlicerKit holds the API, the C ABI, GCodeKit, and the conformance kit; each slicer ships as its own package implementing the ABI (`../engines/overview.md`)
 

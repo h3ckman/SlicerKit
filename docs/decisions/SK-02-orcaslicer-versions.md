@@ -1,6 +1,6 @@
 # SK-02 · OrcaSlicer versions
 
-**Status:** Proposed · **Updated:** 2026-12-09
+**Status:** Proposed · **Date:** 2026-12-09
 
 **Decision:** OrcaSlicer engine: first light on **2.4.2**; **SlicerKit 0.1.0 on the latest stable 2.5.x** (2.5.3); later releases arrive as CI-built candidates and are adopted on purpose
 

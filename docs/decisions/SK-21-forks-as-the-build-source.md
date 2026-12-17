@@ -1,6 +1,6 @@
 # SK-21 · Forks as the build source
 
-**Status:** **Decided** (Alex; platform-general 2026-12-10) · **Updated:** 2026-12-10
+**Status:** **Decided** (Alex; platform-general 2026-12-10) · **Date:** 2026-12-10
 
 **Decision:** **Engine sources: a fork per upstream with a core-only build for every platform in the upstream's own build; one release per upstream version, an archive per platform.** `h3ckman/OrcaCore` carries `core/<tag>` branches (upstream tag + one commit per topic, guarded so desktop is untouched); SlicerKit builds from the fork's commit and adds only the shim and packaging; the same commits go upstream as a PR (`../engines/orca-fork.md`). In use since 2026-12-10 (OrcaSlicer 2.5.3, iOS); the interim step scripts and patch series are retired
 

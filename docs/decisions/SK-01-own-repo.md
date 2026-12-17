@@ -1,6 +1,6 @@
 # SK-01 · Own repo
 
-**Status:** **Decided** (Alex; Forge D-21), engine split Proposed · **Updated:** 2026-12-09
+**Status:** **Decided** (Alex; Forge D-21; one repo for core and engines since SK-30), engine split Proposed · **Date:** 2026-12-09
 
 **Decision:** One public repo with app-agnostic APIs: **SlicerKit** (core) plus one folder per engine (**SlicerKitOrca**, **SlicerKitPrusa** products, SK-30); Forge is the first consumer
 

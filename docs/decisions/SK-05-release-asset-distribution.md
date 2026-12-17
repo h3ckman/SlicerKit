@@ -1,6 +1,6 @@
 # SK-05 · Release-asset distribution
 
-**Status:** Proposed (updated 2026-12-11) · **Updated:** 2026-12-09
+**Status:** Proposed (updated 2026-12-11) · **Date:** 2026-12-09
 
 **Decision:** Engine binaries as assets of each SlicerKit release (`<version>/OrcaEngineCore.xcframework.zip`, `binaryTarget(url:checksum:)`), rebuilt only when build inputs change and re-attached otherwise; `engine.lock.json` names the release that carries it; a local build is used automatically
 

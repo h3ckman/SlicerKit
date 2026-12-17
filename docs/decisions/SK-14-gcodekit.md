@@ -1,6 +1,6 @@
 # SK-14 · GCodeKit
 
-**Status:** Proposed (updated) · **Updated:** 2026-12-09
+**Status:** Proposed (updated) · **Date:** 2026-12-09
 
 **Decision:** **GCodeKit** MPL-2.0, written from scratch; its SwiftUI preview moves to **GCodeKitUI** so GCodeKit stays portable
 

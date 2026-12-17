@@ -1,6 +1,6 @@
 # SK-20 · Core license MPL-2.0
 
-**Status:** **Decided** (Alex, Forge D-23) · **Updated:** 2026-12-09
+**Status:** **Decided** (Alex, Forge D-23) · **Date:** 2026-12-09
 
 **Decision:** **License the core MPL-2.0** (no engine code in it); engine packages carry their engine's license
 

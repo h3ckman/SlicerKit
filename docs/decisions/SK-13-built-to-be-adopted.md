@@ -1,6 +1,6 @@
 # SK-13 · Built to be adopted
 
-**Status:** Proposed (Alex's direction) · **Updated:** 2026-12-09
+**Status:** Proposed (Alex's direction) · **Date:** 2026-12-09
 
 **Decision:** Built to be adopted: mirror each upstream's conventions, one patch per topic with upstream status, a platform-neutral ABI, transfer-ready repos
 

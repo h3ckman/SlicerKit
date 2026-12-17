@@ -1,6 +1,6 @@
 # SK-06 · Swift API after Apple's frameworks
 
-**Status:** Proposed (updated) · **Updated:** 2026-12-09
+**Status:** Proposed (updated) · **Date:** 2026-12-09
 
 **Decision:** Swift API shaped after Apple's frameworks: `SlicingSession(engine:plate:configuration:)` (like `PhotogrammetrySession`), one-call `slice`, `SlicingEngine` with `availability`, `ProfileLibrary`, typed keys, Foundation `Progress`
 

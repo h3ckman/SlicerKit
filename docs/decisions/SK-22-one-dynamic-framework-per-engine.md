@@ -1,6 +1,6 @@
 # SK-22 · One dynamic framework per engine
 
-**Status:** **Decided** (Alex, 2026-12-10) · **Updated:** 2026-12-10
+**Status:** **Decided** (Alex, 2026-12-10) · **Date:** 2026-12-10
 
 **Decision:** **One dynamic framework per engine**, exporting only its entry symbol, so two libslic3r forks can share an app; prelinked static as fallback. Built by CMake from the fork's libslic3r target since 2026-12-10, with the bundled profiles inside
 

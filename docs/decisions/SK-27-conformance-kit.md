@@ -1,6 +1,6 @@
 # SK-27 · Conformance kit
 
-**Status:** Proposed · **Updated:** 2026-12-09
+**Status:** Proposed · **Date:** 2026-12-09
 
 **Decision:** **Conformance kit** (`SlicerKitConformance`) that every engine passes, plus an MPL-2.0 C test engine
 

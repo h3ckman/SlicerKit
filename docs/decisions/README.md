@@ -8,7 +8,7 @@ One file per decision (`SK-NN-short-name.md`, about a page). This table is the i
 
 _Revision 3 (2026-12-09, later): SlicerKit becomes the engine-neutral core; each slicer is an engine package (SK-19; one repo since SK-30); PrusaSlicer is the second engine (SK-24); the core is proposed MIT (SK-20; decided MPL-2.0 later); publishing 0.1.0 is Forge's gate (SK-26)._
 
-| ID | Decision | Status | Updated |
+| ID | Decision | Status | Date |
 |---|---|---|---|
 | [SK-01](SK-01-own-repo.md) | One public repo with app-agnostic APIs: **SlicerKit** (core) plus one folder per engine (**SlicerKitOrca**, **SlicerKitPrusa** products, SK-30); Forge is the first consumer | **Decided** (Alex; Forge D-21), engine split Proposed | 2026-12-09 |
 | [SK-02](SK-02-orcaslicer-versions.md) | OrcaSlicer engine: first light on **2.4.2**; **SlicerKit 0.1.0 on the latest stable 2.5.x** (2.5.3); later releases arrive as CI-built candidates and are adopted on purpose | Proposed | 2026-12-09 |

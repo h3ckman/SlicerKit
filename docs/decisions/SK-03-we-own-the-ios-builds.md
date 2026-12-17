@@ -1,6 +1,6 @@
 # SK-03 · We own the iOS builds
 
-**Status:** **Decided** (Alex, rev 2026-12-10) · **Updated:** 2026-12-10
+**Status:** **Decided** (Alex, 2026-12-09; rev 2026-12-10) · **Date:** 2026-12-10
 
 **Decision:** **We own the iOS builds.** Other iOS ports considered; none followed or tracked, and none of their code is in SlicerKit
 

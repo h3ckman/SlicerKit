@@ -1,6 +1,6 @@
 # SK-24 · PrusaSlicer as the second engine
 
-**Status:** Proposed (Alex's direction) · **Updated:** 2026-12-09
+**Status:** Proposed (Alex's direction) · **Date:** 2026-12-09
 
 **Decision:** **PrusaSlicer is the second official engine** (SlicerKitPrusa), from the archived 2.9.6 iOS recipe, targeting the latest stable 2.9.x (2.9.7); 3.0 after it's stable
 
