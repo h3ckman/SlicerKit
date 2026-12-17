@@ -1,6 +1,6 @@
 # Building PrusaSlicer's libslic3r for Apple platforms
 
-What we know before the first build (SlicerKit milestone M2). Keep it current as the build happens. Shared lessons about libslic3r on iOS (toolchain, Boost ABI defines, sandbox paths, memory) are in `docs/orca-build-notes.md`; this page covers what's different for PrusaSlicer.
+What we know before the first build (SlicerKit milestone M2). Keep it current as the build happens. Shared lessons about libslic3r on iOS (toolchain, Boost ABI defines, sandbox paths, memory) are in `docs/engines/orca-build-notes.md`; this page covers what's different for PrusaSlicer.
 
 **How it will be built.** The same way as the Orca engine: a fork of PrusaSlicer that adds an iOS mode to its own CMake, a published core, and our shim (SK-21, `orca-build-notes.md`). An earlier open-source iOS port showed PrusaSlicer **2.9.6** runs and slices real prints on an iPhone 14 Pro, so the risk is the build, not the engine.
 

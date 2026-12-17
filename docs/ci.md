@@ -1,6 +1,6 @@
 # Engine builds and releases in CI
 
-SlicerKitOrca's engine binary is built by the same script locally and in CI (`engines/orca/scripts/build-engine.sh`, `orca-build-notes.md`), from the OrcaSlicer fork commit pinned in `engines/orca/engine.lock.json`. Engine workflows run with `working-directory: engines/orca`, trigger only on changes there or in `abi/`, and attach their binary to the SlicerKit release that ships it (SK-05). People decide what ships (SK-16): a person starts the Release workflow; CI builds, tests, checks and publishes.
+SlicerKitOrca's engine binary is built by the same script locally and in CI (`engines/orca/scripts/build-engine.sh`, `engines/orca-build-notes.md`), from the OrcaSlicer fork commit pinned in `engines/orca/engine.lock.json`. Engine workflows run with `working-directory: engines/orca`, trigger only on changes there or in `abi/`, and attach their binary to the SlicerKit release that ships it (SK-05). People decide what ships (SK-16): a person starts the Release workflow; CI builds, tests, checks and publishes.
 
 ## From a change to an app
 ```

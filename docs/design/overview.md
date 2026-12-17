@@ -1,13 +1,13 @@
 # SlicerKit design
 
-_Status: proposed, revision 3 (2026-12-09, later). Decisions referenced as SK-xx live in `decisions.md`. Rev 3: SlicerKit becomes the engine-neutral core, and each slicer is its own engine package (SK-19); the core license is proposed as MPL-2.0 (SK-20, needs Alex); the core stays portable (SK-25); publishing 0.1.0 is the gate for Forge's slicing work (SK-26)._
+_Status: proposed, revision 3 (2026-12-09, later). Decisions referenced as SK-xx live in `../decisions/README.md`. Rev 3: SlicerKit becomes the engine-neutral core, and each slicer is its own engine package (SK-19); the core license is proposed as MPL-2.0 (SK-20, needs Alex); the core stays portable (SK-25); publishing 0.1.0 is the gate for Forge's slicing work (SK-26)._
 
 ## Goals
-- Slice STL/3MF/OBJ models into G-code **on iPhone and iPad** (Mac next, visionOS later), from Swift, with **any slicer engine that implements SlicerKit's engine ABI**: OrcaSlicer first, PrusaSlicer second (`engines.md`).
-- An API that feels like an Apple framework (`kit-conventions.md`, SK-15): an availability check, a `SlicingSession` modeled on RealityKit's `PhotogrammetrySession`, value types, async sequences, Foundation `Progress`.
+- Slice STL/3MF/OBJ models into G-code **on iPhone and iPad** (Mac next, visionOS later), from Swift, with **any slicer engine that implements SlicerKit's engine ABI**: OrcaSlicer first, PrusaSlicer second (`../engines.md`).
+- An API that feels like an Apple framework (`../conventions/kit.md`, SK-15): an availability check, a `SlicingSession` modeled on RealityKit's `PhotogrammetrySession`, value types, async sequences, Foundation `Progress`.
 - Apps add SlicerKit plus the engine packages they want, and get prebuilt binaries: no C++ toolchain, header paths, or compiler defines on their side.
 - Engines are interchangeable: one session API, a short list of **common settings** that mean the same thing in every engine, each engine's **settings schema** for everything else, and declared **capabilities**.
-- Predictable on device: memory, heat, and backgrounding are handled on purpose (`on-device.md`, SK-17).
+- Predictable on device: memory, heat, and backgrounding are handled on purpose (`../on-device.md`, SK-17).
 - **Portable core:** the Swift core and GCodeKit build without Apple-only frameworks (Linux CI from the start; Android via the Swift SDK for Android later), and engine-specific logic lives in each engine's C++ shim so other platforms can reuse it (SK-25).
 - Apple-style learning material: DocC and a sample project.
 - **Published early:** SlicerKit 0.1.0 (with SlicerKitOrca) on GitHub are what Forge (and anyone else) builds on (SK-26).
@@ -44,7 +44,7 @@ flowchart LR
 - The core never contains engine code, so it can carry MPL-2.0 instead of AGPL; each engine folder carries its engine's license, and apps take on the licenses of the engines they link.
 
 ## Layers
-`engines.md` has the diagram and the contract. In short:
+`../engines.md` has the diagram and the contract. In short:
 - **SlicerKit (Swift):** the public API. It talks to native engines through the C table in `SlicerKitABI`, with `internal import`, so C types never leak into the public API. It re-exports GCodeKit so one `import SlicerKit` covers parsing.
 - **Engine package (Swift):** a few lines that hand SlicerKit the engine's entry point and bundled resources.
 - **Engine binary:** the ABI shim (C++) over the slicer's libslic3r and its dependencies, one dynamic framework per engine, exporting only its entry symbol (SK-22).
@@ -56,12 +56,12 @@ The public surface for 0.1 (`SlicingEngine`, `SlicingSession`, `Plate`, `GCodeFi
 ## Settings and profiles
 - **Profiles stay in each engine's format** (Orca JSON with `inherits`, PrusaSlicer INI bundles). The engine parses and resolves them; `ProfileLibrary` is the uniform catalog; the resolved config is hashed (SHA-256) so a slice records exactly what produced it.
 - **Bundled:** each engine package ships a curated subset (Creality machines, their processes, generic filaments), exported from the engine's own library by a script that follows inheritance so nothing dangles. Apps can load any other folder.
-- **Common settings** (`engines.md`) are the portable controls; each engine maps them to its keys in its schema.
+- **Common settings** (`../engines.md`) are the portable controls; each engine maps them to its keys in its schema.
 - **Settings schema:** generated from the engine's own option registry, so an app (or `SlicerKitUI`'s form) can render every setting with the engine's labels, limits, and modes on any platform.
 - **Overrides** use engine-native keys. An unknown key is an error, never silently ignored.
 
 ## Engine binaries
-Each engine folder builds its own binary (`engines/<id>/scripts/build-engine.sh`; knowledge in `docs/orca-build-notes.md` and `docs/prusa-build-notes.md`):
+Each engine folder builds its own binary (`engines/<id>/scripts/build-engine.sh`; knowledge in `docs/engines/orca-build-notes.md` and `docs/engines/prusa-build-notes.md`):
 1. The upstream slicer's core and dependencies, by the fork's own core-only build for the platform, at the release and commit in `engine.lock.json`.
 2. A **dynamic framework** per platform slice from the engine's CMake project (`shim/CMakeLists.txt`): it includes the fork's build and links the ABI shim to libslic3r, so the shim gets libslic3r's exact settings and link set. Only the entry symbol is exported (SK-22); the bundled profiles ship inside the framework.
 3. An XCFramework (device, simulator, later macOS), zipped, checksummed, optionally signed; attached to a draft GitHub release by CI (`docs/ci.md`).
@@ -117,11 +117,11 @@ Checked in M0 (2026-12-10): the manifest may test for the local file. Today's `P
 
 ## Testing
 - **Core unit tests (Swift Testing)** run on Linux and the iOS Simulator against `SKTestEngine`, a tiny MPL-2.0 engine in C that implements the ABI and writes deterministic fake G-code: request validation, schema and catalog decoding, common-setting mapping, cancellation, error mapping, profile hashing. No real engine needed, so they take seconds.
-- **Conformance** (`SlicerKitConformance`, `engines.md`): every engine package runs it in CI.
-- **Golden (per engine):** the conformance fixtures, sliced by the engine package and by the upstream desktop CLI **of the same version** with the same profiles, compared by `GoldenComparison` in SlicerKitConformance. Both sides arrange the models, so the comparison uses what doesn't depend on placement: layer count and height (exact), footprint (±0.5 mm), filament in total (±1%) and per feature (±2% of the total, since infill follows the bed's grid), the time estimate (±3%), and every setting both write in the config block (exact, apart from what the engine sets for itself on a phone; settings only one side writes, such as the desktop's print-host keys, are listed in the report). The footprint isn't compared for multi-object plates, which each slicer arranges its own way. Orca: `orca-golden.yml` (`ci.md`); recipes in Forge's `docs/guides/orca-cli.md`. More fixtures (a 28 mm mini, a decimated scan) and a second profile (0.12 detail) come later; PrusaSlicer's CLI has equivalent options (M2).
-- **Cross-engine report (informational):** the same fixtures through every engine; time, filament, layers, and peak memory side by side in `benchmarks.md`. Differences are expected; regressions are not.
+- **Conformance** (`SlicerKitConformance`, `../engines.md`): every engine package runs it in CI.
+- **Golden (per engine):** the conformance fixtures, sliced by the engine package and by the upstream desktop CLI **of the same version** with the same profiles, compared by `GoldenComparison` in SlicerKitConformance. Both sides arrange the models, so the comparison uses what doesn't depend on placement: layer count and height (exact), footprint (±0.5 mm), filament in total (±1%) and per feature (±2% of the total, since infill follows the bed's grid), the time estimate (±3%), and every setting both write in the config block (exact, apart from what the engine sets for itself on a phone; settings only one side writes, such as the desktop's print-host keys, are listed in the report). The footprint isn't compared for multi-object plates, which each slicer arranges its own way. Orca: `orca-golden.yml` (`../ci.md`); recipes in Forge's [Orca CLI guide](https://github.com/h3ckman/forge/blob/main/docs/guides/orca-cli.md). More fixtures (a 28 mm mini, a decimated scan) and a second profile (0.12 detail) come later; PrusaSlicer's CLI has equivalent options (M2).
+- **Cross-engine report (informational):** the same fixtures through every engine; time, filament, layers, and peak memory side by side in `../benchmarks.md`. Differences are expected; regressions are not.
 - **Profile resolution:** each bundled combination's flattened config matches the engine's desktop export of resolved settings.
-- **Device performance:** XCTest performance tests and the sample's Benchmark screen on real devices, per engine, against `on-device.md`'s budgets.
+- **Device performance:** XCTest performance tests and the sample's Benchmark screen on real devices, per engine, against `../on-device.md`'s budgets.
 
 ## Sample code: *Slicing models on iPhone and iPad*
 Written like Apple's sample code: small, readable, no third-party dependencies, comments that explain *why*, an Apple-format README. A universal app with an iPhone layout (canvas plus a sheet) and an iPad layout (sidebar, canvas, inspector), depending on SlicerKit by relative path and on SlicerKitOrca (and SlicerKitPrusa once it exists). The sample's source is MPL-2.0; the app it builds links an AGPL engine, so the built app is AGPL.
@@ -135,7 +135,7 @@ Written like Apple's sample code: small, readable, no third-party dependencies, 
 A hidden Benchmark screen runs the fixtures through each linked engine. The DocC article *Getting Started with SlicerKit* follows the same steps.
 
 ## Documentation
-- **DocC catalogs** for SlicerKit and GCodeKit, structured as in `kit-conventions.md`: a landing page with topic groups, Getting Started, articles (*Choosing an engine*, *Choosing profiles*, *Common settings and engine settings*, *Previewing G-code*, *Keeping memory in check*, *Slicing in the background*, *Adding an engine*), a "SlicerKit updates" page, and later a tutorial. Each engine package has a short DocC catalog of its own (what's bundled, its capabilities, its license).
+- **DocC catalogs** for SlicerKit and GCodeKit, structured as in `../conventions/kit.md`: a landing page with topic groups, Getting Started, articles (*Choosing an engine*, *Choosing profiles*, *Common settings and engine settings*, *Previewing G-code*, *Keeping memory in check*, *Slicing in the background*, *Adding an engine*), a "SlicerKit updates" page, and later a tutorial. Each engine package has a short DocC catalog of its own (what's bundled, its capabilities, its license).
 - **Build:** `xcodebuild docbuild -scheme SlicerKit -destination 'generic/platform=iOS'`, then `docc process-archive transform-for-static-hosting` for GitHub Pages.
 
 ## Distribution
@@ -154,12 +154,12 @@ A hidden Benchmark screen runs the fixtures through each linked engine. The DocC
 - `Forge-dev.xcworkspace` (in the `forge-ios` app repo) holds the app project plus the local `forge` and SlicerKit checkouts, so changes in any of them build together immediately.
 - Forge's committed dependencies are **published versions** (`upToNextMinor` from 0.1.0), never `main` (Forge D-21). Finishing a cross-repo change means tagging SlicerKit, then moving Forge's version.
 - **Engine changes:** run the engine folder's `scripts/build-engine.sh`; the manifest picks up the local binary; CI builds the release candidate; publish it, then tag SlicerKit (`docs/ci.md`).
-- **Claude Code:** one session per repo. A session reads the other repos by path when it needs the context and writes only in its own; a change across repos is one linked PR per repo. The cross-repo handoff lives in Forge's `docs/guides/working-with-claude.md`.
+- **Claude Code:** one session per repo. A session reads the other repos by path when it needs the context and writes only in its own; a change across repos is one linked PR per repo. The cross-repo handoff lives in Forge's [working-with-claude guide](https://github.com/h3ckman/forge/blob/main/docs/guides/working-with-claude.md).
 
 ## Updating an engine's upstream
 Mostly automated in each engine folder (its `docs/ci.md`); people make the judgment calls:
 1. **Notice:** the release watch sees a new stable upstream release and opens a tracking issue listing the upstream's dependency-recipe changes.
-2. **Fork:** rebase the fork's commits onto the new tag as `core/<tag>` (`engines.md`); fix any dependency recipe that changed in a way a platform needs.
+2. **Fork:** rebase the fork's commits onto the new tag as `core/<tag>` (`../engines.md`); fix any dependency recipe that changed in a way a platform needs.
 3. **Lock:** point `engine.lock.json` at the new release and fork commit, then build locally.
 4. **Shim:** fix it if libslic3r's internals changed. The ABI stays the same, so SlicerKit and apps don't change.
 5. **Profiles:** the bundled subset comes from the same fork commit; check apps' own profiles for renamed keys; update the common-setting mapping if a key moved.

@@ -65,10 +65,10 @@ Apps take on the license of the engines they link. The core contains no engine c
 
 ## Where to go next
 - **New here:** [`docs/README.md`](docs/README.md), the map of every doc.
-- **The design:** [`docs/design.md`](docs/design.md) and [`docs/api.md`](docs/api.md) (API) and [`docs/engines.md`](docs/engines.md) (engines, adding one).
+- **The design:** [`docs/design/overview.md`](docs/design/overview.md) and [`docs/design/api.md`](docs/design/api.md) (API) and [`docs/engines.md`](docs/engines.md) (engines, adding one).
 - **What's next:** [`docs/roadmap.md`](docs/roadmap.md).
-- **Building the Orca engine:** `engines/orca/scripts/build-engine.sh` ([`docs/orca-build-notes.md`](docs/orca-build-notes.md)). The first build takes about 25 minutes; later ones, seconds to minutes.
-- **Coding agents:** [`AGENTS.md`](AGENTS.md); Claude Code runs `/kickoff`.
+- **Building the Orca engine:** `engines/orca/scripts/build-engine.sh` ([`docs/engines/orca-build-notes.md`](docs/engines/orca-build-notes.md)). The first build takes about 25 minutes; later ones, seconds to minutes.
+- **The rules:** [`CONVENTIONS.md`](CONVENTIONS.md). **Coding agents:** [`AGENTS.md`](AGENTS.md); Claude Code runs `/kickoff`.
 
 ## Used by
 [Thingforge](https://thingforge.app) ("Thingforge: Make It Real"), an iPhone and iPad 3D-printing studio that slices on the device with SlicerKit ([h3ckman/forge-ios](https://github.com/h3ckman/forge-ios)). SlicerKit is a library for any app and is never sold (forge D-38).

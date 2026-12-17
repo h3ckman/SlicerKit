@@ -1,0 +1,25 @@
+# The docs check's layout for SlicerKit. Format: forge tools/docs/checks/config.py.
+version = 1
+
+# Docs allowed directly in docs/ (loose): the map and the roadmap (forge DOC-12), and the docs that
+# code, workflows and the engine folders name by path. Moving those would edit files whose changes
+# start macOS CI and engine builds (director's Ruling on h3ckman/SlicerKit#87).
+loose = ["README.md", "roadmap.md", "benchmarks.md", "ci.md", "engines.md", "native-engine.md", "on-device.md"]
+
+# Area folders hold kept-current docs, at least three each (area).
+areas = ["design", "engines", "slicers"]
+# Other folders allowed directly in docs/, with no minimum (folder).
+folders = ["conventions", "decisions", "plans"]
+
+# Checks named here fail; the rest warn. Every layout check fails.
+fail = ["loose", "folder", "area", "depth", "name", "dated", "stutter", "docpath", "sibling", "rule",
+        "rules-index", "cap", "front-door", "frozen"]
+
+# Paths one check skips, by the check's name.
+[exempt]
+# Decisions keep their SK numbers in their names.
+name = ["docs/decisions/SK-*.md"]
+# Decisions record what was planned and what was removed, so they name docs that are gone.
+docpath = ["docs/decisions/*",
+           # Our own engine names its own docs/ folder (engines/native/docs/).
+           "engines/native/**"]

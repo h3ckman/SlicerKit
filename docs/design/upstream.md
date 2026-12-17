@@ -9,7 +9,7 @@ SlicerKit and its engines are independent, but they're shaped so the slicer proj
 - So the realistic pitch to either project is "nothing for you to build or maintain": we keep the iOS ports healthy and send upstream only small changes that also help desktop.
 
 ## Forks as workshops, not products
-Each upstream gets a GitHub fork that adds a core-only build, platform by platform (iOS first), to the upstream's own build (SK-21, `orca-fork.md`): `core/<tag>` branches, one commit per topic, which the engine folder builds from. The same commits rebased on upstream `main` are the upstream offer: a Discussion first, then a PR if they want it; bug fixes as their own small PRs. The product repos (SlicerKit, SlicerKitOrca, SlicerKitPrusa) aren't forks: Swift Package Manager clones a package's whole repo, GitHub leaves forks out of repository search by default, and one repo can't fork two parents. Merged upstream PRs and a credit in release notes are the visibility worth having; the fork list is incidental.
+Each upstream gets a GitHub fork that adds a core-only build, platform by platform (iOS first), to the upstream's own build (SK-21, `../engines/orca-fork.md`): `core/<tag>` branches, one commit per topic, which the engine folder builds from. The same commits rebased on upstream `main` are the upstream offer: a Discussion first, then a PR if they want it; bug fixes as their own small PRs. The product repos (SlicerKit, SlicerKitOrca, SlicerKitPrusa) aren't forks: Swift Package Manager clones a package's whole repo, GitHub leaves forks out of repository search by default, and one repo can't fork two parents. Merged upstream PRs and a credit in release notes are the visibility worth having; the fork list is incidental.
 
 ## Mirror each upstream's conventions
 | Area | OrcaSlicer | SlicerKitOrca |
@@ -19,7 +19,7 @@ Each upstream gets a GitHub fork that adds a core-only build, platform by platfo
 | Tests | Catch2 suites under `tests/`, run with ctest | Shim tests in Catch2, runnable on the Mac against desktop libslic3r so they could move upstream unchanged |
 | Builds | CMake + `deps/` superbuild with per-platform files; options such as `SLIC3R_GUI`, `SLIC3R_STATIC` | M0 uses shell scripts to get going; M3 re-expresses the iOS build as Orca-style CMake: `deps-ios.cmake`, an iOS toolchain, `SLIC3R_GUI=OFF`, `SLIC3R_STATIC=ON` |
 | CI | GitHub Actions: `build_deps`, `build_all` matrix, `unit_tests`, `clang_tidy`, `parity_nightly` | macOS runners, per-slice jobs with cached dependencies, converging on their job names so an `ios` entry could join their matrix. Golden tests use flattened presets, like their parity harness's "flat" lane |
-| Docs | `docs/` describes the design as it stands | `docs/` likewise; `decisions.md`, `roadmap.md`, and `log/` are working notes that move out if a repo is transferred |
+| Docs | `docs/` describes the design as it stands | `docs/` likewise; `../decisions/README.md`, `roadmap.md`, and `log/` are working notes that move out if a repo is transferred |
 | Contributing | One topic per PR, tested, not many open at once | Same rules in our `CONTRIBUTING.md`; DCO sign-off, no CLA |
 
 SlicerKitPrusa follows PrusaSlicer's equivalents the same way (its CMake options, `deps/`, test layout).
