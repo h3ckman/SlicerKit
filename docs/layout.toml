@@ -25,6 +25,4 @@ docpath = ["docs/decisions/*",
            # so this docs change starts no build (h3ckman/SlicerKit#88).
            "Package.swift", "Sources/SlicerKit/*.swift", "Sources/SlicerKitConformance/ConformanceSuite.swift",
            "Tests/GCodeKitUITests/PreviewBenchmarkTests.swift", "abi/sk_engine.h", "engines/orca/shim/*.cpp",
-           ".github/workflows/*.yml",
-           # The repo's own kickoff skill; .claude/skills changes outside the sandbox (h3ckman/SlicerKit#88).
-           ".claude/skills/kickoff/SKILL.md"]
+           ".github/workflows/*.yml"]
