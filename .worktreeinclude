@@ -1,5 +1,5 @@
 # Ignored local files copied into every new worktree Claude Code creates.
 # Only files .gitignore already ignores are copied.
 Examples/SlicingModels/Configuration/Team.local.xcconfig
-*.local.*
+*.local.xcconfig
 .env
