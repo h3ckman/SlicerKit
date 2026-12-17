@@ -1,11 +1,11 @@
 # Our own slicing engine (`engines/native`)
 
-_Milestone **N0** (2026-12-10, [h3ckman/SlicerKit#7](https://github.com/h3ckman/SlicerKit/issues/7)): walls-only and spiral vase prints, Klipper and Marlin G-code, through SlicerKit's ABI on macOS. Not a SlicerKit product yet. The plan: [`docs/engines/native.md`](../../docs/engines/native.md) (SK-29, Forge D-32)._
+_Milestone **N0** (2026-12-10, [h3ckman/SlicerKit#7](https://github.com/h3ckman/SlicerKit/issues/7)): walls-only and spiral vase prints, Klipper and Marlin G-code, through SlicerKit's ABI on macOS. Not a SlicerKit product yet. The plan: [`docs/native-engine.md`](../../docs/native-engine.md) (SK-29, Forge D-32)._
 
 ## Licence and contributions: different from the rest of SlicerKit
 - **Licence: AGPL-3.0, or a commercial licence from the Forge project** ([`LICENSE`](LICENSE); Alex, 2026-12-10). Open-source apps and services can use it under the AGPL. Closed apps, printer makers and anyone who can't meet the AGPL need a commercial licence. This is stricter than the rest of SlicerKit (MPL-2.0) on purpose.
 - **Contributions: the Forge CLA, not the DCO.** Unlike every other folder in this repo, outside contributions here need the Forge CLA ([`CLA.md` in h3ckman/forge](https://github.com/h3ckman/forge/blob/main/CLA.md)): a licence grant, no assignment. It's what makes the commercial licence possible: the Forge project holds the rights to offer the engine under other terms (to a printer company, or in Forge's own App Store and paid builds), and to change the licence of future versions without moving the code. Versions already released stay under the licence they were released with.
-- **Clean-room:** never copy, translate or port AGPL code into this folder (OrcaSlicer, PrusaSlicer, Bambu Studio, CuraEngine, Slic3r). Papers, documentation, behaviour, profiles as facts and G-code output are fine ([`docs/engines/native.md`](../../docs/engines/native.md) › *The line*). Every algorithm is written down in words with its sources first, in [`docs/`](docs/README.md).
+- **Clean-room:** never copy, translate or port AGPL code into this folder (OrcaSlicer, PrusaSlicer, Bambu Studio, CuraEngine, Slic3r). Papers, documentation, behaviour, profiles as facts and G-code output are fine ([`docs/native-engine.md`](../../docs/native-engine.md) › *The line*). Every algorithm is written down in words with its sources first, in [`docs/`](docs/README.md).
 - **Dependencies stay permissive** (MIT, Apache-2.0, BSD, Zlib, Boost), so the commercial licence stays possible: [`NOTICE.md`](NOTICE.md).
 - Every source file starts with `// SPDX-License-Identifier: AGPL-3.0-only` (with the commercial option stated in this README and the LICENSE notice).
 

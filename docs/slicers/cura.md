@@ -25,7 +25,7 @@ _Researched 2026-12-10. Part of [the slicer family](README.md). Cura is the othe
 ## What we take
 | From Cura | Into |
 |---|---|
-| Settings as a graph with expressions and conditions | Our engine's settings layer and SlicerKit's settings schema: the inspector is generated, derived values update, and the incremental engine re-runs only what a change touches ([`../engines/native.md`](../engines/native.md)) |
+| Settings as a graph with expressions and conditions | Our engine's settings layer and SlicerKit's settings schema: the inspector is generated, derived values update, and the incremental engine re-runs only what a change touches ([`../native-engine.md`](../native-engine.md)) |
 | The container stack and intents | Our profile library's layers ([`../engines/profiles.md`](../engines/profiles.md)); Forge's slice screen shows which layer each value came from |
 | Recommended vs Custom, visibility levels, search | Forge's slice screen: common settings first, then all settings by level (already the plan in Forge's `ui-design.md`) |
 | `fdm_materials` (CC0) | The first source of our material library |

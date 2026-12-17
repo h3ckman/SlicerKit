@@ -9,8 +9,8 @@ SlicerKit aims to be *the* way Apple-platform apps slice, and later Android and 
 
 1. **0.1.0: one engine, done properly.** OrcaSlicer on iPhone, iPad and Mac, Apple-style API, tests, docs, sample app, and a public scoreboard of each engine's results.
 2. **0.2: a second engine.** PrusaSlicer, so apps can offer a choice.
-3. **Right after 0.1.0: more reach.** The same engines for Android (an AAR with a Kotlin API on Maven Central) and the web (WebAssembly with a JS/TS API on npm); our fork publishes the raw cores ([`docs/engines/overview.md`](docs/engines/overview.md) › *Packaging per platform*).
-4. **Our own engine,** written from scratch in Rust, AGPL-3.0 or a commercial licence ([`docs/engines/native.md`](docs/engines/native.md)): starting now, in parallel; the default engine for supported plates as soon as its everyday milestone lands, with OrcaSlicer as the fallback.
+3. **Right after 0.1.0: more reach.** The same engines for Android (an AAR with a Kotlin API on Maven Central) and the web (WebAssembly with a JS/TS API on npm); our fork publishes the raw cores ([`docs/engines.md`](docs/engines.md) › *Packaging per platform*).
+4. **Our own engine,** written from scratch in Rust, AGPL-3.0 or a commercial licence ([`docs/native-engine.md`](docs/native-engine.md)): starting now, in parallel; the default engine for supported plates as soon as its everyday milestone lands, with OrcaSlicer as the fallback.
 
 Anything not on that path waits.
 
@@ -65,7 +65,7 @@ Apps take on the license of the engines they link. The core contains no engine c
 
 ## Where to go next
 - **New here:** [`docs/README.md`](docs/README.md), the map of every doc.
-- **The design:** [`docs/design/overview.md`](docs/design/overview.md) and [`docs/design/api.md`](docs/design/api.md) (API) and [`docs/engines/overview.md`](docs/engines/overview.md) (engines, adding one).
+- **The design:** [`docs/design/overview.md`](docs/design/overview.md) and [`docs/design/api.md`](docs/design/api.md) (API) and [`docs/engines.md`](docs/engines.md) (engines, adding one).
 - **What's next:** [`docs/roadmap.md`](docs/roadmap.md).
 - **Building the Orca engine:** `engines/orca/scripts/build-engine.sh` ([`docs/engines/orca-build-notes.md`](docs/engines/orca-build-notes.md)). The first build takes about 25 minutes; later ones, seconds to minutes.
 - **The rules:** [`CONVENTIONS.md`](CONVENTIONS.md). **Coding agents:** [`AGENTS.md`](AGENTS.md); Claude Code runs `/kickoff`.
