@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MPL-2.0
 #
-# The docs check (Forge D-46): broken links, doc length, status lines, finished plans.
-# Runs forge's reusable workflow (our own repo, so it follows main); warnings only for now.
+# The docs check (Forge D-46) and the kit check: broken links, doc length, status lines,
+# finished plans, and kit copies against .claude/kit.json. Runs the repo's own pinned
+# checks (scripts/check.sh, forge D-66), which kit releases update.
 name: Docs check
 
 on:
@@ -14,4 +15,14 @@ permissions:
 
 jobs:
   docs:
-    uses: h3ckman/forge/.github/workflows/docs-check.yml@main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Docs and kit checks
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE" ]; then scripts/check.sh --only docs,kit --base "origin/$BASE"; else scripts/check.sh --only docs,kit --all; fi
