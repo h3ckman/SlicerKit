@@ -149,6 +149,9 @@ jobs:
       # Package.swift picks up build/OrcaEngineCore.xcframework, so this runs the core tests
       # and SlicerKitOrcaTests against the binary just built, the recorded golden baselines
       # included. The conformance kit's report goes to the scoreboard (scoreboard.yml records it).
+      # The two tests that time cancel() against the 500 ms contract (docs/engines.md) run on
+      # their own afterwards, so the load of every other suite running in parallel doesn't count
+      # against them (Swift Testing's .serialized only orders tests within one suite).
       - name: Swift tests on the iOS Simulator
         working-directory: .
         env:
@@ -156,7 +159,11 @@ jobs:
           TEST_RUNNER_SLICERKIT_GOLDEN_REPORT: ${{ runner.temp }}/baselines
           TEST_RUNNER_SLICERKIT_BASELINES_RECORD: ${{ inputs.record-baselines && '1' || '' }}
         run: |
-          xcodebuild test -scheme SlicerKit-Package -destination "$IOS_SIMULATOR" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES
+          timed=(SlicerKitTests/SlicingSessionTests/cancel\(\) SlicerKitConformanceTests/TestEngineConformanceTests/testEnginePasses\(\))
+          xcodebuild test -scheme SlicerKit-Package -destination "$IOS_SIMULATOR" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            "${timed[@]/#/-skip-testing:}"
+          xcodebuild test-without-building -scheme SlicerKit-Package -destination "$IOS_SIMULATOR" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            "${timed[@]/#/-only-testing:}"
 
       - name: Report the golden baselines
         id: baselines
