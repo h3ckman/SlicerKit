@@ -13,7 +13,7 @@
 # Needs rustup with the Apple targets (sampo-3d's rust/rust-toolchain.toml picks the toolchain).
 set -euo pipefail
 
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 version="$(sed -n 's|.*"https://github.com/h3ckman/sampo-3d", exact: "\([^"]*\)").*|\1|p' "$root/Package.swift")"
 if [[ -z "$version" ]]; then
   echo "Package.swift names no exact sampo-3d version (.package(url: \"https://github.com/h3ckman/sampo-3d\", exact: …))" >&2
@@ -21,7 +21,7 @@ if [[ -z "$version" ]]; then
 fi
 
 if [[ -n "${SAMPO3D_DIR:-}" ]]; then
-  source="$(cd "$SAMPO3D_DIR" && pwd)"
+  source="$(cd "$SAMPO3D_DIR" && pwd -P)"
   echo "Sampo3D: $source as it is (Package.swift depends on $version)" >&2
 else
   source="$root/.build/sampo-3d-source"
