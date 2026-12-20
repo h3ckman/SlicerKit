@@ -2,7 +2,7 @@
 //! Layers and cross-sections (docs/slice.md › Invariants).
 
 use proptest::prelude::*;
-use sk_native::geom::{shapes_area, signed_area};
+use sk_native::geom::{drop_collinear, shapes_area, signed_area};
 use sk_native::mesh::Mesh;
 use sk_native::{fixtures, layers, slice};
 
@@ -34,6 +34,25 @@ fn a_cube_is_a_square_on_every_layer() {
         assert!(signed_area(&s.shapes[0][0]) > 0.0, "outer boundaries are counter-clockwise");
         assert_eq!(s.open_chains, 0);
     }
+}
+
+#[test]
+fn flat_faces_cut_in_straight_lines() {
+    // Each side of a 48-sided cylinder is two triangles; the cut crosses their shared diagonal, a
+    // point on the side's straight line that the section drops, at every height.
+    let cylinder = fixtures::cylinder(10.0, 20.0, 48);
+    for cut in [0.1, 10.1, 19.7] {
+        let s = slice::slice_at(&cylinder, cut, 0.9);
+        assert_eq!(s.shapes[0][0].len(), 48, "cut at {cut}");
+    }
+    // Across the seam: the first point and the last both sit on a straight side.
+    let square = [[1.0, 0.0], [2.0, 0.0], [2.0, 2.0], [0.0, 2.0], [0.0, 1.0], [0.0, 0.0]];
+    assert_eq!(drop_collinear(&square, 1e-4), [[2.0, 0.0], [2.0, 2.0], [0.0, 2.0], [0.0, 0.0]]);
+    let square = [[0.0, 1.0], [0.0, 0.0], [2.0, 0.0], [2.0, 2.0], [0.0, 2.0]];
+    assert_eq!(drop_collinear(&square, 1e-4), [[0.0, 0.0], [2.0, 0.0], [2.0, 2.0], [0.0, 2.0]]);
+    // A spike that doubles back isn't on the segment between its neighbours, so it stays.
+    let spike = [[0.0, 0.0], [2.0, 0.0], [1.0, 0.0], [1.0, 1.0]];
+    assert_eq!(drop_collinear(&spike, 1e-4).len(), 4);
 }
 
 #[test]

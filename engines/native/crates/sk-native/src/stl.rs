@@ -53,7 +53,7 @@ fn is_binary(bytes: &[u8]) -> bool {
 fn read_binary(bytes: &[u8]) -> Result<Mesh, StlError> {
     let count = (bytes.len() - 84) / 50;
     let mut mesh = Mesh { vertices: Vec::with_capacity(count * 3), triangles: Vec::with_capacity(count) };
-    for record in bytes[84..].chunks_exact(50) {
+    for record in bytes[84..].as_chunks::<50>().0 {
         let f = |o: usize| f32::from_le_bytes([record[o], record[o + 1], record[o + 2], record[o + 3]]);
         let base = mesh.vertices.len() as u32;
         for v in 0..3 {

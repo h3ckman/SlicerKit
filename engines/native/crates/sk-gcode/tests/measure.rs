@@ -65,6 +65,32 @@ fn features_are_normalised_across_dialects() {
     assert_eq!(sk_gcode::feature::normalise("WALL-INNER"), "innerWall");
     assert_eq!(sk_gcode::feature::normalise("Bottom surface"), "bottomSurface");
     assert_eq!(sk_gcode::feature::normalise("Something new"), "something new");
+    // Every slicer's name for each feature (OrcaSlicer, PrusaSlicer, Cura).
+    let names = [
+        ("outerWall", &["Outer wall", "External perimeter", "WALL-OUTER"][..]),
+        ("innerWall", &["Inner wall", "Perimeter", "WALL-INNER"]),
+        ("overhangWall", &["Overhang wall", "Overhang perimeter"]),
+        ("sparseInfill", &["Sparse infill", "Internal infill", "FILL"]),
+        ("solidInfill", &["Internal solid infill", "Solid infill", "SKIN"]),
+        ("topSurface", &["Top surface", "Top solid infill"]),
+        ("bottomSurface", &["Bottom surface"]),
+        ("bridge", &["Bridge", "Bridge infill"]),
+        ("internalBridge", &["Internal bridge"]),
+        ("gapFill", &["Gap infill", "Gap fill"]),
+        ("ironing", &["Ironing"]),
+        ("skirt", &["Skirt", "Skirt/Brim"]),
+        ("brim", &["Brim"]),
+        ("support", &["Support", "Support material", "SUPPORT-INFILL"]),
+        ("supportInterface", &["Support interface", "Support material interface", "SUPPORT-INTERFACE", "SUPPORT-ROOF", "SUPPORT-FLOOR"]),
+        ("supportTransition", &["Support transition"]),
+        ("primeTower", &["Prime tower", "Wipe tower", "PRIME-TOWER"]),
+        ("custom", &["Custom"]),
+    ];
+    for (shared, slicer_names) in names {
+        for name in slicer_names {
+            assert_eq!(sk_gcode::feature::normalise(name), shared, "{name}");
+        }
+    }
 }
 
 #[test]

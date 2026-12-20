@@ -48,7 +48,7 @@ pub fn settings_json(s: &Settings) -> (Value, Value, Value, Vec<&'static str>) {
         "type": "machine", "name": "SlicerKit Native comparison printer", "from": "User", "inherits": "",
         "printer_settings_id": "SlicerKit Native comparison printer",
         "gcode_flavor": match s.gcode_flavor { Flavor::Klipper => "klipper", Flavor::Marlin => "marlin2" },
-        "printable_area": [format!("0x0"), format!("{w}x0"), format!("{w}x{d}"), format!("0x{d}")],
+        "printable_area": ["0x0".to_string(), format!("{w}x0"), format!("{w}x{d}"), format!("0x{d}")],
         "printable_height": s.max_print_height.to_string(),
         "nozzle_diameter": one(s.nozzle_diameter),
         "machine_max_speed_x": [s.max_speed_xy.to_string(), s.max_speed_xy.to_string()],

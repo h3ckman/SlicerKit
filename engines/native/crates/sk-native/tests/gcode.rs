@@ -99,6 +99,34 @@ fn feature_and_width_markers_change_only_when_needed() {
 }
 
 #[test]
+fn repeated_and_tiny_steps_write_nothing() {
+    let s = settings_with(&[]);
+    let text = written(&s, |w| {
+        // A repeated point, then a step below the 0.001 mm resolution, then a real move.
+        w.path(&line(&[[50.0, 50.0, 0.2], [50.0, 50.0, 0.2], [50.0002, 50.0, 0.2], [60.0, 50.0, 0.2]]), 30.0).unwrap();
+    });
+    let wall = &text[text.find(";TYPE:Outer wall").unwrap()..text.find("; end of print").unwrap()];
+    let extruding: Vec<&str> = wall.lines().filter(|l| l.starts_with("G1 X") && l.contains(" E")).collect();
+    assert_eq!(extruding.len(), 1, "{extruding:?}");
+    assert!(extruding[0].starts_with("G1 X60 "), "{}", extruding[0]);
+}
+
+#[test]
+fn a_failed_write_says_why() {
+    struct Full;
+    impl std::io::Write for Full {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("disk full"))
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let s = settings_with(&[]);
+    assert_eq!(Writer::new(Full, &s).start(1, &[]).unwrap_err(), "disk full");
+}
+
+#[test]
 fn ramped_paths_rise_in_small_pieces() {
     let s = settings_with(&[]);
     let text = written(&s, |w| {

@@ -62,6 +62,30 @@ pub fn segment_distance(p: Point, a: Point, b: Point) -> (f64, f64) {
     (distance(p, q), t)
 }
 
+/// The contour without the points that lie within `tolerance` of the segment between their
+/// neighbours (docs/slice.md › Cutting one layer, step 5), including across the seam where the
+/// last point joins the first.
+pub fn drop_collinear(contour: &[Point], tolerance: f64) -> Contour {
+    let on_line = |p: Point, a: Point, b: Point| segment_distance(p, a, b).0 < tolerance;
+    let mut out: Contour = Vec::with_capacity(contour.len());
+    for &p in contour {
+        while out.len() >= 2 && on_line(out[out.len() - 1], out[out.len() - 2], p) {
+            out.pop();
+        }
+        out.push(p);
+    }
+    loop {
+        let n = out.len();
+        if n >= 3 && on_line(out[n - 1], out[n - 2], out[0]) {
+            out.pop();
+        } else if n >= 3 && on_line(out[0], out[n - 1], out[1]) {
+            out.remove(0);
+        } else {
+            return out;
+        }
+    }
+}
+
 /// Even-odd point-in-polygon over every contour of the shapes, with points within `tolerance`
 /// of an edge counted as inside.
 pub fn contains(shapes: &Shapes, p: Point, tolerance: f64) -> bool {

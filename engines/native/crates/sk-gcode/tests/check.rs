@@ -147,6 +147,15 @@ fn violations_carry_line_numbers() {
     assert_eq!(report.violations[0].line, 14);
 }
 
+#[test]
+fn each_rule_stops_at_100_violations() {
+    // 150 over-extruding moves on the first layer: only the first 100 are listed.
+    let bad: String = (0..150).map(|i| format!("G1 X{} Y10 E20\n", 10 + i % 2 * 20)).collect();
+    let report = check(&GOOD.replace("G1 X30 Y10 E0.665 F1800\n", &bad), &limits());
+    let over = report.violations.iter().filter(|v| v.rule == Rule::ExtrusionInRange).count();
+    assert_eq!(over, 100);
+}
+
 proptest! {
     #[test]
     fn never_panics_on_arbitrary_text(text in "[GMXYZEFST0-9 .;:\\-\\n=_A-Za-z]{0,400}") {

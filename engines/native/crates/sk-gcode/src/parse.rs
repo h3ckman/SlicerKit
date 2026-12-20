@@ -152,7 +152,7 @@ impl Parser {
             let letters: Vec<u8> =
                 code.split_ascii_whitespace().skip(1).filter_map(|t| t.bytes().next()).map(|b| b.to_ascii_uppercase()).collect();
             let all = !letters.iter().any(|l| matches!(l, b'X' | b'Y' | b'Z'));
-            for (i, axis) in [b'X', b'Y', b'Z'].iter().enumerate() {
+            for (i, axis) in b"XYZ".iter().enumerate() {
                 if all || letters.contains(axis) {
                     self.position[i] = 0.0;
                     self.offset[i] = 0.0;
@@ -181,7 +181,7 @@ impl Parser {
             "M82" => self.absolute_e = true,
             "M83" => self.absolute_e = false,
             "G92" => {
-                for (i, letter) in [b'X', b'Y', b'Z'].iter().enumerate() {
+                for (i, letter) in b"XYZ".iter().enumerate() {
                     if let Some(v) = word(args, *letter) {
                         self.offset[i] = self.position[i] - v;
                     }
@@ -214,7 +214,7 @@ impl Parser {
         }
         let from = self.position;
         let mut to = from;
-        for (i, letter) in [b'X', b'Y', b'Z'].iter().enumerate() {
+        for (i, letter) in b"XYZ".iter().enumerate() {
             if let Some(v) = word(args, *letter) {
                 to[i] = if self.absolute_xyz { v + self.offset[i] } else { from[i] + v };
             }

@@ -328,15 +328,15 @@ fn parse_number(def: &Def, raw: &str) -> Result<f64, String> {
     if def.kind == Int && value.fract() != 0.0 {
         return Err(format!("'{raw}' isn't a whole number"));
     }
-    if let Some(min) = def.min {
-        if value < min {
-            return Err(format!("{value} is below the minimum {min}"));
-        }
+    if let Some(min) = def.min
+        && value < min
+    {
+        return Err(format!("{value} is below the minimum {min}"));
     }
-    if let Some(max) = def.max {
-        if value > max {
-            return Err(format!("{value} is above the maximum {max}"));
-        }
+    if let Some(max) = def.max
+        && value > max
+    {
+        return Err(format!("{value} is above the maximum {max}"));
     }
     Ok(value)
 }
@@ -368,10 +368,10 @@ pub fn validate(config: &BTreeMap<String, String>) -> Vec<Issue> {
             }
         }
     }
-    if issues.is_empty() {
-        if let Ok(s) = Settings::parse(config) {
-            issues.extend(s.cross_checks());
-        }
+    if issues.is_empty()
+        && let Ok(s) = Settings::parse(config)
+    {
+        issues.extend(s.cross_checks());
     }
     issues
 }
