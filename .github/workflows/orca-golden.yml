@@ -33,6 +33,9 @@ concurrency:
 
 env:
   XCODE_VERSION: ${{ vars.XCODE_VERSION || '27.2' }}   # the xcode-27 image's /Applications/Xcode_<version>.app
+  # A named device and OS, not "the first iPhone": the xcode-27 image also has an iPhone Duo on an
+  # iOS 27.2 build Xcode 27.2 can't read, and tests on it stall (docs/ci.md).
+  IOS_SIMULATOR: ${{ vars.IOS_SIMULATOR || 'platform=iOS Simulator,name=iPhone 17,OS=27.2' }}
 
 defaults:
   run:
@@ -103,9 +106,7 @@ jobs:
           TEST_RUNNER_SLICERKIT_GOLDEN_DIR: ${{ runner.temp }}/desktop-gcode
           TEST_RUNNER_SLICERKIT_GOLDEN_REPORT: ${{ runner.temp }}/golden-report
         run: |
-          sim=$(xcrun simctl list devices available -j \
-                | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
-          xcodebuild test -scheme SlicerKit-Package -destination "id=$sim" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+          xcodebuild test -scheme SlicerKit-Package -destination "$IOS_SIMULATOR" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             -only-testing:SlicerKitOrcaTests
 
       - name: Show the baselines that moved

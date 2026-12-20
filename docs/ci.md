@@ -74,7 +74,7 @@ Each deployment replaces the whole site, so anything else on it (the scoreboard)
 ## One-time setup
 - **Settings › Actions › General › Workflow permissions:** turn on *Allow GitHub Actions to create and approve pull requests*. The release watch opens its PRs with `GITHUB_TOKEN`, and so does the Release workflow when `main` moved during a release.
 - **Settings › Pages › Build and deployment › Source:** *GitHub Actions*, for `docs.yml`.
-- **Repository variables (optional):** `CORE_RUNNER` (runner image; `xcode-27` when unset) and `XCODE_VERSION` (which installed Xcode to select; `27.2` when unset).
+- **Repository variables (optional):** `CORE_RUNNER` (runner image; `xcode-27` when unset), `XCODE_VERSION` (which installed Xcode to select; `27.2` when unset), and `IOS_SIMULATOR` (the destination the engine build and golden jobs test on; `platform=iOS Simulator,name=iPhone 17,OS=27.2` when unset). Those jobs name a device rather than take the first iPhone: the `xcode-27` image also has an iPhone Duo on an iOS 27.2 build (24B91016s) that Xcode 27.2 can't parse, and tests on it stall.
 - **Executable scripts:** commit `scripts/**/*.sh` with the executable bit (`git ls-files -s scripts` shows `100755`). The workflows call them with `bash`, so CI works either way.
 - **The fork is public**, so the engine build checks it out without a token.
 
