@@ -131,7 +131,7 @@ struct SlicingSessionTests {
         let fixture = try Fixture()
         let output = fixture.folder.appendingPathComponent("cancelled.gcode")
         var configuration = SlicingSession.Configuration()
-        configuration.overrides["sktest_layer_delay_ms"] = "20"  // 100 layers: two seconds uncancelled
+        configuration.overrides["sktest_layer_delay_ms"] = "100"  // 100 layers: ten seconds uncancelled, so a loaded runner can't finish before the cancel lands
         let session = try SlicingSession(engine: engine, plate: fixture.plate, configuration: configuration)
         try session.process(requests: [.gcode(to: output)])
 

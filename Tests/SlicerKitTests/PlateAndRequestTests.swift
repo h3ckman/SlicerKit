@@ -127,7 +127,7 @@ struct PlateAndRequestTests {
     func memoryPressure() async throws {
         let fixture = try Fixture()
         var configuration = SlicingSession.Configuration()
-        configuration.overrides["sktest_layer_delay_ms"] = "20"
+        configuration.overrides["sktest_layer_delay_ms"] = "100"  // ten seconds uncancelled, as in SlicingSessionTests.cancel()
         let session = try SlicingSession(engine: engine, plate: fixture.plate, configuration: configuration)
         try session.process(requests: [.gcode(to: fixture.folder.appendingPathComponent("m.gcode"))])
         var events: [SlicingSession.Output] = []
