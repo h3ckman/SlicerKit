@@ -46,7 +46,8 @@ _Researched 2026-12-10. Part of [the slicer family](README.md). Repository dates
 | 2.3.1 | 2025-10 | Input shaping and junction deviation calibration |
 | [2.4](https://github.com/OrcaSlicer/OrcaSlicer/releases/tag/v2.4.0) | 2026-06 | Orca Cloud (optional profile sync and sharing), Z anti-aliasing |
 | [2.5](https://github.com/OrcaSlicer/OrcaSlicer/releases/tag/v2.5.0) | 2026-11 | Python plugins, belt printers, the Design tab; "nearly 1,300 PRs by more than 180 contributors" |
-| 2.5.3 | 2026-11-28 | Latest; what SlicerKitOrca builds (through [OrcaCore](https://github.com/h3ckman/OrcaCore)) |
+| 2.5.3 | 2026-11-28 | What SlicerKitOrca built until 0.3.0 |
+| 2.5.4 | 2026-12-14 | Latest; what SlicerKitOrca builds (through [OrcaCore](https://github.com/h3ckman/OrcaCore)) |
 
 ## The vendor forks
 Most printer makers now ship a rebranded fork of Orca or Bambu Studio, with their profiles, branding and cloud.

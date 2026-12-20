@@ -8,6 +8,9 @@ bumps the minor version. Each engine package notes its engine version and binary
 ### Added
 - `ConformanceFixture.extended`: the standard fixtures plus a small figure (a mini), the twisted vase, a knurled cylinder and a thin wave spring, generated in code; `conformance-fixtures --extended` writes them as STL. ([#77](https://github.com/h3ckman/SlicerKit/issues/77))
 
+### Changed
+- **SlicerKitOrca slices with OrcaSlicer 2.5.4** (from 2.5.3), built from h3ckman/OrcaCore's `core-v2.5.4-r1`. Its slicing fixes include filaments with a 0 °C bed, chamber commands only for printers that can heat a chamber, extra bridge layers, and support enforcers on build plate only; the eight golden cases slice exactly as on 2.5.3. ([#82](https://github.com/h3ckman/SlicerKit/issues/82), [#97](https://github.com/h3ckman/SlicerKit/issues/97))
+
 ### Under the hood
 - The Orca engine's golden results are recorded in `engines/orca/Tests/Golden/baselines.json` and checked whenever the engine is tested; `baselines.sh --record` re-records them, and the Orca core watch leaves its PR for review when they move. ([#77](https://github.com/h3ckman/SlicerKit/issues/77))
 - Our own engine (`engines/native`) builds with Rust 1.100.1 (from 1.85.1), read by CI from `rust-toolchain.toml`, with every dependency at its newest release: i_overlay 9.4 for wall offsets (from 4.1), sha2 0.11, proptest 1.12. Cross-sections now drop the points a flat face's triangles leave mid-side, so curved walls write about half as many moves for the same print. ([#97](https://github.com/h3ckman/SlicerKit/issues/97))

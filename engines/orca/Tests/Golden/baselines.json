@@ -215,7 +215,7 @@
     "curr_bed_type" : "Textured PEI Plate"
   },
   "printer" : "Creality Ender-3 Pro 0.4 nozzle",
-  "recorded_with" : "OrcaSlicer 2.5.3 r5",
+  "recorded_with" : "OrcaSlicer 2.5.4 r5",
   "settings" : [
     "bottom_shell_layers",
     "enable_support",
