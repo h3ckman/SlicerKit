@@ -1,4 +1,4 @@
-// swift-tools-version: 6.3
+// swift-tools-version: 6.4
 // SPDX-License-Identifier: MPL-2.0
 //
 // SlicerKit: the engine-neutral core (SlicerKit, SlicerKitABI, GCodeKit), MPL-2.0.

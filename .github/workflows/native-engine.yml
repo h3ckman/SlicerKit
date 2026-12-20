@@ -67,16 +67,17 @@ jobs:
   macos:
     name: C ABI, SlicerKit, benchmarks (macOS)
     if: github.event_name != 'schedule'
-    runs-on: ${{ vars.CORE_RUNNER || 'macos-26' }}
+    runs-on: ${{ vars.CORE_RUNNER || 'xcode-27' }}
     timeout-minutes: 30
     env:
-      XCODE_VERSION: ${{ vars.XCODE_VERSION }}   # e.g. "27.1"; empty = the image default
+      XCODE_VERSION: ${{ vars.XCODE_VERSION || '27.2' }}   # the xcode-27 image's /Applications/Xcode_<version>.app
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Select Xcode
         run: |
           if [ -n "$XCODE_VERSION" ]; then sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"; fi
           xcodebuild -version
+          swift --version
       - name: Rust toolchain (rust-toolchain.toml)
         run: |
           rustup toolchain install

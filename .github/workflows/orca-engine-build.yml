@@ -44,9 +44,9 @@ concurrency:
   group: engine-build-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Runner image: macos-26 unless the CORE_RUNNER repository variable names another.
+# Runner image: xcode-27 (Xcode 27.2 selected) unless the CORE_RUNNER and XCODE_VERSION repository variables name others.
 env:
-  XCODE_VERSION: ${{ vars.XCODE_VERSION }}   # e.g. "27.1"; empty = the image default
+  XCODE_VERSION: ${{ vars.XCODE_VERSION || '27.2' }}   # the xcode-27 image's /Applications/Xcode_<version>.app
 
 defaults:
   run:
@@ -56,7 +56,7 @@ defaults:
 jobs:
   slice:
     name: Build ${{ matrix.slice }}
-    runs-on: ${{ vars.CORE_RUNNER || 'macos-26' }}
+    runs-on: ${{ vars.CORE_RUNNER || 'xcode-27' }}
     timeout-minutes: 345
     strategy:
       fail-fast: false
@@ -71,6 +71,7 @@ jobs:
         run: |
           if [ -n "$XCODE_VERSION" ]; then sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"; fi
           xcodebuild -version
+          swift --version
           brew install ninja autoconf automake libtool texinfo   # only used if the core builds from source
           # GMP rebuilds gmp.info when checkout timestamps make it look stale; without
           # makeinfo that step fails (Error 127), so put Homebrew's on PATH.
@@ -104,7 +105,7 @@ jobs:
   package:
     name: Package and test
     needs: slice
-    runs-on: ${{ vars.CORE_RUNNER || 'macos-26' }}
+    runs-on: ${{ vars.CORE_RUNNER || 'xcode-27' }}
     timeout-minutes: 60
     outputs:
       checksum: ${{ steps.pack.outputs.checksum }}
@@ -118,6 +119,7 @@ jobs:
         run: |
           if [ -n "$XCODE_VERSION" ]; then sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"; fi
           xcodebuild -version
+          swift --version
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

@@ -74,7 +74,7 @@ Each deployment replaces the whole site, so anything else on it (the scoreboard)
 ## One-time setup
 - **Settings › Actions › General › Workflow permissions:** turn on *Allow GitHub Actions to create and approve pull requests*. The release watch opens its PRs with `GITHUB_TOKEN`, and so does the Release workflow when `main` moved during a release.
 - **Settings › Pages › Build and deployment › Source:** *GitHub Actions*, for `docs.yml`.
-- **Repository variables (optional):** `CORE_RUNNER` (runner image) and `XCODE_VERSION` (which installed Xcode to select).
+- **Repository variables (optional):** `CORE_RUNNER` (runner image; `xcode-27` when unset) and `XCODE_VERSION` (which installed Xcode to select; `27.2` when unset).
 - **Executable scripts:** commit `scripts/**/*.sh` with the executable bit (`git ls-files -s scripts` shows `100755`). The workflows call them with `bash`, so CI works either way.
 - **The fork is public**, so the engine build checks it out without a token.
 
@@ -89,7 +89,7 @@ Each deployment replaces the whole site, so anything else on it (the scoreboard)
 | Scheduled workflows | Disabled after 60 days without repository activity | GitHub emails before; re-enable in the Actions tab. If it becomes a nuisance, use Renovate's GitHub-releases datasource to open the bump PR instead |
 | PRs opened with `GITHUB_TOKEN` | Their CI runs wait for approval | Fine: the candidate was already built and tested in the same run |
 
-Runner image: `macos-26` by default; the `CORE_RUNNER` repository variable switches images (GitHub lists an `xcode-27` image in public preview). The `XCODE_VERSION` variable selects an installed Xcode. Build with the same Xcode major version as the apps that link the binary.
+Runner image: `xcode-27` (GitHub's standard Xcode 27 image, generally available since 2026-10-15) with Xcode 27.2 selected, in every macOS job, as forge-ios builds; the `CORE_RUNNER` and `XCODE_VERSION` repository variables override them. Build with the same Xcode major version as the apps that link the binary.
 
 ## Security
 - **No self-hosted runners.** In a public repository, anyone's pull request could run code on that machine. Alex's Mac is for local builds, not a CI runner.

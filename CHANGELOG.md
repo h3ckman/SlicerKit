@@ -14,7 +14,7 @@ bumps the minor version. Each engine package notes its engine version and binary
 ### Under the hood
 - The Orca engine's golden results are recorded in `engines/orca/Tests/Golden/baselines.json` and checked whenever the engine is tested; `baselines.sh --record` re-records them, and the Orca core watch leaves its PR for review when they move. ([#77](https://github.com/h3ckman/SlicerKit/issues/77))
 - Our own engine (`engines/native`) builds with Rust 1.100.1 (from 1.85.1), read by CI from `rust-toolchain.toml`, with every dependency at its newest release: i_overlay 9.4 for wall offsets (from 4.1), sha2 0.11, proptest 1.12. Cross-sections now drop the points a flat face's triangles leave mid-side, so curved walls write about half as many moves for the same print. ([#97](https://github.com/h3ckman/SlicerKit/issues/97))
-- `Package.swift` uses Swift tools 6.3 (from 6.1), the newest CI's macOS image (`macos-26`, Xcode 26.6) has; 6.4 waits for CI to move to Xcode 27. The docs workflow takes upload-pages-artifact 5.0.1. ([#97](https://github.com/h3ckman/SlicerKit/issues/97))
+- `Package.swift` uses Swift tools 6.4 (from 6.1), and every macOS CI job runs on GitHub's `xcode-27` image with Xcode 27.2 (from `macos-26` and its default Xcode 26.6), as forge-ios builds; the Orca engine binary is built with it too. The docs workflow takes upload-pages-artifact 5.0.1. ([#97](https://github.com/h3ckman/SlicerKit/issues/97), [#99](https://github.com/h3ckman/SlicerKit/issues/99))
 
 ## 0.2.0 (2026-12-12)
 
