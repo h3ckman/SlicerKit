@@ -20,7 +20,7 @@ struct GPUSegment: Equatable {
 }
 
 extension GPUSegment {
-    /// Move `i` of `toolpath`, packed as ViewportKit's spec says ("The G-code move buffer").
+    /// Move `i` of `toolpath`, packed as Sampo3D's spec says ("The G-code move buffer").
     init(_ toolpath: Toolpath, at i: Int) {
         let rate = toolpath.feedRates[i]
         self.init(

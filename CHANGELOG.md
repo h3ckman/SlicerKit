@@ -3,13 +3,14 @@
 SlicerKit follows [Semantic Versioning](https://semver.org); while it's 0.x, a breaking change
 bumps the minor version. Each engine package notes its engine version and binary revision.
 
-## Unreleased
+## 0.3.0 (2026-12-20)
 
 ### Added
 - `ConformanceFixture.extended`: the standard fixtures plus a small figure (a mini), the twisted vase, a knurled cylinder and a thin wave spring, generated in code; `conformance-fixtures --extended` writes them as STL. ([#77](https://github.com/h3ckman/SlicerKit/issues/77))
 
 ### Changed
 - **SlicerKitOrca slices with OrcaSlicer 2.5.4** (from 2.5.3), built from h3ckman/OrcaCore's `core-v2.5.4-r1`. Its slicing fixes include filaments with a 0 °C bed, chamber commands only for printers that can heat a chamber, extra bridge layers, and support enforcers on build plate only; the eight golden cases slice exactly as on 2.5.3. ([#82](https://github.com/h3ckman/SlicerKit/issues/82), [#97](https://github.com/h3ckman/SlicerKit/issues/97))
+- **GCodeKitUI's wgpu renderer comes from Sampo3D 0.4.0** (ViewportKit's new name): GCodeKitUI depends on sampo-3d's `Sampo3DRender` product at exactly 0.4.0, an ordinary package dependency, instead of ViewportKit's at the release `viewportkit.lock.json` named. An app that also draws with Sampo3D links one copy of the renderer and no longer has to declare ViewportKit itself; it needs sampo-3d 0.4.0 too. GCodeKitUI's API is unchanged; its C module is now `Sampo3DRenderFFI`. ([#97](https://github.com/h3ckman/SlicerKit/issues/97))
 
 ### Under the hood
 - The Orca engine's golden results are recorded in `engines/orca/Tests/Golden/baselines.json` and checked whenever the engine is tested; `baselines.sh --record` re-records them, and the Orca core watch leaves its PR for review when they move. ([#77](https://github.com/h3ckman/SlicerKit/issues/77))

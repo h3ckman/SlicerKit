@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
-#if canImport(ViewportKitRenderFFI)
+#if canImport(Sampo3DRenderFFI)
 import Foundation
 import GCodeKit
 @testable import GCodeKitUI
 import Metal
 import simd
-import ViewportKitRenderFFI
+import Sampo3DRenderFFI
 import Testing
 
 @Suite("wgpu renderer")
 @MainActor
 struct WGPURendererTests {
-    @Test("ViewportKit's G-code records match GCodeKitUI's: 28 bytes a move, the palette, the state")
+    @Test("Sampo3D's G-code records match GCodeKitUI's: 28 bytes a move, the palette, the state")
     func layouts() {
         #expect(MemoryLayout<VKRGCodeSegment>.size == MemoryLayout<GPUSegment>.stride)
         #expect(MemoryLayout<VKRGCodeSegment>.size + MemoryLayout<Toolpath.Point>.stride == 28)

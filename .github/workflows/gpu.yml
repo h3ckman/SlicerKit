@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MPL-2.0
 #
-# GCodeKitUI's wgpu path: ViewportKit's renderer and its G-code layer (forge D-56), built at
-# the commit viewportkit.lock.json pins, against GCodeKitUI's Metal renderer on the same Mac
-# (parity snapshots and benchmarks), and GCodeKit's move buffer against ViewportKit's spec
-# vectors. The renderer's own Rust tests and fuzzing run in ViewportKit.
+# GCodeKitUI's wgpu path: Sampo3D's renderer and its G-code layer (forge D-56), built from
+# source at the release Package.swift depends on, against GCodeKitUI's Metal renderer on the
+# same Mac (parity snapshots and benchmarks), and GCodeKit's move buffer against Sampo3D's spec
+# vectors. The renderer's own Rust tests and fuzzing run in sampo-3d.
 # Binaries are build artifacts, never published from here (docs/ci.md).
 name: GPU renderer
 
@@ -13,8 +13,7 @@ on:
       - "Sources/GCodeKitUI/**"
       - "Tests/GCodeKitUITests/**"
       - "Package.swift"
-      - "viewportkit.lock.json"
-      - "scripts/build-viewportkit-render.sh"
+      - "scripts/build-sampo3d-render.sh"
       - ".github/workflows/gpu.yml"
   push:
     branches: [main]
@@ -22,8 +21,7 @@ on:
       - "Sources/GCodeKitUI/**"
       - "Tests/GCodeKitUITests/**"
       - "Package.swift"
-      - "viewportkit.lock.json"
-      - "scripts/build-viewportkit-render.sh"
+      - "scripts/build-sampo3d-render.sh"
       - ".github/workflows/gpu.yml"
   workflow_dispatch:
 
@@ -40,36 +38,40 @@ defaults:
 
 jobs:
   apple:
-    name: ViewportKit's G-code layer against Metal (parity and benchmarks, macOS)
+    name: Sampo3D's G-code layer against Metal (parity and benchmarks, macOS)
     runs-on: ${{ vars.CORE_RUNNER || 'xcode-27' }}
     timeout-minutes: 60
     env:
       XCODE_VERSION: ${{ vars.XCODE_VERSION || '27.2' }}   # the xcode-27 image's /Applications/Xcode_<version>.app
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: The ViewportKit commit the lock file pins
-        id: lock
-        run: echo "commit=$(jq -r .commit viewportkit.lock.json)" >> "$GITHUB_OUTPUT"
+      - name: The Sampo3D release Package.swift depends on
+        id: sampo3d
+        run: |
+          version="$(sed -n 's|.*"https://github.com/h3ckman/sampo-3d", exact: "\([^"]*\)").*|\1|p' Package.swift)"
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: h3ckman/ViewportKit
-          ref: ${{ steps.lock.outputs.commit }}
-          path: .build/viewportkit
+          repository: h3ckman/sampo-3d
+          ref: ${{ steps.sampo3d.outputs.version }}
+          path: .build/sampo-3d-source
           persist-credentials: false
-      - name: The move buffer vectors are ViewportKit's
-        run: cmp .build/viewportkit/spec/gcode/moves.json Tests/GCodeKitUITests/Fixtures/viewportkit-gcode-moves.json
+      - name: The move buffer vectors are Sampo3D's
+        run: cmp .build/sampo-3d-source/spec/gcode/moves.json Tests/GCodeKitUITests/Fixtures/sampo3d-gcode-moves.json
       - name: Select Xcode
         run: |
           if [ -n "$XCODE_VERSION" ]; then sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"; fi
           xcodebuild -version
           swift --version
-      - name: Rust toolchain and Apple targets (ViewportKit's pin)
-        working-directory: .build/viewportkit/rust
+      - name: Rust toolchain and Apple targets (sampo-3d's rust-toolchain.toml)
+        working-directory: .build/sampo-3d-source/rust
         run: |
-          toolchain="$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)"
-          rustup toolchain install "$toolchain" --profile minimal --target aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-darwin
-      - name: XCFramework (iOS, iOS Simulator, macOS)
-        run: VIEWPORTKIT_DIR=.build/viewportkit scripts/build-viewportkit-render.sh
+          rustup toolchain install
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin
+          rustc --version
+      - name: XCFramework from source (iOS, iOS Simulator, macOS), linked in place of the release's
+        run: SAMPO3D_DIR=.build/sampo-3d-source scripts/build-sampo3d-render.sh
       - name: GCodeKitUI with both renderers (parity snapshots)
         run: SK_SNAPSHOT_DIR="$RUNNER_TEMP/snapshots" swift test --filter GCodeKitUITests
       - name: Benchmarks, both renderers on this Mac (16 minis)

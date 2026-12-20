@@ -47,46 +47,30 @@ func engine(_ folder: String, binary: String, product: String) -> (products: [Pr
 
 let orca = engine("engines/orca", binary: "OrcaEngineCore", product: "SlicerKitOrca")
 
-// GCodeKitUI's wgpu renderer: ViewportKit's renderer and its G-code layer (forge D-55, D-56).
-// Normally ViewportKit's ViewportKitRender product, at the release viewportkit.lock.json names,
-// so an app that also draws with ViewportKit links one copy (ViewportKit VK-13). CI's parity
-// runs build the commit the lock pins into build/ (scripts/build-viewportkit-render.sh), which
-// then links instead. Without either, GCodeKitUI draws with Metal only.
-func wgpuRenderer() -> (packages: [Package.Dependency], dependencies: [Target.Dependency], targets: [Target],
-                        linker: [LinkerSetting]) {
+// GCodeKitUI's wgpu renderer: Sampo3D's renderer and its G-code layer (forge D-55, D-56), its
+// Sampo3DRender product, which carries the Sampo3DFFI binary and its C module Sampo3DRenderFFI.
+// It's an ordinary dependency, so an app that also draws with Sampo3D links one copy (Sampo3D
+// VK-13). CI's parity runs build that release's renderer from source and point the dependency
+// at it (scripts/build-sampo3d-render.sh, `swift package edit`). Apple platforms only.
+func wgpuRenderer() -> (packages: [Package.Dependency], dependencies: [Target.Dependency]) {
     #if canImport(Darwin)
-    let name = "ViewportKitRenderFFI"
-    let apple = TargetDependencyCondition.when(platforms: [.iOS, .macOS])
-    if FileManager.default.fileExists(atPath: Context.packageDirectory + "/build/\(name).xcframework") {
-        // What the Rust static library needs from the system (rustc --print native-static-libs).
-        let linker: [LinkerSetting] = ["Metal", "QuartzCore", "CoreGraphics", "Foundation"].map { .linkedFramework($0) }
-            + [.linkedLibrary("objc"), .linkedLibrary("iconv")]
-        return ([], [.target(name: name, condition: apple)], [.binaryTarget(name: name, path: "build/\(name).xcframework")], linker)
-    }
-    guard let data = FileManager.default.contents(atPath: Context.packageDirectory + "/viewportkit.lock.json"),
-          let lock = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-          let repository = lock["repository"] as? String,
-          let release = (lock["binary"] as? [String: Any])?["release"] as? String,
-          let version = Version(release) else { return ([], [], [], []) }
-    return ([.package(url: repository, .upToNextMinor(from: version))],
-            [.product(name: "ViewportKitRender", package: "ViewportKit", condition: apple)], [], [])
+    return ([.package(url: "https://github.com/h3ckman/sampo-3d", exact: "0.4.0")],
+            [.product(name: "Sampo3DRender", package: "sampo-3d", condition: .when(platforms: [.iOS, .macOS]))])
     #else
-    return ([], [], [], [])
+    return ([], [])
     #endif
 }
 
 // GCodeKitUI: the SwiftUI preview and its Metal and wgpu renderers, on Apple platforms
 // only, so the portable targets still build on Linux (SK-25).
-func appleUI(_ wgpu: (packages: [Package.Dependency], dependencies: [Target.Dependency], targets: [Target],
-                        linker: [LinkerSetting])) -> (products: [Product], targets: [Target]) {
+func appleUI(_ wgpu: (packages: [Package.Dependency], dependencies: [Target.Dependency])) -> (products: [Product], targets: [Target]) {
     #if canImport(Darwin)
     return (
         [.library(name: "GCodeKitUI", targets: ["GCodeKitUI"])],
         [
-            .target(name: "GCodeKitUI", dependencies: ["GCodeKit"] + wgpu.dependencies, resources: [.process("Resources")],
-                    linkerSettings: wgpu.linker),
+            .target(name: "GCodeKitUI", dependencies: ["GCodeKit"] + wgpu.dependencies, resources: [.process("Resources")]),
             .testTarget(name: "GCodeKitUITests", dependencies: ["GCodeKitUI", "GCodeKit"] + wgpu.dependencies),
-        ] + wgpu.targets
+        ]
     )
     #else
     return ([], [])

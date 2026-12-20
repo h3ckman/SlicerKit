@@ -7,10 +7,10 @@ import SwiftUI
 extension GCodePreview {
     /// Which GPU renderer draws G-code previews.
     ///
-    /// ``wgpu``, the default, is ViewportKit's renderer and its G-code layer, the one every
+    /// ``wgpu``, the default, is Sampo3D's renderer and its G-code layer, the one every
     /// Forge 3D view draws with (forge D-56); it draws through Metal here. ``metal`` is
     /// GCodeKitUI's own Metal renderer, used where wgpu is unavailable (a build without
-    /// ViewportKit's binary, or a GPU without what it needs) or refuses a scene. The two draw
+    /// Sampo3D's binary, or a GPU without what it needs) or refuses a scene. The two draw
     /// the same picture from the same 28 bytes a move.
     public enum Renderer: String, Sendable, CaseIterable {
         case metal
@@ -21,7 +21,7 @@ extension GCodePreview {
             switch self {
             case .metal: PreviewGPU.shared != nil
             case .wgpu:
-                #if canImport(ViewportKitRenderFFI)
+                #if canImport(Sampo3DRenderFFI)
                 WGPUContext.shared != nil
                 #else
                 false
@@ -35,7 +35,7 @@ extension GCodePreview {
             switch self {
             case .metal: PreviewGPU.shared.map { "\($0.device.name) (Metal)" }
             case .wgpu:
-                #if canImport(ViewportKitRenderFFI)
+                #if canImport(Sampo3DRenderFFI)
                 WGPUContext.shared?.description
                 #else
                 nil
@@ -58,7 +58,7 @@ extension Logger {
 /// A document's GPU buffers in one of the renderers, made once off the main actor.
 enum LoadedScene: @unchecked Sendable {
     case metal(GPUScene)
-    #if canImport(ViewportKitRenderFFI)
+    #if canImport(Sampo3DRenderFFI)
     case wgpu(WGPUScene)
     #endif
 
@@ -69,7 +69,7 @@ enum LoadedScene: @unchecked Sendable {
         case .metal:
             return PreviewGPU.shared.flatMap { GPUScene(scene: scene, gpu: $0) }.map(LoadedScene.metal)
         case .wgpu:
-            #if canImport(ViewportKitRenderFFI)
+            #if canImport(Sampo3DRenderFFI)
             guard let context = WGPUContext.shared else { return nil }
             do {
                 return .wgpu(try WGPUScene(scene: scene, context: context))
@@ -86,7 +86,7 @@ enum LoadedScene: @unchecked Sendable {
     var scene: PreviewScene {
         switch self {
         case .metal(let loaded): loaded.scene
-        #if canImport(ViewportKitRenderFFI)
+        #if canImport(Sampo3DRenderFFI)
         case .wgpu(let loaded): loaded.scene
         #endif
         }
@@ -95,7 +95,7 @@ enum LoadedScene: @unchecked Sendable {
     var renderer: GCodePreview.Renderer {
         switch self {
         case .metal: .metal
-        #if canImport(ViewportKitRenderFFI)
+        #if canImport(Sampo3DRenderFFI)
         case .wgpu: .wgpu
         #endif
         }
@@ -105,7 +105,7 @@ enum LoadedScene: @unchecked Sendable {
     var gpuBytes: Int {
         switch self {
         case .metal(let loaded): loaded.gpuBytes
-        #if canImport(ViewportKitRenderFFI)
+        #if canImport(Sampo3DRenderFFI)
         case .wgpu(let loaded): loaded.gpuBytes
         #endif
         }
@@ -115,7 +115,7 @@ enum LoadedScene: @unchecked Sendable {
     func makeRenderer() -> any CanvasRenderer {
         switch self {
         case .metal: PreviewRenderer(gpu: PreviewGPU.shared!)
-        #if canImport(ViewportKitRenderFFI)
+        #if canImport(Sampo3DRenderFFI)
         case .wgpu(let loaded): WGPUPreviewRenderer(context: loaded.context)
         #endif
         }

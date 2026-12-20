@@ -11,6 +11,8 @@ build/
 # Xcode and SwiftPM
 .build/
 .swiftpm/
+# swift package edit's links (scripts/build-sampo3d-render.sh)
+/Packages/
 # A library never pins its dependencies for the apps that use it
 /Package.resolved
 DerivedData/

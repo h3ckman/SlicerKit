@@ -4,9 +4,9 @@ import GCodeKit
 @testable import GCodeKitUI
 import Testing
 
-/// GCodeKit's move buffer against ViewportKit's spec ("The G-code move buffer"): the vectors
-/// in `Fixtures/viewportkit-gcode-moves.json` are a copy of ViewportKit's
-/// `spec/gcode/moves.json`, which the GPU workflow checks against ViewportKit's.
+/// GCodeKit's move buffer against Sampo3D's spec ("The G-code move buffer"): the vectors
+/// in `Fixtures/sampo3d-gcode-moves.json` are a copy of Sampo3D's
+/// `spec/gcode/moves.json`, which the GPU workflow checks against Sampo3D's.
 @Suite("Move buffer spec")
 struct MoveBufferSpecTests {
     struct Vectors: Decodable {
@@ -29,7 +29,7 @@ struct MoveBufferSpecTests {
 
     static func vectors() throws -> Vectors {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("Fixtures/viewportkit-gcode-moves.json")
+            .appendingPathComponent("Fixtures/sampo3d-gcode-moves.json")
         return try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: url))
     }
 

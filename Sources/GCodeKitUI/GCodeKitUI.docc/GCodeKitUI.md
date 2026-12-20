@@ -27,7 +27,7 @@ struct PrintPreview: View {
 }
 ```
 
-It draws with ViewportKit's renderer on wgpu, which draws every Forge 3D view on every
+It draws with Sampo3D's renderer on wgpu, which draws every Forge 3D view on every
 platform, and falls back to its own Metal renderer where wgpu is unavailable. The two draw
 the same picture from the same buffers.
 
