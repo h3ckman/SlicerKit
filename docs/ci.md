@@ -5,7 +5,7 @@ SlicerKitOrca's engine binary is built by the same script locally and in CI (`en
 ## From a change to an app
 ```
 fork change (h3ckman/OrcaCore, core/<tag>)
-  → tag core-v2.5.3-rN           the fork's Core workflow publishes OrcaCore archives (per platform)
+  → tag core-v<version>-rN       the fork's Core workflow publishes OrcaCore archives (per platform)
   → release watch (hourly)       PR pointing engine.lock.json at the new core; builds and tests
                                  the engine on it and merges when that passes and the golden
                                  baselines haven't moved (else leaves it for review)
