@@ -71,7 +71,7 @@ The manifest uses a locally built `build/<Name>.xcframework` when it exists, oth
 ## Package manifest (sketch)
 One `Package.swift` at the root:
 ```swift
-// swift-tools-version: 6.4
+// swift-tools-version: 6.3
 import PackageDescription
 import Foundation
 
