@@ -722,10 +722,12 @@ jobs:
         with:
           path: site
 
-  # The only job with Pages' write scopes.
+  # The only job with Pages' write scopes. Without always(), a job is skipped when any job upstream
+  # of it was, and record's needs are always partly skipped by input (engine-slice, say).
   deploy:
     name: Deploy to GitHub Pages
     needs: pages
+    if: always() && needs.pages.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
