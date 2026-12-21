@@ -1,6 +1,6 @@
 # OrcaSlicer's core for every platform, in a fork (SK-21)
 
-_Decided 2026-12-09 (Alex); made platform-general 2026-12-10; the repo renamed from h3ckman/OrcaSlicer to **h3ckman/OrcaCore** the same day (still a fork of OrcaSlicer). In use: `h3ckman/OrcaCore`, branch `core/v2.5.3`, builds OrcaSlicer 2.5.3's slicing core with Orca's own CMake, for iOS so far, and publishes it; SlicerKit's engine builds on it._
+_Decided 2026-12-09 (Alex); made platform-general 2026-12-10; the repo renamed from h3ckman/OrcaSlicer to **h3ckman/OrcaCore** the same day (still a fork of OrcaSlicer). In use: `h3ckman/OrcaCore`, branch `core/v2.5.4` (from 2026-12-20; `core/v2.5.3` before), builds OrcaSlicer 2.5.4's slicing core with Orca's own CMake, for iOS so far, and publishes it; SlicerKit's engine builds on it._
 
 ## The idea
 **One source, one build recipe, one release per Orca version, with an archive per platform.** A core-only build (libslic3r and the dependencies it needs, no desktop app) belongs in OrcaSlicer's **own** build, next to its macOS, Windows and Linux app builds, so anyone can build on it for any platform, and so it can be offered upstream. Each platform is its own dependency settings (`deps/deps-<platform>.cmake`) and a case in `build_core.sh`. SlicerKit only adds what's SlicerKit-specific.

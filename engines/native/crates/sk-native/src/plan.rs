@@ -164,7 +164,7 @@ pub fn bottom_fill(island: &Island, width: f64, layer_index: usize) -> Vec<[Poin
         return Vec::new();
     }
     let area = inset(&island.inside, width / 4.0);
-    let angle = if layer_index % 2 == 0 { std::f64::consts::FRAC_PI_4 } else { -std::f64::consts::FRAC_PI_4 };
+    let angle = if layer_index.is_multiple_of(2) { std::f64::consts::FRAC_PI_4 } else { -std::f64::consts::FRAC_PI_4 };
     fill::rectilinear(&area, width, angle)
 }
 

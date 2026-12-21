@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
-#if canImport(ViewportKitRenderFFI)
+#if canImport(Sampo3DRenderFFI)
 import GCodeKit
 import MetalKit
 import OSLog
 import QuartzCore
-#if canImport(ViewportKitRender)
-import ViewportKitRender
+#if canImport(Sampo3DRender)
+import Sampo3DRender
 #endif
-import ViewportKitRenderFFI
+import Sampo3DRenderFFI
 import simd
 
-/// A failed call into ViewportKit's wgpu renderer (`viewportkit_render.h`), whose G-code
+/// A failed call into Sampo3D's wgpu renderer (`sampo3d_render.h`), whose G-code
 /// layer draws the preview (forge D-56).
 struct WGPURendererError: Error, CustomStringConvertible {
     let code: Int32
@@ -21,7 +21,7 @@ struct WGPURendererError: Error, CustomStringConvertible {
         message = String(cString: vkr_last_error())
     }
 
-    var description: String { "viewportkit_render error \(code): \(message)" }
+    var description: String { "sampo3d_render error \(code): \(message)" }
 
     static func check(_ code: Int32) throws {
         if code != VKR_OK { throw WGPURendererError(code) }
@@ -29,7 +29,7 @@ struct WGPURendererError: Error, CustomStringConvertible {
 }
 
 /// The wgpu device, shared by every preview, and with an app's other wgpu views when
-/// ViewportKit's package supplies the renderer (its `RenderContext.shared`).
+/// Sampo3D's package supplies the renderer (its `RenderContext.shared`).
 final class WGPUContext: @unchecked Sendable {
     let handle: OpaquePointer
     /// The GPU and API, such as "Apple M3 Max (Metal)".
@@ -41,7 +41,7 @@ final class WGPUContext: @unchecked Sendable {
     static let setup = Result { try WGPUContext() }
 
     private init() throws {
-        #if canImport(ViewportKitRender)
+        #if canImport(Sampo3DRender)
         if let shared = RenderContext.shared {
             handle = shared.handle
             description = shared.adapterDescription
@@ -60,7 +60,7 @@ final class WGPUContext: @unchecked Sendable {
 
 /// A document's moves in the wgpu renderer: a scene holding one G-code layer, made from the
 /// same 28 bytes a move as the Metal renderer's buffers, read straight from
-/// `Toolpath.points` and `PreviewScene.segments` (ViewportKit's spec, "The G-code move buffer").
+/// `Toolpath.points` and `PreviewScene.segments` (Sampo3D's spec, "The G-code move buffer").
 final class WGPUScene: @unchecked Sendable {
     let scene: PreviewScene
     let context: WGPUContext

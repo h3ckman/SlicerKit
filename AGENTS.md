@@ -34,7 +34,7 @@ One line each; the rule itself is in `CONVENTIONS.md` or the rulebook named.
 | Tests, the C test engine | `Tests/`, `Tests/TestEngine/` (`SKTestEngine`, MPL-2.0) |
 | The engine ABI and its schemas | `abi/sk_engine.h`, `abi/schemas/` |
 | One engine | `engines/<id>/`: `engine.lock.json`, `shim/` (C++ ABI shim), `Sources/` (Swift adapter), `Tests/`, `scripts/` |
-| The ViewportKit release GCodeKitUI's wgpu path links | `viewportkit.lock.json` |
+| The Sampo3D release GCodeKitUI's wgpu path links | `Package.swift` (sampo-3d, exact version) |
 | The sample (*Slicing models on iPhone and iPad*) | `Examples/SlicingModels/` |
 
 ## Build and test
@@ -48,7 +48,7 @@ xcodebuild test -scheme SlicerKit-Package -destination 'platform=iOS Simulator,n
 - `swift test` runs the core's tests on Linux or the Mac. The simulator run is arm64 only (the engine's slice); with `engines/orca/build/OrcaEngineCore.xcframework` present it also runs `SlicerKitOrcaTests` against the real engine.
 - The Orca engine: `engines/orca/scripts/build-engine.sh` (both slices and the XCFramework on the core release in `engine.lock.json`, about a minute; `--slice ios-simulator` for one; `--source <fork checkout>` builds Orca's core from a local fork, about 25 minutes the first time). Without the Swift layer: `engines/orca/scripts/smoke/build-smoke.sh` ([`docs/engines/orca-build-notes.md`](docs/engines/orca-build-notes.md)).
 - Our own engine (`engines/native`, Rust): `cargo test --workspace` there; `scripts/abi-smoke.sh` for the C ABI; `target/release/sk-native slice|bench|check …` ([`engines/native/README.md`](engines/native/README.md)).
-- GCodeKitUI's wgpu path: `scripts/build-viewportkit-render.sh` (`--slice macos` for one slice; `VIEWPORTKIT_DIR=<checkout>` for a local ViewportKit) makes `build/ViewportKitRenderFFI.xcframework`, which `.gcodePreviewRenderer(.wgpu)` links; build clean (`rm -rf .build`) after adding or removing it.
+- GCodeKitUI's wgpu path: Sampo3D's `Sampo3DRender` at the release `Package.swift` names. To build that release's renderer from source: `scripts/build-sampo3d-render.sh` (`--slice macos` for one slice; `SAMPO3D_DIR=<checkout>` for a local sampo-3d), which links it with `swift package edit`; `swift package unedit sampo-3d` goes back to the release.
 - The sample: open `Examples/SlicingModels/SlicingModels.xcodeproj`.
 - DocC: `xcodebuild docbuild -scheme SlicerKit -destination 'generic/platform=iOS'`, then `docc process-archive transform-for-static-hosting`.
 - Docs: `python3 ../forge/tools/docs/check.py . --strict`.

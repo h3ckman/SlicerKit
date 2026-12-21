@@ -18,7 +18,7 @@ flowchart LR
   S3 --> PE["Slic3r Prusa Edition<br/>2016"] --> PS["PrusaSlicer<br/>2019 · 2.9.8 / 3.0 alpha"]
   PS --> SS["SuperSlicer<br/>2018"]
   PS --> BS["Bambu Studio<br/>2022"]
-  BS --> OS["OrcaSlicer<br/>2022 (as BambuStudio-SoftFever) · 2.5.3"]
+  BS --> OS["OrcaSlicer<br/>2022 (as BambuStudio-SoftFever) · 2.5.4"]
   BS --> QS["QIDI Studio"]
   OS --> VF["Vendor forks: Creality Print 5–7,<br/>Snapmaker Orca, ElegooSlicer,<br/>Orca-Flashforge, Anycubic Slicer Next"]
   OS --> OC["OrcaCore (ours): Orca's core<br/>per platform → SlicerKitOrca"]

@@ -82,10 +82,10 @@ fn spiral_moves(gcode: &str) -> Vec<([f64; 3], [f64; 3], f64)> {
             in_spiral = true;
         }
         parser.line(line, |e| {
-            if let Event::Move { from, to, de, .. } = e {
-                if in_spiral {
-                    moves.push((from, to, de));
-                }
+            if let Event::Move { from, to, de, .. } = e
+                && in_spiral
+            {
+                moves.push((from, to, de));
             }
         });
         if line.starts_with("; end of print") {

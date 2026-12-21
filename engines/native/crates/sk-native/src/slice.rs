@@ -6,11 +6,15 @@ use std::collections::HashMap;
 use i_overlay::core::fill_rule::FillRule;
 use i_overlay::float::simplify::SimplifyShape;
 
-use crate::geom::{Contour, Point, Shapes, distance, signed_area};
+use crate::geom::{Contour, Point, Shapes, distance, drop_collinear, signed_area};
 use crate::mesh::Mesh;
 
 /// Contours smaller than this (mm²) are dropped.
 pub const MIN_AREA: f64 = 0.01;
+
+/// Points closer than this (mm) to the line through their neighbours are dropped from a cut: two
+/// triangles of one flat face cut in one straight line. Far below the G-code's 0.001 mm resolution.
+pub const COLLINEAR_TOLERANCE: f64 = 1e-4;
 
 /// One layer's cross-section.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -116,6 +120,7 @@ pub fn slice_at(mesh: &Mesh, cut: f64, close_gap: f64) -> Section {
                 continue;
             }
         }
+        let points = drop_collinear(&points, COLLINEAR_TOLERANCE);
         if points.len() >= 3 && signed_area(&points).abs() >= MIN_AREA {
             loops.push(points);
         }

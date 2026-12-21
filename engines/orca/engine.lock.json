@@ -9,27 +9,27 @@
   "upstream": {
     "repo": "OrcaSlicer/OrcaSlicer",
     "tag_prefix": "v",
-    "tag": "v2.5.3",
-    "commit": "40c05129f566f3aef354ef4f9a6b3761fc678365",
-    "note": "Built from the fork below (SK-21): OrcaSlicer v2.5.3 plus its core-only build for each platform (iOS so far). v2.4.2 was first light."
+    "tag": "v2.5.4",
+    "commit": "74449c731fb5ebcbb13dd950aa2016feef83a76c",
+    "note": "Built from the fork below (SK-21): OrcaSlicer v2.5.4 plus its core-only build for each platform (iOS so far). v2.4.2 was first light."
   },
   "fork": {
     "repo": "h3ckman/OrcaCore",
-    "branch": "core/v2.5.3",
-    "commit": "d74ed3c7ba8368ada148cf3107b6c105d32b6d4e",
+    "branch": "core/v2.5.4",
+    "commit": "03285e70cd5ec5d17ed8307e62c610f9d2f2f5e6",
     "core": {
-      "release": "core-v2.5.3-r5",
+      "release": "core-v2.5.4-r1",
       "ios": {
-        "url": "https://github.com/h3ckman/OrcaCore/releases/download/core-v2.5.3-r5/OrcaCore-2.5.3-ios-device.tar.xz",
-        "sha256": "505ba85ce66ae0b2d36188a4a93bcd05a9c2029d9db692b33331ace0efb8418c"
+        "url": "https://github.com/h3ckman/OrcaCore/releases/download/core-v2.5.4-r1/OrcaCore-2.5.4-ios-device.tar.xz",
+        "sha256": "5a93af25373eead81b34800be876f543014ed676b4f8281438b49a84d9a5d693"
       },
       "ios-simulator": {
-        "url": "https://github.com/h3ckman/OrcaCore/releases/download/core-v2.5.3-r5/OrcaCore-2.5.3-ios-simulator.tar.xz",
-        "sha256": "b868150f17673e0aac2b77b8e58180a93b06f5177b0e9b2d71e8017b7a3ff792"
+        "url": "https://github.com/h3ckman/OrcaCore/releases/download/core-v2.5.4-r1/OrcaCore-2.5.4-ios-simulator.tar.xz",
+        "sha256": "b754275bb96eb03d4f832acb633cd5705c33e2547b83846c4cf1d8db2c4b6497"
       },
       "macos": {
-        "url": "https://github.com/h3ckman/OrcaCore/releases/download/core-v2.5.3-r5/OrcaCore-2.5.3-macos-arm64.tar.xz",
-        "sha256": "dbff6e62a08b5ef72a3075c51bf436f9027ec17194115f1ebfd1b9792c564a22"
+        "url": "https://github.com/h3ckman/OrcaCore/releases/download/core-v2.5.4-r1/OrcaCore-2.5.4-macos-arm64.tar.xz",
+        "sha256": "6581d4800da64c14a302b1de741a8b9db55c03280dfbc6b0a77859dc04e68ba8"
       }
     }
   },

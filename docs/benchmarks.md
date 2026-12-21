@@ -32,6 +32,7 @@ _2026-12-11, [#40](https://github.com/h3ckman/SlicerKit/issues/40): `PreviewBenc
 - The pictures are identical (GCodeKitUITests' parity snapshots, mean difference 0.00/255), and stay so with ViewportKit's G-code layer drawing into its shared pass (#52: six frames, 0 pixels off).
 - Moving into ViewportKit's renderer kept the same shape: wgpu's first frame is faster, memory is equal, and scrub and orbit are about 6–7 ms a frame slower.
 - On this virtual GPU wgpu isn't "no worse" per frame. On an iPhone 18 Pro at 120 Hz Alex saw no difference (2026-12-11), so wgpu became the default (SK-32). The gap is near-constant per frame; part of it is wgpu-hal's Metal fence wait (1 ms sleeps), which only this offscreen measurement pays.
+- Sampo3D 0.4.0's renderer (wgpu 31, Rust 1.100.1; [#97](https://github.com/h3ckman/SlicerKit/issues/97)), built from source, on an M3 Max laptop rather than CI (2026-12-20; 16 minis, 1,276,928 moves): Metal first frame 67.0 ms, scrub 3.6 / 6.5 ms, orbit 6.6 / 7.1 ms; wgpu 67.1 ms, 3.7 / 6.6 ms, 6.9 / 7.5 ms (median / p95), 35 MB each, parity snapshots identical.
 - Not run yet: the sample's Preview Benchmark with both renderers on the iPhone 18 Pro simulator and on devices (it now measures Metal, then wgpu, when the app links the XCFramework).
 
 ## Our own engine against OrcaSlicer (N0)

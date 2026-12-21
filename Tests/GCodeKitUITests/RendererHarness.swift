@@ -8,8 +8,8 @@ import Metal
 import simd
 import Testing
 import UniformTypeIdentifiers
-#if canImport(ViewportKitRenderFFI)
-import ViewportKitRenderFFI
+#if canImport(Sampo3DRenderFFI)
+import Sampo3DRenderFFI
 #endif
 
 /// Offscreen frames from either renderer, as RGBA8 sRGB rows top to bottom, for snapshot
@@ -86,7 +86,7 @@ final class MetalOffscreen: OffscreenRenderer {
     }
 }
 
-#if canImport(ViewportKitRenderFFI)
+#if canImport(Sampo3DRenderFFI)
 @MainActor
 final class WGPUOffscreen: OffscreenRenderer {
     let name = "wgpu"

@@ -29,7 +29,7 @@ struct PreviewBenchmarkTests {
         var renderers: [(String, () throws -> any OffscreenRenderer)] = [
             ("Metal", { try #require(MetalOffscreen(scene: PreviewScene(document: document), size: Self.size)) }),
         ]
-        #if canImport(ViewportKitRenderFFI)
+        #if canImport(Sampo3DRenderFFI)
         if WGPUContext.shared != nil {
             renderers.append(("wgpu", { try WGPUOffscreen(scene: PreviewScene(document: document), size: Self.size) }))
         }

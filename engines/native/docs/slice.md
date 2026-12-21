@@ -32,7 +32,12 @@ For a plane `z = c`:
    key. On a closed (manifold) mesh every chain closes. Chains that don't close (holes in the mesh)
    are closed by joining their ends when the gap is below 2 × the line width, and dropped otherwise,
    with a warning.
-5. Loops are cleaned into **shapes** (one outer boundary and its holes) with a polygon union under
+5. Points within 0.0001 mm of the segment between their neighbours are dropped: two triangles of
+   one flat face cut in one straight line, so the cut has one point per side of the face, as the
+   model's own outline does. Left in, such points make tiny edges (down to a few µm near a
+   triangle's corner) that the offsetting turns into corner artefacts and that rounding to the
+   G-code's 0.001 mm turns into steep Z steps in a spiral.
+6. Loops are cleaned into **shapes** (one outer boundary and its holes) with a polygon union under
    the **non-zero** fill rule, so overlapping bodies in one STL merge and self-touching loops are
    resolved. Loops with an area below a minimum (0.01 mm²) are dropped.
 
@@ -41,6 +46,7 @@ For a plane `z = c`:
 - A tube (outer radius R, inner r) gives one shape with one hole; areas match `π(R² − r²)` within the
   tessellation error.
 - Two overlapping cubes in one mesh give one merged shape.
+- A 48-sided cylinder gives 48 points on every cut; collinear points across a contour's seam go too.
 - Layer count for `H`, `h1`, `h` matches the rule above; cuts are strictly increasing, all inside
   `(0, H)`.
 - Area of each layer's shapes, summed × layer heights, approximates the mesh volume (property, within

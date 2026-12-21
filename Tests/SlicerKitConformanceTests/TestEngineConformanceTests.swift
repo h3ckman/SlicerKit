@@ -14,7 +14,7 @@ struct TestEngineConformanceTests {
     var options: ConformanceSuite.Options {
         var options = ConformanceSuite.Options()
         options.checksGeometry = false  // the test engine prints a cube whatever the model
-        options.slowJobOverrides = ["sktest_layer_delay_ms": "20"]
+        options.slowJobOverrides = ["sktest_layer_delay_ms": "100"]  // ten seconds uncancelled, so jobs.cancel never skips on a loaded runner
         return options
     }
 

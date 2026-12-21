@@ -36,7 +36,9 @@ pub fn rectilinear(area: &Shapes, spacing: f64, angle: f64) -> Vec<[Point; 2]> {
         }
         xs.sort_by(f64::total_cmp);
         let mut spans: Vec<[Point; 2]> = xs
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .filter(|pair| pair[1] - pair[0] >= spacing)
             .map(|pair| [unrotate([pair[0], y]), unrotate([pair[1], y])])
             .collect();

@@ -23,7 +23,7 @@ _Milestone **N0** (2026-12-10, [h3ckman/SlicerKit#7](https://github.com/h3ckman/
 | `scripts/` | `abi-smoke.sh` (C against the real header), `coverage.sh` (the coverage gates) |
 
 ## Commands
-Rust 1.85 or newer (`rust-toolchain.toml` pins 1.85.1 for rustup; Homebrew's Rust works too).
+Rust 1.100.1 from rustup, which reads it from `rust-toolchain.toml` (with clippy, rustfmt and llvm-tools); Homebrew's Rust isn't supported (forge D-55). `scripts/coverage.sh` needs cargo-llvm-cov 0.9.4 (`cargo install cargo-llvm-cov --locked --version 0.9.4`).
 ```bash
 cargo test --workspace                                   # every test
 cargo build --release                                    # target/release/sk-native and libsk_native_engine.{dylib,a}
@@ -38,4 +38,4 @@ SlicerKit's Swift API drives the library through `Tests/SlicerKitTests/ExternalE
 ## What N0 does and doesn't
 - **Does:** STL (binary and ASCII) and in-memory meshes; layers at a fixed height; walls by insetting; solid bottom layers; walls-only and spiral vase; aligned and rear seams; retraction and z-hop; Klipper (`EXCLUDE_OBJECT`, `SET_PRINT_STATS_INFO`) and Marlin (`M486`) G-code with a heat-home-prime start and a complete end; time from a kinematic model and filament from the file itself; cancel and progress; layers in parallel with bounded memory, G-code streamed.
 - **Doesn't yet** (it says so with `SK_ERR_UNSUPPORTED`, so SlicerKit can fall back to Orca): sparse infill, top layers, per-object settings, copies, supports, skirt and brim, thumbnails, 3MF. Those are N1 and later.
-- **Not yet built:** iOS, Android and WebAssembly packages (iOS needs `rustup` targets, which Homebrew's Rust doesn't have).
+- **Not yet built:** iOS, Android and WebAssembly packages (iOS needs rustup's `aarch64-apple-ios` targets).

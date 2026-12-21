@@ -216,10 +216,10 @@ impl Checker {
         }
         if extruding && moves {
             if self.printing {
-                if let Some(z) = self.highest_z {
-                    if to[2] < z - TOLERANCE {
-                        self.report(Rule::NoMoveBelowLayer, line, format!("extrudes at z {:.3} below {:.3}", to[2], z));
-                    }
+                if let Some(z) = self.highest_z
+                    && to[2] < z - TOLERANCE
+                {
+                    self.report(Rule::NoMoveBelowLayer, line, format!("extrudes at z {:.3} below {:.3}", to[2], z));
                 }
                 self.highest_z = Some(self.highest_z.map_or(to[2], |z| z.max(to[2])));
             }

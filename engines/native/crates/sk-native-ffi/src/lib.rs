@@ -456,7 +456,7 @@ unsafe extern "C" fn job_add_mesh(
         // SAFETY: ABI contract.
         let job = unsafe { job_ref(job) }?;
         let name = unsafe { read_str(mesh_name, "mesh_name") }?;
-        if vertices.is_null() || indices.is_null() || index_count % 3 != 0 || vertex_count == 0 {
+        if vertices.is_null() || indices.is_null() || !index_count.is_multiple_of(3) || vertex_count == 0 {
             return fail(SK_ERR_INVALID_ARGUMENT, "vertices and indices must be non-empty, with three indices per triangle");
         }
         // SAFETY: the caller passes buffers of the given sizes, read only during the call.
@@ -469,8 +469,8 @@ unsafe extern "C" fn job_add_mesh(
             return fail(SK_ERR_UNREADABLE_MODEL, "a vertex isn't a finite number");
         }
         let mut mesh = Mesh {
-            vertices: v.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect(),
-            triangles: i.chunks_exact(3).map(|t| [t[0], t[1], t[2]]).collect(),
+            vertices: v.as_chunks::<3>().0.iter().map(|c| [c[0], c[1], c[2]]).collect(),
+            triangles: i.as_chunks::<3>().0.iter().map(|t| [t[0], t[1], t[2]]).collect(),
         };
         mesh.weld();
         job.meshes.lock().unwrap().insert(name.to_string(), mesh);

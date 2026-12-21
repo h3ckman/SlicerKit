@@ -8,7 +8,7 @@ struct PreviewScreen: View {
     let source: GCodeSource
 
     @Environment(AppModel.self) private var appModel
-    /// ViewportKit's wgpu G-code layer (the default), or GCodeKitUI's Metal renderer.
+    /// Sampo3D's wgpu G-code layer (the default), or GCodeKitUI's Metal renderer.
     @State private var renderer = GCodePreview.Renderer.wgpu
 
     var body: some View {
