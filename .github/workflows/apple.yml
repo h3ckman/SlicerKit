@@ -24,9 +24,9 @@
 #   Linux jobs on pull requests; keep the copies alike.
 # - engine-slice, engine: SlicerKitOrca's engine binary (OrcaEngineCore.xcframework), built with
 #   engines/orca/scripts/build-engine.sh and tested on the iOS Simulator.
-# - docs (macOS), conformance-linux, record, pages (Linux): the DocC site, the test engine's Linux
-#   report, the scoreboard's data (scoreboard-data branch) and the GitHub Pages deployment. record
-#   and pages run on main only, and are the only jobs that write.
+# - docs (macOS), conformance-linux, record, pages, deploy (Linux): the DocC site, the test engine's
+#   Linux report, the scoreboard's data (scoreboard-data branch), the Pages site and its deployment.
+#   record, pages and deploy run on main only; record and deploy are the only jobs that write.
 # A called workflow's jobs get no more than the caller's token allows, checked for every job in this
 # file whether it runs or not, so each caller grants the most any job here asks for (contents,
 # pages and id-token: write); each job names the least it needs.
@@ -678,11 +678,13 @@ jobs:
 
   # One GitHub Pages site, https://h3ckman.github.io/SlicerKit/: the DocC modules, the index page
   # (.github/pages/index.html) and the scoreboard (scoreboard/, built from the scoreboard-data
-  # branch after record). A deployment replaces the whole site, so all of it is built here. On main
-  # only; one deployment at a time.
+  # branch after record). A deployment replaces the whole site, so all of it is built here, and
+  # deploy publishes it. On main only; one deployment at a time.
+  # deploy-pages runs in a job of its own, as its README recommends: in one job with the upload it
+  # found no github-pages artifact, and a re-run then found two (h3ckman/SlicerKit#105).
   # One-time setup: Settings › Pages › Build and deployment › Source: "GitHub Actions".
   pages:
-    name: Deploy to GitHub Pages
+    name: Build the Pages site
     needs: [docs, record]
     if: >-
       always() && inputs.pages && github.ref == 'refs/heads/main' &&
@@ -691,14 +693,6 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -728,5 +722,21 @@ jobs:
         with:
           path: site
 
+  # The only job with Pages' write scopes.
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write      # to deploy to Pages
+      id-token: write   # to verify the deployment comes from this repository's workflow
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
