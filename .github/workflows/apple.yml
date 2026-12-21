@@ -589,10 +589,17 @@ jobs:
               --hosting-base-path "SlicerKit/$module"
           done
 
+      # DocC writes file names with colons (gcodedocument/!=(_:_:).json), which upload-artifact
+      # refuses, so the site travels to the pages job as one tar file, every name kept.
+      - name: Pack the site
+        env:
+          COPYFILE_DISABLE: "1"   # no AppleDouble ._ files from macOS's tar
+        run: tar -C site -cf "$RUNNER_TEMP/docc-site.tar" .
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: docc-site
-          path: site
+          path: ${{ runner.temp }}/docc-site.tar
           if-no-files-found: error
           retention-days: 7
 
@@ -698,10 +705,14 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: docc-site
-          path: site
+          path: ${{ runner.temp }}/docc-site
 
-      - name: Add the index page
-        run: cp .github/pages/index.html site/index.html
+      # The docs job packs the site as one tar file (DocC's file names hold colons).
+      - name: Unpack the site and add the index page
+        run: |
+          mkdir site
+          tar -xf "$RUNNER_TEMP/docc-site/docc-site.tar" -C site
+          cp .github/pages/index.html site/index.html
 
       # One JSON report per run lives on scoreboard-data (record); none yet is fine.
       - name: Build the scoreboard
