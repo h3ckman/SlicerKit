@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+# actionlint's settings for SlicerKit's workflows.
+# actionlint 1.7.12 doesn't know the vulnerability-alerts permission (GitHub, 2026-09-03), which lets
+# the kit's weekly run read Dependabot alerts with its own token; weekly.yml's call must grant it
+# (kit 1.4.1, forge docs/guides/weekly-run.md): https://github.com/rhysd/actionlint/issues/713
+# Only that one message is ignored, and only in weekly.yml; any other unknown scope, and every other
+# check, still fails. Remove these lines once a release of actionlint knows the scope.
+paths:
+  .github/workflows/weekly.yml:
+    ignore:
+      - '^unknown permission scope "vulnerability-alerts"\. '

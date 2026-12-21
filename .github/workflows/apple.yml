@@ -1,0 +1,718 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# Every Mac job of SlicerKit (forge D-70), on GitHub's Xcode 27 image or the CORE_RUNNER repository
+# variable's runner, plus the Linux jobs they need in the same run. Never on a pull request or a
+# push: pull requests run ci.yml's Linux checks, and engineers run the Mac checks a change touches
+# on the Mac before "ready" (docs/ci.md). It runs:
+# - on dispatch, on any branch: gh workflow run apple.yml --ref <branch> (inputs below choose the
+#   jobs; -f engine=true builds the Orca engine, up to six hours; -f pages=true on main records the
+#   scoreboard and deploys Pages);
+# - from weekly.yml on main: every test and pages; and the engine build alone, on the branch of
+#   the pull request the Orca core watch opens (ref, record-baselines);
+# - from release.yml before it publishes: every test, the engine build when its inputs changed
+#   (revision), and pages.
+# Jobs:
+# - core: SlicerKit's swift test on macOS (its conformance report goes to the scoreboard), the
+#   package and the sample built for the iOS Simulator (arm64 only: engine binaries have no Intel
+#   simulator slice).
+# - gpu: GCodeKitUI's wgpu path, Sampo3D's renderer built from source at the release Package.swift
+#   names, against the Metal renderer (parity snapshots, benchmarks), and GCodeKit's move buffer
+#   against Sampo3D's spec vectors.
+# - native: our own engine's C ABI smoke test, SlicerKit's Swift API driving its library, benchmarks.
+# - golden-fixtures, golden-desktop (Linux), golden: OrcaSlicer on the iOS Simulator against the
+#   desktop OrcaSlicer of the same release and the recorded baselines. ci.yml runs the same two
+#   Linux jobs on pull requests; keep the copies alike.
+# - engine-slice, engine: SlicerKitOrca's engine binary (OrcaEngineCore.xcframework), built with
+#   engines/orca/scripts/build-engine.sh and tested on the iOS Simulator.
+# - docs (macOS), conformance-linux, record, pages (Linux): the DocC site, the test engine's Linux
+#   report, the scoreboard's data (scoreboard-data branch) and the GitHub Pages deployment. record
+#   and pages run on main only, and are the only jobs that write.
+# A called workflow's jobs get no more than the caller's token allows, checked for every job in this
+# file whether it runs or not, so each caller grants the most any job here asks for (contents,
+# pages and id-token: write); each job names the least it needs.
+name: Apple
+
+on:
+  workflow_dispatch:
+    inputs:
+      core:
+        description: "SlicerKit's tests on macOS, and the package and sample built for the iOS Simulator"
+        type: boolean
+        default: true
+      gpu:
+        description: "GCodeKitUI's wgpu path against Metal (builds Sampo3D's renderer from source)"
+        type: boolean
+        default: true
+      native:
+        description: "Our own engine on macOS: C ABI, Swift API, benchmarks"
+        type: boolean
+        default: true
+      golden:
+        description: "The Orca engine against the desktop OrcaSlicer (golden tests)"
+        type: boolean
+        default: true
+      engine:
+        description: "Build and test the Orca engine binary (up to six hours)"
+        type: boolean
+        default: false
+      pages:
+        description: "Build the DocC site; on main, also record the scoreboard and deploy Pages"
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      core:
+        type: boolean
+        default: true
+      gpu:
+        type: boolean
+        default: true
+      native:
+        type: boolean
+        default: true
+      golden:
+        type: boolean
+        default: true
+      engine:
+        type: boolean
+        default: false
+      pages:
+        type: boolean
+        default: false
+      revision:
+        description: "engine: the binary revision to build into the engine's identity (engine.lock.json › binary.revision); 0 keeps the lock file's"
+        type: number
+        default: 0
+      ref:
+        description: "engine: the branch or commit to build; empty builds the caller's"
+        type: string
+        default: ""
+      record-baselines:
+        description: "engine: re-record the golden baselines instead of failing when they move (artifact baselines)"
+        type: boolean
+        default: false
+    outputs:
+      checksum:
+        description: "SHA-256 of OrcaEngineCore.xcframework.zip (artifact OrcaEngineCore.xcframework)"
+        value: ${{ jobs.engine.outputs.checksum }}
+      baselines-moved:
+        description: "'true' when the engine's golden results moved beyond the recorded baselines' tolerances"
+        value: ${{ jobs.engine.outputs.baselines-moved }}
+
+permissions: {}
+
+# One run at a time per caller and ref. A dispatch (this workflow's own name) cancels an older one on
+# the same ref; a run called by weekly.yml or release.yml is in its caller's group (a called run
+# sees its caller's name) and is never cancelled, and the watch's engine build (its own ref) has a
+# group of its own.
+concurrency:
+  group: apple-${{ github.workflow }}-${{ github.ref }}-${{ inputs.ref || 'tests' }}
+  cancel-in-progress: ${{ github.workflow == 'Apple' }}
+
+# Runner image: xcode-27 (Xcode 27.2 selected, tests on an iPhone 17 with iOS 27.2) unless the
+# CORE_RUNNER, XCODE_VERSION and IOS_SIMULATOR repository variables name others.
+env:
+  XCODE_VERSION: ${{ vars.XCODE_VERSION || '27.2' }}   # the xcode-27 image's /Applications/Xcode_<version>.app
+  # A named device and OS, not "the first iPhone": the xcode-27 image also has an iPhone Duo on an
+  # iOS 27.2 build Xcode 27.2 can't read, and tests on it stall (docs/ci.md).
+  IOS_SIMULATOR: ${{ vars.IOS_SIMULATOR || 'platform=iOS Simulator,name=iPhone 17,OS=27.2' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  core:
+    name: Core (macOS and iOS Simulator)
+    if: inputs.core
+    runs-on: ${{ vars.CORE_RUNNER || 'xcode-27' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select Xcode
+        run: |
+          if [ -n "$XCODE_VERSION" ]; then sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"; fi
+          xcodebuild -version
+          swift --version
+
+      # The conformance kit's report on the test engine goes to the scoreboard (record).
+      - run: swift test
+        env:
+          SLICERKIT_RESULTS: ${{ runner.temp }}/scoreboard-results
+
+      # A generic destination needs no booted simulator. arm64 only: engine binaries have no
+      # Intel simulator slice.
+      - name: Build for the iOS Simulator
+        run: |
+          xcodebuild build \
+            -scheme SlicerKit-Package \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO
+
+      # The sample depends on this checkout by relative path, so it builds what changed.
+      - name: Build the sample for the iOS Simulator
+        run: |
+          xcodebuild build \
+            -project Examples/SlicingModels/SlicingModels.xcodeproj \
+            -scheme SlicingModels \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scoreboard-results-macos
+          path: ${{ runner.temp }}/scoreboard-results/*.json
+          if-no-files-found: error
+          retention-days: 7
+
+  gpu:
+    name: Sampo3D's G-code layer against Metal (parity and benchmarks, macOS)
+    if: inputs.gpu
+    runs-on: ${{ vars.CORE_RUNNER || 'xcode-27' }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The Sampo3D release Package.swift depends on
+        id: sampo3d
+        run: |
+          version="$(sed -n 's|.*"https://github.com/h3ckman/sampo-3d", exact: "\([^"]*\)").*|\1|p' Package.swift)"
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: h3ckman/sampo-3d
+          ref: ${{ steps.sampo3d.outputs.version }}
+          path: .build/sampo-3d-source
+          persist-credentials: false
+      - name: The move buffer vectors are Sampo3D's
+        run: cmp .build/sampo-3d-source/spec/gcode/moves.json Tests/GCodeKitUITests/Fixtures/sampo3d-gcode-moves.json
+      - name: Select Xcode
+        run: |
+          if [ -n "$XCODE_VERSION" ]; then sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"; fi
+          xcodebuild -version
+          swift --version
+      - name: Rust toolchain and Apple targets (sampo-3d's rust-toolchain.toml)
+        working-directory: .build/sampo-3d-source/rust
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin
+          rustc --version
+      - name: XCFramework from source (iOS, iOS Simulator, macOS), linked in place of the release's
+        run: SAMPO3D_DIR=.build/sampo-3d-source scripts/build-sampo3d-render.sh
+      - name: GCodeKitUI with both renderers (parity snapshots)
+        run: SK_SNAPSHOT_DIR="$RUNNER_TEMP/snapshots" swift test --filter GCodeKitUITests
+      - name: Benchmarks, both renderers on this Mac (16 minis)
+        run: |
+          SK_PREVIEW_BENCHMARK=16 SK_BENCHMARK_RESULTS="$RUNNER_TEMP/benchmarks" \
+            swift test -c release --filter PreviewBenchmarkTests 2>&1 | tee "$RUNNER_TEMP/benchmark.log"
+          grep '^BENCHMARK' "$RUNNER_TEMP/benchmark.log" >> "$GITHUB_STEP_SUMMARY" || true
+      - name: The sample builds for the iOS Simulator with the wgpu renderer
+        run: |
+          xcodebuild build \
+            -project Examples/SlicingModels/SlicingModels.xcodeproj \
+            -scheme SlicingModels \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scoreboard-results-gpu
+          path: ${{ runner.temp }}/benchmarks
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: preview-parity-and-benchmarks
+          path: |
+            ${{ runner.temp }}/snapshots
+            ${{ runner.temp }}/benchmarks
+            ${{ runner.temp }}/benchmark.log
+          if-no-files-found: warn
+
+  native:
+    name: Native engine (C ABI, SlicerKit, benchmarks, macOS)
+    if: inputs.native
+    runs-on: ${{ vars.CORE_RUNNER || 'xcode-27' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: engines/native
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Select Xcode
+        run: |
+          if [ -n "$XCODE_VERSION" ]; then sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"; fi
+          xcodebuild -version
+          swift --version
+      # The stable toolchain is engines/native/rust-toolchain.toml's; `rustup toolchain install` with
+      # no argument installs it (with its components) from there.
+      - name: Rust toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install
+          rustc --version
+      - name: C ABI smoke test (layout against abi/sk_engine.h, one exported symbol)
+        run: scripts/abi-smoke.sh
+      - name: SlicerKit's Swift API drives the engine's library
+        working-directory: .
+        run: |
+          native="$PWD/engines/native"
+          "$native/target/release/sk-native" fixture vase -o "$RUNNER_TEMP/vase.stl"
+          SK_ENGINE_LIBRARY="$native/target/release/libsk_native_engine.dylib" \
+          SK_ENGINE_SYMBOL=sk_native_engine \
+          SK_ENGINE_PROFILES="$native/profiles" \
+          SK_ENGINE_SELECTION="Creality Ender-3 Pro (Klipper)|0.20 mm Spiral vase|Generic PLA" \
+          SK_ENGINE_MODEL="$RUNNER_TEMP/vase.stl" \
+          swift test --filter ExternalEngineTests
+      - name: Benchmarks (one JSON result per run)
+        run: |
+          p=profiles
+          for model in cube_20mm cylinder_20x30mm vase; do
+            process="process-0.20mm-shell.json"
+            [ "$model" = vase ] && process="process-0.20mm-vase.json"
+            target/release/sk-native bench "fixture:$model" \
+              --profile $p/creality-ender3pro-klipper.json --profile $p/$process --profile $p/filament-generic-pla.json \
+              --results "$RUNNER_TEMP/bench-results" --compare-orca
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scoreboard-results-native
+          path: ${{ runner.temp }}/bench-results
+          if-no-files-found: error
+
+  # The golden tests (docs/ci.md): Linux writes the golden cases as STL files and slices them with
+  # the desktop OrcaSlicer named in engines/orca/scripts/golden/desktop.json; the iOS Simulator slices
+  # them with the engine binary engine.lock.json names, compares the two (OrcaGoldenTests.swift) and
+  # checks the recorded baselines (OrcaBaselineTests.swift). golden-fixtures and golden-desktop are
+  # the same as ci.yml's, which runs them on pull requests; change both together.
+  golden-fixtures:
+    name: Golden tests, write the fixtures
+    if: inputs.golden
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    container: swift:6.4.3-noble@sha256:2bc2056cd84d930f86b8a292858f7696b0e469e95d06cd74f4a542666dd32222
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: swift run conformance-fixtures --extended fixtures
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fixtures
+          path: fixtures
+          if-no-files-found: error
+          retention-days: 7
+
+  golden-desktop:
+    name: Golden tests, slice with the desktop app
+    needs: golden-fixtures
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fixtures
+          path: fixtures
+      - name: Install the desktop app's system libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb libgl1 libegl1 libglu1-mesa libgtk-3-0t64 libwebkit2gtk-4.1-0
+      - name: Slice the fixtures
+        run: bash engines/orca/scripts/golden/desktop-slice.sh fixtures desktop-gcode
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-gcode
+          path: desktop-gcode
+          if-no-files-found: error
+          retention-days: 30
+
+  golden:
+    name: Golden tests, compare on the iOS Simulator
+    needs: golden-desktop
+    runs-on: ${{ vars.CORE_RUNNER || 'xcode-27' }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select Xcode
+        run: |
+          if [ -n "$XCODE_VERSION" ]; then sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"; fi
+          xcodebuild -version
+          swift --version
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-gcode
+          path: ${{ runner.temp }}/desktop-gcode
+
+      # Package.swift takes the engine binary engine.lock.json names.
+      - name: Slice on the iOS Simulator and compare
+        env:
+          TEST_RUNNER_SLICERKIT_GOLDEN_DIR: ${{ runner.temp }}/desktop-gcode
+          TEST_RUNNER_SLICERKIT_GOLDEN_REPORT: ${{ runner.temp }}/golden-report
+        run: |
+          xcodebuild test -scheme SlicerKit-Package -destination "$IOS_SIMULATOR" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            -only-testing:SlicerKitOrcaTests
+
+      - name: Show the baselines that moved
+        if: always()
+        env:
+          DIFF: ${{ runner.temp }}/golden-report/baselines-diff.md
+        run: |
+          if [ -s "$DIFF" ]; then
+            { echo "### Golden baselines that moved"; echo; cat "$DIFF"; echo
+              echo "The measured file is \`baselines.json\` in the golden-report artifact; re-record with \`engines/orca/scripts/golden/baselines.sh --record\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: golden-report
+          path: ${{ runner.temp }}/golden-report
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # SlicerKitOrca's engine binary on the Orca core the fork publishes (engine.lock.json › fork.core),
+  # built with the same script used locally (engines/orca/scripts/build-engine.sh). The release calls
+  # it when the engine's inputs changed and attaches the result; the Orca core watch calls it on the
+  # branch of the pull request it opens (docs/ci.md). Standard runners are free for public repositories.
+  engine-slice:
+    name: Engine, build ${{ matrix.slice }}
+    if: inputs.engine
+    runs-on: ${{ vars.CORE_RUNNER || 'xcode-27' }}
+    timeout-minutes: 345
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: engines/orca
+    strategy:
+      fail-fast: false
+      matrix:
+        slice: [ios, ios-simulator]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Select Xcode and install build tools
+        run: |
+          if [ -n "$XCODE_VERSION" ]; then sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"; fi
+          xcodebuild -version
+          swift --version
+          brew install ninja autoconf automake libtool texinfo   # only used if the core builds from source
+          # GMP rebuilds gmp.info when checkout timestamps make it look stale; without
+          # makeinfo that step fails (Error 127), so put Homebrew's on PATH.
+          echo "$(brew --prefix texinfo)/bin" >> "$GITHUB_PATH"
+
+      # The revision is part of the engine's identity (sk_engine_info), so the shim reads it
+      # from the lock file at build time.
+      - name: Set the binary revision
+        if: inputs.revision
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: |
+          jq --argjson rev "$REVISION" '.binary.revision = $rev' engine.lock.json > "$RUNNER_TEMP/lock.json"
+          mv "$RUNNER_TEMP/lock.json" engine.lock.json
+
+      # Downloads the fork's published Orca core named in engine.lock.json (fork.core); before
+      # one exists, builds it from the locked fork commit.
+      - name: Build the engine for ${{ matrix.slice }}
+        run: bash scripts/build-engine.sh --slice "${{ matrix.slice }}"
+
+      - name: Upload the framework
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: framework-${{ matrix.slice }}
+          path: |
+            engines/orca/build/${{ matrix.slice }}/OrcaEngineCore.framework
+            engines/orca/build/${{ matrix.slice }}/OrcaEngineCore.framework.dSYM
+          if-no-files-found: error
+          retention-days: 14
+
+  engine:
+    name: Engine, package and test
+    needs: engine-slice
+    runs-on: ${{ vars.CORE_RUNNER || 'xcode-27' }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: engines/orca
+    outputs:
+      checksum: ${{ steps.pack.outputs.checksum }}
+      baselines-moved: ${{ steps.baselines.outputs.moved }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Select Xcode
+        run: |
+          if [ -n "$XCODE_VERSION" ]; then sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"; fi
+          xcodebuild -version
+          swift --version
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: framework-ios
+          path: engines/orca/build/ios
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: framework-ios-simulator
+          path: engines/orca/build/ios-simulator
+
+      - name: Create the XCFramework
+        id: pack
+        run: |
+          bash scripts/package-xcframework.sh | tee pack.log
+          echo "checksum=$(cat build/OrcaEngineCore.xcframework.zip.sha256)" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Engine binary"
+            echo '```'
+            tail -3 pack.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Package.swift picks up build/OrcaEngineCore.xcframework, so this runs the core tests
+      # and SlicerKitOrcaTests against the binary just built, the recorded golden baselines
+      # included. The conformance kit's report goes to the scoreboard (record).
+      # The two tests that time cancel() against the 500 ms contract (docs/engines.md) run on
+      # their own afterwards, so the load of every other suite running in parallel doesn't count
+      # against them (Swift Testing's .serialized only orders tests within one suite).
+      - name: Swift tests on the iOS Simulator
+        working-directory: .
+        env:
+          TEST_RUNNER_SLICERKIT_RESULTS: ${{ runner.temp }}/scoreboard-results
+          TEST_RUNNER_SLICERKIT_GOLDEN_REPORT: ${{ runner.temp }}/baselines
+          TEST_RUNNER_SLICERKIT_BASELINES_RECORD: ${{ inputs.record-baselines && '1' || '' }}
+        run: |
+          timed=(SlicerKitTests/SlicingSessionTests/cancel\(\) SlicerKitConformanceTests/TestEngineConformanceTests/testEnginePasses\(\))
+          xcodebuild test -scheme SlicerKit-Package -destination "$IOS_SIMULATOR" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            "${timed[@]/#/-skip-testing:}"
+          xcodebuild test-without-building -scheme SlicerKit-Package -destination "$IOS_SIMULATOR" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            "${timed[@]/#/-only-testing:}"
+
+      - name: Report the golden baselines
+        id: baselines
+        if: always()
+        env:
+          DIFF: ${{ runner.temp }}/baselines/baselines-diff.md
+        run: |
+          if [ -s "$DIFF" ]; then
+            echo "moved=true" >> "$GITHUB_OUTPUT"
+            { echo "### Golden baselines that moved"; echo; cat "$DIFF"; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "moved=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: baselines
+          path: ${{ runner.temp }}/baselines
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: scoreboard-results-orca
+          path: ${{ runner.temp }}/scoreboard-results/*.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: OrcaEngineCore.xcframework
+          path: |
+            engines/orca/build/OrcaEngineCore.xcframework.zip
+            engines/orca/build/OrcaEngineCore.xcframework.zip.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  # The DocC documentation of each module, for the Pages site (pages). A generic iOS destination
+  # builds it without a simulator; each module is hosted under SlicerKit/<module>, lowercased.
+  docs:
+    name: Documentation (DocC)
+    if: inputs.pages
+    runs-on: ${{ vars.CORE_RUNNER || 'xcode-27' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select Xcode
+        run: |
+          if [ -n "$XCODE_VERSION" ]; then sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"; fi
+          xcodebuild -version
+          swift --version
+
+      - name: Build each module's documentation
+        run: |
+          derived="$RUNNER_TEMP/DerivedData"
+          docc="$(xcrun --find docc)"
+          mkdir -p site
+          for target in SlicerKit GCodeKit GCodeKitUI SlicerKitConformance SlicerKitOrca; do
+            module="$(echo "$target" | tr '[:upper:]' '[:lower:]')"
+            xcodebuild docbuild \
+              -scheme "$target" \
+              -destination 'generic/platform=iOS' \
+              -derivedDataPath "$derived" \
+              CODE_SIGNING_ALLOWED=NO
+            archive="$(find "$derived/Build/Products" -type d -name "$target.doccarchive" | head -n 1)"
+            if [ -z "$archive" ]; then echo "::error::No documentation archive for $target"; exit 1; fi
+            "$docc" process-archive transform-for-static-hosting "$archive" \
+              --output-path "site/$module" \
+              --hosting-base-path "SlicerKit/$module"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docc-site
+          path: site
+          if-no-files-found: error
+          retention-days: 7
+
+  # The test engine's conformance report on Linux, for the scoreboard. The suite itself runs on
+  # every pull request in ci.yml's `linux` job; this run only keeps its report.
+  conformance-linux:
+    name: Conformance on Linux (scoreboard report)
+    if: inputs.pages && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    # Official Swift image, pinned by digest (tag 6.4.3-noble), as in ci.yml.
+    container: swift:6.4.3-noble@sha256:2bc2056cd84d930f86b8a292858f7696b0e469e95d06cd74f4a542666dd32222
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: SLICERKIT_RESULTS="$PWD/results" swift test --filter SlicerKitConformanceTests
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scoreboard-results-linux
+          path: results/*.json
+          if-no-files-found: error
+          retention-days: 7
+
+  # The slicing scoreboard's data (Forge D-41): this run's conformance reports and benchmarks
+  # (artifacts scoreboard-results-*) go to the scoreboard-data branch (results/, one JSON file per
+  # report, CC BY 4.0), so main's history stays code and the data stays complete. On main only, and
+  # only when no test job failed or was cancelled.
+  record:
+    name: Record the scoreboard
+    needs: [core, gpu, native, golden, engine, conformance-linux]
+    if: >-
+      always() && inputs.pages && github.ref == 'refs/heads/main' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write    # push to the scoreboard-data branch
+    concurrency:
+      group: scoreboard-data
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: scoreboard-results-*
+          path: incoming
+          merge-multiple: true
+
+      - name: Commit them to scoreboard-data
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          shopt -s nullglob
+          files=(incoming/*.json)
+          if [ ${#files[@]} -eq 0 ]; then echo "No reports."; exit 0; fi
+          git init -q data && cd data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${REPOSITORY}.git"
+          if git fetch -q --depth 1 origin scoreboard-data; then
+            git checkout -q -b scoreboard-data FETCH_HEAD
+          else
+            git checkout -q --orphan scoreboard-data
+            printf '# Scoreboard data\n\nOne JSON report per run, written by CI (.github/workflows/apple.yml on main). Licensed CC BY 4.0.\n' > README.md
+          fi
+          mkdir -p results
+          cp "${files[@]/#/../}" results/
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
+          git commit -q -m "Scoreboard: ${#files[@]} report(s) from ${GITHUB_WORKFLOW} run ${GITHUB_RUN_ID}"
+          git push -q origin scoreboard-data
+
+  # One GitHub Pages site, https://h3ckman.github.io/SlicerKit/: the DocC modules, the index page
+  # (.github/pages/index.html) and the scoreboard (scoreboard/, built from the scoreboard-data
+  # branch after record). A deployment replaces the whole site, so all of it is built here. On main
+  # only; one deployment at a time.
+  # One-time setup: Settings › Pages › Build and deployment › Source: "GitHub Actions".
+  pages:
+    name: Deploy to GitHub Pages
+    needs: [docs, record]
+    if: >-
+      always() && inputs.pages && github.ref == 'refs/heads/main' &&
+      needs.docs.result == 'success' && needs.record.result != 'failure' && needs.record.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docc-site
+          path: site
+
+      - name: Add the index page
+        run: cp .github/pages/index.html site/index.html
+
+      # One JSON report per run lives on scoreboard-data (record); none yet is fine.
+      - name: Build the scoreboard
+        run: |
+          mkdir -p "$RUNNER_TEMP/results"
+          if git fetch -q --depth 1 origin scoreboard-data; then
+            git archive FETCH_HEAD results | tar -x -C "$RUNNER_TEMP" || true
+          fi
+          python3 scripts/scoreboard/build.py --results "$RUNNER_TEMP/results" --out site/scoreboard \
+            --repo "$GITHUB_REPOSITORY"
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

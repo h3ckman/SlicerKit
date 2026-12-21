@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-only
 # Slices the conformance fixtures with the desktop OrcaSlicer's command line, for the golden
-# tests (OrcaGoldenTests, orca-golden.yml). Linux x86_64 only: it runs the release's AppImage.
+# tests (OrcaGoldenTests; ci.yml and apple.yml). Linux x86_64 only: it runs the release's AppImage.
 #
 #   desktop-slice.sh <fixtures folder> <output folder>
 #

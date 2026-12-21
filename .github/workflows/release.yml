@@ -1,13 +1,18 @@
+# SPDX-License-Identifier: MPL-2.0
+#
 # Publishes a SlicerKit version (SemVer, for SwiftPM): one GitHub release with the engine
 # binaries attached. Started by hand: publishing a version is a person's decision. Apps such
 # as Forge follow published versions only, so this is the step that hands a new engine or API
 # to them.
 #
-#   1. engine: when the Orca engine's inputs (engines/orca/scripts/ci/inputs-hash.sh) changed
-#      since the binary engine.lock.json names, builds and tests a new one with the next
-#      binary revision (orca-engine-build.yml); otherwise reuses that binary after checking
-#      its checksum.
-#   2. publish: commits engine.lock.json pointing at this version's own release asset
+#   1. prepare: checks the version, and whether the Orca engine's inputs
+#      (engines/orca/scripts/ci/inputs-hash.sh) changed since the binary engine.lock.json names.
+#   2. apple (apple.yml; forge D-70: a release tests before it publishes): every Mac test (core,
+#      gpu, native, golden); when the engine's inputs changed (or rebuild_engine), builds and
+#      tests a new engine binary with the next binary revision, else publish reuses that binary
+#      after checking its checksum; and, unless dry_run, the DocC site, the scoreboard and the
+#      Pages deployment. About an hour, more when the engine is rebuilt.
+#   3. publish: commits engine.lock.json pointing at this version's own release asset
 #      (…/releases/download/<version>/OrcaEngineCore.xcframework.zip, with its checksum), drafts
 #      the release on that commit with the zip and the notes, downloads the uploaded zip and
 #      checks it against the lock file, then publishes the release, which tags the commit. The
@@ -98,18 +103,24 @@ jobs:
             echo "revision=$((revision + 1))" >> "$GITHUB_OUTPUT"
           fi
 
-  engine:
-    name: Engine
+  # The permissions are the most any apple.yml job asks for (a called workflow is checked against
+  # all of them: record writes scoreboard-data, pages deploys); each job there takes only its own.
+  apple:
+    name: Apple (tests, and the engine when its inputs changed)
     needs: prepare
-    if: needs.prepare.outputs.rebuild == 'true'
-    uses: ./.github/workflows/orca-engine-build.yml
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/apple.yml
     with:
+      engine: ${{ needs.prepare.outputs.rebuild == 'true' }}
       revision: ${{ fromJSON(needs.prepare.outputs.revision) }}
+      pages: ${{ !inputs.dry_run }}
 
   publish:
     name: ${{ inputs.dry_run && 'Dry run' || 'Publish' }}
-    needs: [prepare, engine]
-    if: always() && needs.prepare.result == 'success' && (needs.engine.result == 'success' || needs.engine.result == 'skipped')
+    needs: [prepare, apple]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -238,6 +249,7 @@ jobs:
           if git push origin "$SHA:refs/heads/main"; then
             git push origin --delete "$BRANCH"
           else
+            # shellcheck disable=SC2016 # the backticks are the body's Markdown fence, not a command
             gh pr create --base main --head "$BRANCH" --title "SlicerKit $VERSION: engine.lock.json" \
               --body "$(printf '%s\n\n## Release note\n```release-note\nnone\n```' \
                 "main moved while $VERSION was released; this brings its release commit (engine.lock.json naming the $VERSION release's engine zip) to main.")"

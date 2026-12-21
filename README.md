@@ -61,7 +61,7 @@ Apps take on the license of the engines they link. The core contains no engine c
 | `abi/` | The engine interface every engine implements |
 | `engines/orca/`, `engines/prusa/` | One folder per engine: lock file, C++ shim, build scripts |
 | `docs/` | All documentation ([start here](docs/README.md)) |
-| `.github/workflows/` | One build and one release watch per engine |
+| `.github/workflows/` | Four files: `ci.yml` (Linux checks on pull requests), `apple.yml` (every Mac job and the engine builds), `release.yml`, `weekly.yml` (maintenance, the weekly Mac run, the release watch) |
 
 ## Where to go next
 - **New here:** [`docs/README.md`](docs/README.md), the map of every doc.

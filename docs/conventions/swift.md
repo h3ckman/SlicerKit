@@ -8,7 +8,7 @@ The rules for the Swift products (`Sources/`, `Tests/`, each engine's `Sources/`
 
 ### 1. A portable core
 No SwiftUI, UIKit, AppKit, Metal, or other Apple-only frameworks in `SlicerKit` or `GCodeKit`; UI goes in the `*UI` products. Guard Apple-only calls (`os_proc_available_memory`) with `#if canImport(Darwin)` (SK-25).
-**Check:** the Linux job in `core.yml` stays green.
+**Check:** the `linux` job in `ci.yml` stays green.
 
 ### 2. Millimeters and Z-up
 Models are in millimeters, Z-up. Converting USDZ (meters, Y-up) is the app's job.

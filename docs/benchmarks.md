@@ -20,7 +20,7 @@ _2026-12-10, [#13](https://github.com/h3ckman/SlicerKit/issues/13): Release buil
 
 ### Metal and wgpu on the same machine (SK-32)
 
-_2026-12-11, [#40](https://github.com/h3ckman/SlicerKit/issues/40): `PreviewBenchmarkTests` (Release, `SK_PREVIEW_BENCHMARK=16`) on GitHub's macOS runner (Apple Paravirtual device, Metal), in CI's `gpu.yml`. The plate is the sample's 16-mini plate. Offscreen at 1800×1800 with 4× MSAA; every frame is waited for, so a frame's time is its CPU and GPU time together, not a display interval. Two runs; the scoreboard keeps each one._
+_2026-12-11, [#40](https://github.com/h3ckman/SlicerKit/issues/40): `PreviewBenchmarkTests` (Release, `SK_PREVIEW_BENCHMARK=16`) on GitHub's macOS runner (Apple Paravirtual device, Metal), in CI's `gpu.yml` (now `apple.yml`'s `gpu` job). The plate is the sample's 16-mini plate. Offscreen at 1800×1800 with 4× MSAA; every frame is waited for, so a frame's time is its CPU and GPU time together, not a display interval. Two runs; the scoreboard keeps each one._
 
 | Renderer | First frame | GPU buffers | Scrub, median / p95 | Orbit, all layers, median / p95 |
 |---|---|---|---|---|
