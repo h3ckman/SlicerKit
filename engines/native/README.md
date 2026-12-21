@@ -33,7 +33,7 @@ target/release/sk-native bench fixture:cube_20mm -p … --results bench/results 
 scripts/abi-smoke.sh                                     # the C ABI against abi/sk_engine.h
 scripts/coverage.sh                                      # needs cargo-llvm-cov
 ```
-SlicerKit's Swift API drives the library through `Tests/SlicerKitTests/ExternalEngineTests.swift` (the environment variables are in that file); CI runs it on macOS (`.github/workflows/native-engine.yml`).
+SlicerKit's Swift API drives the library through `Tests/SlicerKitTests/ExternalEngineTests.swift` (the environment variables are in that file); CI runs it on macOS (`.github/workflows/apple.yml`, job `native`: on dispatch, weekly and in releases).
 
 ## What N0 does and doesn't
 - **Does:** STL (binary and ASCII) and in-memory meshes; layers at a fixed height; walls by insetting; solid bottom layers; walls-only and spiral vase; aligned and rear seams; retraction and z-hop; Klipper (`EXCLUDE_OBJECT`, `SET_PRINT_STATS_INFO`) and Marlin (`M486`) G-code with a heat-home-prime start and a complete end; time from a kinematic model and filament from the file itself; cancel and progress; layers in parallel with bounded memory, G-code streamed.

@@ -1,0 +1,208 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# SlicerKit's checks on Linux, on pull requests and pushes to main (forge D-70: ci.yml holds every
+# Linux check; new jobs go here, not into a new file). The Mac jobs are in apple.yml, which never
+# runs on a pull request: before "ready", run the Mac checks a change touches on the Mac and list
+# them in the pull request (docs/ci.md).
+# - release-note: the release-note check (forge D-57), from forge's reusable workflow at @kit-v1;
+#   required on main as "release-note / check", so its job id stays.
+# - docs: the docs check and the kit check, from this repo's pinned copy (forge D-66).
+# - changes: which paths a pull request touches; the jobs below run only for theirs, and every job
+#   runs on a push to main.
+# - linux: the core on Linux (SK-25: Foundation only, no Apple frameworks), conformance suite included.
+# - native: our own engine (engines/native): format, lint, tests and the coverage gates.
+# - golden-fixtures, golden-desktop: the golden tests' Linux half, the fixtures and the desktop
+#   OrcaSlicer's slices of them; apple.yml's golden job compares them on the iOS Simulator and runs
+#   the same two jobs first, so keep the copies alike.
+# Every job runs on a body edit too: a job skipped there would show "skipped" in place of its last
+# result, hiding a failure. The path filter reads the whole pull request's files, so an edit decides
+# the same as the last push.
+name: CI
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release-note:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: write   # the note: label
+      issues: write          # labels are set through the issues API
+    uses: h3ckman/forge/.github/workflows/release-note.yml@kit-v1
+    with:
+      tools-ref: kit-v1
+
+  docs:
+    name: Docs and kit checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Docs and kit checks
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE" ]; then scripts/check.sh --only docs,kit --base "origin/$BASE"; else scripts/check.sh --only docs,kit --all; fi
+
+  changes:
+    name: Decide what to check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read   # paths-filter lists the pull request's files
+    outputs:
+      core: ${{ steps.decide.outputs.core }}
+      native: ${{ steps.decide.outputs.native }}
+      golden: ${{ steps.decide.outputs.golden }}
+    steps:
+      # On a pull request paths-filter lists its files through the API, so no checkout is needed.
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            core:
+              - "Package.swift"
+              - "Sources/**"
+              - "Tests/**"
+              - "abi/**"
+              - "Examples/**"
+              - ".github/workflows/ci.yml"
+            native:
+              - "engines/native/**"
+              - "abi/**"
+              - "Tests/SlicerKitTests/ExternalEngineTests.swift"
+              - ".github/workflows/ci.yml"
+            golden:
+              - "engines/orca/engine.lock.json"
+              - "engines/orca/scripts/golden/**"
+              - "engines/orca/Tests/Golden/**"
+              - "engines/orca/Tests/SlicerKitOrcaTests/OrcaGoldenTests.swift"
+              - "engines/orca/Tests/SlicerKitOrcaTests/OrcaBaselineTests.swift"
+              - "engines/orca/Tests/SlicerKitOrcaTests/GoldenCases.swift"
+              - "Sources/SlicerKitConformance/**"
+              - "Sources/conformance-fixtures/**"
+              - ".github/workflows/ci.yml"
+
+      - name: Decide
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          CORE: ${{ steps.filter.outputs.core }}
+          NATIVE: ${{ steps.filter.outputs.native }}
+          GOLDEN: ${{ steps.filter.outputs.golden }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then CORE=true NATIVE=true GOLDEN=true; fi
+          echo "Core: $CORE; native engine: $NATIVE; golden tests: $GOLDEN"
+          { echo "core=$CORE"; echo "native=$NATIVE"; echo "golden=$GOLDEN"; } >> "$GITHUB_OUTPUT"
+
+  linux:
+    name: Core (Linux)
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    # Official Swift image, pinned by digest (tag 6.4.3-noble).
+    container: swift:6.4.3-noble@sha256:2bc2056cd84d930f86b8a292858f7696b0e469e95d06cd74f4a542666dd32222
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: swift --version
+      - run: swift build
+      - run: swift test
+
+  native:
+    name: Native engine, tests and coverage (Linux)
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: engines/native
+    env:
+      CARGO_TERM_COLOR: always
+      # The stable toolchain is engines/native/rust-toolchain.toml's; `rustup toolchain install` with
+      # no argument installs it (with its components) from there. CI tools are pinned here.
+      CARGO_LLVM_COV_VERSION: "0.9.4"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Rust toolchain (rust-toolchain.toml)
+        run: |
+          rustup toolchain install
+          rustc --version
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - name: Install cargo-llvm-cov
+        run: cargo install cargo-llvm-cov --locked --version "$CARGO_LLVM_COV_VERSION"
+      - name: Coverage (100% of the G-code writer and the guard, 95% overall)
+        run: scripts/coverage.sh
+
+  # The same two jobs as apple.yml's golden-fixtures and golden-desktop; change both together.
+  golden-fixtures:
+    name: Golden tests, write the fixtures
+    needs: changes
+    if: needs.changes.outputs.golden == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    container: swift:6.4.3-noble@sha256:2bc2056cd84d930f86b8a292858f7696b0e469e95d06cd74f4a542666dd32222
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: swift run conformance-fixtures --extended fixtures
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fixtures
+          path: fixtures
+          if-no-files-found: error
+          retention-days: 7
+
+  golden-desktop:
+    name: Golden tests, slice with the desktop app
+    needs: golden-fixtures
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fixtures
+          path: fixtures
+      - name: Install the desktop app's system libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb libgl1 libegl1 libglu1-mesa libgtk-3-0t64 libwebkit2gtk-4.1-0
+      - name: Slice the fixtures
+        run: bash engines/orca/scripts/golden/desktop-slice.sh fixtures desktop-gcode
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-gcode
+          path: desktop-gcode
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: MPL-2.0
+# Dependabot version updates (forge's kit 1.4 plan, "dependabot.yml, the missing half"; the
+# dependencies rule): weekly, one grouped pull request per ecosystem and folder, and a release must be
+# a week old before it's proposed. Bump pull requests run ci.yml's Linux checks; forge D-70 asks one
+# dispatched Mac run of each before it merges: gh workflow run apple.yml --ref <its branch>.
+# - github-actions: the actions every workflow pins by commit.
+# - cargo: our own engine (engines/native, with its Cargo.lock) and its fuzz targets
+#   (engines/native/fuzz, a workspace of its own without a lock file).
+# - rust-toolchain: engines/native/rust-toolchain.toml's pinned toolchain.
+# - No swift: Package.swift's one remote dependency (sampo-3d, exact) is declared inside a function
+#   and there is no committed Package.resolved, which GitHub's reference doesn't say Dependabot
+#   reads. That pin moves by hand in a SlicerKit pull request when sampo-3d releases (h3ckman/SlicerKit#105).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  - package-ecosystem: cargo
+    directory: /engines/native
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      cargo:
+        patterns: ["*"]
+
+  - package-ecosystem: cargo
+    directory: /engines/native/fuzz
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      cargo-fuzz:
+        patterns: ["*"]
+
+  - package-ecosystem: rust-toolchain
+    directory: /engines/native
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      rust-toolchain:
+        patterns: ["*"]

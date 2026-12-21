@@ -7,7 +7,7 @@ import Testing
 
 /// OrcaSlicer on the device against the desktop OrcaSlicer of the same release: each golden
 /// case (`Golden/baselines.json`) sliced here with its profiles must match the desktop app's
-/// G-code (orca-golden.yml slices it with the desktop command line on Linux).
+/// G-code (CI slices it with the desktop command line on Linux: ci.yml and apple.yml).
 ///
 /// SLICERKIT_GOLDEN_DIR (TEST_RUNNER_SLICERKIT_GOLDEN_DIR under xcodebuild) names the folder
 /// of desktop G-code, one `<case id>.gcode` per case; without it the suite is skipped.

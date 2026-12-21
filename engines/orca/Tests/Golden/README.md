@@ -1,10 +1,10 @@
 # Golden cases and recorded baselines
 
-_The Orca engine's golden tests ([#42](https://github.com/h3ckman/SlicerKit/issues/42), [#77](https://github.com/h3ckman/SlicerKit/issues/77)). CI: [`docs/ci.md`](../../../../docs/ci.md) › `orca-golden.yml`._
+_The Orca engine's golden tests ([#42](https://github.com/h3ckman/SlicerKit/issues/42), [#77](https://github.com/h3ckman/SlicerKit/issues/77)). CI: [`docs/ci.md`](../../../../docs/ci.md) › *The golden tests*._
 
 [`baselines.json`](baselines.json) lists the golden cases and what the engine gave for each when they were last recorded. Two checks use it:
 
-- **Against the desktop app** (`OrcaGoldenTests`, `orca-golden.yml`): each case sliced on the iOS Simulator must match the desktop OrcaSlicer of the same release, sliced from the same STL with the same profiles (`scripts/golden/desktop-slice.sh`). That catches the phone and the desktop drifting apart, but not both moving together after an Orca or core bump.
+- **Against the desktop app** (`OrcaGoldenTests`; CI: `apple.yml`'s `golden` job): each case sliced on the iOS Simulator must match the desktop OrcaSlicer of the same release, sliced from the same STL with the same profiles (`scripts/golden/desktop-slice.sh`). That catches the phone and the desktop drifting apart, but not both moving together after an Orca or core bump.
 - **Against the recorded numbers** (`OrcaBaselineTests`): each case's layers, height, filament (Orca's own totals, mm and g), Orca's time estimate and the settings listed in `settings` must stay within `tolerances` of the recorded ones (layers and settings exactly). It runs wherever `SlicerKitOrcaTests` runs with the engine: every Engine build, the golden workflow, the Release workflow, and `xcodebuild test` on a Mac. So any change in what the engine slices fails until someone re-records, and the re-recorded file's diff shows exactly what moved.
 
 ## The cases
@@ -26,4 +26,4 @@ engines/orca/scripts/golden/baselines.sh --record
 ```
 slices every case on an iPhone simulator with the engine `Package.swift` takes (a local `engines/orca/build/OrcaEngineCore.xcframework`, or the binary `engine.lock.json` names) and rewrites each case's `expected` and `recorded_with`. Without `--record` it only checks. Commit the new file in the same PR as the change that moved it: an engine, core or Orca bump, a shim change, or a new case. The golden workflow's `golden-report` artifact and the Engine build's `baselines` artifact also hold the measured file (`baselines.json`) and what moved beyond the tolerances (`baselines-diff.md`), so a PR can take them from CI.
 
-The Orca core watch (`orca-release-watch.yml`) records the baselines on the new core every time; when they move beyond the tolerances it commits the new file to its PR, adds the changes to the PR's description, and leaves the PR for a person instead of merging it.
+The Orca core watch (`weekly.yml`) records the baselines on the new core every time; when they move beyond the tolerances it commits the new file to its PR, adds the changes to the PR's description, and leaves the PR for a person instead of merging it.

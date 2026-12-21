@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # The one place the native engine's Rust version is named: rustup reads it locally, and CI reads
-# it (native-engine.yml). Build with rustup's toolchain, never Homebrew's (forge D-55).
+# it (ci.yml, apple.yml). Build with rustup's toolchain, never Homebrew's (forge D-55).
 [toolchain]
 channel = "1.100.1"
 components = ["clippy", "rustfmt", "llvm-tools-preview"]

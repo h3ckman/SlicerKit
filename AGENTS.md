@@ -28,7 +28,7 @@ One line each; the rule itself is in `CONVENTIONS.md` or the rulebook named.
 | The design, the API, on-device limits | [`docs/design/`](docs/design/overview.md), [`docs/on-device.md`](docs/on-device.md) |
 | How engines plug in, building each engine | [`docs/engines.md`](docs/engines.md), [`docs/engines/`](docs/engines/orca-build-notes.md), [`docs/native-engine.md`](docs/native-engine.md) |
 | Decisions, the roadmap, plans | [`docs/decisions/`](docs/decisions/README.md), [`docs/roadmap.md`](docs/roadmap.md), [`docs/plans/`](docs/plans/README.md) |
-| CI, engine builds and releases | [`docs/ci.md`](docs/ci.md), `.github/workflows/` (one build and one release watch per engine) |
+| CI, engine builds and releases | [`docs/ci.md`](docs/ci.md), `.github/workflows/` (four files: `ci.yml` Linux checks, `apple.yml` every Mac job and the engine builds, `release.yml`, `weekly.yml` with the release watch) |
 | Products | `Package.swift`: `SlicerKit`, `SlicerKitABI`, `GCodeKit`, `GCodeKitUI`, `SlicerKitConformance`, one per engine |
 | The Swift API, G-code, conformance | `Sources/SlicerKit/`, `Sources/GCodeKit/`, `Sources/GCodeKitUI/`, `Sources/SlicerKitConformance/` |
 | Tests, the C test engine | `Tests/`, `Tests/TestEngine/` (`SKTestEngine`, MPL-2.0) |
