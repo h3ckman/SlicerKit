@@ -9,7 +9,7 @@ Mac CI runs for releases, weekly and on demand, never on a pull request or a pus
 |---|---|---|
 | `ci.yml` | Linux; pull requests (also on a body edit) and pushes to `main` | `release-note` (required as `release-note / check`), the docs and kit checks, and, for the paths a pull request touches, the core on Linux, the native engine's tests and coverage, and the golden tests' Linux half |
 | `apple.yml` | macOS (plus the Linux jobs they need); dispatch on any branch, and called by `weekly.yml` and `release.yml` | every Mac job: `core`, `gpu`, `native`, `golden`, the engine build, the DocC site; and, on `main` with `pages`, the scoreboard's `record` and the Pages deployment |
-| `release.yml` | Linux, calling `apple.yml`; dispatch | a SlicerKit version: every Mac test and the engine build when its inputs changed, then publish |
+| `release.yml` | Linux, calling `apple.yml`; dispatch | a SlicerKit version: every Mac test and the engine build when its inputs changed, then publish, then Pages and the scoreboard |
 | `weekly.yml` | Linux, calling `apple.yml`; Mondays, daily, hourly, dispatch | the kit's weekly maintenance run, `apple.yml` in full on `main`, the native engine's fuzzing, and the Orca release watch |
 
 ## Running the Mac checks
@@ -51,10 +51,11 @@ Run on dispatch with `-f engine=true`, from the Release workflow (input `revisio
 ### `release.yml`: publish a SlicerKit version
 Started by hand on `main` with a version (`0.1.0`); it refuses an existing tag or release. One release per version carries the engine binaries:
 1. **`prepare`** compares `engines/orca/scripts/ci/inputs-hash.sh` with `engine.lock.json`'s `binary.inputs_hash`. Equal: the engine is reused. Different (or input `rebuild_engine`, for a new Xcode, say): the engine is built with the next `binary.revision`, which the engine reports in its identity.
-2. **`apple`** calls `apple.yml` (forge D-70: a release tests before it publishes): `core`, `gpu`, `native` and `golden`; the engine build when `prepare` said so; and, unless `dry_run`, the DocC site, the scoreboard and the Pages deployment. That takes about an hour even when the engine is reused (about ten minutes before kit 1.4), and a cold engine build up to six.
+2. **`apple`** calls `apple.yml` (forge D-70: a release tests before it publishes): `core`, `gpu`, `native` and `golden`, and the engine build when `prepare` said so. That takes about an hour even when the engine is reused (about ten minutes before kit 1.4), and a cold engine build up to six.
 3. **`publish`** takes the new zip or downloads the current one (checking its checksum), points `engine.lock.json` at `releases/download/<version>/OrcaEngineCore.xcframework.zip` (`binary.release` is the version; revision, checksum and inputs hash with it), commits that as *SlicerKit X.Y.Z* on a `release/<version>` branch, drafts the release on that commit with the zip and notes, downloads the uploaded zip and checks it against the committed lock, then publishes, which creates the tag. The commit then goes to `main` with the `release-note / check` status (main requires it, and the built-in token's push starts no workflows); if `main` moved meanwhile, a PR brings it there instead.
+4. **`pages`**, once `publish` succeeded, calls `apple.yml` again with `pages` alone: the DocC site, the scoreboard (`record` reads the reports step 2's tests uploaded, since artifacts belong to the whole run) and the Pages deployment. So nothing is deployed for a release that failed, and a failed deployment leaves the release published; re-run the job.
 
-Input **`dry_run`** does all of that, from any branch, then deletes the draft and the branch: nothing is published. Prove a change to the release path with it (on 2026-12-11 both the reuse and the rebuild paths ran this way for 0.1.3, [#62](https://github.com/h3ckman/SlicerKit/issues/62)).
+Input **`dry_run`** does steps 1 to 3, from any branch, then deletes the draft and the branch: nothing is published, recorded or deployed. Prove a change to the release path with it (on 2026-12-11 both the reuse and the rebuild paths ran this way for 0.1.3, [#62](https://github.com/h3ckman/SlicerKit/issues/62)).
 
 The notes come from the **Release note** in each pull request merged since the last version (forge D-57, `tools/release/notes.py` in forge), grouped as New, Improved, Fixed and Under the hood, with an optional hand-written `intro`.
 

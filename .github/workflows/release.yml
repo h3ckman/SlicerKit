@@ -10,13 +10,15 @@
 #   2. apple (apple.yml; forge D-70: a release tests before it publishes): every Mac test (core,
 #      gpu, native, golden); when the engine's inputs changed (or rebuild_engine), builds and
 #      tests a new engine binary with the next binary revision, else publish reuses that binary
-#      after checking its checksum; and, unless dry_run, the DocC site, the scoreboard and the
-#      Pages deployment. About an hour, more when the engine is rebuilt.
+#      after checking its checksum. About an hour, more when the engine is rebuilt.
 #   3. publish: commits engine.lock.json pointing at this version's own release asset
 #      (…/releases/download/<version>/OrcaEngineCore.xcframework.zip, with its checksum), drafts
 #      the release on that commit with the zip and the notes, downloads the uploaded zip and
 #      checks it against the lock file, then publishes the release, which tags the commit. The
 #      same commit then goes to main (or, if main moved, a PR brings it there).
+#   4. pages (apple.yml again, pages only; not on a dry run): once the release is published, the
+#      DocC site, the scoreboard (with the reports step 2's tests uploaded in this run) and the
+#      Pages deployment. A failed deployment leaves the release published; re-run this job.
 #
 # So the tag's Package.swift always names a binary attached to the same release. dry_run does
 # everything up to publishing, then deletes the draft and its branch.
@@ -103,8 +105,9 @@ jobs:
             echo "revision=$((revision + 1))" >> "$GITHUB_OUTPUT"
           fi
 
-  # The permissions are the most any apple.yml job asks for (a called workflow is checked against
-  # all of them: record writes scoreboard-data, pages deploys); each job there takes only its own.
+  # Both apple.yml calls grant the most any apple.yml job asks for (a called workflow is checked
+  # against all of them: record writes scoreboard-data, pages deploys); each job there takes only
+  # its own, and this first call runs neither record nor pages.
   apple:
     name: Apple (tests, and the engine when its inputs changed)
     needs: prepare
@@ -116,7 +119,6 @@ jobs:
     with:
       engine: ${{ needs.prepare.outputs.rebuild == 'true' }}
       revision: ${{ fromJSON(needs.prepare.outputs.revision) }}
-      pages: ${{ !inputs.dry_run }}
 
   publish:
     name: ${{ inputs.dry_run && 'Dry run' || 'Publish' }}
@@ -254,3 +256,22 @@ jobs:
               --body "$(printf '%s\n\n## Release note\n```release-note\nnone\n```' \
                 "main moved while $VERSION was released; this brings its release commit (engine.lock.json naming the $VERSION release's engine zip) to main.")"
           fi
+
+  # After the release is out: the DocC site, the scoreboard and the Pages deployment (apple.yml,
+  # pages only), so nothing is deployed for a release that failed, and a failed deployment can't
+  # hold the release back. record reads the reports the first call's tests uploaded to this run.
+  pages:
+    name: Pages and the scoreboard
+    needs: publish
+    if: ${{ !inputs.dry_run }}
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/apple.yml
+    with:
+      core: false
+      gpu: false
+      native: false
+      golden: false
+      pages: true

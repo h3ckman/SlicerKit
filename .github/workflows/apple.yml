@@ -9,8 +9,8 @@
 #   scoreboard and deploys Pages);
 # - from weekly.yml on main: every test and pages; and the engine build alone, on the branch of
 #   the pull request the Orca core watch opens (ref, record-baselines);
-# - from release.yml before it publishes: every test, the engine build when its inputs changed
-#   (revision), and pages.
+# - from release.yml twice: before it publishes, every test and the engine build when its inputs
+#   changed (revision); after it published, pages alone.
 # Jobs:
 # - core: SlicerKit's swift test on macOS (its conformance report goes to the scoreboard), the
 #   package and the sample built for the iOS Simulator (arm64 only: engine binaries have no Intel
@@ -620,10 +620,13 @@ jobs:
   # The slicing scoreboard's data (Forge D-41): this run's conformance reports and benchmarks
   # (artifacts scoreboard-results-*) go to the scoreboard-data branch (results/, one JSON file per
   # report, CC BY 4.0), so main's history stays code and the data stays complete. On main only, and
-  # only when no test job failed or was cancelled.
+  # only when no test job failed or was cancelled: it needs every job, since a job after a failed one
+  # (golden after golden-desktop, engine after engine-slice) ends skipped, not failed. Artifacts
+  # belong to the whole workflow run, so in a release, whose second call has pages only, this reads
+  # the reports its first call's tests uploaded.
   record:
     name: Record the scoreboard
-    needs: [core, gpu, native, golden, engine, conformance-linux]
+    needs: [core, gpu, native, golden-fixtures, golden-desktop, golden, engine-slice, engine, conformance-linux]
     if: >-
       always() && inputs.pages && github.ref == 'refs/heads/main' &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
