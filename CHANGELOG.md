@@ -3,6 +3,17 @@
 SlicerKit follows [Semantic Versioning](https://semver.org); while it's 0.x, a breaking change
 bumps the minor version. Each engine package notes its engine version and binary revision.
 
+## 0.5.0 (2026-12-22)
+
+### Changed
+- **GCodeKitUI's wgpu renderer comes from Sampo3D 0.7.0** (from 0.6.0): GCodeKitUI depends on sampo-3d's `Sampo3DRender` product at exactly 0.7.0, so an app that also draws with Sampo3D needs sampo-3d 0.7.0 too and still links one copy of the renderer. GCodeKitUI's API is unchanged. ([#118](https://github.com/h3ckman/SlicerKit/issues/118))
+
+### Under the hood
+- The weekly run deploys the documentation site again (DocC's file names with colons broke the hand-off between jobs). ([#111](https://github.com/h3ckman/SlicerKit/pull/111))
+- The documentation site deploys from a job of its own again, so the weekly run publishes it. ([#114](https://github.com/h3ckman/SlicerKit/pull/114))
+- The documentation site's deploy job runs whenever the site was built. ([#115](https://github.com/h3ckman/SlicerKit/pull/115))
+- SlicerKit's Linux CI jobs run on the Swift 6.4.4 image, the same one Sampo3D uses. ([#116](https://github.com/h3ckman/SlicerKit/pull/116))
+
 ## 0.4.0 (2026-12-21)
 
 ### Changed
