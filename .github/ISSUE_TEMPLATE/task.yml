@@ -1,6 +1,6 @@
 name: Task
 description: A chunk of work with a clear outcome
-labels: ["type:task"]
+type: Task
 projects: ["h3ckman/1"]
 body:
   - type: textarea
