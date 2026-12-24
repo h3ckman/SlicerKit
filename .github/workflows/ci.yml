@@ -14,6 +14,9 @@
 # 2026-12-23, h3ckman/forge#377). Changing the base branch is also an edited event, with changes.base
 # set: everything runs, since the merge commit under test changed. Edits get their own concurrency
 # group, so an edit never cancels a run that's testing code.
+# The release-note job takes turns per pull request, so the newest event's check wins; a run whose
+# release-note job lost to a newer one shows "cancelled", which is fine: the required check reads
+# the newest result (h3ckman/forge#377).
 # - docs: the repo check's fast checks (docs, kit, secrets, json, shell, workflows, python) from
 #   this repo's pinned copy (forge D-66; h3ckman/forge#209), with its tools pinned; a skip fails.
 # - changes: which paths a pull request touches; the jobs below run only for theirs, and every job
