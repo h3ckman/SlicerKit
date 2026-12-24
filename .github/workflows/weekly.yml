@@ -7,11 +7,11 @@
 #     deployment. A failed scheduled run opens an issue, or comments on the open one. A red one is
 #     fixed before new work.
 #   - fuzz: our own engine's fuzz targets, two minutes each, on a pinned nightly.
-# - The Orca release watch, daily at 09:17 UTC and hourly at :47, and on dispatch. GitHub can't
-#   trigger on another repository's releases, so it polls (docs/ci.md):
+# - The Orca release watch, daily at 09:17 UTC, and on dispatch. GitHub can't trigger on another
+#   repository's releases, so it polls (docs/ci.md):
 #   - orca-release (daily): a newer stable OrcaSlicer release opens a tracking issue, since the
 #     fork's commits get rebased onto the new tag as core/<tag>.
-#   - orca-core (hourly and daily): a newer Orca core from the fork opens a pull request pointing
+#   - orca-core (daily): a newer Orca core from the fork opens a pull request pointing
 #     engine.lock.json at it; orca-engine builds and tests the engine on that branch (apple.yml,
 #     engine only), since a pull request the built-in token opens starts no workflows; orca-merge
 #     merges it when that passes and the golden baselines haven't moved. When they moved,
@@ -23,8 +23,7 @@
 # activity; re-enable it from the Actions tab if that happens.
 name: Weekly
 run-name: >-
-  ${{ github.event.schedule == '47 * * * *' && 'Orca core watch (hourly)'
-  || github.event.schedule == '17 9 * * *' && 'Orca release watch (daily)'
+  ${{ github.event.schedule == '17 9 * * *' && 'Orca release watch (daily)'
   || inputs.watch-only && 'Orca release watch'
   || 'Weekly' }}
 
@@ -32,7 +31,6 @@ on:
   schedule:
     - cron: "23 5 * * 1"   # Mondays at 05:23 UTC: the weekly run
     - cron: "17 9 * * *"   # daily at 09:17 UTC: OrcaSlicer releases and Orca cores
-    - cron: "47 * * * *"   # hourly: Orca cores only (a few seconds when there's nothing new)
   workflow_dispatch:
     inputs:
       watch-only:
@@ -42,7 +40,7 @@ on:
 
 permissions: {}
 
-# Each schedule and dispatches have their own group, so an hourly watch never replaces a waiting
+# Each schedule and dispatches have their own group, so a daily watch never replaces a waiting
 # Monday run; runs of one schedule take turns.
 concurrency:
   group: weekly-${{ github.event_name }}-${{ github.event.schedule }}
@@ -56,6 +54,7 @@ jobs:
   weekly:
     if: github.event.schedule == '23 5 * * 1' || (github.event_name == 'workflow_dispatch' && !inputs.watch-only)
     permissions:
+      actions: write   # the runs job deletes old runs on deleted branches
       contents: read
       issues: write
       pull-requests: read
@@ -194,7 +193,7 @@ jobs:
 
   orca-core:
     name: Newer Orca core?
-    if: github.event.schedule == '47 * * * *' || github.event.schedule == '17 9 * * *' || github.event_name == 'workflow_dispatch'
+    if: github.event.schedule == '17 9 * * *' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:

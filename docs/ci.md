@@ -7,10 +7,10 @@ Mac CI runs for releases, weekly and on demand, never on a pull request or a pus
 
 | File | Runs on | Holds |
 |---|---|---|
-| `ci.yml` | Linux; pull requests (also on a body edit) and pushes to `main` | `release-note` (required as `release-note / check`), the docs and kit checks, and, for the paths a pull request touches, the core on Linux, the native engine's tests and coverage, and the golden tests' Linux half |
+| `ci.yml` | Linux; pull requests and pushes to `main`; a title or description edit runs only `release-note`, a change of target branch runs everything | `release-note` (required as `release-note / check`), the repo check's fast checks (docs, kit, secrets, JSON, shell, workflows, Python, with pinned tools), and, for the paths a pull request touches, the core on Linux, the native engine's tests and coverage, and the golden tests' Linux half |
 | `apple.yml` | macOS (plus the Linux jobs they need); dispatch on any branch, and called by `weekly.yml` and `release.yml` | every Mac job: `core`, `gpu`, `native`, `golden`, the engine build, the DocC site; and, on `main` with `pages`, the scoreboard's `record` and the Pages deployment |
 | `release.yml` | Linux, calling `apple.yml`; dispatch | a SlicerKit version: every Mac test and the engine build when its inputs changed, then publish, then Pages and the scoreboard |
-| `weekly.yml` | Linux, calling `apple.yml`; Mondays, daily, hourly, dispatch | the kit's weekly maintenance run, `apple.yml` in full on `main`, the native engine's fuzzing, and the Orca release watch |
+| `weekly.yml` | Linux, calling `apple.yml`; Mondays, daily, dispatch | the kit's weekly maintenance run, `apple.yml` in full on `main`, the native engine's fuzzing, and the Orca release watch |
 
 ## Running the Mac checks
 A pull request runs only Linux checks. Before marking one ready, run on the Mac the Apple checks the change touches and list each command, pass or fail, and the Xcode version in the pull request's body (no logs):
@@ -26,7 +26,7 @@ When the Mac can't run them (no build slot, under 20 GB free), and for any chang
 ```
 fork change (h3ckman/OrcaCore, core/<tag>)
   → tag core-v<version>-rN       the fork's Core workflow publishes OrcaCore archives (per platform)
-  → release watch (hourly)       PR pointing engine.lock.json at the new core; builds and tests
+  → release watch (daily)        PR pointing engine.lock.json at the new core; builds and tests
                                  the engine on it and merges when that passes and the golden
                                  baselines haven't moved (else leaves it for review)
 engine change (shim, Orca core, Orca version)
@@ -65,7 +65,7 @@ The notes come from the **Release note** in each pull request merged since the l
 forge's reusable check (D-57), required on `main` as `release-note / check`: the PR description's `release-note` block holds one line per change (`New:`, `Improved:`, `Fixed:` or `Under the hood:`) or `none`, and the PR gets the matching `note:` label. Pull requests opened by the release watch and the Release workflow write their own note and post the check's status, since the built-in token starts no workflows.
 
 ### `weekly.yml` › `orca-*`: notice new OrcaSlicer releases and Orca core releases
-GitHub Actions can't trigger on releases in another repository, so the release watch polls, on its own schedules in `weekly.yml`: for Orca cores every hour (at :47) and daily, for OrcaSlicer releases once a day (09:17 UTC). `gh workflow run weekly.yml --ref main -f watch-only=true` runs it on demand, alone.
+GitHub Actions can't trigger on releases in another repository, so the release watch polls, on its own schedules in `weekly.yml`: for Orca cores and OrcaSlicer releases once a day (09:17 UTC), so a new core waits up to a day for its pull request. `gh workflow run weekly.yml --ref main -f watch-only=true` runs it on demand, alone.
 - **`orca-release`** (`scripts/ci/latest-upstream-release.sh`): for a newer stable OrcaSlicer release it opens an issue: rebase the fork's commits onto the new tag as `core/<tag>`, move `engine.lock.json` to it, build, then release as above. The issue lists the dependency recipes Orca changed.
 - **`orca-core`**: for a newer `core-v<version>-r<n>` release in the fork, it opens a PR that sets `fork.commit` and `fork.core` (release, archive URLs, SHA-256s; `macos` too when the release has a macOS archive, which the engine doesn't build yet).
 - **`orca-engine`** calls `apple.yml`'s engine build alone on that PR's branch (its `ref` input, with `record-baselines`), since a PR the built-in token opens starts no workflows; **`orca-merge`** merges the PR when it passes and the golden baselines haven't moved beyond their tolerances. When they have, **`orca-review`** commits the re-recorded `engines/orca/Tests/Golden/baselines.json` to the PR, appends the changes to its description, and leaves it open for a person (the run warns). A failed build leaves the PR open and the run red. The next release builds the engine on the merged core.
