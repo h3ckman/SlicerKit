@@ -102,10 +102,14 @@ jobs:
       # Locally check.sh skips a check whose tool is missing; here a skip fails the job.
       - name: Repo check (docs, kit, secrets, json, shell, workflows, python)
         env:
-          BASE: ${{ github.base_ref }}
+          # A pull request's base branch, or the commit a push to main started from.
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
         run: |
           set -o pipefail
-          if [ -n "$BASE" ]; then scripts/check.sh --only "$CHECKS" --base "origin/$BASE"; else scripts/check.sh --only "$CHECKS" --all; fi | tee "$RUNNER_TEMP/check.out"
+          # No before commit (none of this workflow's triggers lacks one; a push that created the
+          # branch would): every file.
+          if [ -n "$BASE" ] && [ "$BASE" != 0000000000000000000000000000000000000000 ]; then scope=(--base "$BASE"); else scope=(--all); fi
+          scripts/check.sh --only "$CHECKS" "${scope[@]}" | tee "$RUNNER_TEMP/check.out"
           if grep -E '^skip ' "$RUNNER_TEMP/check.out"; then echo "::error::A check was skipped; CI installs every tool, so none may be."; exit 1; fi
           # check.sh falls back to uncommitted changes when it can't find the base: in CI that's nothing.
           if grep -q 'not found, so only uncommitted changes are checked' "$RUNNER_TEMP/check.out"; then
