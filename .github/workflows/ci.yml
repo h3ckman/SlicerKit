@@ -44,6 +44,11 @@ defaults:
 jobs:
   release-note:
     if: github.event_name == 'pull_request'
+    # Edits no longer cancel code runs, so one check per pull request at a time: the newest event's
+    # text wins, never an older run's that finished later.
+    concurrency:
+      group: release-note-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     permissions:
       contents: read
       pull-requests: write   # the note: label
