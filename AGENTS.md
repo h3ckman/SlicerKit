@@ -5,10 +5,11 @@
 This file is the start for every agent, and for people too. The plan and decisions for every Forge repo live in [forge](https://github.com/h3ckman/forge) (decisions `D-nn`); clone it beside this repo as `../forge`. Read it by path; changes there run in a session there.
 
 ## Start here
-1. This file, then [`CONVENTIONS.md`](CONVENTIONS.md): the repo-wide rules and the index of rulebooks.
-2. The rulebook for what you touch: public API [`docs/conventions/kit.md`](docs/conventions/kit.md); Swift [`docs/conventions/swift.md`](docs/conventions/swift.md); engines and the ABI [`docs/conventions/engines.md`](docs/conventions/engines.md); docs, forge's [shared doc rules](https://github.com/h3ckman/forge/blob/main/docs/conventions/docs.md).
-3. The map, [`docs/README.md`](docs/README.md): the design, the engines, [`docs/decisions/`](docs/decisions/README.md) (SK-nn) and [`docs/roadmap.md`](docs/roadmap.md).
-4. Your task's issue and its plan in [`docs/plans/`](docs/plans/README.md). Before changing anything, write down your reading of the task, a short plan, and anything in the docs that looks wrong; check claims about versions and tools against the machine (`swift --version`, `xcodebuild -version`, the files on disk), not the docs.
+1. **Start with the kickoff steps** in [`.claude/skills/kickoff/SKILL.md`](.claude/skills/kickoff/SKILL.md) (in Claude Code, `/kickoff`): check the engine build, read the docs, check them against this machine, and write your reading, plan and doubts before changing anything. The order of work across repos: forge `docs/guides/working-with-claude.md`.
+2. This file, then [`CONVENTIONS.md`](CONVENTIONS.md): the repo-wide rules and the index of rulebooks.
+3. The rulebook for what you touch: public API [`docs/conventions/kit.md`](docs/conventions/kit.md); Swift [`docs/conventions/swift.md`](docs/conventions/swift.md); engines and the ABI [`docs/conventions/engines.md`](docs/conventions/engines.md); docs, forge's [shared doc rules](https://github.com/h3ckman/forge/blob/main/docs/conventions/docs.md).
+4. The map, [`docs/README.md`](docs/README.md): the design, the engines, [`docs/decisions/`](docs/decisions/README.md) (SK-nn) and [`docs/roadmap.md`](docs/roadmap.md).
+5. Your task's issue and its plan in [`docs/plans/`](docs/plans/README.md). Before changing anything, write down your reading of the task, a short plan, and anything in the docs that looks wrong; check claims about versions and tools against the machine (`swift --version`, `xcodebuild -version`, the files on disk), not the docs.
 
 ## Hard rules
 One line each; the rule itself is in `CONVENTIONS.md` or the rulebook named.
@@ -20,6 +21,8 @@ One line each; the rule itself is in `CONVENTIONS.md` or the rulebook named.
 - **Nothing secret, personal or built in git** (`CONV-7`).
 - **No Claude attribution** in commits or pull requests; a DCO sign-off (`CONV-9`).
 - **Never weaken a check.** `scripts/check.sh` and `.githooks/` come from forge; fix what they report.
+- **Session rules are forge's kit** (forge D-66): this repo's `.agents/rules/`, written by a kit release; read the ones that apply before you act (Claude Code loads them through `.claude/rules/` links). Track work with the `track-work` skill and forge's `tools/github/track.py`.
+- **Hooks** (Claude Code): `guard-bash` and the settings' deny rules refuse a mistake with its fix, and `check-before-stop` runs `scripts/check.sh` before a session finishes. Follow a denial's reason; never reword a command to get past it. Without them, run `./scripts/check.sh` yourself before you say you're done.
 
 ## Where things live
 | What | Where |
@@ -39,6 +42,8 @@ One line each; the rule itself is in `CONVENTIONS.md` or the rulebook named.
 
 ## Build and test
 Turn on the pre-commit docs check once per checkout: `git config core.hooksPath .githooks` (it needs forge cloned beside this repo).
+- **Builds:** `swift` and `xcodebuild` as plain commands pointed at paths (`--package-path`, `-project`), output cut with their own options, from your own worktree (`.agents/rules/sandbox-and-commands.md`).
+- **Skills** (`.claude/skills/<name>/SKILL.md`, step lists any agent can follow): `kickoff` (this repo's), and the kit's `track-work` (with `tools/github/track.py`), `start-child`, `child-handback`, `merge-slice`, `docs-lookup`, `kit-release` and `debugging`.
 
 ```bash
 swift test
