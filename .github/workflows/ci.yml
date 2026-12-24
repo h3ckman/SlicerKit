@@ -14,9 +14,14 @@
 # - golden-fixtures, golden-desktop: the golden tests' Linux half, the fixtures and the desktop
 #   OrcaSlicer's slices of them; apple.yml's golden job compares them on the iOS Simulator and runs
 #   the same two jobs first, so keep the copies alike.
-# Every job runs on a body edit too: a job skipped there would show "skipped" in place of its last
-# result, hiding a failure. The path filter reads the whole pull request's files, so an edit decides
-# the same as the last push.
+# A pull request's edited event (Alex, 2026-12-23; forge h3ckman/forge#377):
+# - A title or description edit runs only release-note, the one job that reads them and the only
+#   required check on main. Every other job is skipped (`if:` below), and its earlier result on
+#   the commit then shows as skipped, which reports success; none of them is required, so none
+#   gated the merge. A required job is never skipped on an edit.
+# - A change of target branch is an edited event too (github.event.changes.base is set), and there
+#   everything runs, since the merge commit under test changed.
+# - A text-only edit has its own concurrency group, so it never cancels a run that tests code.
 name: CI
 
 on:
@@ -28,7 +33,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event.action == 'edited' && !github.event.changes.base && 'text' || 'code' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
@@ -48,6 +53,8 @@ jobs:
 
   docs:
     name: Docs and kit checks
+    # Not on a title or description edit (the header).
+    if: github.event.action != 'edited' || github.event.changes.base
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -64,6 +71,9 @@ jobs:
 
   changes:
     name: Decide what to check
+    # Not on a title or description edit (the header); every job below needs this one, so it's
+    # skipped with it.
+    if: github.event.action != 'edited' || github.event.changes.base
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
