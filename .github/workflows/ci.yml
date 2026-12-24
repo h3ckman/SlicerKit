@@ -13,10 +13,10 @@
 # The other jobs' earlier results show as skipped after an edit; none of them gates a merge (Alex,
 # 2026-12-23, h3ckman/forge#377). Changing the base branch is also an edited event, with changes.base
 # set: everything runs, since the merge commit under test changed. Edits get their own concurrency
-# group, so an edit never cancels a run that's testing code.
-# The release-note job takes turns per pull request, so the newest event's check wins; a run whose
-# release-note job lost to a newer one shows "cancelled", which is fine: the required check reads
-# the newest result (h3ckman/forge#377).
+# group, so an edit never cancels a run that's testing code; the release-note job has a group of its
+# own across runs, so the newest event's check replaces an older one still pending. A run whose
+# release-note job lost to a newer run shows as cancelled even when its other jobs passed; the
+# required check reads the newest result (h3ckman/forge#377).
 # - docs: the repo check's fast checks (docs, kit, secrets, json, shell, workflows, python) from
 #   this repo's pinned copy (forge D-66; h3ckman/forge#209), with its tools pinned; a skip fails.
 # - changes: which paths a pull request touches; the jobs below run only for theirs, and every job
@@ -47,10 +47,10 @@ defaults:
 jobs:
   release-note:
     if: github.event_name == 'pull_request'
-    # Edits no longer cancel code runs, so one check per pull request at a time: the newest event's
-    # text wins, never an older run's that finished later.
+    # Across runs: the newest event's check replaces one still pending from an older event, whose
+    # payload holds an older title and description.
     concurrency:
-      group: release-note-${{ github.event.pull_request.number }}
+      group: ci-release-note-${{ github.ref }}
       cancel-in-progress: true
     permissions:
       contents: read
@@ -105,8 +105,13 @@ jobs:
           BASE: ${{ github.base_ref }}
         run: |
           set -o pipefail
-          if [ -n "$BASE" ]; then scripts/check.sh --only "$CHECKS" --base "origin/$BASE"; else scripts/check.sh --only "$CHECKS" --all; fi | tee "$RUNNER_TEMP/check.log"
-          if grep -E '^skip ' "$RUNNER_TEMP/check.log"; then echo "::error::A check was skipped; CI installs every tool, so none may be."; exit 1; fi
+          if [ -n "$BASE" ]; then scripts/check.sh --only "$CHECKS" --base "origin/$BASE"; else scripts/check.sh --only "$CHECKS" --all; fi | tee "$RUNNER_TEMP/check.out"
+          if grep -E '^skip ' "$RUNNER_TEMP/check.out"; then echo "::error::A check was skipped; CI installs every tool, so none may be."; exit 1; fi
+          # check.sh falls back to uncommitted changes when it can't find the base: in CI that's nothing.
+          if grep -q 'not found, so only uncommitted changes are checked' "$RUNNER_TEMP/check.out"; then
+            echo "::error::the base $BASE wasn't found, so nothing was checked"
+            exit 1
+          fi
 
   changes:
     name: Decide what to check
