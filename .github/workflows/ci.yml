@@ -6,6 +6,14 @@
 # them in the pull request (docs/ci.md).
 # - release-note: the release-note check (forge D-57), from forge's reusable workflow at @kit-v1;
 #   required on main as "release-note / check", so its job id stays.
+# Editing a pull request's title or description (the edited event without changes.base) runs only the
+# release-note check, the one job that reads them; every other job carries the same if: and is skipped.
+# A skipped job reports success and replaces that job's earlier result on the commit, so a required
+# check is never skipped here, and the release-note check is the only one main's ruleset requires.
+# The other jobs' earlier results show as skipped after an edit; none of them gates a merge (Alex,
+# 2026-12-23, h3ckman/forge#377). Changing the base branch is also an edited event, with changes.base
+# set: everything runs, since the merge commit under test changed. Edits get their own concurrency
+# group, so an edit never cancels a run that's testing code.
 # - docs: the repo check's fast checks (docs, kit, secrets, json, shell, workflows, python) from
 #   this repo's pinned copy (forge D-66; h3ckman/forge#209), with its tools pinned; a skip fails.
 # - changes: which paths a pull request touches; the jobs below run only for theirs, and every job
@@ -15,14 +23,6 @@
 # - golden-fixtures, golden-desktop: the golden tests' Linux half, the fixtures and the desktop
 #   OrcaSlicer's slices of them; apple.yml's golden job compares them on the iOS Simulator and runs
 #   the same two jobs first, so keep the copies alike.
-# A pull request's edited event (Alex, 2026-12-23; forge h3ckman/forge#377):
-# - A title or description edit runs only release-note, the one job that reads them and the only
-#   required check on main. Every other job is skipped (`if:` below), and its earlier result on
-#   the commit then shows as skipped, which reports success; none of them is required, so none
-#   gated the merge. A required job is never skipped on an edit.
-# - A change of target branch is an edited event too (github.event.changes.base is set), and there
-#   everything runs, since the merge commit under test changed.
-# - A text-only edit has its own concurrency group, so it never cancels a run that tests code.
 name: CI
 
 on:
@@ -34,7 +34,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.event.action == 'edited' && !github.event.changes.base && 'text' || 'code' }}
+  group: ci-${{ github.event.action == 'edited' && !github.event.changes.base && 'edit-' || '' }}${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
@@ -59,8 +59,7 @@ jobs:
 
   docs:
     name: Repo check, fast checks
-    # Not on a title or description edit (the header).
-    if: github.event.action != 'edited' || github.event.changes.base
+    if: github.event.action != 'edited' || github.event.changes.base   # not on a title or description edit
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -108,9 +107,7 @@ jobs:
 
   changes:
     name: Decide what to check
-    # Not on a title or description edit (the header); every job below needs this one, so it's
-    # skipped with it.
-    if: github.event.action != 'edited' || github.event.changes.base
+    if: github.event.action != 'edited' || github.event.changes.base   # not on a title or description edit
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -165,7 +162,7 @@ jobs:
   linux:
     name: Core (Linux)
     needs: changes
-    if: needs.changes.outputs.core == 'true'
+    if: (github.event.action != 'edited' || github.event.changes.base) && needs.changes.outputs.core == 'true'   # not on a title or description edit
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -181,7 +178,7 @@ jobs:
   native:
     name: Native engine, tests and coverage (Linux)
     needs: changes
-    if: needs.changes.outputs.native == 'true'
+    if: (github.event.action != 'edited' || github.event.changes.base) && needs.changes.outputs.native == 'true'   # not on a title or description edit
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -212,7 +209,7 @@ jobs:
   golden-fixtures:
     name: Golden tests, write the fixtures
     needs: changes
-    if: needs.changes.outputs.golden == 'true'
+    if: (github.event.action != 'edited' || github.event.changes.base) && needs.changes.outputs.golden == 'true'   # not on a title or description edit
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -230,6 +227,7 @@ jobs:
 
   golden-desktop:
     name: Golden tests, slice with the desktop app
+    if: github.event.action != 'edited' || github.event.changes.base   # not on a title or description edit
     needs: golden-fixtures
     runs-on: ubuntu-24.04
     timeout-minutes: 30
