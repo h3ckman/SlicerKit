@@ -28,10 +28,23 @@ An app reads every notice, each with its full text, from `SlicerKitOrcaLicenses.
 
 | File | From |
 |---|---|
+| `OrcaSlicer-credit.txt` | Our own words, ahead of OrcaSlicer's license: what it's built on, from its `README.md` at v2.5.4, and the copyleft code in its sources, from those files' headers (or, for Math-PlanePath and VisiLibity, the originals') |
 | `agg.txt` | Anti-Grain Geometry: `deps_src/agg/copying` in h3ckman/OrcaCore at `03285e70`; SlicerKit takes its Modified BSD license |
 | `stb_dxt.txt` | stb_dxt: the header of `deps_src/stb_dxt/stb_dxt.h` there |
 | `OCCT_LGPL_EXCEPTION.txt` | Open CASCADE Technology 8.0.1's source, the file of that name |
 | `libjpeg-turbo-README.ijg` | libjpeg-turbo 3.2.0's `README.ijg`: the IJG license its `LICENSE.md` points to |
 | `libjpeg-turbo-neon.txt` | libjpeg-turbo 3.2.0: the zlib license in the header of `simd/arm/jidctint-neon.c` |
+| `boost-polygon.txt`, `clipper-int128.txt`, `filament-mixer.txt` | The headers of `Geometry/MedialAxis.cpp`, `Int128.hpp` and `FilamentMixerModel.hpp` in OrcaCore's `src/libslic3r/` at `03285e70` |
+| `stb-truetype.txt` | OrcaCore's `deps_src/imgui/imstb_truetype.h` there |
+| `shared-ptr.txt` | The header of OrcaCore's `src/libslic3r/clonable_ptr.hpp`, and `LICENSE.txt` of https://github.com/SRombauts/shared_ptr |
+| `geometric-tools.txt` | `GTE/Mathematics/Polynomial1.h` of https://github.com/davideberly/GeometricTools at `961c680d`, the version of August 2023; OrcaSlicer's `MeasureUtils.hpp` links to the project |
+| `gnuplot-colorbrewer.txt` | `README.md` of https://github.com/aschn/gnuplot-colorbrewer, which has no license file |
+| `llvm.txt` | LLVM 9.0.0's `llvm/LICENSE.TXT` |
+| `mathgeolib.txt` | The header of `src/Geometry/Triangle.cpp` in https://github.com/juj/MathGeoLib |
+| `prio-queue.txt` | The header of `prio_queue.hpp` in https://github.com/rollbear/prio_queue |
+| `visvalingam-simplify.txt` | `LICENSE` of https://github.com/shortsleeves/visvalingam_simplify |
+| `clipper.txt`, `openddl-parser.txt`, `poly2tri.txt`, `rapidjson.txt` | assimp 5.4.3's `contrib/`: each one's license file, with the copyright line of its sources |
+| `pugixml.txt`, `stb-image.txt`, `utf8cpp.txt` | assimp 5.4.3's `contrib/`: the notices in the headers |
+| `minizip.txt` | assimp 5.4.3's `contrib/unzip/`: the headers of `unzip.h` and `unzip.c`, and the Info-ZIP license `unzip.c` names, which assimp leaves out: version 2009-Jan-02, from `LICENSE` of https://github.com/madler/unzip |
 
 `Licenses/` can include a few libraries the engine doesn't link (they come with OrcaSlicer's sources); listing them does no harm. An app that ships this engine takes on the AGPL-3.0 and must pass these notices on, for example on an acknowledgements screen.

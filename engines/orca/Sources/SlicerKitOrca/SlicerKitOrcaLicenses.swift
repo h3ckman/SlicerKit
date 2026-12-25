@@ -40,15 +40,23 @@ public enum SlicerKitOrcaLicenses {
 
         public var errorDescription: String? {
             switch self {
-            case .engineUnavailable: "OrcaSlicer's engine isn't in this build, so it has no license notices."
-            case .missingText(let file): "The license text \(file) is missing from the app."
+            case .engineUnavailable:
+                String(localized: "OrcaSlicer's engine isn't in this build, so it has no license notices.",
+                       bundle: .module, comment: "Error: the license notices were asked for where there's no engine, such as the Mac")
+            case .missingText(let file):
+                String(localized: "The license text \(file) is missing from the app.",
+                       bundle: .module, comment: "Error: a license text can't be read; the placeholder is its file")
             }
         }
 
         public var recoverySuggestion: String? {
             switch self {
-            case .engineUnavailable: "Read the notices on iOS or in the iOS Simulator."
-            case .missingText: "Build the app again with SlicerKitOrca's framework and resources unchanged."
+            case .engineUnavailable:
+                String(localized: "Read the notices on iOS or in the iOS Simulator.",
+                       bundle: .module, comment: "How to recover: the license notices were asked for where there's no engine")
+            case .missingText:
+                String(localized: "Build the app again with SlicerKitOrca's framework and resources unchanged.",
+                       bundle: .module, comment: "How to recover: a license text can't be read")
             }
         }
     }
