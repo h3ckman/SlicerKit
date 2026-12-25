@@ -11,11 +11,13 @@
 #      gpu, native, golden); when the engine's inputs changed (or rebuild_engine), builds and
 #      tests a new engine binary with the next binary revision, else publish reuses that binary
 #      after checking its checksum. About an hour, more when the engine is rebuilt.
-#   3. publish: commits engine.lock.json pointing at this version's own release asset
-#      (…/releases/download/<version>/OrcaEngineCore.xcframework.zip, with its checksum), drafts
-#      the release on that commit with the zip and the notes, downloads the uploaded zip and
-#      checks it against the lock file, then publishes the release, which tags the commit. The
-#      same commit then goes to main (or, if main moved, a PR brings it there).
+#   3. publish: commits the version in the source (scripts/release-version.sh; every slice records
+#      it) and engine.lock.json pointing at this version's own release asset
+#      (…/releases/download/<version>/OrcaEngineCore.xcframework.zip, with its checksum), checks
+#      the committed version, drafts the release on that commit with the zip and the notes,
+#      downloads the uploaded zip and checks it against the lock file, then publishes the release,
+#      which tags the commit. The same commit then goes to main (or, if main moved, a PR brings it
+#      there).
 #   4. pages (apple.yml again, pages only; not on a dry run): once the release is published, the
 #      DocC site, the scoreboard (with the reports step 2's tests uploaded in this run) and the
 #      Pages deployment. A failed deployment leaves the release published; re-run this job.
@@ -168,7 +170,13 @@ jobs:
              "$lock" > "$RUNNER_TEMP/lock.json" && mv "$RUNNER_TEMP/lock.json" "$lock"
           git diff "$lock"
 
-      - name: Commit the release
+      # Every slice records this version (SlicerKitInfo.version).
+      - name: Write this release's version into the source
+        run: |
+          scripts/release-version.sh write "$VERSION"
+          git diff Sources/SlicerKit/SlicerKit.swift
+
+      - name: Commit the release and check its version
         id: commit
         run: |
           if [ "$DRY_RUN" = true ]; then branch="release/$VERSION-dry-run-$GITHUB_RUN_ID"; else branch="release/$VERSION"; fi
@@ -177,7 +185,10 @@ jobs:
           else engine="the Orca engine binary of revision $REVISION (OrcaSlicer $upstream)"; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "SlicerKit $VERSION" -m "engine.lock.json names $engine, attached to the $VERSION release."
+          git commit -am "SlicerKit $VERSION" -m "SlicerKitInfo.version is $VERSION, and engine.lock.json names $engine, attached to the $VERSION release."
+          git show HEAD:Sources/SlicerKit/SlicerKit.swift > "$RUNNER_TEMP/SlicerKit.swift"
+          got=$(scripts/release-version.sh read "$RUNNER_TEMP/SlicerKit.swift")
+          [ "$got" = "$VERSION" ] || { echo "::error::The release commit's source says $got, not $VERSION."; exit 1; }
           git push origin "HEAD:refs/heads/$branch"
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -252,9 +263,9 @@ jobs:
             git push origin --delete "$BRANCH"
           else
             # shellcheck disable=SC2016 # the backticks are the body's Markdown fence, not a command
-            gh pr create --base main --head "$BRANCH" --title "SlicerKit $VERSION: engine.lock.json" \
+            gh pr create --base main --head "$BRANCH" --title "SlicerKit $VERSION: the release commit" \
               --body "$(printf '%s\n\n## Release note\n```release-note\nnone\n```' \
-                "main moved while $VERSION was released; this brings its release commit (engine.lock.json naming the $VERSION release's engine zip) to main.")"
+                "main moved while $VERSION was released; this brings its release commit (the source's version, and engine.lock.json naming the $VERSION release's engine zip) to main.")"
           fi
 
   # After the release is out: the DocC site, the scoreboard and the Pages deployment (apple.yml,

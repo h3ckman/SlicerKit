@@ -35,9 +35,17 @@ SlicerKitOrca uses the network.
 > on its license. SlicerKit itself, GCodeKit, and GCodeKitUI are MPL-2.0 and don't carry that
 > obligation; use them with another engine if the AGPL doesn't suit your app.
 
+> Important: Your app also passes on the notices of everything the engine carries.
+> ``SlicerKitOrcaLicenses/notices()`` gives you each one with its full text, offline, for an
+> acknowledgements screen.
+
 ## Topics
 
 ### Essentials
 
 - <doc:SlicingWithOrcaSlicer>
 - ``OrcaSlicerEngine``
+
+### Licenses
+
+- ``SlicerKitOrcaLicenses``

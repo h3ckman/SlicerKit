@@ -49,7 +49,7 @@ final class WGPUContext: @unchecked Sendable {
         }
         #endif
         var out: OpaquePointer?
-        try WGPURendererError.check(vkr_context_create(&out))
+        try WGPURendererError.check(vkr_context_create(nil, &out))  // nil: no memory limit of the app's own
         guard let out else { throw WGPURendererError(VKR_ERR_INTERNAL) }
         handle = out
         var name = [CChar](repeating: 0, count: 256)

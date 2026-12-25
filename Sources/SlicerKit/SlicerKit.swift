@@ -5,6 +5,7 @@
 
 /// Facts about this build of SlicerKit.
 package enum SlicerKitInfo {
-    /// Recorded in every ``GCodeFile``; set to the version being tagged in each release.
-    package static let version = "0.1.0-dev"
+    /// The SlicerKit release this source is, or was last released as; recorded in every
+    /// ``GCodeFile``. The Release workflow writes it (`scripts/release-version.sh`).
+    package static let version = "0.5.0"
 }

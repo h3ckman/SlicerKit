@@ -34,7 +34,11 @@ func engine(_ folder: String, binary: String, product: String) -> (products: [Pr
             .target(
                 name: product,
                 dependencies: ["SlicerKit", .target(name: binary, condition: .when(platforms: [.iOS]))],
-                path: "\(folder)/Sources/\(product)"
+                path: "\(folder)/Sources/\(product)",
+                resources: [
+                    .copy("Licenses"),  // the license texts the binary's framework lacks
+                    .process("Resources"),
+                ]
             ),
             .testTarget(name: "\(product)Tests", dependencies: [.target(name: product), "SlicerKit", "GCodeKit", "SlicerKitConformance"],
                         path: "\(folder)/Tests/\(product)Tests"),
@@ -54,7 +58,7 @@ let orca = engine("engines/orca", binary: "OrcaEngineCore", product: "SlicerKitO
 // at it (scripts/build-sampo3d-render.sh, `swift package edit`). Apple platforms only.
 func wgpuRenderer() -> (packages: [Package.Dependency], dependencies: [Target.Dependency]) {
     #if canImport(Darwin)
-    return ([.package(url: "https://github.com/h3ckman/sampo-3d", exact: "0.7.0")],
+    return ([.package(url: "https://github.com/h3ckman/sampo-3d", exact: "0.11.0")],
             [.product(name: "Sampo3DRender", package: "sampo-3d", condition: .when(platforms: [.iOS, .macOS]))])
     #else
     return ([], [])

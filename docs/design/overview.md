@@ -105,7 +105,7 @@ let package = Package(
         .target(name: "SlicerKitConformance", dependencies: ["SlicerKit"]),
         engineCore("OrcaEngineCore", folder: "engines/orca", release: "0.1.3", checksum: "<sha256>"),
         .target(name: "SlicerKitOrca", dependencies: ["SlicerKit", "OrcaEngineCore"],
-                path: "engines/orca/Sources/SlicerKitOrca", resources: [.copy("Profiles")]),
+                path: "engines/orca/Sources/SlicerKitOrca", resources: [.copy("Licenses")]),
         .target(name: "SKTestEngine", path: "Tests/TestEngine"),            // MPL-2.0 C engine for tests
         .testTarget(name: "SlicerKitTests", dependencies: ["SlicerKit", "SKTestEngine", "SlicerKitConformance"]),
         .testTarget(name: "SlicerKitOrcaTests", dependencies: ["SlicerKitOrca", "SlicerKitConformance"],

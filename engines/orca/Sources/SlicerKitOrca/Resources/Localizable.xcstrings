@@ -1,0 +1,50 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Build the app again with SlicerKitOrca's framework and resources unchanged.": {
+      "comment": "How to recover: a license text can't be read",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Build the app again with SlicerKitOrca's framework and resources unchanged."
+          }
+        }
+      }
+    },
+    "OrcaSlicer's engine isn't in this build, so it has no license notices.": {
+      "comment": "Error: the license notices were asked for where there's no engine, such as the Mac",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OrcaSlicer's engine isn't in this build, so it has no license notices."
+          }
+        }
+      }
+    },
+    "Read the notices on iOS or in the iOS Simulator.": {
+      "comment": "How to recover: the license notices were asked for where there's no engine",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read the notices on iOS or in the iOS Simulator."
+          }
+        }
+      }
+    },
+    "The license text %@ is missing from the app.": {
+      "comment": "Error: a license text can't be read; the placeholder is its file",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The license text %@ is missing from the app."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

@@ -1,0 +1,27 @@
+OrcaSlicer is built on the work of others:
+
+- Slic3r, created by Alessandro Ranellucci and the RepRap community (https://github.com/Slic3r/Slic3r)
+- PrusaSlicer, by Prusa Research, built on Slic3r (https://github.com/prusa3d/PrusaSlicer)
+- Bambu Studio, by Bambu Lab, forked from PrusaSlicer (https://github.com/bambulab/BambuStudio)
+- SuperSlicer, by @supermerill, which extends PrusaSlicer (https://github.com/supermerill/SuperSlicer)
+- The pressure advance calibration pattern, adapted from Andrew Ellis' generator, itself adapted from the one Sineos developed for Marlin. Both are under the GNU General Public License, version 3.
+
+Its sources also hold code from these projects:
+
+- CuraEngine, under the GNU Affero General Public License, version 3 or later (Arachne, Lightning infill, interlocking and tree supports; https://github.com/Ultimaker/CuraEngine)
+  Copyright (c) 2016 Scott Lenser
+  Copyright (c) 2018 Ultimaker B.V.
+  Copyright (c) 2020 Ultimaker B.V.
+  Copyright (c) 2021 Ultimaker B.V.
+  Copyright (c) 2022 Ultimaker B.V.
+  Copyright (c) 2023 UltiMaker
+- Tree supports by Thomas Rahm, based on CuraEngine's and under the same license (https://github.com/ThomasRahm/CuraEngine)
+- Arc Welder: Anti-Stutter Library, under the GNU Affero General Public License, version 3 or later (https://github.com/FormerLurker/ArcWelderLib)
+  Copyright(C) 2021 - Brad Hochgesang
+- Math-PlanePath, under the GNU General Public License, version 3 or later (the Hilbert curve infill; https://metacpan.org/dist/Math-PlanePath)
+  Copyright 2010, 2011, 2012, 2013, 2014, 2015 Kevin Ryde
+- Small-Area-Flow-Comp by Alexander Þór, under the GNU General Public License, version 3 (https://github.com/Alexander-T-Moss/Small-Area-Flow-Comp)
+- VisiLibity, under the GNU Lesser General Public License, version 3 or later (https://github.com/karlobermeyer/VisiLibity1)
+  Copyright (C) 2008 Karl J. Obermeyer
+
+The full texts of the GNU General Public License and the GNU Lesser General Public License, version 3, are in the GMP notice. OrcaSlicer's own license follows.
