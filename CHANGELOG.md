@@ -3,6 +3,24 @@
 SlicerKit follows [Semantic Versioning](https://semver.org); while it's 0.x, a breaking change
 bumps the minor version. Each engine package notes its engine version and binary revision.
 
+## 0.6.0 (2026-12-25)
+
+### Added
+- `SlicerKitOrcaLicenses.notices()`: the licenses of OrcaSlicer, the projects it's built on and the code its engine carries, with full texts, offline. ([#117](https://github.com/h3ckman/SlicerKit/issues/117))
+
+### Changed
+- **GCodeKitUI's wgpu renderer comes from Sampo3D 0.11.0** (from 0.7.0): GCodeKitUI depends on sampo-3d's `Sampo3DRender` product at exactly 0.11.0, so an app that also draws with Sampo3D needs sampo-3d 0.11.0 too and still links one copy of the renderer. GCodeKitUI's API is unchanged. ([#130](https://github.com/h3ckman/SlicerKit/pull/130))
+
+### Fixed
+- Slices record the SlicerKit release that made them, not `0.1.0-dev`. ([#129](https://github.com/h3ckman/SlicerKit/issues/129))
+
+### Under the hood
+- A checked list of third-party licenses, `third-party.json`. ([#126](https://github.com/h3ckman/SlicerKit/pull/126))
+- CI: an edit to a pull request runs only the release-note check, fast checks run in CI, and the Orca core watch runs daily. ([#124](https://github.com/h3ckman/SlicerKit/pull/124))
+- Kit 1.5.0. ([#122](https://github.com/h3ckman/SlicerKit/pull/122))
+- Kit 1.6.0. ([#125](https://github.com/h3ckman/SlicerKit/pull/125))
+- Kit 1.6.1. ([#128](https://github.com/h3ckman/SlicerKit/pull/128))
+
 ## 0.5.0 (2026-12-22)
 
 ### Changed
