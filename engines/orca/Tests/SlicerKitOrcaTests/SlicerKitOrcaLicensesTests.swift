@@ -41,9 +41,65 @@ struct SlicerKitOrcaLicensesTests {
 
     /// Notices third-party.json has no row for: the kit can't name their licenses yet
     /// (h3ckman/forge#412), or the engine may not link them though their files ship.
-    static let withoutRow: Set<String> = [
+    static let withoutRow = Set([
         "agg", "cgal", "eigen", "gmp", "imgui", "imguizmo", "libjpeg-turbo", "libnest2d", "libpng", "mdns", "mpfr",
         "occt", "pybind11", "qhull", "stb-dxt",
+    ] + embedded.map(\.id))
+
+    /// Code under another license inside OrcaSlicer's `src/libslic3r/` and assimp's `contrib/`: what
+    /// the engine's libraries compile or include. No list of theirs names it, so this one does.
+    struct Embedded: CustomTestStringConvertible {
+        let id: String
+        let license: String
+        /// Where its files are, in the notice's `source`.
+        let path: String
+        let copyrights: [String]
+        var testDescription: String { id }
+    }
+
+    static let embedded: [Embedded] = [
+        // OrcaSlicer's
+        Embedded(id: "boost-polygon", license: "BSL-1.0", path: "src/libslic3r/Geometry",
+                 copyrights: ["Copyright Andrii Sydorchuk 2010-2012."]),
+        Embedded(id: "clipper-int128", license: "BSL-1.0", path: "src/libslic3r/Int128.hpp",
+                 copyrights: ["Copyright : Angus Johnson 2010-2015"]),
+        Embedded(id: "filament-mixer", license: "MIT", path: "src/libslic3r/FilamentMixerModel.hpp",
+                 copyrights: ["Copyright (c) 2026 Justin Hayes"]),
+        Embedded(id: "geometric-tools", license: "BSL-1.0", path: "src/libslic3r/MeasureUtils.hpp",
+                 copyrights: ["David Eberly, Geometric Tools"]),
+        Embedded(id: "gnuplot-colorbrewer", license: "Apache-2.0", path: "src/libslic3r/Slicing.cpp",
+                 copyrights: ["Copyright 2013 Anna Schneider", "Cynthia Brewer, Mark Harrower"]),
+        Embedded(id: "llvm", license: "Apache-2.0 WITH LLVM-exception AND NCSA", path: "src/libslic3r/utils.cpp",
+                 copyrights: ["Copyright (c) 2003-2019 University of Illinois at Urbana-Champaign."]),
+        Embedded(id: "mathgeolib", license: "Apache-2.0", path: "src/libslic3r/Fill/FillAdaptive.cpp",
+                 copyrights: ["Copyright Jukka Jylänki"]),
+        Embedded(id: "prio-queue", license: "BSL-1.0", path: "src/libslic3r/MutablePriorityQueue.hpp",
+                 copyrights: ["Copyright Björn Fahller 2015"]),
+        Embedded(id: "shared-ptr", license: "MIT", path: "src/libslic3r/clonable_ptr.hpp",
+                 copyrights: ["Copyright (c) 2014-2019 Sebastien Rombauts"]),
+        Embedded(id: "stb-truetype", license: "MIT OR Unlicense", path: "deps_src/imgui/imstb_truetype.h",
+                 copyrights: ["Copyright (c) 2017 Sean Barrett"]),
+        Embedded(id: "visvalingam-simplify", license: "BSD-2-Clause", path: "src/libslic3r/MultiPoint.cpp",
+                 copyrights: ["Copyright (c) 2013, Mathieu Courtemanche"]),
+        // assimp's
+        Embedded(id: "clipper", license: "BSL-1.0", path: "contrib/clipper",
+                 copyrights: ["Copyright : Angus Johnson 2010-2017"]),
+        Embedded(id: "minizip", license: "Zlib AND Info-ZIP", path: "contrib/unzip",
+                 copyrights: ["Copyright (C) 1998-2010 Gilles Vollant", "Copyright (C) 2007-2008 Even Rouault",
+                              "Copyright (C) 2009-2010 Mathias Svensson", "Copyright (c) 1990-2000 Info-ZIP."]),
+        Embedded(id: "openddl-parser", license: "MIT", path: "contrib/openddlparser",
+                 copyrights: ["Copyright (c) 2014-2020 Kim Kulling"]),
+        Embedded(id: "poly2tri", license: "BSD-3-Clause", path: "contrib/poly2tri",
+                 copyrights: ["Copyright (c) 2009-2022, Poly2Tri Contributors"]),
+        Embedded(id: "pugixml", license: "MIT", path: "contrib/pugixml",
+                 copyrights: ["Copyright (c) 2006-2024 Arseny Kapoulkine", "Copyright (C) 2003, by Kristen Wegner"]),
+        Embedded(id: "rapidjson", license: "MIT AND BSD-3-Clause", path: "contrib/rapidjson",
+                 copyrights: ["THL A29 Limited, a Tencent company, and Milo Yip", "Alexander Chemeris",
+                              "Copyright IBM Corporation 2021"]),
+        Embedded(id: "stb-image", license: "MIT OR Unlicense", path: "contrib/stb",
+                 copyrights: ["Copyright (c) 2017 Sean Barrett"]),
+        Embedded(id: "utf8cpp", license: "BSL-1.0", path: "contrib/utf8cpp",
+                 copyrights: ["Copyright 2006 Nemanja Trifunovic", "Copyright 2018 Nemanja Trifunovic"]),
     ]
 
     /// Words only the full text of each license has, not a header that points to it.
@@ -58,20 +114,24 @@ struct SlicerKitOrcaLicensesTests {
         "GPL-3.0-only": "15. Disclaimer of Warranty.",
         "GPL-3.0-or-later": "15. Disclaimer of Warranty.",
         "IJG": "the Independent JPEG Group\".",
+        "Info-ZIP": "For the purposes of this copyright and license, \"Info-ZIP\" is defined as",
         "ISC": "Permission to use, copy, modify, and/or distribute this software for any purpose",
         "LGPL-2.1-only": "GNU LESSER GENERAL PUBLIC LICENSE Version 2.1, February 1999",
         "LGPL-2.1-or-later": "GNU LESSER GENERAL PUBLIC LICENSE Version 2.1, February 1999",
         "LGPL-3.0-only": "4. Combined Works.",
         "LGPL-3.0-or-later": "4. Combined Works.",
         "libpng-2.0": "PNG Reference Library License version 2",
+        "LLVM-exception": "---- LLVM Exceptions to the Apache 2.0 License ----",
         "LicenseRef-RFL": "Copyright (c) 2014 Stefan Walk",
         "LicenseRef-mdns-public-domain": "License: Public domain (no restrictions on use)",
         "Minpack": "Minpack Copyright Notice (1999) University of Chicago",
         "MIT": "to deal in the Software without restriction",
         "MPL-2.0": "3.3. Distribution of a Larger Work",
+        "NCSA": "to deal with the Software without restriction",
         "OCCT-exception-1.0": "Open CASCADE exception (version 1.0) to GNU LGPL version 2.1.",
         "Qhull": "Qhull, Copyright (c) 1993-2015",
         "SGI-B-2.0": "SILICON GRAPHICS, INC. BE LIABLE",
+        "Unlicense": "This is free and unencumbered software released into the public domain.",
         "Zlib": "must not be misrepresented as being the original software",
     ]
 
@@ -104,6 +164,32 @@ struct SlicerKitOrcaLicensesTests {
     @Test("OrcaSlicer's notice comes first")
     func orcaFirst() throws {
         #expect(try SlicerKitOrcaLicenses.notices().first?.id == "orcacore")
+    }
+
+    @Test("OrcaSlicer's notice credits what it's built on, then gives its license")
+    func orcaCredit() throws {
+        let text = Self.words(try Self.notice("orcacore").text)
+        let license = try #require(text.range(of: "GNU AFFERO GENERAL PUBLIC LICENSE Version 3, 19 November 2007"))
+        let credit = text[..<license.lowerBound]
+        for name in [
+            "Slic3r", "Alessandro Ranellucci", "RepRap", "PrusaSlicer", "Prusa Research", "Bambu Studio", "SuperSlicer",
+            "Andrew Ellis", "Sineos",
+            // Copyleft code from elsewhere, by the lines its files or their sources carry.
+            "Ultimaker B.V.", "Copyright (c) 2016 Scott Lenser", "Thomas Rahm", "Copyright(C) 2021 - Brad Hochgesang",
+            "Copyright 2010, 2011, 2012, 2013, 2014, 2015 Kevin Ryde", "Alexander Þór", "Karl J. Obermeyer",
+        ] {
+            #expect(credit.contains(Self.words(name)), "the credit doesn't name \(name)")
+        }
+    }
+
+    @Test("Code embedded in OrcaSlicer's and assimp's sources has a notice of its own", arguments: embedded)
+    func embeddedCode(_ piece: Embedded) throws {
+        let notice = try Self.notice(piece.id)
+        #expect(notice.license == piece.license)
+        #expect(notice.source.absoluteString.contains(piece.path))
+        for line in piece.copyrights {
+            #expect(Self.words(notice.text).contains(Self.words(line)), "\(piece.id) lacks \(line)")
+        }
     }
 
     @Test("Each text holds the full text of every license its notice names")
@@ -174,4 +260,21 @@ struct SlicerKitOrcaLicensesTests {
         #expect(throws: SlicerKitOrcaLicenses.Error.engineUnavailable) { try SlicerKitOrcaLicenses.notices() }
     }
     #endif
+
+    @Test("The errors' texts are in SlicerKitOrca's String Catalog",
+          arguments: [SlicerKitOrcaLicenses.Error.engineUnavailable, .missingText("%@")])
+    func localizedErrors(error: SlicerKitOrcaLicenses.Error) throws {
+        struct Catalog: Decodable {
+            struct Entry: Decodable {}
+            let sourceLanguage: String
+            let strings: [String: Entry]
+        }
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Sources/SlicerKitOrca/Resources/Localizable.xcstrings")
+        let catalog = try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: file))
+        #expect(catalog.sourceLanguage == "en")
+        for text in [error.errorDescription, error.recoverySuggestion] {
+            #expect(catalog.strings[try #require(text)] != nil, "the catalog lacks \(text ?? "")")
+        }
+    }
 }
