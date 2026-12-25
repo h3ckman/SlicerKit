@@ -16,7 +16,8 @@ import Foundation
 public enum SlicerKitOrcaLicenses {
     /// One thing the engine carries, and the license it comes under.
     public struct Notice: Sendable, Hashable, Identifiable {
-        /// A stable name for the thing, such as `assimp`: its row's id in SlicerKit's `third-party.json`.
+        /// A stable name for the thing, such as `assimp`: the id of its row in SlicerKit's
+        /// `third-party.json`, where it has one.
         public let id: String
         /// The name to show, such as "OpenCV".
         public let name: String

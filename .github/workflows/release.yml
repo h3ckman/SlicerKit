@@ -176,7 +176,7 @@ jobs:
           scripts/release-version.sh write "$VERSION"
           git diff Sources/SlicerKit/SlicerKit.swift
 
-      - name: Commit the release
+      - name: Commit the release and check its version
         id: commit
         run: |
           if [ "$DRY_RUN" = true ]; then branch="release/$VERSION-dry-run-$GITHUB_RUN_ID"; else branch="release/$VERSION"; fi
@@ -186,6 +186,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "SlicerKit $VERSION" -m "SlicerKitInfo.version is $VERSION, and engine.lock.json names $engine, attached to the $VERSION release."
+          git show HEAD:Sources/SlicerKit/SlicerKit.swift > "$RUNNER_TEMP/SlicerKit.swift"
+          got=$(scripts/release-version.sh read "$RUNNER_TEMP/SlicerKit.swift")
+          [ "$got" = "$VERSION" ] || { echo "::error::The release commit's source says $got, not $VERSION."; exit 1; }
           git push origin "HEAD:refs/heads/$branch"
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -206,14 +209,6 @@ jobs:
           python3 forge-tools/tools/release/notes.py assemble "$GITHUB_REPOSITORY" "$previous" "$SHA" \
             --version "$VERSION" --tag "$VERSION" --intro "$INTRO" --out notes.md
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Check the release commit's version
-        env:
-          SHA: ${{ steps.commit.outputs.sha }}
-        run: |
-          git show "$SHA:Sources/SlicerKit/SlicerKit.swift" > "$RUNNER_TEMP/SlicerKit.swift"
-          got=$(scripts/release-version.sh read "$RUNNER_TEMP/SlicerKit.swift")
-          [ "$got" = "$VERSION" ] || { echo "::error::The release commit's source says $got, not $VERSION."; exit 1; }
 
       # Nothing is public until the uploaded zip has been checked against the committed lock.
       - name: Draft the release and check its engine zip
