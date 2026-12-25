@@ -9,7 +9,7 @@ bumps the minor version. Each engine package notes its engine version and binary
 - `SlicerKitOrcaLicenses.notices()`: the licenses of OrcaSlicer, the projects it's built on and the code its engine carries, with full texts, offline. ([#117](https://github.com/h3ckman/SlicerKit/issues/117))
 
 ### Changed
-- **GCodeKitUI's wgpu renderer comes from Sampo3D 0.11.0** (from 0.7.0): GCodeKitUI depends on sampo-3d's `Sampo3DRender` product at exactly 0.11.0, so an app that also draws with Sampo3D needs sampo-3d 0.11.0 too and still links one copy of the renderer. GCodeKitUI's API is unchanged. ([#130](https://github.com/h3ckman/SlicerKit/pull/130))
+- **GCodeKitUI's wgpu renderer comes from Sampo3D 0.11.0** (from 0.7.0): GCodeKitUI depends on sampo-3d's `Sampo3DRender` product at exactly 0.11.0, so an app that also draws with Sampo3D needs sampo-3d 0.11.0 too and still links one copy of the renderer. GCodeKitUI's API is unchanged. G-code previews now keep to a GPU memory cap on a real device (Metal's figure), and an app on iOS should call Sampo3D's `RenderContext.configureShared(processMemoryLimit:)` before its first preview, since iOS allows an app less than that. ([#130](https://github.com/h3ckman/SlicerKit/pull/130))
 
 ### Fixed
 - Slices record the SlicerKit release that made them, not `0.1.0-dev`. ([#129](https://github.com/h3ckman/SlicerKit/issues/129))
