@@ -55,7 +55,7 @@ let orca = engine("engines/orca", binary: "OrcaEngineCore", product: "SlicerKitO
 // at it (scripts/build-sampo3d-render.sh, `swift package edit`). Apple platforms only.
 func wgpuRenderer() -> (packages: [Package.Dependency], dependencies: [Target.Dependency]) {
     #if canImport(Darwin)
-    return ([.package(url: "https://github.com/h3ckman/sampo-3d", exact: "0.7.0")],
+    return ([.package(url: "https://github.com/h3ckman/sampo-3d", revision: "f8f73413b40744d9920f3ae50d840678e0d2a5cf")],
             [.product(name: "Sampo3DRender", package: "sampo-3d", condition: .when(platforms: [.iOS, .macOS]))])
     #else
     return ([], [])
