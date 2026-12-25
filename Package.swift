@@ -34,7 +34,8 @@ func engine(_ folder: String, binary: String, product: String) -> (products: [Pr
             .target(
                 name: product,
                 dependencies: ["SlicerKit", .target(name: binary, condition: .when(platforms: [.iOS]))],
-                path: "\(folder)/Sources/\(product)"
+                path: "\(folder)/Sources/\(product)",
+                resources: [.copy("Licenses")]  // the license texts the binary's framework lacks
             ),
             .testTarget(name: "\(product)Tests", dependencies: [.target(name: product), "SlicerKit", "GCodeKit", "SlicerKitConformance"],
                         path: "\(folder)/Tests/\(product)Tests"),

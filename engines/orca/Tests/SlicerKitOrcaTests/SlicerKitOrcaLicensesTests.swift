@@ -115,7 +115,7 @@ struct SlicerKitOrcaLicensesTests {
             #expect(!licenses.isEmpty)
             for license in licenses {
                 let words = try #require(Self.fullText[license], "\(notice.id): no words to check \(license) by")
-                #expect(text.contains(words), "\(notice.id) lacks the full text of \(license)")
+                #expect(text.contains(Self.words(words)), "\(notice.id) lacks the full text of \(license)")
             }
         }
     }
@@ -156,16 +156,17 @@ struct SlicerKitOrcaLicensesTests {
         let notice = try Self.notice(id)
         #expect(notice.text.contains(header))
         let words = try #require(Self.fullText[notice.license])
-        #expect(!Self.words(header).contains(words))
-        #expect(Self.words(notice.text).contains(words))
+        #expect(!Self.words(header).contains(Self.words(words)))
+        #expect(Self.words(notice.text).contains(Self.words(words)))
     }
 
-    @Test("What the framework lacks is there: agg, stb_dxt, Open CASCADE's exception, libjpeg-turbo's IJG license")
+    @Test("What the framework lacks is there: agg, stb_dxt, Open CASCADE's exception, libjpeg-turbo's IJG and zlib licenses")
     func textsTheFrameworkLacks() throws {
         #expect(try Self.notice("agg").text.contains("Copyright (C) 2002-2005 Maxim Shemanarev (McSeem)"))
         #expect(try Self.notice("stb-dxt").text.contains("modified by Yann Collet"))
         #expect(try Self.notice("occt").text.contains("Open CASCADE exception (version 1.0) to GNU LGPL version 2.1."))
         #expect(try Self.notice("libjpeg-turbo").text.contains("This software is copyright (C) 1991-2020, Thomas G. Lane, Guido Vollbeding."))
+        #expect(try Self.notice("libjpeg-turbo").text.contains("Copyright (C) 2020, Arm Limited."))
     }
     #else
     @Test("Where there's no engine binary, asking for its notices fails and says so")

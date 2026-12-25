@@ -39,7 +39,7 @@ public struct OrcaSlicerEngine: SlicingEngine {
         #if canImport(OrcaEngineCore)
         let entryPoint: NativeEngine.EntryPoint = { OpaquePointer(sk_orca_engine($0)) }
         // The profiles and data files live in the engine's framework.
-        let resources = Bundle(identifier: "io.github.h3ckman.slicerkit.OrcaEngineCore")?
+        let resources = OrcaEngineBundle.bundle?
             .url(forResource: "OrcaResources", withExtension: nil)
         #else
         let entryPoint: NativeEngine.EntryPoint = { _ in nil }
