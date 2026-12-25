@@ -24,4 +24,14 @@ OrcaEngineCore (the binary inside SlicerKitOrca) contains OrcaSlicer's slicing c
 | semver | MIT | In its notice |
 | Shiny | MIT | In its notice |
 
+An app reads every notice, each with its full text, from `SlicerKitOrcaLicenses.notices()` in SlicerKitOrca. Its index is `engines/orca/Sources/SlicerKitOrca/LicenseIndex.swift`, and these texts, which `Licenses/` lacks, are SlicerKitOrca's own resources (`engines/orca/Sources/SlicerKitOrca/Licenses/`):
+
+| File | From |
+|---|---|
+| `agg.txt` | Anti-Grain Geometry: `deps_src/agg/copying` in h3ckman/OrcaCore at `03285e70`; SlicerKit takes its Modified BSD license |
+| `stb_dxt.txt` | stb_dxt: the header of `deps_src/stb_dxt/stb_dxt.h` there |
+| `OCCT_LGPL_EXCEPTION.txt` | Open CASCADE Technology 8.0.1's source, the file of that name |
+| `libjpeg-turbo-README.ijg` | libjpeg-turbo 3.2.0's `README.ijg`: the IJG license its `LICENSE.md` points to |
+| `libjpeg-turbo-neon.txt` | libjpeg-turbo 3.2.0: the zlib license in the header of `simd/arm/jidctint-neon.c` |
+
 `Licenses/` can include a few libraries the engine doesn't link (they come with OrcaSlicer's sources); listing them does no harm. An app that ships this engine takes on the AGPL-3.0 and must pass these notices on, for example on an acknowledgements screen.

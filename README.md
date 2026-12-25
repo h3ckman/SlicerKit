@@ -53,7 +53,7 @@ print(file.estimate.duration, file.layerCount)
 | `SlicerKitPrusa` | PrusaSlicer 2.9.x | AGPL-3.0 | Planned: second |
 | `SlicerKitNative` | Our own, in Rust | AGPL-3.0 or commercial | Starting now; default for supported plates from N1, with a G-code guard and Orca as fallback; contributions take the CLA |
 
-Apps take on the license of the engines they link. The core contains no engine code. License files: [`LICENSE`](LICENSE) (MPL-2.0) at the root, and `LICENSE` (AGPL-3.0) in each engine folder. Each engine binary carries its third-party notices ([`engines/orca/NOTICE.md`](engines/orca/NOTICE.md)); apps pass them on. MPL-2.0 lets any app use the core and GCodeKit, closed apps included; changes to these files are shared back.
+Apps take on the license of the engines they link. The core contains no engine code. License files: [`LICENSE`](LICENSE) (MPL-2.0) at the root, and `LICENSE` (AGPL-3.0) in each engine folder. Each engine binary carries its third-party notices ([`engines/orca/NOTICE.md`](engines/orca/NOTICE.md)); apps pass them on, and `SlicerKitOrcaLicenses.notices()` gives an app each one with its text, offline. MPL-2.0 lets any app use the core and GCodeKit, closed apps included; changes to these files are shared back.
 
 ## Repo layout
 | Path | What |
