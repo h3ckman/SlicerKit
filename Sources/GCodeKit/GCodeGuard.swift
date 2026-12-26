@@ -228,8 +228,9 @@ extension GCodeGuard {
         /// than ``travelMargin``. Printers wait and purge just off the printable area: a Prusa
         /// CORE One waits 9 mm in front of it, and a Prusa XL purges 8 mm in front of it.
         ///
-        /// Start code is what comes before the first layer marker (`;LAYER_CHANGE` or `;LAYER:`).
-        /// A file without one is all print, so its limit is ``travelMargin``.
+        /// Start code is what comes before the first layer marker (`;LAYER_CHANGE`,
+        /// `;CHANGE_LAYER`, or `;LAYER:`). A file without one is all print, so its limit is
+        /// ``travelMargin``.
         public var startMargin = 10.0
         /// Whether travel moves are checked against the bed and the build volume, not only
         /// extruding moves.
@@ -275,11 +276,12 @@ extension GCodeGuard {
         public var maximumCrossSection: Double?
         /// The largest cross-section (mm²) an extruding move in the start code may have, when
         /// that's more than ``maximumCrossSection``. Purge lines are thick on purpose, and a
-        /// printer pushes the same amount through every nozzle, so this doesn't depend on
-        /// ``nozzleDiameter``: a Prusa XL's is 2.41 mm².
+        /// smaller nozzle hardly makes them thinner, so this doesn't depend on
+        /// ``nozzleDiameter``. A Prusa XL with one tool purges a line of 2.41 mm².
         ///
-        /// Start code is what comes before the first layer marker (`;LAYER_CHANGE` or `;LAYER:`).
-        /// A file without one is all print, so its limit is ``maximumCrossSection``.
+        /// Start code is what comes before the first layer marker (`;LAYER_CHANGE`,
+        /// `;CHANGE_LAYER`, or `;LAYER:`). A file without one is all print, so its limit is
+        /// ``maximumCrossSection``.
         public var maximumStartCrossSection = 3.0
         /// The smallest cross-section (mm²) an extruding move longer than 1 mm may have.
         public var minimumCrossSection = 0.01

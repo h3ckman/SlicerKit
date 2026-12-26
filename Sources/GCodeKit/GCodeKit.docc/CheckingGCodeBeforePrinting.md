@@ -73,15 +73,23 @@ nozzle. So two limits are looser before the first layer:
 | Off the bed | ``GCodeGuard/Configuration/startMargin``, 10 mm, for travel and purge lines | ``GCodeGuard/Configuration/travelMargin``, 5 mm, for travel; nothing for printing |
 | A line's cross-section | ``GCodeGuard/Configuration/maximumStartCrossSection``, 3 mm² | ``GCodeGuard/Configuration/maximumCrossSection``, four times the nozzle diameter squared (0.64 mm² for a 0.4 mm nozzle) |
 
-Both leave a little room above what Prusa's printers do: the CORE One waits 9 mm off the bed, and
-the XL purges a line 2.41 mm² thick. A start code limit never tightens the print's: the larger of
-the two applies. If you know a printer has less room around its bed, set both margins lower.
+Both leave a little room above what most of Prusa's printers do: the CORE One waits 9 mm off the
+bed, and an XL with one tool purges a line 2.41 mm² thick. A start code limit never tightens the
+print's: the larger of the two applies. If you know a printer has less room around its bed, set
+both margins lower.
 
-Start code ends at the first layer marker (`;LAYER_CHANGE` or `;LAYER:`). A file without markers
-doesn't say where its start code ends, so neither looser limit applies to it: moves and purge
-lines may go ``GCodeGuard/Configuration/travelMargin`` off the bed, and no line may be thicker than
-``GCodeGuard/Configuration/maximumCrossSection``. Everything else, such as heating before
-extruding and the most filament one move may push, is the same for start code as for the print.
+Two kinds of Prusa printer purge more than 3 mm² and still fail: the CORE One INDX (up to
+9.0 mm²), and an XL or XL+ with several tools when the filament asks for a bigger purge (7.2 mm²).
+See [SlicerKit issue 137](https://github.com/h3ckman/SlicerKit/issues/137).
+
+Start code ends at the first layer marker (`;LAYER_CHANGE`, `;CHANGE_LAYER`, or `;LAYER:`). A file
+without markers doesn't say where its start code ends, so neither looser limit applies to it:
+moves and purge lines may go ``GCodeGuard/Configuration/travelMargin`` off the bed, and no line
+may be thicker than ``GCodeGuard/Configuration/maximumCrossSection``.
+
+Printing below the current layer is only checked from the first marker on, because purge lines
+often sit higher than the first layer. The other rules, such as heating before extruding and the
+most filament one move may push, are the same for start code as for the print.
 
 ### What's checked
 
