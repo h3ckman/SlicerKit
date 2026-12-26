@@ -15,7 +15,7 @@ _What we've learned about the slicers SlicerKit builds on and competes with: whe
 flowchart LR
   SF["Skeinforge<br/>2008, Python"] --> S3["Slic3r<br/>2011, Perl → C++"]
   SF --> LC["Legacy Cura<br/>2011–12"]
-  S3 --> PE["Slic3r Prusa Edition<br/>2016"] --> PS["PrusaSlicer<br/>2019 · 2.9.8 / 3.0 alpha"]
+  S3 --> PE["Slic3r Prusa Edition<br/>2016"] --> PS["PrusaSlicer<br/>2019 · 2.9.8 / 3.0 beta"]
   PS --> SS["SuperSlicer<br/>2018"]
   PS --> BS["Bambu Studio<br/>2022"]
   BS --> OS["OrcaSlicer<br/>2022 (as BambuStudio-SoftFever) · 2.5.4"]
