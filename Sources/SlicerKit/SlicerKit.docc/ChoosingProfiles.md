@@ -45,12 +45,49 @@ list only what's compatible with it:
 let printer = try library.printer(named: "Creality Ender-3 Pro 0.4 nozzle")
 let processes = library.processes(for: printer)
 let filaments = library.filaments(for: printer)
-
-let configuration = SlicingSession.Configuration(
-    printer: printer,
-    process: processes.first { $0.name.hasPrefix("0.20mm") } ?? processes[0],
-    filament: try library.filament(named: "Generic PLA @System", for: printer))
 ```
+
+### Start with what the slicer recommends
+
+A slicer's own profiles say what each printer starts with. Ask for it rather than looking for
+words in the names, which every slicer writes differently:
+
+```swift
+if let process = library.defaultProcess(for: printer),
+   let filament = library.defaultFilament(for: printer) {
+    configuration = SlicingSession.Configuration(printer: printer, process: process, filament: filament)
+}
+```
+
+When the profiles name nothing that fits, the answer is `nil`: show the list with nothing
+picked. For a person who prefers a material, pass it, as in
+`defaultFilament(for: printer, material: "PETG")`; the answer is a filament of that material or
+nothing, never another one.
+
+### Find a printer you saved
+
+``ProfileLibrary/matchingPrinter(vendor:model:nozzleDiameter:)`` finds the slicer's profile for
+a printer your app knows by make, model, and nozzle:
+
+```swift
+guard let printer = library.matchingPrinter(vendor: "Creality", model: "Ender-3 Pro", nozzleDiameter: 0.4) else {
+    // This slicer doesn't carry the printer. Say so; don't pick another.
+    return
+}
+```
+
+### Show the settings a choice comes with
+
+``SlicingEngine/commonSettings(for:)`` gives the shared settings of a configuration, with
+nothing on the plate:
+
+```swift
+let settings = try await engine.commonSettings(for: configuration)
+settings[.layerHeight]   // .number(0.2)
+settings[.supports]      // .choice("off")
+```
+
+### Look up a profile by name or identifier
 
 ``ProfileLibrary/printer(named:)``, ``ProfileLibrary/process(named:for:)``, and
 ``ProfileLibrary/filament(named:for:)`` accept a profile's name or its identifier, and throw

@@ -379,6 +379,31 @@ final class Runner: @unchecked Sendable {
                 .map { "\($0.key): expected \($0.value), got \(resolved.values[$0.key] ?? "nothing")" }
             try require(wrong.isEmpty, wrong.sorted().joined(separator: "; "))
         }
+        await check("settings.readBack", "Common settings read back from a configuration as they were set") {
+            guard let schema else { throw ConformanceSkip(reason: "no settings schema") }
+            var problems: [String] = []
+            func readBack(_ common: CommonSetting, _ value: SettingValue) async throws {
+                var configuration = baseConfiguration
+                for target in schema.settings(for: common) { configuration.overrides[target.key] = nil }
+                configuration.common[common] = value
+                let read = try await engine.commonSettings(for: configuration)[common]
+                if read != value { problems.append("\(common): set \(value), read \(read.map { "\($0)" } ?? "nothing")") }
+            }
+            // Every shared choice the engine has a value for, off included.
+            for (common, choices) in Self.commonChoices {
+                let targets = schema.settings(for: common)
+                let mapped = Set(targets.flatMap(\.options).compactMap(\.common))
+                let switched = common == .supports && targets.contains { $0.kind == .bool }
+                for choice in choices.sorted() where mapped.contains(choice) || (switched && choice == "off") {
+                    try await readBack(common, .choice(choice))
+                }
+            }
+            if let height = schema.settings(for: .layerHeight).first,
+               let value = Self.sampleValue(for: height, common: .layerHeight) {
+                try await readBack(.layerHeight, value)
+            }
+            try require(problems.isEmpty, problems.sorted().joined(separator: "; "))
+        }
         await check("settings.unknownKey", "An override the schema doesn't list fails with unknownSetting") {
             var configuration = baseConfiguration
             configuration.overrides["slicerkit_conformance_no_such_setting"] = "1"
@@ -464,6 +489,20 @@ final class Runner: @unchecked Sendable {
                 let problems = ABISchemas.problems(String(cString: output!), against: "catalog")
                 try require(problems.isEmpty, problems.prefix(5).joined(separator: "; "))
             }
+        }
+        await check("profiles.defaults", "Each printer's default process and filament are in the catalog and fit it") {
+            guard hasProfiles else { throw ConformanceSkip(reason: "the engine has no profile format") }
+            let library = try await engine.bundledProfiles
+            var problems: [String] = []
+            for printer in library.printers {
+                if let id = printer.defaultProcessID, library.defaultProcess(for: printer) == nil {
+                    problems.append("\(printer.id): the default process \(id) isn't in the catalog or doesn't fit")
+                }
+                if let id = printer.defaultFilamentID, library.defaultFilament(for: printer) == nil {
+                    problems.append("\(printer.id): the default filament \(id) isn't in the catalog or doesn't fit")
+                }
+            }
+            try require(problems.isEmpty, problems.prefix(5).joined(separator: "; "))
         }
         if !hasProfiles {
             baseConfiguration.overrides = options.overrides

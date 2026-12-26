@@ -148,10 +148,14 @@ struct CatalogDocument: Codable, Equatable {
         var vendor: String
         var model: String?
         var nozzleDiameter: Double?
+        var defaultProcess: String?
+        var defaultFilament: String?
 
         enum CodingKeys: String, CodingKey {
             case id, name, vendor, model
             case nozzleDiameter = "nozzle_diameter"
+            case defaultProcess = "default_process"
+            case defaultFilament = "default_filament"
         }
     }
 

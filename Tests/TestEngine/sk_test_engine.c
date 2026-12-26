@@ -276,7 +276,8 @@ static int sktest_check_value(const sktest_setting *setting, const char *value, 
 static const char sktest_builtin_profiles[] =
     "{\"printers\":["
     "{\"id\":\"SKTest/Cube Printer 0.4\",\"name\":\"Cube Printer 0.4 nozzle\",\"vendor\":\"SKTest\","
-    "\"model\":\"Cube Printer\",\"nozzle_diameter\":0.4,\"settings\":{\"bed_size\":\"220\",\"max_height\":\"250\"}},"
+    "\"model\":\"Cube Printer\",\"nozzle_diameter\":0.4,\"default_process\":\"SKTest/0.20mm Standard\","
+    "\"default_filament\":\"SKTest/Generic PLA\",\"settings\":{\"bed_size\":\"220\",\"max_height\":\"250\"}},"
     "{\"id\":\"SKTest/Big Cube Printer 0.6\",\"name\":\"Big Cube Printer 0.6 nozzle\",\"vendor\":\"SKTest\","
     "\"model\":\"Big Cube Printer\",\"nozzle_diameter\":0.6,\"settings\":{\"bed_size\":\"300\",\"max_height\":\"300\"}}],"
     "\"processes\":["
@@ -436,6 +437,10 @@ static void sktest_append_catalog_entries(sktest_buffer *json, const tj_value *l
             } else {
                 sktest_appendf(json, ",\"nozzle_diameter\":null");
             }
+            sktest_appendf(json, ",\"default_process\":");
+            sktest_append_string(json, tj_string(tj_get(entry, "default_process")));
+            sktest_appendf(json, ",\"default_filament\":");
+            sktest_append_string(json, tj_string(tj_get(entry, "default_filament")));
         } else {
             const tj_value *compatible = tj_get(entry, "compatible_printers");
             sktest_appendf(json, ",\"compatible_printers\":");

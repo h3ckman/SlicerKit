@@ -82,16 +82,60 @@ extension ProfileLibrary {
         if other.source == source, let same = printers.first(where: { $0.id == other.id }) {
             return same
         }
-        let candidates = printers.filter { printer in
-            Self.normalized(printer.vendor) == Self.normalized(other.vendor)
-                && printer.model.map(Self.normalized) == other.model.map(Self.normalized)
-                && printer.model != nil
+        guard let model = other.model else { return nil }
+        let candidates = printers(vendor: other.vendor, model: model, nozzleDiameter: other.nozzleDiameter)
+        return candidates.first { $0.name == other.name } ?? candidates.first
+    }
+
+    /// This library's printer for one an app saved, or `nil` when the slicer doesn't carry it.
+    ///
+    /// Capitals, spaces, and punctuation don't matter, nor does the make in front of the model:
+    /// `"Ender-3 Pro"` finds the model that OrcaSlicer calls `"Creality Ender-3 Pro"`. The rule
+    /// is the same as ``matchingPrinter(for:)``'s.
+    ///
+    /// - Parameters:
+    ///   - vendor: The make, or `nil` when the app doesn't know it. Then a model that two makes
+    ///     share has no answer.
+    ///   - model: The model as people name it, such as `"Ender-3 Pro"`.
+    ///   - nozzleDiameter: The nozzle in millimeters, which the profile has to have too. With
+    ///     `nil`, a 0.4 mm nozzle comes first, the size nearly every printer is sold with.
+    public func matchingPrinter(vendor: String?, model: String, nozzleDiameter: Double? = nil) -> PrinterProfile? {
+        let candidates = printers(vendor: vendor, model: model, nozzleDiameter: nozzleDiameter)
+        guard Set(candidates.map { Self.normalized($0.vendor) }).count <= 1 else { return nil }
+        return candidates.first
+    }
+
+    /// The printers of a make and model that can have the nozzle, the likeliest nozzle first.
+    private func printers(vendor: String?, model: String, nozzleDiameter: Double?) -> [PrinterProfile] {
+        let vendor = vendor.map(Self.normalized)
+        let sameModel = printers.filter { printer in
+            let make = Self.normalized(printer.vendor)
+            if let vendor, !Self.isSameMake(vendor, make) { return false }
+            guard let printerModel = printer.model else { return false }
+            let makes = [make, vendor].compactMap(\.self)
+            let wanted = Self.normalizedModel(model, withoutMakes: makes)
+            return !wanted.isEmpty && wanted == Self.normalizedModel(printerModel, withoutMakes: makes)
         }
-        let sameNozzle = candidates.filter { printer in
-            guard let a = printer.nozzleDiameter, let b = other.nozzleDiameter else { return true }
-            return abs(a - b) < 0.001
+        func hasNozzle(_ printer: PrinterProfile, _ diameter: Double) -> Bool {
+            printer.nozzleDiameter.map { abs($0 - diameter) < 0.001 } ?? false
         }
-        return sameNozzle.first { $0.name == other.name } ?? sameNozzle.first
+        guard let nozzleDiameter else {
+            return sameModel.filter { hasNozzle($0, 0.4) } + sameModel.filter { !hasNozzle($0, 0.4) }
+        }
+        return sameModel.filter { hasNozzle($0, nozzleDiameter) } + sameModel.filter { $0.nozzleDiameter == nil }
+    }
+
+    /// Whether two normalized makes are one: slicers write "Prusa" and "Prusa Research".
+    private static func isSameMake(_ a: String, _ b: String) -> Bool {
+        a == b || (!a.isEmpty && !b.isEmpty && (a.hasPrefix(b) || b.hasPrefix(a)))
+    }
+
+    /// A model without the make in front: "Creality Ender-3 Pro" is Creality's "Ender-3 Pro".
+    /// Empty when the text is only a make.
+    private static func normalizedModel(_ model: String, withoutMakes makes: [String]) -> String {
+        let model = normalized(model)
+        let make = makes.filter { !$0.isEmpty && model.hasPrefix($0) }.max { $0.count < $1.count }
+        return make.map { String(model.dropFirst($0.count)) } ?? model
     }
 
     /// The process for `printer` closest to `other`: the same name, else the same layer
@@ -157,6 +201,27 @@ extension ProfileLibrary {
     static func material(in name: String) -> String? {
         let tokens = Set(name.uppercased().split { !$0.isLetter }.map(String.init))
         return materials.first { tokens.contains($0) }
+    }
+
+    /// Whether a filament's name says it's of `material`: every word of the material, and no
+    /// other material or filler.
+    static func isMaterial(_ material: String, _ name: String) -> Bool {
+        let wanted = words(material)
+        let found = words(name)
+        let known = Set(materials.map { $0.lowercased() } + ["cf", "gf"])
+        return !wanted.isEmpty && wanted.isSubset(of: found) && found.intersection(known).isSubset(of: wanted)
+    }
+
+    /// The filament of `material` with the fewest words besides: generic ones first, and the
+    /// printer's own make among equals. What follows an "@" names printers, not the filament.
+    func plainestFilament(of material: String, among candidates: [FilamentProfile],
+                          for printer: PrinterProfile) -> FilamentProfile? {
+        func rank(_ filament: FilamentProfile) -> (Int, Int, Int) {
+            let words = Self.words(filament.name.split(separator: "@").first.map(String.init) ?? "")
+            let isGeneric = words.contains("generic") || filament.vendor?.lowercased() == "generic"
+            return (isGeneric ? 0 : 1, words.count, filament.vendor == printer.vendor ? 0 : 1)
+        }
+        return candidates.filter { Self.isMaterial(material, $0.name) }.min { rank($0) < rank($1) }
     }
 
     private static func filamentScore(_ filament: FilamentProfile, material: String?, other: String) -> Double {

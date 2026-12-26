@@ -4,6 +4,8 @@
   "name": "Creality Ender-3 Pro (Klipper)",
   "vendor": "Creality",
   "model": "Ender-3 Pro",
+  "default_process": "0.20mm-shell",
+  "default_filament": "generic-pla",
   "settings": {
     "gcode_flavor": "klipper",
     "bed_width": "235",

@@ -72,6 +72,8 @@ struct ProfileEntry {
     std::string printer_model;
     double nozzle_diameter = 0;
     std::vector<std::string> compatible_printers;
+    std::string default_process;    // a printer's default_print_profile, by name, or empty
+    std::string default_filament;   // the first of a printer's default_filament_profile, or empty
 };
 
 // Every profile found by load_profiles, keyed by vendor, type, and name.

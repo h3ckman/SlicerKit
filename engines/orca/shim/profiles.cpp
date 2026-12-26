@@ -20,6 +20,7 @@
 #include <libslic3r/Config.hpp>
 #include <libslic3r/PrintConfig.hpp>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <new>
@@ -88,6 +89,12 @@ void index_vendor(ProfileIndex &index, const fs::path &bundle, std::vector<std::
                     std::string nozzle = first_string(profile["nozzle_diameter"]);
                     if (!nozzle.empty()) entry.nozzle_diameter = std::strtod(nozzle.c_str(), nullptr);
                 }
+                if (entry.type == "machine") {
+                    if (profile.contains("default_print_profile"))
+                        entry.default_process = first_string(profile["default_print_profile"]);
+                    if (profile.contains("default_filament_profile"))
+                        entry.default_filament = first_string(profile["default_filament_profile"]);
+                }
                 if (profile.contains("compatible_printers") && profile["compatible_printers"].is_array())
                     for (const json &printer : profile["compatible_printers"])
                         if (printer.is_string() && !printer.get<std::string>().empty())
@@ -104,6 +111,22 @@ void index_vendor(ProfileIndex &index, const fs::path &bundle, std::vector<std::
 
 std::string catalog_id(const ProfileEntry &entry) {
     return entry.vendor + "/" + entry.name;
+}
+
+// The catalog id of the profile a printer names as its default, or null when that profile
+// isn't in the catalog or isn't meant for the printer: some of Orca's printers name one that
+// was renamed, or one written for another model.
+json default_id(const ProfileIndex &index, const ProfileEntry &printer, const std::string &type,
+                const std::string &name) {
+    if (name.empty()) return nullptr;
+    const ProfileEntry *entry = index.find(printer.vendor, type, name);
+    if (entry == nullptr || !entry->instantiated) return nullptr;
+    // The catalog lists compatible printers by the profile's own vendor (load_profiles).
+    const auto &fits = entry->compatible_printers;
+    if (!fits.empty() &&
+        (entry->vendor != printer.vendor || std::find(fits.begin(), fits.end(), printer.name) == fits.end()))
+        return nullptr;
+    return catalog_id(*entry);
 }
 
 // Splits "<Vendor>/<name>" at the first slash (vendor folder names have none).
@@ -212,6 +235,8 @@ sk_status load_profiles(sk_engine *engine, const char *folder_path, const char *
                     json printer = {{"id", catalog_id(entry)}, {"name", entry.name}, {"vendor", entry.vendor}};
                     printer["model"] = entry.printer_model.empty() ? json(nullptr) : json(entry.printer_model);
                     printer["nozzle_diameter"] = entry.nozzle_diameter > 0 ? json(entry.nozzle_diameter) : json(nullptr);
+                    printer["default_process"] = default_id(index, entry, "process", entry.default_process);
+                    printer["default_filament"] = default_id(index, entry, "filament", entry.default_filament);
                     printers.push_back(std::move(printer));
                 } else {
                     json profile = {{"id", catalog_id(entry)}, {"name", entry.name}, {"vendor", entry.vendor}};

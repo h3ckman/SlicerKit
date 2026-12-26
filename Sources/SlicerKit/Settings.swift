@@ -385,6 +385,30 @@ extension SettingsSchema.Setting {
     }
 }
 
+extension SettingsSchema.Setting {
+    /// What an engine-native value can mean as a common setting's value: usually one thing,
+    /// several when another key decides between them, none when SlicerKit has no word for it.
+    func commonReadings(of value: String) -> Set<SettingValue> {
+        switch kind {
+        case .bool:
+            guard let isOn = ["1": true, "true": true, "0": false, "false": false][value] else { return [] }
+            guard common == .supports else { return [.toggle(isOn)] }
+            return [.choice(isOn ? "normal" : "off")]
+        case .enumeration:
+            return Set(options.filter { $0.value == value }.compactMap(\.common).map(SettingValue.choice))
+        case .int, .float, .ints, .floats, .percent, .floatOrPercent:
+            // A vector setting has one value per extruder; it's one value when they're equal.
+            let parts = Set(value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) })
+            guard parts.count == 1, let text = parts.first else { return [] }
+            let isPercent = text.hasSuffix("%")
+            guard let number = Double(isPercent ? String(text.dropLast()) : text), number.isFinite else { return [] }
+            return [isPercent || kind == .percent ? .percent(number) : .number(number)]
+        default:
+            return []
+        }
+    }
+}
+
 extension SettingsSchema {
     /// Engine-native values for common settings: every key each one maps to.
     func engineValues(for common: [CommonSetting: SettingValue]) throws(SlicingSession.Error) -> [SettingKey: String] {
@@ -415,6 +439,31 @@ extension SettingsSchema {
             }
         }
         return values
+    }
+
+    /// The common settings that engine-native `values` amount to: `engineValues(for:)` turned
+    /// around. A key that `values` lacks counts with its default. A setting is left out when
+    /// its keys disagree, or when the engine's value has no word in SlicerKit.
+    func commonValues(in values: [SettingKey: String]) -> [CommonSetting: SettingValue] {
+        var result: [CommonSetting: SettingValue] = [:]
+        for (common, targets) in Dictionary(grouping: settings.filter { $0.common != nil }, by: { $0.common! }) {
+            let readings = targets.map { target in
+                (values[target.key] ?? target.defaultValue).map(target.commonReadings(of:)) ?? []
+            }
+            // A part that says "off" settles it, whatever style is chosen beside it.
+            let off = SettingValue.choice("off")
+            if common == .supports, readings.contains([off]) {
+                result[common] = off
+                continue
+            }
+            // A bare switch says "on" and no more, so it only decides when nothing else does.
+            let styles = zip(targets, readings).filter { $0.0.kind != .bool }.map(\.1)
+            let deciding = styles.isEmpty ? readings : styles
+            guard let first = deciding.first, !readings.contains([]) else { continue }
+            let agreed = deciding.dropFirst().reduce(first) { $0.intersection($1) }
+            if agreed.count == 1 { result[common] = agreed.first }
+        }
+        return result
     }
 
     /// Checks engine-native overrides: every key known, every value within its limits.

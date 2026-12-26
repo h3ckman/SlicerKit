@@ -37,6 +37,10 @@ public protocol SlicingEngine: Sendable {
     var bundledProfiles: ProfileLibrary { get async throws }   // the curated subset in the engine package
     func profiles(contentsOf folder: URL) async throws -> ProfileLibrary
 }
+extension SlicingEngine {
+    /// The shared settings a configuration comes with, no plate needed.
+    public func commonSettings(for configuration: SlicingSession.Configuration) async throws -> [CommonSetting: SettingValue]
+}
 
 /// Native engines (everything that implements sk_engine.h) are built from this.
 /// An engine package's whole adapter is a type that wraps one:
@@ -161,7 +165,10 @@ public final class ProfileLibrary: Sendable {                  // one engine's c
     public func printer(named name: String) throws -> PrinterProfile
     public func process(named name: String, for printer: PrinterProfile) throws -> ProcessProfile
     public func filament(named name: String, for printer: PrinterProfile) throws -> FilamentProfile
+    public func defaultProcess(for printer: PrinterProfile) -> ProcessProfile?  // what the slicer's profiles name, or nil
+    public func defaultFilament(for printer: PrinterProfile, material: String? = nil) -> FilamentProfile?
     public func matchingPrinter(for other: PrinterProfile) -> PrinterProfile?   // across engines, by vendor and model
+    public func matchingPrinter(vendor: String?, model: String, nozzleDiameter: Double? = nil) -> PrinterProfile?  // a saved one
 }
 
 public struct CommonSetting: RawRepresentable, Hashable, Sendable {  // ../engines.md › Common settings
@@ -190,6 +197,29 @@ public struct GCodePreview: View {
 // .gcodePreviewPalette(_:)  (apps' feature-color tokens), .gcodePreviewControls(.hidden)
 ```
 
+## The calls every app makes
+SlicerKit is the one layer between an app and a slicer. **An app asks SlicerKit, and SlicerKit asks the slicer.** So the iPhone, Android and desktop apps make the same calls, whichever slicer is behind them.
+
+| When the person | The app calls |
+|---|---|
+| picks a slicer | `descriptor` and `availability`: its name, version and capabilities. What it can't do stays hidden |
+| opens a printer they saved | `bundledProfiles` (or `profiles(contentsOf:)`), then `matchingPrinter(vendor:model:nozzleDiameter:)`. `nil` means this slicer doesn't carry it: say so |
+| picks a printer | `printers`, then `defaultProcess(for:)` and `defaultFilament(for:material:)` for what it starts with. `nil` means nothing is picked yet |
+| picks a print setting or a filament | `processes(for:)` and `filaments(for:)`: only what fits the printer |
+| looks at the settings | `commonSettings(for:)` for the values the choice comes with; `settingsSchema` for every setting's label, limits and choices |
+| changes a setting | `Configuration.common` for the 13 shared settings, `Configuration.overrides` for any other, under its key in the schema |
+| slices, watches or stops | `estimate()` (will it fit in memory?), `process(requests:)`, `outputs`, `progress`, `cancel()` |
+| switches to another slicer | `carried(to:)`, and shows the report of what changed on the way |
+| previews, exports or prints the result | GCodeKit's `GCodeDocument` and `GCodeGuard` |
+
+**What an app never does itself:**
+- **Call a slicer directly,** or have code for one slicer only. The one place that names slicers is the app's list of engines.
+- **Use a slicer's own setting names** (`sparse_infill_density`) in its code. They come from the schema, for a screen that lists them all.
+- **Read meaning into a profile's name,** such as a layer height, a material or which printer it's for.
+- **Pick the first in a list** when a call returns `nil`. No answer is an answer: show it and let the person choose.
+- **Slice a made-up model** to learn a setting.
+
+## How it behaves
 **Concurrency:** the ABI's `job_run` blocks, so the session runs it on its own thread (never Swift's cooperative pool or the main actor) and feeds `outputs` from there. `cancel()` and task cancellation both call `job_cancel`. One request runs at a time per session. Two engines never slice at the same time in one app: each has its own thread pool, and memory is the limit.
 
 **Settings order:** the profiles, then `common` (mapped through the engine's schema, choices included), then `overrides`. Overrides are checked against the schema before the engine sees them; the engine's `validate_config` errors fail the request and its warnings arrive as `.warning` outputs.

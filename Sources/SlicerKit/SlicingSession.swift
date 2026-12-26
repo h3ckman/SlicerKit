@@ -59,18 +59,7 @@ public final class SlicingSession: Sendable {
         if !configuration.thumbnails.isEmpty, !capabilities.contains(.thumbnails) {
             throw Error.unsupported(.thumbnails)
         }
-        let profiles: [ProfileSource?] = [configuration.printer?.source, configuration.process?.source,
-                                          configuration.filament?.source]
-        if profiles.contains(where: { $0 != nil }) {
-            guard let source = profiles[0], profiles.allSatisfy({ $0 == source }) else {
-                throw Error.engine(message: Localized.string(
-                    "error.mixedProfiles", default: "The printer, process, and filament must all come from one profile library."))
-            }
-            guard source.engineID == engine.descriptor.id else {
-                throw Error.engine(message: Localized.string(
-                    "error.foreignProfiles", default: "The profiles belong to another slicer (%@).", source.engineID))
-            }
-        }
+        try configuration.checkProfiles(for: engine.descriptor.id)
         let instance = try EngineInstance(library: engine.nativeEngine.library,
                                           maximumThreadCount: configuration.maximumThreadCount)
         let (stream, continuation) = AsyncThrowingStream<Output, any Swift.Error>.makeStream()
@@ -566,48 +555,7 @@ extension SlicingSession {
         /// Call with `engineLock` held.
         func resolvedSettings() throws(Error) -> (settings: ResolvedSettings, warnings: [Warning]) {
             if let resolved = locked({ resolved }) { return resolved }
-            let schema = try instance.settingsSchemaIfAvailable()
-            var settings: [SettingKey: String] = [:]
-            if !configuration.common.isEmpty {
-                guard let schema else {
-                    throw .unsupportedSetting(configuration.common.keys.min { $0.rawValue < $1.rawValue }!)
-                }
-                settings = try schema.engineValues(for: configuration.common)
-            }
-            try schema?.check(configuration.overrides)
-            settings.merge(configuration.overrides) { _, override in override }
-
-            let flat: [String: String]
-            if let printer = configuration.printer, let process = configuration.process,
-               let filament = configuration.filament {
-                flat = try instance.resolvedConfiguration(printer: printer, process: process, filament: filament,
-                                                          overrides: settings)
-            } else {
-                flat = Dictionary(uniqueKeysWithValues: settings.map { ($0.key.rawValue, $0.value) })
-            }
-
-            var warnings: [Warning] = []
-            for issue in try instance.validate(flat) ?? [] {
-                switch issue.severity {
-                case "error":
-                    guard let key = issue.key else { throw .engine(message: issue.message) }
-                    throw .invalidSetting(SettingKey(rawValue: key), reason: issue.message)
-                case "warning":
-                    warnings.append(Warning(code: "setting:\(issue.key ?? "")", message: issue.message, objects: []))
-                default:
-                    continue
-                }
-            }
-
-            let canonical: String
-            do {
-                canonical = try ABIJSON.encode(flat)
-            } catch {
-                throw .engine(message: "Couldn’t encode the configuration: \(error)")
-            }
-            let result = (ResolvedSettings(values: Dictionary(uniqueKeysWithValues: flat.map { (SettingKey(rawValue: $0.key), $0.value) }),
-                                           sha256: SHA256Digest.hex(of: Data(canonical.utf8))),
-                          warnings)
+            let result = try instance.resolvedSettings(for: configuration)
             locked { resolved = result }
             return result
         }

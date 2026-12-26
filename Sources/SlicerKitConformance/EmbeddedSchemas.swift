@@ -27,7 +27,15 @@ extension ABISchemas {
                 "name": { "type": "string" },
                 "vendor": { "type": "string" },
                 "model": { "type": ["string", "null"], "description": "Printer model, for matching printers across engines by vendor and model." },
-                "nozzle_diameter": { "type": ["number", "null"] }
+                "nozzle_diameter": { "type": ["number", "null"] },
+                "default_process": {
+                  "type": ["string", "null"],
+                  "description": "Id of the process the engine's own profiles start this printer with. It must be in this catalog and apply to this printer; null or absent when the profiles name none that does."
+                },
+                "default_filament": {
+                  "type": ["string", "null"],
+                  "description": "Id of the filament the engine's own profiles start this printer with, under the same rules as default_process."
+                }
               }
             },
             "profile": {
@@ -142,7 +150,7 @@ extension ABISchemas {
                 "commit": { "type": ["string", "null"] }
               }
             },
-            "profile_format": { "type": "string", "description": "The engine's profile format, for example \"orca-json\" or \"prusa-ini\"; \"none\" if it has none." },
+            "profile_format": { "type": "string", "description": "The engine's profile format, for example \"orca-json\" or \"prusa-yaml\"; \"none\" if it has none." },
             "capabilities": {
               "type": "array",
               "description": "Names defined by SlicerKit (docs/engines.md, Capabilities); engines never invent their own.",
