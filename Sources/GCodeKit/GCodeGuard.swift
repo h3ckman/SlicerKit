@@ -220,7 +220,9 @@ extension GCodeGuard {
         /// The highest the nozzle may go. `nil`: the file's `printable_height` or
         /// `max_print_height`; without either, only the bottom (Z 0) is checked.
         public var maximumZ: Double?
-        /// How far outside the bed shape the head may travel.
+        /// How far outside the bed shape the head may travel. In a file without layer markers,
+        /// it may print there too. Start code may go as far as ``startMargin``: set both for a
+        /// printer with little room around its bed.
         public var travelMargin = 5.0
         /// How far outside the bed shape the start code may travel and print, when that's more
         /// than ``travelMargin``. Printers wait and purge just off the printable area: a Prusa
@@ -269,7 +271,7 @@ extension GCodeGuard {
 
         /// The largest cross-section (filament volume per millimeter of XY travel, mm²) an
         /// extruding move may have. `nil`: four times the nozzle diameter squared, about seven
-        /// times a typical line.
+        /// times a typical line. Start code may lay a line of ``maximumStartCrossSection``.
         public var maximumCrossSection: Double?
         /// The largest cross-section (mm²) an extruding move in the start code may have, when
         /// that's more than ``maximumCrossSection``. Purge lines are thick on purpose, and a

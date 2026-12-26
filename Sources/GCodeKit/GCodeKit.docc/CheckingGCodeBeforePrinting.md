@@ -75,14 +75,13 @@ nozzle. So two limits are looser before the first layer:
 
 Both leave a little room above what Prusa's printers do: the CORE One waits 9 mm off the bed, and
 the XL purges a line 2.41 mm² thick. A start code limit never tightens the print's: the larger of
-the two applies. If you know a printer has less room around its bed, set
-``GCodeGuard/Configuration/startMargin`` lower.
+the two applies. If you know a printer has less room around its bed, set both margins lower.
 
 Start code ends at the first layer marker (`;LAYER_CHANGE` or `;LAYER:`). A file without markers
 doesn't say where its start code ends, so neither looser limit applies to it: moves and purge
 lines may go ``GCodeGuard/Configuration/travelMargin`` off the bed, and no line may be thicker than
-``GCodeGuard/Configuration/maximumCrossSection``. Everything else, such as heating before extruding and the most filament one move may push, is the
-same for start code as for the print.
+``GCodeGuard/Configuration/maximumCrossSection``. Everything else, such as heating before
+extruding and the most filament one move may push, is the same for start code as for the print.
 
 ### What's checked
 
