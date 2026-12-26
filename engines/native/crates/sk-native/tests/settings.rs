@@ -131,14 +131,8 @@ fn profiles_load_and_resolve() {
 fn a_printer_names_what_it_starts_with() {
     let dir = tempfile::tempdir().unwrap();
     let write = |name: &str, body: &str| std::fs::write(dir.path().join(name), body).unwrap();
-    write(
-        "a.json",
-        r#"{"type":"printer","id":"good","name":"Good","default_process":"fast","default_filament":"pla","settings":{}}"#,
-    );
-    write(
-        "b.json",
-        r#"{"type":"printer","id":"bad","name":"Bad","default_process":"fast","default_filament":"nowhere","settings":{}}"#,
-    );
+    write("a.json", r#"{"type":"printer","id":"good","name":"Good","default_process":"fast","default_filament":"pla","settings":{}}"#);
+    write("b.json", r#"{"type":"printer","id":"bad","name":"Bad","default_process":"fast","default_filament":"nowhere","settings":{}}"#);
     write("c.json", r#"{"type":"printer","id":"none","name":"None","settings":{}}"#);
     write("d.json", r#"{"type":"process","id":"fast","name":"Fast","compatible_printers":["good"],"settings":{}}"#);
     write("e.json", r#"{"type":"filament","id":"pla","name":"PLA","settings":{}}"#);

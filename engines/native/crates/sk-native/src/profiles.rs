@@ -84,7 +84,8 @@ impl Catalog {
                 if let Some(id) = id
                     && self.default_id(printer, kind, Some(id)).is_none()
                 {
-                    messages.push(format!("{}: the default {kind:?} '{id}' isn't in the folder or isn't meant for this printer", printer.id));
+                    messages
+                        .push(format!("{}: the default {kind:?} '{id}' isn't in the folder or isn't meant for this printer", printer.id));
                 }
             }
         }
