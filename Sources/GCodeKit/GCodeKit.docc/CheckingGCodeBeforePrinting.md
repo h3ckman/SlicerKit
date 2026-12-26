@@ -79,7 +79,7 @@ print's: the larger of the two applies. If you know a printer has less room arou
 both margins lower.
 
 Two kinds of Prusa printer purge more than 3 mm² and still fail: the CORE One INDX (up to
-9.0 mm²), and an XL or XL+ with several tools when the filament asks for a bigger purge (7.2 mm²).
+9.0 mm²), and an XL or XL+ with several tools (7.2 mm²).
 See [SlicerKit issue 137](https://github.com/h3ckman/SlicerKit/issues/137).
 
 Start code ends at the first layer marker (`;LAYER_CHANGE`, `;CHANGE_LAYER`, or `;LAYER:`). A file

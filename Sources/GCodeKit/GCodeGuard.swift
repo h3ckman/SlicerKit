@@ -226,7 +226,8 @@ extension GCodeGuard {
         public var travelMargin = 5.0
         /// How far outside the bed shape the start code may travel and print, when that's more
         /// than ``travelMargin``. Printers wait and purge just off the printable area: a Prusa
-        /// CORE One waits 9 mm in front of it, and a Prusa XL purges 8 mm in front of it.
+        /// CORE One waits 9 mm in front of it, and a Prusa XL with one tool purges 8 mm in
+        /// front of it.
         ///
         /// Start code is what comes before the first layer marker (`;LAYER_CHANGE`,
         /// `;CHANGE_LAYER`, or `;LAYER:`). A file without one is all print, so its limit is
