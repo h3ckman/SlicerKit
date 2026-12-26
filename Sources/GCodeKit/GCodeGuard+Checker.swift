@@ -18,13 +18,13 @@ extension GCodeGuard {
         private let maximumCrossSection: Double
         private let startMacros: Set<String>
         private let endMacros: Set<String>
-        private let issueLimit: Int
 
         // Report
-        private struct Key: Hashable { var rule: Rule; var severity: Severity }
-        private var issues: [Issue] = []
-        private var kept: [Key: Int] = [:]
-        private var omitted: [Rule: Int] = [:]
+        private var findings: Findings
+        /// What only start code may do. Start code ends at the first layer marker, so only that
+        /// marker shows these were start code, and it drops them. In a file without one they
+        /// could be the print, so they're reported at the end of the file.
+        private var held: Findings
 
         // Reading
         private var lineNumber = 0
@@ -106,7 +106,8 @@ extension GCodeGuard {
             maximumCrossSection = configuration.maximumCrossSection ?? 4 * nozzle * nozzle
             startMacros = Set(configuration.startMacros.map { $0.uppercased() })
             endMacros = Set(configuration.endMacros.map { $0.uppercased() })
-            issueLimit = max(1, configuration.maximumIssuesPerRule)
+            findings = Findings(limit: max(1, configuration.maximumIssuesPerRule))
+            held = findings
         }
 
         // MARK: Lines
@@ -144,13 +145,12 @@ extension GCodeGuard {
 
         mutating func finish() -> Report {
             if !carry.isEmpty { flushCarry() }
+            findings.merge(held)
             finishSpeeds()
             finishEnd()
             finishNotices()
-            let ordered = issues.enumerated().sorted {
-                ($0.element.line ?? -1, $0.offset) < ($1.element.line ?? -1, $1.offset)
-            }.map(\.element)
-            return Report(issues: ordered, omittedIssueCounts: omitted, configuration: configuration, lineCount: lineNumber)
+            return Report(issues: findings.ordered, omittedIssueCounts: findings.omitted, configuration: configuration,
+                          lineCount: lineNumber)
         }
 
         private mutating func line(_ raw: UnsafeBufferPointer<UInt8>) {
@@ -669,6 +669,14 @@ extension GCodeGuard {
             if words.has(.e) { extruder = words.e * unitScale }
         }
 
+        /// Whether no layer marker has come yet: start code, or a file without markers.
+        private var beforeFirstMarker: Bool { markerCount == 0 }
+
+        private mutating func passMarker() {
+            markerCount += 1
+            held.removeAll()
+        }
+
         private var layer: Int { markerCount > 0 ? markerCount - 1 : max(0, heightLayers - 1) }
 
         private mutating func move(to end: SIMD3<Double>, extrusion delta: Double, arc: Parser.Arc?) {
@@ -742,8 +750,9 @@ extension GCodeGuard {
 
         private mutating func checkBounds(from start: SIMD3<Double>, to end: SIMD3<Double>, arc: Parser.Arc?, prints: Bool) {
             guard prints || configuration.checksTravel else { return }
-            // Purge lines in the start G-code, and travel, may use the margin around the bed.
-            let margin = prints && markerCount > 0 ? configuration.tolerance : configuration.travelMargin + configuration.tolerance
+            // Travel, and anything before the first marker, may use the margin around the bed.
+            let margin = prints && !beforeFirstMarker ? 0 : configuration.travelMargin
+            let limit = margin + configuration.tolerance
             // Only what the move changes: a lift where the head already is was reported getting there.
             let xyKnown = known & 0b011 == 0b011 && (arc != nil || start.x != end.x || start.y != end.y)
             let zKnown = known & 0b100 != 0 && start.z != end.z
@@ -751,7 +760,7 @@ extension GCodeGuard {
                 var worst: (distance: Double, point: SIMD3<Double>)?
                 func test(_ point: SIMD3<Double>) {
                     let distance = bed.distanceOutside(SIMD2(point.x, point.y))
-                    if distance > margin, distance > worst?.distance ?? 0 { worst = (distance, point) }
+                    if distance > limit, distance > worst?.distance ?? 0 { worst = (distance, point) }
                 }
                 if let arc {
                     let pieces = arc.pieces
@@ -765,11 +774,16 @@ extension GCodeGuard {
                 if let worst {
                     let point = worst.point
                     let verb = prints ? "Prints at" : "Travels to"
-                    let allowed = margin > configuration.tolerance
-                        ? "; the head may go \(Self.format(configuration.travelMargin)) mm beyond it" : ""
-                    report(.insideBed, .failure,
-                           "\(verb) X \(Self.format(point.x)) Y \(Self.format(point.y)), \(Self.format(worst.distance)) mm outside the bed (\(bed.size))\(allowed).",
-                           position: point, limit: margin, value: worst.distance)
+                    let place = "\(verb) X \(Self.format(point.x)) Y \(Self.format(point.y)), \(Self.format(worst.distance)) mm outside the bed (\(bed.size))"
+                    let startMargin = max(margin, configuration.startMargin)
+                    if beforeFirstMarker, worst.distance > startMargin + configuration.tolerance {
+                        report(.insideBed, .failure, "\(place); start code may go \(Self.format(startMargin)) mm beyond it.",
+                               position: point, limit: startMargin + configuration.tolerance, value: worst.distance)
+                    } else {
+                        let allowed = margin > 0 ? "; the head may go \(Self.format(margin)) mm beyond it" : ""
+                        report(.insideBed, .failure, "\(place)\(allowed).", position: point, limit: limit, value: worst.distance,
+                               unlessStartCode: true)
+                    }
                 }
             }
             if zKnown {
@@ -799,9 +813,12 @@ extension GCodeGuard {
             if filament > 0, xy > 0 {
                 let area = volume / xy
                 if area > maximumCrossSection {
+                    let startLimit = max(maximumCrossSection, configuration.maximumStartCrossSection)
+                    let startCodeMay = area <= startLimit
+                    let limit = beforeFirstMarker && !startCodeMay ? startLimit : maximumCrossSection
                     report(.extrusionInRange, .failure,
-                           "Pushes \(Self.format(filament)) mm of filament over \(Self.format(xy)) mm: a line \(Self.format(area)) mm² in cross-section, more than \(Self.format(maximumCrossSection)) mm².",
-                           position: point, limit: maximumCrossSection, value: area)
+                           "Pushes \(Self.format(filament)) mm of filament over \(Self.format(xy)) mm: a line \(Self.format(area)) mm² in cross-section, more than \(Self.format(limit)) mm².",
+                           position: point, limit: limit, value: area, unlessStartCode: startCodeMay)
                 } else if xy > 1, area < configuration.minimumCrossSection {
                     report(.extrusionInRange, .warning,
                            "Pushes \(Self.format(filament)) mm of filament over \(Self.format(xy)) mm: a line \(Self.format(area)) mm² in cross-section, less than \(Self.format(configuration.minimumCrossSection)) mm².",
@@ -827,9 +844,9 @@ extension GCodeGuard {
             guard i < text.count else { return }
             let text = UnsafeBufferPointer(rebasing: text[i...])
             if Parser.value(text, after: "LAYER_CHANGE") != nil || Parser.value(text, after: "CHANGE_LAYER") != nil {
-                markerCount += 1
+                passMarker()
             } else if let value = Parser.value(text, after: "LAYER:") {
-                markerCount += 1
+                passMarker()
                 var j = 0
                 if let number = Parser.number(value, &j, value.count) {
                     if let previous = markerNumber, number < previous { floorZ = nil }  // the next object
@@ -925,23 +942,21 @@ extension GCodeGuard {
 
         // MARK: Reporting
 
+        /// Reports a finding at the current line. One that start code is allowed
+        /// (`unlessStartCode`) waits in `held` until the first layer marker or the end of the file.
         private mutating func report(_ rule: Rule, _ severity: Severity, _ message: String, position: SIMD3<Double>? = nil,
-                                     limit: Double? = nil, value: Double? = nil) {
-            report(rule, severity, message, line: lineNumber, layer: layer, position: position, limit: limit, value: value)
+                                     limit: Double? = nil, value: Double? = nil, unlessStartCode: Bool = false) {
+            guard !configuration.disabledRules.contains(rule) else { return }
+            let issue = Issue(rule: rule, severity: severity, message: message, line: lineNumber, layer: layer,
+                              position: position, limit: limit, value: value)
+            if unlessStartCode, beforeFirstMarker { held.add(issue) } else { findings.add(issue) }
         }
 
         private mutating func report(_ rule: Rule, _ severity: Severity, _ message: String, line: Int?, layer: Int?,
                                      position: SIMD3<Double>? = nil, limit: Double? = nil, value: Double? = nil) {
             guard !configuration.disabledRules.contains(rule) else { return }
-            let key = Key(rule: rule, severity: severity)
-            let count = kept[key, default: 0]
-            guard count < issueLimit else {
-                omitted[rule, default: 0] += 1
-                return
-            }
-            kept[key] = count + 1
-            issues.append(Issue(rule: rule, severity: severity, message: message, line: line, layer: layer,
-                                position: position, limit: limit, value: value))
+            findings.add(Issue(rule: rule, severity: severity, message: message, line: line, layer: layer,
+                               position: position, limit: limit, value: value))
         }
 
         /// Up to three decimals, without trailing zeros: `220`, `0.2`, `1.203`.
@@ -952,6 +967,51 @@ extension GCodeGuard {
             while text.hasSuffix("0") { text.removeLast() }
             return text
         }
+    }
+
+    // MARK: - Findings
+
+    /// Issues in the order they were found, up to a limit per rule and severity; the rest are
+    /// counted.
+    private struct Findings {
+        private struct Key: Hashable { var rule: Rule; var severity: Severity }
+        private let limit: Int
+        private var issues: [Issue] = []
+        private var kept: [Key: Int] = [:]
+        private(set) var omitted: [Rule: Int] = [:]
+
+        init(limit: Int) { self.limit = limit }
+
+        /// By line, with issues about the whole file first.
+        var ordered: [Issue] {
+            issues.enumerated().sorted {
+                ($0.element.line ?? -1, $0.offset) < ($1.element.line ?? -1, $1.offset)
+            }.map(\.element)
+        }
+
+        mutating func add(_ issue: Issue) {
+            let key = Key(rule: issue.rule, severity: issue.severity)
+            let count = kept[key, default: 0]
+            guard count < limit else {
+                omitted[issue.rule, default: 0] += 1
+                return
+            }
+            kept[key] = count + 1
+            issues.append(issue)
+        }
+
+        /// Adds another collection's issues, keeping the first of both by line.
+        mutating func merge(_ other: Findings) {
+            guard !other.issues.isEmpty else { return }
+            omitted.merge(other.omitted, uniquingKeysWith: +)
+            issues += other.issues
+            let all = ordered
+            issues = []
+            kept = [:]
+            for issue in all { add(issue) }
+        }
+
+        mutating func removeAll() { self = Findings(limit: limit) }
     }
 
     // MARK: - Bed

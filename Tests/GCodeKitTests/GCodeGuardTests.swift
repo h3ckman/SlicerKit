@@ -871,4 +871,22 @@ struct StartCodeTests {
         #expect(issues(report, .insideBed).map(\.line) == [37])
         #expect(report.omittedIssueCounts.isEmpty)
     }
+
+    @Test("The start code's limits can be tightened, but never below the print's")
+    func limits() {
+        let text = warmUp + waitAndPurge + firstLayer + end
+        let tight = check(text) {
+            $0.startMargin = 7
+            $0.maximumStartCrossSection = 2
+        }
+        #expect(issues(tight, .insideBed).map(\.limit) == [7.01, 7.01, 7.01, 7.01])
+        #expect(issues(tight, .extrusionInRange).map(\.limit) == [2])
+        let printLimits = check(text) {
+            $0.startMargin = 0
+            $0.travelMargin = 9
+            $0.maximumStartCrossSection = 0
+            $0.maximumCrossSection = 2.5
+        }
+        #expect(printLimits.isPassing, "\(printLimits.failures.map(\.message))")
+    }
 }
