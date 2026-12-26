@@ -128,6 +128,53 @@ struct OrcaSlicerEngineTests {
         #expect(profiles.filaments(for: printer).contains { $0.name == Self.filamentName })
     }
 
+    /// Engine binaries from before the catalog named defaults don't have them.
+    static func namesDefaults(_ library: ProfileLibrary) -> Bool {
+        library.printers.contains { $0.defaultProcessID != nil }
+    }
+
+    @Test("The Ender-3 Pro starts with the process and filament Orca's own profiles name")
+    func printerDefaults() async throws {
+        let library = try await engine.bundledProfiles
+        try #require(Self.namesDefaults(library), "the engine binary is older than the catalog's defaults: rebuild it")
+        let printer = try library.printer(named: Self.printerName)
+        #expect(library.defaultProcess(for: printer)?.name == "0.20mm Standard @Creality Ender3 Pro 0.4")
+        #expect(library.defaultFilament(for: printer)?.name == "Generic PLA @Creality")
+        let petg = try #require(library.defaultFilament(for: printer, material: "PETG"))
+        #expect(petg.name.contains("Generic PETG"))
+
+        // Orca names some defaults that aren't there or aren't meant for the printer; the shim leaves those out.
+        for printer in library.printers {
+            if printer.defaultProcessID != nil { #expect(library.defaultProcess(for: printer) != nil, "\(printer.name)") }
+            if printer.defaultFilamentID != nil { #expect(library.defaultFilament(for: printer) != nil, "\(printer.name)") }
+        }
+        let withProcess = library.printers.filter { $0.defaultProcessID != nil }.count
+        let withFilament = library.printers.filter { $0.defaultFilamentID != nil }.count
+        print("defaults: \(withProcess) processes and \(withFilament) filaments for \(library.printers.count) printers")
+    }
+
+    @Test("A saved printer finds its Orca profile, and one Orca doesn't carry finds none")
+    func savedPrinter() async throws {
+        let library = try await engine.bundledProfiles
+        #expect(library.matchingPrinter(vendor: nil, model: "Ender-3 Pro", nozzleDiameter: 0.4)?.name == Self.printerName)
+        #expect(library.matchingPrinter(vendor: "Creality", model: "Ender-3 Pro")?.name == Self.printerName)
+        #expect(library.matchingPrinter(vendor: "Nobody", model: "Printer 9000", nozzleDiameter: 0.4) == nil)
+    }
+
+    @Test("The shared settings of a choice of profiles read back without a plate")
+    func settingsWithoutAPlate() async throws {
+        var configuration = try await configuration()
+        let values = try await engine.commonSettings(for: configuration)
+        #expect(values[.layerHeight] == .millimeters(0.2))
+        #expect(values[.infillDensity] == .percent(15))
+        #expect(values[.supports] == .choice("off"))
+        print("shared settings: \(values.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: ", "))")
+        for choice in ["normal", "tree"] {
+            configuration.common[.supports] = .choice(choice)
+            #expect(try await engine.commonSettings(for: configuration)[.supports] == .choice(choice))
+        }
+    }
+
     @Test("A 20 mm cube slices through SlicingSession.slice")
     func sliceCube() async throws {
         let folder = try folder()
