@@ -881,6 +881,13 @@ struct StartCodeTests {
         ])
     }
 
+    @Test("Without a layer marker the last line counts too, even when it doesn't end in a newline")
+    func noMarkersLastLine() {
+        let bounds = issues(check(warmUp + "G1 X110 Y-9 F4800"), .insideBed)
+        #expect(bounds.map(\.line) == [7])
+        #expect(bounds.map(\.limit) == [5.01])
+    }
+
     @Test("Without a layer marker the report keeps the first issues and counts the rest")
     func noMarkersCap() {
         // Every other move is outside the start code's limit too.
