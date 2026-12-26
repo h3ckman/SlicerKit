@@ -213,7 +213,8 @@ struct OrcaSlicerEngineTests {
                                      "default_print_profile": "0.20mm Standard @Acme"]),
             profile("base big nozzle", from: "base machine", ["nozzle_diameter": ["0.6"]]),
             profile("Cube 0.4", from: "base machine"),
-            profile("Cube 0.6", from: "base big nozzle", ["default_print_profile": "0.30mm Standard @Acme Cube (0.6 nozzle)"]),
+            profile("Cube 0.6", from: "base big nozzle", ["default_print_profile": "0.30mm Standard @Acme Cube (0.6 nozzle)",
+                                                          "default_filament_profile": "Acme PETG;Acme PLA"]),
             profile("Cube 0.8", from: "base machine", ["nozzle_diameter": ["0.8"], "default_print_profile": "0.40mm Standard @Acme"]),
             profile("Cube 1.0", from: "base machine", ["nozzle_diameter": ["1.0"], "default_print_profile": ""]),
             profile("Sphere 0.4", from: "base machine", ["printer_model": "Acme Sphere", "default_print_profile": "0.30mm Standard @Acme 0.4"]),
@@ -233,7 +234,10 @@ struct OrcaSlicerEngineTests {
             profile("0.10mm Orphan", from: "base that isn't there"),
             profile("base loop A", from: "base loop B"), profile("base loop B", from: "base loop A"),
             profile("0.10mm Loop", from: "base loop A"),
-        ], filaments: [profile("Acme PLA", ["compatible_printers": ["Cube 0.4", "Cube 0.6"]])], in: root)
+        ], filaments: [
+            profile("Acme PLA", ["compatible_printers": ["Cube 0.4", "Cube 0.6"]]),
+            profile("Acme PETG", ["compatible_printers": ["Cube 0.6"]]),
+        ], in: root)
 
         let library = try await engine.profiles(contentsOf: root)
         let printers = Dictionary(uniqueKeysWithValues: library.printers.map { ($0.name, $0) })
@@ -251,7 +255,9 @@ struct OrcaSlicerEngineTests {
             "Cone 0.4": nil,  // the only one with the same words lists no printer
         ])
         #expect(printers.mapValues(\.defaultFilamentID) == [
-            "Cube 0.4": "Acme/Acme PLA", "Cube 0.6": "Acme/Acme PLA", "Cube 0.8": nil, "Cube 1.0": nil, "Sphere 0.4": nil, "Cone 0.4": nil,
+            "Cube 0.4": "Acme/Acme PLA",  // its parent's
+            "Cube 0.6": "Acme/Acme PETG",  // the first of its own list, written as one text
+            "Cube 0.8": nil, "Cube 1.0": nil, "Sphere 0.4": nil, "Cone 0.4": nil,  // the one named is for other printers
         ])
 
         let fits = Dictionary(uniqueKeysWithValues: library.processes.map { ($0.name, $0.compatiblePrinterIDs) })
