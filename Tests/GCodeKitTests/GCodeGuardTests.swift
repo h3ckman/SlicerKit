@@ -797,3 +797,143 @@ struct GuardTextArgumentTests {
         #expect(report.issues.isEmpty, "\(report.issues.map(\.message))")
     }
 }
+
+@Suite("G-code guard: start code before the first layer")
+struct StartCodeTests {
+    /// Homes, heats, and waits, without a layer marker.
+    private let warmUp = "G28\nG90\nM83\nM140 S60\nM190 S60\nM109 S200\n"
+    /// Waits 9 mm in front of the bed, then purges 8 mm in front of it: 10 mm of filament over
+    /// 10 mm, 2.41 mm² in cross-section.
+    private let waitAndPurge = "G1 Z10 F720\nG1 X110 Y-9 F4800\nG1 X30 Y-8 Z0.2 F6000\nG1 X40 E10 F500\nG1 X70 E9 F800\n"
+    private let firstLayer = ";LAYER_CHANGE\n;Z:0.2\nG1 X10 Y10 Z0.2 F9000\nG1 X20 Y10 E0.4 F1800\n"
+
+    @Test("A thick purge line and a wait off the bed pass before the first layer")
+    func startCode() {
+        let report = check(warmUp + waitAndPurge + firstLayer + end)
+        #expect(report.issues.isEmpty, "\(report.issues.map(\.message))")
+    }
+
+    @Test("Every slicer's first layer marker ends the start code", arguments: [";LAYER_CHANGE", "; CHANGE_LAYER", ";LAYER:0"])
+    func markers(marker: String) {
+        let layer = marker + "\nG1 X10 Y10 Z0.2 F9000\nG1 X20 Y10 E0.4 F1800\n"
+        let startCode = check(warmUp + waitAndPurge + layer + end)
+        #expect(startCode.issues.isEmpty, "\(startCode.issues.map(\.message))")
+        let print = check(warmUp + layer + waitAndPurge + end)
+        #expect(issues(print, .insideBed).map(\.line) == [11, 12, 13, 14])
+    }
+
+    @Test("The purge line's limit doesn't shrink with the nozzle", arguments: [0.25, 0.4, 0.6, 0.8])
+    func anyNozzle(diameter: Double) {
+        let report = check(warmUp + waitAndPurge + firstLayer + end) { $0.nozzleDiameter = diameter }
+        #expect(report.isPassing, "\(report.failures.map(\.message))")
+    }
+
+    @Test("The same moves after the first layer marker fail, with the print's limits")
+    func print() {
+        let report = check(warmUp + firstLayer + waitAndPurge + "G1 X10 Y10 Z0.2\n" + end)
+        let bounds = issues(report, .insideBed)
+        #expect(bounds.map(\.line) == [12, 13, 14, 15])  // the wait, the way to the purge line, and the line itself
+        #expect(bounds.map(\.limit) == [5.01, 5.01, 0.01, 0.01])
+        let thick = issues(report, .extrusionInRange)
+        #expect(thick.map(\.line) == [14, 15])
+        #expect(thick.first?.limit.map { abs($0 - 0.64) < 1e-9 } == true)
+    }
+
+    @Test("The next layer marker keeps the findings of the layer before it")
+    func laterMarkers() {
+        let secondLayer = ";LAYER_CHANGE\n;Z:0.4\nG1 X10 Y10 Z0.4 F9000\nG1 X20 Y10 E0.4 F1800\n"
+        let report = check(warmUp + firstLayer + waitAndPurge + "G1 X10 Y10 Z0.2\n" + secondLayer + end)
+        #expect(issues(report, .insideBed).map(\.line) == [12, 13, 14, 15])
+        #expect(issues(report, .extrusionInRange).map(\.line) == [14, 15])
+    }
+
+    @Test("Without a layer marker the whole file gets the print's limits")
+    func noMarkers() {
+        let report = check(warmUp + waitAndPurge + "G1 X10 Y10 Z0.2 F9000\nG1 X20 Y10 E0.4 F1800\n" + end)
+        let bounds = issues(report, .insideBed)
+        #expect(bounds.map(\.line) == [8, 9, 10, 11])
+        #expect(bounds.map(\.limit) == [5.01, 5.01, 5.01, 5.01])
+        let thick = issues(report, .extrusionInRange)
+        #expect(thick.map(\.line) == [10, 11])
+        #expect(thick.first?.limit.map { abs($0 - 0.64) < 1e-9 } == true)
+    }
+
+    @Test("Without a layer marker a finding never mentions start code, however far past its limits")
+    func noMarkersBeyondStartCode() {
+        let report = check(warmUp + "G1 X110 Y-10.2 Z10 F4800\nG1 X30 Y10 Z0.2\nG1 X40 E20 F500\n" + end)
+        let bounds = issues(report, .insideBed)
+        #expect(bounds.map(\.limit) == [5.01])
+        #expect(bounds.map(\.message) == [
+            "Travels to X 110 Y -10.2, 10.2 mm outside the bed (220 × 220 mm); the head may go 5 mm beyond it.",
+        ])
+        let thick = issues(report, .extrusionInRange)
+        #expect(thick.map(\.line) == [9])
+        #expect(thick.first?.limit.map { abs($0 - 0.64) < 1e-9 } == true)
+        #expect(thick.first?.message.hasSuffix("more than 0.64 mm².") == true)
+    }
+
+    @Test("Without a layer marker the findings of one line keep their order")
+    func noMarkersOrder() {
+        let found = issues(check(warmUp + "G1 X110 Y-8 Z-1 F4800\n" + end), .insideBed)
+        #expect(found.map(\.message) == [
+            "Travels to X 110 Y -8, 8 mm outside the bed (220 × 220 mm); the head may go 5 mm beyond it.",
+            "Moves to Z -1, below the bed.",
+        ])
+    }
+
+    @Test("Without a layer marker the last line counts too, even when it doesn't end in a newline")
+    func noMarkersLastLine() {
+        let bounds = issues(check(warmUp + "G1 X110 Y-9 F4800"), .insideBed)
+        #expect(bounds.map(\.line) == [7])
+        #expect(bounds.map(\.limit) == [5.01])
+    }
+
+    @Test("Without a layer marker the report keeps the first issues and counts the rest")
+    func noMarkersCap() {
+        // Every other move is outside the start code's limit too.
+        let moves = (1...10).map { "G1 X110 Y\($0.isMultiple(of: 2) ? -50 - $0 : -8)\n" }.joined()
+        let report = check(warmUp + moves + end) { $0.maximumIssuesPerRule = 3 }
+        #expect(issues(report, .insideBed).map(\.line) == [7, 8, 9])
+        #expect(report.omittedIssueCounts[.insideBed] == 7)
+    }
+
+    @Test("Start code far outside the printer fails", arguments: ["G1 X110 Y-30 F4800", "G1 X260 Y10 F4800", "G1 X110 Y-30 E5 F500"])
+    func farOutside(line: String) {
+        let report = check(warmUp + line + "\n" + firstLayer + end)
+        #expect(issues(report, .insideBed).map(\.severity) == [.failure])
+        #expect(issues(report, .insideBed).first?.line == 7)
+    }
+
+    @Test("A pile of filament in one place fails in the start code", arguments: ["G1 X111 Y10 E20 F500", "G1 E150 F500"])
+    func pile(line: String) {
+        let report = check(warmUp + "G1 X110 Y10 Z0.2 F4800\n" + line + "\n" + firstLayer + end)
+        #expect(issues(report, .extrusionInRange).map(\.severity) == [.failure])
+        #expect(issues(report, .extrusionInRange).first?.line == 8)
+    }
+
+    @Test("Moves the start code may make don't crowd out one it may not")
+    func notCrowdedOut() {
+        let allowed = (1...30).map { "G1 X\(100 + $0) Y-8 F4800\n" }.joined()
+        let report = check(warmUp + allowed + "G1 X110 Y-30\n" + firstLayer + end) { $0.maximumIssuesPerRule = 5 }
+        #expect(issues(report, .insideBed).map(\.line) == [37])
+        #expect(report.omittedIssueCounts.isEmpty)
+    }
+
+    @Test("The start code's limits can be tightened, but never below the print's")
+    func limits() {
+        let text = warmUp + waitAndPurge + firstLayer + end
+        let tight = check(text) {
+            $0.startMargin = 7
+            $0.maximumStartCrossSection = 2
+        }
+        #expect(issues(tight, .insideBed).map(\.limit) == [7.01, 7.01, 7.01, 7.01])
+        #expect(issues(tight, .extrusionInRange).map(\.limit) == [2])
+        let printLimits = check(text) {
+            $0.startMargin = 0
+            $0.travelMargin = 9
+            $0.maximumStartCrossSection = 0
+            $0.maximumCrossSection = 2.5
+        }
+        #expect(printLimits.isPassing, "\(printLimits.failures.map(\.message))")
+    }
+}

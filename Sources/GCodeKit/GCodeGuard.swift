@@ -220,9 +220,19 @@ extension GCodeGuard {
         /// The highest the nozzle may go. `nil`: the file's `printable_height` or
         /// `max_print_height`; without either, only the bottom (Z 0) is checked.
         public var maximumZ: Double?
-        /// How far outside the bed shape the head may travel, and print in the start G-code
-        /// before the first layer (purge lines often run just off the printable area).
+        /// How far outside the bed shape the head may travel. In a file without layer markers,
+        /// it may print there too. Start code may go as far as ``startMargin``: set both for a
+        /// printer with little room around its bed.
         public var travelMargin = 5.0
+        /// How far outside the bed shape the start code may travel and print, when that's more
+        /// than ``travelMargin``. Printers wait and purge just off the printable area: a Prusa
+        /// CORE One waits 9 mm in front of it, and a Prusa XL with one tool purges 8 mm in
+        /// front of it.
+        ///
+        /// Start code is what comes before the first layer marker (`;LAYER_CHANGE`,
+        /// `;CHANGE_LAYER`, or `;LAYER:`). A file without one is all print, so its limit is
+        /// ``travelMargin``.
+        public var startMargin = 10.0
         /// Whether travel moves are checked against the bed and the build volume, not only
         /// extruding moves.
         public var checksTravel = true
@@ -263,8 +273,17 @@ extension GCodeGuard {
 
         /// The largest cross-section (filament volume per millimeter of XY travel, mm²) an
         /// extruding move may have. `nil`: four times the nozzle diameter squared, about seven
-        /// times a typical line.
+        /// times a typical line. Start code may lay a line of ``maximumStartCrossSection``.
         public var maximumCrossSection: Double?
+        /// The largest cross-section (mm²) an extruding move in the start code may have, when
+        /// that's more than ``maximumCrossSection``. Purge lines are thick on purpose, and a
+        /// smaller nozzle hardly makes them thinner, so this doesn't depend on
+        /// ``nozzleDiameter``. A Prusa XL with one tool purges a line of 2.41 mm².
+        ///
+        /// Start code is what comes before the first layer marker (`;LAYER_CHANGE`,
+        /// `;CHANGE_LAYER`, or `;LAYER:`). A file without one is all print, so its limit is
+        /// ``maximumCrossSection``.
+        public var maximumStartCrossSection = 3.0
         /// The smallest cross-section (mm²) an extruding move longer than 1 mm may have.
         public var minimumCrossSection = 0.01
         /// The most filament one move may push, in millimeters of filament.
