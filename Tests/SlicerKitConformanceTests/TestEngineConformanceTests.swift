@@ -28,7 +28,7 @@ struct TestEngineConformanceTests {
         #expect(report.engine.id == "sktest")
         let ids = report.checks.map(\.id)
         for expected in ["abi.negotiation", "abi.table", "abi.info", "settings.common", "settings.readBack", "profiles.resolve", "profiles.defaults",
-                         "jobs.cube_20mm", "jobs.d20_30mm", "jobs.deterministic", "jobs.copies", "jobs.meshInput",
+                         "jobs.cube_20mm", "jobs.d20_30mm", "jobs.deterministic", "jobs.copies", "jobs.brim", "jobs.meshInput",
                          "jobs.estimate", "jobs.cancel", "errors.unreadableModel", "errors.outsideBuildVolume"] {
             #expect(ids.contains(expected), "\(expected)")
         }
@@ -95,6 +95,18 @@ struct TestEngineConformanceTests {
         #expect(filament?.outcome == .failed)
         let none = await outcome { $0.defaultProcessID = nil; $0.defaultFilamentID = nil }
         #expect(none?.outcome == .passed)
+    }
+
+    @Test("A brim that's set but not printed, or printed when it's off, fails the kit", arguments: [
+        ("0", "a width of 5 mm prints no brim"), ("3", "a width of 0 prints a brim"),
+    ])
+    func brim(printed: String, problem: String) async {
+        var options = options
+        options.fixtures = []
+        options.overrides = ["sktest_brim_width": printed]  // what a broken engine prints, whatever is set
+        let check = await ConformanceSuite(engine: engine, options: options).run().checks.first { $0.id == "jobs.brim" }
+        #expect(check?.outcome == .failed)
+        #expect(check?.detail?.hasPrefix(problem) == true, "\(check?.detail ?? "no detail")")
     }
 
     @Test("Normalizing drops tool stamps and paths, nothing else")

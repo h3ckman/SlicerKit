@@ -351,12 +351,24 @@ final class Runner: @unchecked Sendable {
         }
     }
 
-    /// The common values SlicerKit defines for its choice settings.
+    /// The words SlicerKit defines for what an engine's choices mean.
     static let commonChoices: [CommonSetting: Set<String>] = [
         .supports: ["off", "normal", "tree"],
         .infillPattern: ["grid", "lines", "gyroid", "honeycomb", "cubic", "triangles", "concentric"],
         .seamPosition: ["aligned", "nearest", "random", "back"],
+        .brimWidth: ["off", "outer"],  // the kind beside the width; apps set the width alone
     ]
+
+    /// The configuration every check slices with, with these shared settings and no override in
+    /// their way.
+    private func configuration(with common: [CommonSetting: SettingValue]) -> SlicingSession.Configuration {
+        var configuration = baseConfiguration
+        for (setting, value) in common {
+            for target in schema?.settings(for: setting) ?? [] { configuration.overrides[target.key] = nil }
+            configuration.common[setting] = value
+        }
+        return configuration
+    }
 
     private func settingsRoundTrip() async {
         await check("settings.common", "Every common setting the engine maps reaches its own keys") {
@@ -366,7 +378,9 @@ final class Runner: @unchecked Sendable {
             for common in CommonSetting.allCases {
                 let targets = schema.settings(for: common)
                 // A choice reaches both a switch and a style, so sample the style when there is one.
-                guard let first = targets.first(where: { $0.kind == .enumeration }) ?? targets.first,
+                // A brim is set by its width, whatever kinds the engine has.
+                let styles = common == .brimWidth ? [] : targets.filter { $0.kind == .enumeration }
+                guard let first = styles.first ?? targets.first(where: { $0.kind != .enumeration }),
                       let value = Self.sampleValue(for: first, common: common) else { continue }
                 configuration.common[common] = value
                 for target in targets {
@@ -383,14 +397,11 @@ final class Runner: @unchecked Sendable {
             guard let schema else { throw ConformanceSkip(reason: "no settings schema") }
             var problems: [String] = []
             func readBack(_ common: CommonSetting, _ value: SettingValue) async throws {
-                var configuration = baseConfiguration
-                for target in schema.settings(for: common) { configuration.overrides[target.key] = nil }
-                configuration.common[common] = value
-                let read = try await engine.commonSettings(for: configuration)[common]
+                let read = try await engine.commonSettings(for: configuration(with: [common: value]))[common]
                 if read != value { problems.append("\(common): set \(value), read \(read.map { "\($0)" } ?? "nothing")") }
             }
             // Every shared choice the engine has a value for, off included.
-            for (common, choices) in Self.commonChoices {
+            for (common, choices) in Self.commonChoices where common != .brimWidth {
                 let targets = schema.settings(for: common)
                 let mapped = Set(targets.flatMap(\.options).compactMap(\.common))
                 let switched = common == .supports && targets.contains { $0.kind == .bool }
@@ -401,6 +412,10 @@ final class Runner: @unchecked Sendable {
             if let height = schema.settings(for: .layerHeight).first,
                let value = Self.sampleValue(for: height, common: .layerHeight) {
                 try await readBack(.layerHeight, value)
+            }
+            // A kind beside the width decides whether a brim is printed, so none has to read back too.
+            if !schema.settings(for: .brimWidth).isEmpty {
+                for width in [5.0, 0] { try await readBack(.brimWidth, .millimeters(width)) }
             }
             try require(problems.isEmpty, problems.sorted().joined(separator: "; "))
         }
@@ -620,6 +635,33 @@ final class Runner: @unchecked Sendable {
                         "layers: \(one.document.layers.count) for one, \(two.document.layers.count) for two")
             let ratio = two.file.estimate.filamentMillimeters / max(one.file.estimate.filamentMillimeters, 1e-9)
             try require(ratio > 1.8 && ratio < 2.2, "two copies use \(ratio)× the filament of one")
+        }
+        await check("jobs.brim", "A brim width of 5 mm prints a brim, and 0 prints none") {
+            guard let schema, !schema.settings(for: .brimWidth).isEmpty else {
+                throw ConformanceSkip(reason: "the engine maps no brim")
+            }
+            let folder = try folder("brim")
+            let plate = try ConformanceFixture.cube.plate(writingFilesTo: folder)
+            let mapsSkirt = !schema.settings(for: .skirtLoops).isEmpty
+            func brimLines(_ width: Int) async throws -> Int {
+                var settings: [CommonSetting: SettingValue] = [.brimWidth: .millimeters(Double(width))]
+                if mapsSkirt { settings[.skirtLoops] = .count(0) }
+                let slice = try await slice(plate, into: folder, name: "brim-\(width).gcode",
+                                            configuration: configuration(with: settings))
+                let lines = slice.document.moves.filter { $0.kind == .extrusion }
+                guard lines.contains(where: { $0.feature != .unknown && $0.feature != .custom }) else {
+                    throw ConformanceSkip(reason: "the G-code doesn't say what its lines are for")
+                }
+                // PrusaSlicer's "Skirt/Brim" reads as a skirt, so with the skirt off those lines are the brim.
+                let skirts = lines.filter { $0.feature == .skirt }.count
+                guard mapsSkirt || skirts == 0 else {
+                    throw ConformanceSkip(reason: "the engine prints a skirt that no shared setting turns off")
+                }
+                return lines.filter { $0.feature == .brim }.count + skirts
+            }
+            let some = try await brimLines(5), none = try await brimLines(0)
+            try require(some > 0, "a width of 5 mm prints no brim")
+            try require(none == 0, "a width of 0 prints a brim (\(none) lines)")
         }
         await check("jobs.meshInput", "An in-memory mesh slices like the same file") {
             guard capabilities.contains(.meshInput) else { throw ConformanceSkip(reason: "no mesh_input capability") }

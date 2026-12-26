@@ -68,6 +68,55 @@ struct PrinterDefaultsTests {
         #expect(library.defaultFilament(for: good, material: " ") == nil)
     }
 
+    /// The filament a printer of the make V gets for `material` when only `filaments`, each
+    /// "make/name", fit it and its own default is `named`.
+    static func pick(_ material: String, from filaments: [String], named: String? = nil) -> String? {
+        let source = ProfileSource(engineID: "sktest", folder: nil)
+        let printer = PrinterProfile(id: "V/Printer", name: "Printer", vendor: "V", model: "Printer", nozzleDiameter: 0.4,
+                                     defaultFilamentID: named, source: source)
+        let library = ProfileLibrary(source: source, printers: [printer], processes: [], filaments: filaments.map { id in
+            let parts = id.split(separator: "/").map(String.init)
+            return FilamentProfile(id: id, name: parts[1], vendor: parts[0], compatiblePrinterIDs: nil, source: source)
+        })
+        return library.defaultFilament(for: printer, material: material)?.name
+    }
+
+    @Test("A filled material isn't the plain one, however the filler is written", arguments: [
+        ("PLA", "Acme PLA-CF"), ("PET", "Acme PET-CF15"), ("PETG", "Acme PETG GF10"), ("PLA", "Acme PLA rCF"),
+        ("PET", "Acme PET-rCF08"), ("PA", "Acme PA rGF30"), ("PETG", "Acme PETG Carbon"),
+        ("PA", "Acme PA Carbon Fiber"), ("ABS", "Acme ABS Glass"), ("PP", "Acme PP Glass Fiber"),
+        ("ASA", "Acme ASA Kevlar"),
+    ])
+    func fillers(material: String, filled: String) {
+        #expect(Self.pick(material, from: ["V/\(filled)"]) == nil)
+        #expect(Self.pick(material, from: ["V/\(filled)"], named: "V/\(filled)") == nil, "not even as the printer's own default")
+        #expect(Self.pick(material, from: ["V/\(filled)", "L/Quite Another \(material) Basic"]) == "Quite Another \(material) Basic")
+    }
+
+    @Test("A filled material is found however its filler is written")
+    func filledMaterial() {
+        for asked in ["PLA-CF", "pla cf", "PLA Carbon", "PLA Carbon Fiber"] {
+            #expect(Self.pick(asked, from: ["V/PLA", "V/PLA-GF", "V/Acme PLA-CF15"]) == "Acme PLA-CF15", "\(asked)")
+        }
+        #expect(Self.pick("PLA-CF", from: ["V/PLA", "V/PLA-GF10", "V/PETG-CF"]) == nil)
+        #expect(Self.pick("PLA Glass Fiber", from: ["V/PLA-CF", "V/PLA-GF10"]) == "PLA-GF10")
+    }
+
+    @Test("PET-G is PETG, not PET")
+    func petg() {
+        #expect(Self.pick("PET", from: ["V/Acme PET-G"]) == nil)
+        #expect(Self.pick("PETG", from: ["V/Acme PET", "V/Acme PET-G"]) == "Acme PET-G")
+        #expect(Self.pick("PET-G", from: ["V/Acme PET", "V/Acme PETG"]) == "Acme PETG")
+    }
+
+    @Test("Generic filaments come first, then the fewest words, then the printer's own make")
+    func plainest() {
+        #expect(Self.pick("PETG", from: ["V/PETG", "L/Generic PETG Matte"]) == "Generic PETG Matte")
+        #expect(Self.pick("PETG", from: ["V/PETG", "Generic/PETG Matte"]) == "PETG Matte", "the make can say generic too")
+        #expect(Self.pick("PETG", from: ["V/Generic PETG Matte", "L/Generic PETG"]) == "Generic PETG")
+        #expect(Self.pick("PETG", from: ["L/Generic PETG @All", "V/Generic PETG @V"]) == "Generic PETG @V")
+    }
+
     @Test("The test engine names defaults for one printer and none for the other")
     func testEngine() async throws {
         let library = try await engine.bundledProfiles
@@ -132,6 +181,84 @@ struct SavedPrinterTests {
         #expect(library.matchingPrinter(for: other)?.name == "Creality Ender-3 Pro 0.4 nozzle")
         other.model = nil
         #expect(library.matchingPrinter(for: other) == nil)
+    }
+
+    static func library(_ printers: PrinterProfile...) -> ProfileLibrary {
+        ProfileLibrary(source: ProfileSource(engineID: "sktest", folder: nil), printers: printers, processes: [], filaments: [])
+    }
+
+    /// Another slicer's printer, for `matchingPrinter(for:)`.
+    static func other(_ vendor: String, _ model: String, _ nozzle: Double?) -> PrinterProfile {
+        PrinterProfile(id: "other", name: "Another slicer's name", vendor: vendor, model: model, nozzleDiameter: nozzle,
+                       source: ProfileSource(engineID: "other", folder: nil))
+    }
+
+    @Test("A profile that names no nozzle isn't one with the nozzle asked for")
+    func unknownNozzle() {
+        let library = Self.library(Self.printer("Cube", "Acme", "Cube", nil))
+        #expect(library.matchingPrinter(vendor: "Acme", model: "Cube", nozzleDiameter: 0.4) == nil)
+        #expect(library.matchingPrinter(vendor: "Acme", model: "Cube")?.name == "Cube", "no nozzle asked for")
+        // Between two slicers' printers, the nozzles have to agree only when both say.
+        #expect(library.matchingPrinter(for: Self.other("Acme", "Cube", 0.4))?.name == "Cube")
+        let both = Self.library(Self.printer("Cube", "Acme", "Cube", nil), Self.printer("Cube 0.6", "Acme", "Cube", 0.6),
+                                Self.printer("Cube 0.4", "Acme", "Cube", 0.4))
+        #expect(both.matchingPrinter(for: Self.other("Acme", "Cube", 0.6))?.name == "Cube 0.6", "the same nozzle comes first")
+        #expect(both.matchingPrinter(for: Self.other("Acme", "Cube", nil))?.name == "Cube 0.4", "none given: the usual one")
+        #expect(both.matchingPrinter(for: Self.other("Acme", "Cube", 0.8))?.name == "Cube")
+    }
+
+    @Test("Nozzles are the same size however the number was rounded, and close sizes stay apart")
+    func nozzleRounding() {
+        let library = Self.library(Self.printer("Cube 0.2", "Acme", "Cube", 0.2), Self.printer("Cube 0.25", "Acme", "Cube", 0.25),
+                                   Self.printer("Cube 0.4", "Acme", "Cube", 0.4))
+        for (nozzle, name) in [(0.2, "Cube 0.2"), (0.25, "Cube 0.25"), (0.4, "Cube 0.4")] {
+            let rounded = Double(Float(nozzle))  // 0.4 comes back as 0.4000000059604645
+            #expect(library.matchingPrinter(vendor: "Acme", model: "Cube", nozzleDiameter: rounded)?.name == name)
+            #expect(library.matchingPrinter(for: Self.other("Acme", "Cube", rounded))?.name == name)
+        }
+        #expect(library.matchingPrinter(vendor: "Acme", model: "Cube", nozzleDiameter: 0.3) == nil)
+        #expect(library.matchingPrinter(for: Self.other("Acme", "Cube", 0.3)) == nil)
+    }
+
+    @Test("Two makes with one model have no answer, whichever nozzles they come with")
+    func makesBeforeNozzles() {
+        let library = Self.library(Self.printer("Acme Twin", "Acme", "Twin", 0.4), Self.printer("Bolt Twin", "Bolt", "Twin", 0.6))
+        #expect(library.matchingPrinter(vendor: nil, model: "Twin", nozzleDiameter: 0.6) == nil)
+        #expect(library.matchingPrinter(vendor: nil, model: "Twin", nozzleDiameter: 0.4) == nil)
+        #expect(library.matchingPrinter(vendor: "Bolt", model: "Twin", nozzleDiameter: 0.6)?.name == "Bolt Twin")
+    }
+
+    @Test("The exact make comes before one that only starts the same")
+    func exactMake() {
+        let labs = Self.printer("BoltLabs Twin", "BoltLabs", "Twin", 0.4)
+        let works = Self.printer("Bolt Works Twin", "Bolt Works", "Twin", 0.4)
+        let library = Self.library(labs, Self.printer("Bolt Twin", "Bolt", "Twin", 0.4))
+        #expect(library.matchingPrinter(vendor: "Bolt", model: "Twin", nozzleDiameter: 0.4)?.name == "Bolt Twin")
+        #expect(library.matchingPrinter(for: Self.other("Bolt", "Twin", 0.4))?.name == "Bolt Twin")
+        // Without it, one make that starts the same is enough, and two are a guess.
+        #expect(Self.library(labs).matchingPrinter(for: Self.other("Bolt", "Twin", 0.4))?.name == "BoltLabs Twin")
+        #expect(Self.library(labs, works).matchingPrinter(vendor: "Bolt", model: "Twin", nozzleDiameter: 0.4) == nil)
+        #expect(Self.library(labs, works).matchingPrinter(for: Self.other("Bolt", "Twin", 0.4)) == nil)
+    }
+
+    @Test("A plus is part of a model's name, as a sign or a word")
+    func plus() {
+        let two = Self.printer("Cube 2", "Acme", "Cube 2", 0.4), plus = Self.printer("Cube 2+", "Acme", "Cube 2+", 0.4)
+        for model in ["Cube 2+", "cube 2 plus", "Acme Cube 2 +"] {
+            #expect(Self.library(two, plus).matchingPrinter(vendor: "Acme", model: model)?.name == "Cube 2+", "\(model)")
+            #expect(Self.library(two).matchingPrinter(vendor: "Acme", model: model) == nil, "\(model)")
+            #expect(Self.library(two).matchingPrinter(for: Self.other("Acme", model, 0.4)) == nil, "\(model)")
+        }
+        #expect(Self.library(plus, two).matchingPrinter(vendor: "Acme", model: "Cube 2")?.name == "Cube 2")
+    }
+
+    @Test("A model named like its make is still a model")
+    func modelNamedLikeItsMake() {
+        let library = Self.library(Self.printer("Acme One 0.4", "Acme", "Acme One", 0.4), Self.printer("Acme 0.4", "Acme", "Acme", 0.4))
+        #expect(library.matchingPrinter(vendor: "Acme", model: "Acme", nozzleDiameter: 0.4)?.name == "Acme 0.4")
+        #expect(library.matchingPrinter(vendor: nil, model: "acme")?.name == "Acme 0.4")
+        #expect(library.matchingPrinter(for: Self.other("Acme", "Acme", 0.4))?.name == "Acme 0.4")
+        #expect(library.matchingPrinter(vendor: "Acme", model: "One")?.name == "Acme One 0.4")
     }
 }
 
@@ -287,5 +414,83 @@ struct CommonSettingValuesTests {
             "smooth_plate": "60", "textured_plate": "65", "pattern": "cross",
         ])
         #expect(unclear == [.infillDensity: .percent(15), .brimWidth: .percent(50)])
+    }
+
+    @Test("A setting is left out when one of its keys says something SlicerKit has no word for")
+    func noWord() {
+        func supports(_ on: String, _ type: String) -> SettingValue? {
+            Self.switchAndStyle.commonValues(in: ["enable_support": on, "support_type": type])[.supports]
+        }
+        #expect(supports("maybe", "tree(auto)") == nil, "the style alone can't say whether there are supports")
+        #expect(supports("1", "organic") == nil, "a choice the schema doesn't list")
+        let pattern = Self.schema([Setting(key: "pattern", kind: .enumeration, options: [
+            .init(value: "grid", label: "Grid", common: "grid"), .init(value: "cross", label: "Cross"),
+        ], label: "Pattern", common: .infillPattern)])
+        #expect(pattern.commonValues(in: ["pattern": "grid"]) == [.infillPattern: .choice("grid")])
+        #expect(pattern.commonValues(in: ["pattern": "cross"]).isEmpty, "not the slicer's own word")
+        // One value that stands for two choices, with no style beside it to say which.
+        let support = Self.schema([Self.threeWayAndStyle["support"]!])
+        #expect(support.commonValues(in: ["support": "everywhere"]).isEmpty)
+        #expect(support.commonValues(in: ["support": "none"]) == [.supports: .choice("off")])
+    }
+
+    /// A brim's kind and the width beside it, as OrcaSlicer and PrusaSlicer have them.
+    static func brimSchema(kinds: [Setting.Option] = [
+        .init(value: "auto", label: "Auto"), .init(value: "inner", label: "Inner"),
+        .init(value: "outer", label: "Outer", common: "outer"), .init(value: "none", label: "None", common: "off"),
+    ]) -> SettingsSchema {
+        schema([
+            Setting(key: "kind", kind: .enumeration, defaultValue: kinds[0].value, options: kinds, label: "Brim", common: .brimWidth),
+            Setting(key: "width", kind: .float, defaultValue: "5", minimum: 0, maximum: 100, label: "Width", common: .brimWidth),
+        ])
+    }
+
+    @Test("A brim reads as it's printed: its kind decides, not the width beside it")
+    func brimReads() {
+        func brim(_ values: [SettingKey: String]) -> SettingValue? { Self.brimSchema().commonValues(in: values)[.brimWidth] }
+        #expect(brim(["kind": "none", "width": "5"]) == .millimeters(0), "nothing is printed, whatever the width says")
+        #expect(brim(["kind": "outer", "width": "5"]) == .millimeters(5))
+        #expect(brim(["kind": "outer", "width": "0"]) == .millimeters(0))
+        for kind in ["auto", "inner"] {
+            #expect(brim(["kind": kind, "width": "5"]) == nil, "one number can't say it's \(kind)")
+            #expect(brim(["kind": kind, "width": "0"]) == nil, "\(kind) can print a brim with a width of 0 too")
+        }
+        #expect(brim([:]) == nil, "the schema's default kind is auto")
+        #expect(brim(["kind": "outer", "width": "wide"]) == nil)
+    }
+
+    @Test("Setting a brim's width picks its kind too, so what's set is what's printed")
+    func brimWrites() throws {
+        let schema = Self.brimSchema()
+        #expect(try schema.engineValues(for: [.brimWidth: .millimeters(5)]) == ["kind": "outer", "width": "5"])
+        #expect(try schema.engineValues(for: [.brimWidth: .millimeters(0)]) == ["kind": "none", "width": "0"])
+        for width in [0, 0.4, 5, 100] {
+            let written = try schema.engineValues(for: [.brimWidth: .millimeters(width)])
+            #expect(schema.commonValues(in: written)[.brimWidth] == .millimeters(width))
+        }
+    }
+
+    @Test("A brim that only one of its keys can take fails, naming the other")
+    func brimErrors() {
+        func failure(_ schema: SettingsSchema, _ value: SettingValue) -> SettingKey? {
+            do throws(SlicingSession.Error) {
+                _ = try schema.engineValues(for: [.brimWidth: value])
+                return nil
+            } catch {
+                guard case .invalidSetting(let key, let reason) = error, !reason.isEmpty else { return nil }
+                return key
+            }
+        }
+        let schema = Self.brimSchema()
+        #expect(failure(schema, .millimeters(500)) == "width", "wider than the slicer allows")
+        #expect(failure(schema, .millimeters(-1)) == "width")
+        #expect(failure(schema, .choice("outer")) == "width", "a kind alone isn't a width")
+        // Slicers without the kind that a width needs: setting the width alone would print something else.
+        let innerOnly = Self.brimSchema(kinds: [.init(value: "none", label: "None", common: "off"), .init(value: "inner", label: "Inner")])
+        #expect(failure(innerOnly, .millimeters(5)) == "kind")
+        #expect(failure(innerOnly, .millimeters(0)) == nil)
+        let always = Self.brimSchema(kinds: [.init(value: "outer", label: "Outer", common: "outer")])
+        #expect(failure(always, .millimeters(0)) == "kind")
+        #expect(failure(always, .millimeters(5)) == nil)
     }
 }
