@@ -813,6 +813,15 @@ struct StartCodeTests {
         #expect(report.issues.isEmpty, "\(report.issues.map(\.message))")
     }
 
+    @Test("Every slicer's first layer marker ends the start code", arguments: [";LAYER_CHANGE", "; CHANGE_LAYER", ";LAYER:0"])
+    func markers(marker: String) {
+        let layer = marker + "\nG1 X10 Y10 Z0.2 F9000\nG1 X20 Y10 E0.4 F1800\n"
+        let startCode = check(warmUp + waitAndPurge + layer + end)
+        #expect(startCode.issues.isEmpty, "\(startCode.issues.map(\.message))")
+        let print = check(warmUp + layer + waitAndPurge + end)
+        #expect(issues(print, .insideBed).map(\.line) == [11, 12, 13, 14])
+    }
+
     @Test("The purge line's limit doesn't shrink with the nozzle", arguments: [0.25, 0.4, 0.6, 0.8])
     func anyNozzle(diameter: Double) {
         let report = check(warmUp + waitAndPurge + firstLayer + end) { $0.nozzleDiameter = diameter }
@@ -830,6 +839,14 @@ struct StartCodeTests {
         #expect(thick.first?.limit.map { abs($0 - 0.64) < 1e-9 } == true)
     }
 
+    @Test("The next layer marker keeps the findings of the layer before it")
+    func laterMarkers() {
+        let secondLayer = ";LAYER_CHANGE\n;Z:0.4\nG1 X10 Y10 Z0.4 F9000\nG1 X20 Y10 E0.4 F1800\n"
+        let report = check(warmUp + firstLayer + waitAndPurge + "G1 X10 Y10 Z0.2\n" + secondLayer + end)
+        #expect(issues(report, .insideBed).map(\.line) == [12, 13, 14, 15])
+        #expect(issues(report, .extrusionInRange).map(\.line) == [14, 15])
+    }
+
     @Test("Without a layer marker the whole file gets the print's limits")
     func noMarkers() {
         let report = check(warmUp + waitAndPurge + "G1 X10 Y10 Z0.2 F9000\nG1 X20 Y10 E0.4 F1800\n" + end)
@@ -839,6 +856,29 @@ struct StartCodeTests {
         let thick = issues(report, .extrusionInRange)
         #expect(thick.map(\.line) == [10, 11])
         #expect(thick.first?.limit.map { abs($0 - 0.64) < 1e-9 } == true)
+    }
+
+    @Test("Without a layer marker a finding never mentions start code, however far past its limits")
+    func noMarkersBeyondStartCode() {
+        let report = check(warmUp + "G1 X110 Y-10.2 Z10 F4800\nG1 X30 Y10 Z0.2\nG1 X40 E20 F500\n" + end)
+        let bounds = issues(report, .insideBed)
+        #expect(bounds.map(\.limit) == [5.01])
+        #expect(bounds.map(\.message) == [
+            "Travels to X 110 Y -10.2, 10.2 mm outside the bed (220 × 220 mm); the head may go 5 mm beyond it.",
+        ])
+        let thick = issues(report, .extrusionInRange)
+        #expect(thick.map(\.line) == [9])
+        #expect(thick.first?.limit.map { abs($0 - 0.64) < 1e-9 } == true)
+        #expect(thick.first?.message.hasSuffix("more than 0.64 mm².") == true)
+    }
+
+    @Test("Without a layer marker the findings of one line keep their order")
+    func noMarkersOrder() {
+        let found = issues(check(warmUp + "G1 X110 Y-8 Z-1 F4800\n" + end), .insideBed)
+        #expect(found.map(\.message) == [
+            "Travels to X 110 Y -8, 8 mm outside the bed (220 × 220 mm); the head may go 5 mm beyond it.",
+            "Moves to Z -1, below the bed.",
+        ])
     }
 
     @Test("Without a layer marker the report keeps the first issues and counts the rest")
