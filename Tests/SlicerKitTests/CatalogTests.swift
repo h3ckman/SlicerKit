@@ -154,6 +154,10 @@ struct CatalogTests {
         let glass = Self.filament("Generic PLA-GF", "PLA-GF")
         #expect(try nearest(to: filled, in: glass, Self.filament("Bolt Plain", "PLA")) == "Bolt Plain", "another filler isn't the same without")
         #expect(try nearest(to: filled, in: Self.filament("Generic PETG", "PETG"), glass) == "Generic PLA-GF", "still the same material")
+        // A printer called Carbon doesn't make its filaments carbon-filled.
+        let carbon = "@Elegoo Centauri Carbon"
+        #expect(try nearest(to: Self.filament("Acme PLA", "PLA"), in: Self.filament("Generic PLA-CF \(carbon)", "PLA-CF"),
+                            Self.filament("Bolt PLA \(carbon)", "PLA")) == "Bolt PLA \(carbon)")
         #expect(try nearest(to: Self.filament("Acme PA6-CF", nil), in: pla, Self.filament("Bolt Nylon", "PA-CF")) == "Bolt Nylon")
     }
 
