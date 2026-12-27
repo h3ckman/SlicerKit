@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 framework module PrusaEngineCore {
     umbrella header "sk_prusa_engine.h"
     export *
