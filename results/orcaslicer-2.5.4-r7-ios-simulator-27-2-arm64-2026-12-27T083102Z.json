@@ -1,0 +1,286 @@
+{
+  "checks" : [
+    {
+      "id" : "engine.available",
+      "outcome" : "passed",
+      "seconds" : 2.0265579223632812e-06,
+      "title" : "The engine is available"
+    },
+    {
+      "id" : "abi.negotiation",
+      "outcome" : "passed",
+      "seconds" : 0.0013920068740844727,
+      "title" : "Negotiates the ABI major version and reports its table's size"
+    },
+    {
+      "id" : "abi.table",
+      "outcome" : "passed",
+      "seconds" : 6.103515625e-05,
+      "title" : "Fills every slot of the table"
+    },
+    {
+      "id" : "abi.info",
+      "outcome" : "passed",
+      "seconds" : 0.0033069849014282227,
+      "title" : "info_json matches its schema and names only known capabilities"
+    },
+    {
+      "id" : "abi.create",
+      "outcome" : "passed",
+      "seconds" : 0.008219003677368164,
+      "title" : "create accepts SlicerKit's options and rejects bad ones with a message"
+    },
+    {
+      "id" : "abi.settingsSchema",
+      "outcome" : "passed",
+      "seconds" : 0.6887099742889404,
+      "title" : "settings_schema_json matches its schema"
+    },
+    {
+      "id" : "abi.emptyPlate",
+      "outcome" : "passed",
+      "seconds" : 0.0019769668579101562,
+      "title" : "A job with no objects fails with SK_ERR_EMPTY_PLATE"
+    },
+    {
+      "id" : "abi.badJob",
+      "outcome" : "passed",
+      "seconds" : 0.0005880594253540039,
+      "title" : "A job document that isn't JSON fails with SK_ERR_INVALID_ARGUMENT"
+    },
+    {
+      "id" : "settings.schema",
+      "outcome" : "passed",
+      "seconds" : 0.005257010459899902,
+      "title" : "The schema is consistent: unique keys, known common settings, valid defaults"
+    },
+    {
+      "detail" : "printers: 120, processes: 406 (offered to every printer: 0), filaments: 1872",
+      "id" : "profiles.bundled",
+      "outcome" : "passed",
+      "seconds" : 1.0076709985733032,
+      "title" : "The bundled profiles load, and their catalog matches its schema"
+    },
+    {
+      "id" : "profiles.defaults",
+      "outcome" : "passed",
+      "seconds" : 0.13878095149993896,
+      "title" : "Each printer's default process and filament are in the catalog and fit it"
+    },
+    {
+      "id" : "profiles.resolve",
+      "outcome" : "passed",
+      "seconds" : 2.813193917274475,
+      "title" : "A selection resolves to the same settings every time"
+    },
+    {
+      "id" : "settings.common",
+      "outcome" : "passed",
+      "seconds" : 0.7460399866104126,
+      "title" : "Every common setting the engine maps reaches its own keys"
+    },
+    {
+      "id" : "settings.readBack",
+      "outcome" : "passed",
+      "seconds" : 6.818104028701782,
+      "title" : "Common settings read back from a configuration as they were set"
+    },
+    {
+      "id" : "settings.unknownKey",
+      "outcome" : "passed",
+      "seconds" : 0.005624055862426758,
+      "title" : "An override the schema doesn't list fails with unknownSetting"
+    },
+    {
+      "id" : "jobs.cube_20mm",
+      "outcome" : "passed",
+      "seconds" : 3.209647059440613,
+      "title" : "cube_20mm slices: progress, a parsable file that agrees with the engine"
+    },
+    {
+      "id" : "jobs.d20_30mm",
+      "outcome" : "passed",
+      "seconds" : 11.928501009941101,
+      "title" : "d20_30mm slices: progress, a parsable file that agrees with the engine"
+    },
+    {
+      "id" : "jobs.cylinder_20x30mm",
+      "outcome" : "passed",
+      "seconds" : 17.4478120803833,
+      "title" : "cylinder_20x30mm slices: progress, a parsable file that agrees with the engine"
+    },
+    {
+      "id" : "jobs.plate_4x_cube_10mm",
+      "outcome" : "passed",
+      "seconds" : 9.855922937393188,
+      "title" : "plate_4x_cube_10mm slices: progress, a parsable file that agrees with the engine"
+    },
+    {
+      "id" : "jobs.deterministic",
+      "outcome" : "passed",
+      "seconds" : 11.99766993522644,
+      "title" : "The same inputs give the same G-code"
+    },
+    {
+      "id" : "jobs.copies",
+      "outcome" : "passed",
+      "seconds" : 1.7649650573730469,
+      "title" : "Copies become instances: the same layers, twice the filament"
+    },
+    {
+      "id" : "jobs.bedCenter",
+      "outcome" : "passed",
+      "seconds" : 1.357666015625,
+      "title" : "A part placed at the middle of the bed in the catalog is there in the G-code"
+    },
+    {
+      "id" : "jobs.brim",
+      "outcome" : "passed",
+      "seconds" : 4.687451004981995,
+      "title" : "A brim width of 5 mm prints a brim, and 0 prints none"
+    },
+    {
+      "id" : "jobs.meshInput",
+      "outcome" : "passed",
+      "seconds" : 4.945263981819153,
+      "title" : "An in-memory mesh slices like the same file"
+    },
+    {
+      "id" : "jobs.meshSoup",
+      "outcome" : "passed",
+      "seconds" : 27.718593955039978,
+      "title" : "A mesh whose triangles share no vertices slices like the same file"
+    },
+    {
+      "id" : "jobs.objInput",
+      "outcome" : "passed",
+      "seconds" : 4.747230052947998,
+      "title" : "A OBJ file slices like the same STL"
+    },
+    {
+      "id" : "jobs.threeMFInput",
+      "outcome" : "passed",
+      "seconds" : 3.649203062057495,
+      "title" : "A 3MF file slices like the same STL"
+    },
+    {
+      "id" : "jobs.thumbnails",
+      "outcome" : "passed",
+      "seconds" : 2.8868680000305176,
+      "title" : "Requested thumbnails are in the G-code, at their sizes and formats"
+    },
+    {
+      "id" : "jobs.estimate",
+      "outcome" : "passed",
+      "seconds" : 0.8057259321212769,
+      "title" : "estimate() counts the triangles and instances"
+    },
+    {
+      "id" : "jobs.cancel",
+      "outcome" : "passed",
+      "seconds" : 0.39928901195526123,
+      "title" : "cancel() ends a running slice within 500 ms and leaves no file"
+    },
+    {
+      "id" : "errors.unreadableModel",
+      "outcome" : "passed",
+      "seconds" : 0.38756096363067627,
+      "title" : "A model file that can't be read fails with unreadableModel"
+    },
+    {
+      "id" : "errors.outsideBuildVolume",
+      "outcome" : "passed",
+      "seconds" : 0.35611796379089355,
+      "title" : "An object moved off the bed fails with outsideBuildVolume naming it"
+    }
+  ],
+  "date" : "2026-12-27T08:31:02Z",
+  "engine" : {
+    "capabilities" : [
+      "input:stl",
+      "estimate",
+      "object_labels",
+      "tree_supports",
+      "arachne_walls",
+      "thumbnails",
+      "mesh_input",
+      "input:obj",
+      "input:3mf",
+      "cancel",
+      "organic_supports",
+      "progress"
+    ],
+    "id" : "orcaslicer",
+    "license" : "AGPL-3.0-only",
+    "name" : "OrcaSlicer",
+    "profile_format" : "orca-json",
+    "revision" : 7,
+    "upstream" : {
+      "commit" : "74449c731fb5ebcbb13dd950aa2016feef83a76c",
+      "repo" : "OrcaSlicer/OrcaSlicer",
+      "tag" : "v2.5.4"
+    },
+    "version" : "2.5.4"
+  },
+  "fixtures" : [
+    {
+      "estimatedSeconds" : 1419,
+      "extrudedMillimeters" : 1330.683123150142,
+      "filamentGrams" : 3.980758754694461,
+      "filamentMillimeters" : 1334.6832032989307,
+      "fixture" : "cube_20mm",
+      "gcodeBytes" : 279078,
+      "layers" : 100,
+      "moves" : 8014,
+      "normalizedSHA256" : "c417882efbdaa64afa63a0d555431d34308516997edf58fb397c268e408a80d3",
+      "profile" : "Creality Ender-3 Pro 0.4 nozzle / 0.20mm Standard @Creality Ender3 Pro 0.4 / Generic PLA @System",
+      "sliceSeconds" : 2.630326986312866,
+      "triangles" : 12
+    },
+    {
+      "estimatedSeconds" : 1678,
+      "extrudedMillimeters" : 1398.888912868988,
+      "filamentGrams" : 4.184185936222534,
+      "filamentMillimeters" : 1402.8890050094142,
+      "fixture" : "d20_30mm",
+      "gcodeBytes" : 475166,
+      "layers" : 119,
+      "moves" : 13808,
+      "normalizedSHA256" : "a738f1524cd1535db56c1f4bdd9fb4d3b7c6a607d472d234e7c93f0c7fe0d665",
+      "profile" : "Creality Ender-3 Pro 0.4 nozzle / 0.20mm Standard @Creality Ender3 Pro 0.4 / Generic PLA @System",
+      "sliceSeconds" : 11.31928300857544,
+      "triangles" : 20
+    },
+    {
+      "estimatedSeconds" : 1543,
+      "extrudedMillimeters" : 1435.4055956485681,
+      "filamentGrams" : 4.293098735174906,
+      "filamentMillimeters" : 1439.405682442976,
+      "fixture" : "cylinder_20x30mm",
+      "gcodeBytes" : 1305839,
+      "layers" : 150,
+      "moves" : 43127,
+      "normalizedSHA256" : "223367a806d9e06f4e099019c80db5c0a1e4cedf419a577b28116d6da17a895e",
+      "profile" : "Creality Ender-3 Pro 0.4 nozzle / 0.20mm Standard @Creality Ender3 Pro 0.4 / Generic PLA @System",
+      "sliceSeconds" : 14.742774963378906,
+      "triangles" : 384
+    },
+    {
+      "estimatedSeconds" : 1371,
+      "extrudedMillimeters" : 985.4610885991715,
+      "filamentGrams" : 2.9511168741883185,
+      "filamentMillimeters" : 989.4611468997476,
+      "fixture" : "plate_4x_cube_10mm",
+      "gcodeBytes" : 319559,
+      "layers" : 50,
+      "moves" : 9261,
+      "normalizedSHA256" : "590844cb8241b572afda5bdfb219ffde4ad889a2145d47a1dc939a59fcffaff6",
+      "profile" : "Creality Ender-3 Pro 0.4 nozzle / 0.20mm Standard @Creality Ender3 Pro 0.4 / Generic PLA @System",
+      "sliceSeconds" : 9.387573957443237,
+      "triangles" : 48
+    }
+  ],
+  "formatVersion" : 1,
+  "kitVersion" : "0.6.0",
+  "platform" : "iOS Simulator 27.2 arm64"
+}
