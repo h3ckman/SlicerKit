@@ -53,7 +53,7 @@ An app reads every notice, each with its full text, from `SlicerKitOrcaLicenses.
 | `irrxml.txt`, `pstdint.txt` | assimp 5.4.3's `include/assimp/fast_atof.h` and `Compiler/pstdint.h`: their headers, and the license in `contrib/irrXML/irrXML.h` of assimp 5.0.1, the file that `fast_atof.h` names and 5.4.3 no longer has |
 | `superfasthash.txt` | assimp 5.4.3's `include/assimp/Hash.h`: its header. Paul Hsieh offers the code under his own license or the LGPL 2.1 (http://www.azillionmonkeys.com/qed/hash.html); SlicerKit takes the LGPL |
 
-These have the notices of single files in a library, whose copyright others hold and which the library's own license files leave out. Each says which files, and comes last in its library's notice:
+These have the notices of single files in a library, whose copyright others hold and which the library's own license files leave out. Each says which files, and follows the library's own license files in its notice:
 
 | File | From |
 |---|---|
