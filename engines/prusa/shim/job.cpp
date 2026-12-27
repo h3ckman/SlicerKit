@@ -611,31 +611,46 @@ static double outline_corners(const TriangleMesh &mesh, const std::optional<Tran
     return std::min(edges, outline);
 }
 
-/// The space inside a mesh, in cubic millimeters. Each of its closed surfaces counts by itself, so
-/// that two that face opposite ways don't cancel out.
-static double inside(const TriangleMesh &mesh) {
-    const auto &faces = mesh.its.indices;
-    std::vector<int> parent(mesh.its.vertices.size());
-    std::iota(parent.begin(), parent.end(), 0);
-    const auto root = [&](int vertex) {
-        while (parent[vertex] != vertex) vertex = parent[vertex] = parent[parent[vertex]];
-        return vertex;
-    };
-    for (const auto &face : faces)
-        for (const int i : {1, 2}) parent[root(face[i])] = root(face[0]);
-    std::map<int, double> surfaces;
-    for (const auto &face : faces) {
-        const auto corner = [&](int i) -> Vec3d { return (mesh.its.vertices[face[i]] - mesh.its.vertices[0]).cast<double>(); };
-        surfaces[root(face[0])] += corner(0).dot(corner(1).cross(corner(2))) / 6;
+/// The closed surfaces of a mesh. A solid part is one, and a hollow one has another inside.
+struct Surfaces {
+    std::vector<int> of_face;               // the surface that each triangle is of
+    std::map<int, double> volumes;          // cubic millimeters, below zero when a surface faces inward
+
+    explicit Surfaces(const TriangleMesh &mesh) {
+        const auto &faces = mesh.its.indices;
+        std::vector<int> parent(mesh.its.vertices.size());
+        std::iota(parent.begin(), parent.end(), 0);
+        const auto root = [&](int vertex) {
+            while (parent[vertex] != vertex) vertex = parent[vertex] = parent[parent[vertex]];
+            return vertex;
+        };
+        for (const auto &face : faces)
+            for (const int i : {1, 2}) parent[root(face[i])] = root(face[0]);
+        of_face.reserve(faces.size());
+        for (const auto &face : faces) {
+            const auto corner = [&](int i) -> Vec3d { return (mesh.its.vertices[face[i]] - mesh.its.vertices[0]).cast<double>(); };
+            of_face.push_back(root(face[0]));
+            volumes[of_face.back()] += corner(0).dot(corner(1).cross(corner(2))) / 6;
+        }
     }
-    double sum = 0;
-    for (const auto &[surface, volume] : surfaces) sum += std::abs(volume);
-    return sum;
-}
+
+    /// The space inside. Each surface counts by itself, so that two that face opposite ways don't
+    /// cancel out.
+    double inside() const {
+        double sum = 0;
+        for (const auto &[surface, volume] : volumes) sum += std::abs(volume);
+        return sum;
+    }
+    double whole() const {
+        double sum = 0;
+        for (const auto &[surface, volume] : volumes) sum += volume;
+        return sum;
+    }
+};
 
 /// The area that supports hold up, in square millimeters seen from above: the faces that slope less
 /// than `degrees` from flat and look down, without those that lie on the bed.
-static double hanging(const TriangleMesh &mesh, const std::optional<Transform3d> &transform, double degrees) {
+static double hanging(const TriangleMesh &mesh, const Surfaces &surfaces, const std::optional<Transform3d> &transform, double degrees) {
     std::vector<Vec3d> points;
     points.reserve(mesh.its.vertices.size());
     double bottom = std::numeric_limits<double>::infinity();
@@ -644,15 +659,27 @@ static double hanging(const TriangleMesh &mesh, const std::optional<Transform3d>
         if (transform) points.back() = *transform * points.back();
         bottom = std::min(bottom, points.back().z());
     }
+    // A mirror turns every face around, and so does a file with its triangles the wrong way.
+    const double whole = surfaces.whole();
+    const bool is_turned = (whole < 0) != (transform && transform->linear().determinant() < 0);
     const double flat = std::cos(degrees * M_PI / 180);
-    double area = 0;
-    for (const auto &face : mesh.its.indices) {
+    std::map<int, std::pair<double, double>> areas;         // that look down, and up, by surface
+    for (size_t index = 0; index < mesh.its.indices.size(); ++index) {
+        const auto &face = mesh.its.indices[index];
         const Vec3d &a = points[face[0]], &b = points[face[1]], &c = points[face[2]];
-        const Vec3d normal = (b - a).cross(c - a);      // as long as twice the face's area
+        const Vec3d normal = (b - a).cross(c - a);          // as long as twice the face's area
         const bool is_on_bed = std::max({a.z(), b.z(), c.z()}) < bottom + 0.01;
-        if (!is_on_bed && -normal.z() >= flat * normal.norm()) area -= normal.z() / 2;
+        if (is_on_bed || std::abs(normal.z()) < flat * normal.norm()) continue;
+        auto &[down, up] = areas[surfaces.of_face[index]];
+        ((normal.z() < 0) != is_turned ? down : up) += std::abs(normal.z()) / 2;
     }
-    return area;
+    double sum = 0;
+    for (const auto &[surface, area] : areas) {
+        // One that faces against the rest is a hollow, or a shell that's inside out by mistake.
+        const bool is_against = (surfaces.volumes.at(surface) < 0) != (whole < 0);
+        sum += is_against ? std::max(area.first, area.second) : area.first;
+    }
+    return sum;
 }
 
 sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
@@ -682,9 +709,10 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
             const TriangleMesh &mesh = found->second;
             triangles += mesh.facets_count();
             const double scale = part.transform ? std::abs(part.transform->linear().determinant()) : 1;
-            infill += double(part.copies) * scale * inside(mesh);
+            const Surfaces surfaces(mesh);
+            infill += double(part.copies) * scale * surfaces.inside();
             corners += double(part.copies) * outline_corners(mesh, part.transform, layer);
-            if (has_supports) held += double(part.copies) * hanging(mesh, part.transform, threshold > 0 ? threshold + 1 : 45);
+            if (has_supports) held += double(part.copies) * hanging(mesh, surfaces, part.transform, threshold > 0 ? threshold + 1 : 45);
         }
         // PrusaSlicer 3.0 keeps the whole G-code in memory, with a record of every move beside it, so
         // what counts is how many moves the walls and the infill make. The numbers are a fit to
@@ -692,7 +720,7 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
         // (docs/engines/prusa-build-notes.md).
         const double nozzle = nozzle_diameter(job->selection->hw_config);
         const double walls = std::max(1, config.print.items.opt("perimeters").get<int>());
-        const double density = std::stod(text_of(config.print.items.opt("fill_density").value())) / 100;
+        const double density = config.print.items.opt("fill_density").get<Percentage>().value / 100;
         double peak = 1.1 * (160.0 * 1024 * 1024 + double(triangles) * 800 + corners * (2000 + 700 * walls)
                              + infill * density / (layer * nozzle) * 16);
         // Organic supports are branches in every layer, as many as the area above them needs. The
@@ -704,7 +732,10 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
             peak *= 1.5;
             notes.push_back("Supports raise the estimate by half.");
         }
-        job->out_json = json({{"triangles", triangles}, {"objects", copies}, {"peak_bytes_estimate", int64_t(peak)}, {"notes", notes}}).dump();
+        // An extreme scale gives more than an integer holds, or no number at all.
+        const int64_t most = int64_t(1) << 62;
+        const int64_t bytes = peak < double(most) ? int64_t(peak) : most;
+        job->out_json = json({{"triangles", triangles}, {"objects", copies}, {"peak_bytes_estimate", bytes}, {"notes", notes}}).dump();
         *out_estimate_json = job->out_json.c_str();
     });
 }
