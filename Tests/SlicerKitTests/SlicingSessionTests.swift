@@ -130,9 +130,7 @@ struct SlicingSessionTests {
     func cancel() async throws {
         let fixture = try Fixture()
         let output = fixture.folder.appendingPathComponent("cancelled.gcode")
-        var configuration = SlicingSession.Configuration()
-        configuration.overrides["sktest_layer_delay_ms"] = "100"  // 100 layers: ten seconds uncancelled, so a loaded runner can't finish before the cancel lands
-        let session = try SlicingSession(engine: engine, plate: fixture.plate, configuration: configuration)
+        let session = try SlicingSession(engine: engine, plate: fixture.plate, configuration: Self.slowConfiguration)
         try session.process(requests: [.gcode(to: output)])
 
         var cancelledAt: ContinuousClock.Instant?
@@ -157,10 +155,8 @@ struct SlicingSessionTests {
     @Test("Cancelling the task cancels the one-call slice")
     func taskCancellation() async throws {
         let fixture = try Fixture()
-        var configuration = SlicingSession.Configuration()
-        configuration.overrides["sktest_layer_delay_ms"] = "20"
         let task = Task { [engine] in
-            try await SlicingSession.slice(fixture.plate, with: engine, configuration: configuration,
+            try await SlicingSession.slice(fixture.plate, with: engine, configuration: Self.slowConfiguration,
                                            to: fixture.folder.appendingPathComponent("task.gcode"))
         }
         try await Task.sleep(for: .milliseconds(100))
@@ -232,6 +228,16 @@ struct SlicingSessionTests {
     }
 
     // MARK: Helpers
+
+    /// A slice that takes over three minutes unless it's cancelled, so that it can't finish before
+    /// the cancel lands, however long a busy machine keeps the test waiting for a thread. The test
+    /// engine looks for a cancel before each of the 2,000 layers, so a cancelled one ends in 0.1 seconds.
+    private static var slowConfiguration: SlicingSession.Configuration {
+        var configuration = SlicingSession.Configuration()
+        configuration.overrides["layer_height"] = "0.01"
+        configuration.overrides["sktest_layer_delay_ms"] = "100"
+        return configuration
+    }
 
     /// Reads outputs until processing ends.
     private func collect(_ session: SlicingSession) async throws -> [SlicingSession.Output] {

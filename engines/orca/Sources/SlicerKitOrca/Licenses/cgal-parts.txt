@@ -1,0 +1,55 @@
+CGAL 6.2.1: the notices of single files that its own license files don't hold
+
+------------------------------------------------------------------------
+
+CGAL/Surface_mesh_segmentation/internal/auxiliary/graph.h. Of the licenses it offers, SlicerKit takes the GPL:
+
+Copyright (c) 2001  Yuri Boykov
+All rights reserved.
+
+Re-licensed for CGAL distribution to:
+SPDX-License-Identifier: GPL-3.0-or-later
+Original license is:
+SPDX-License-Identifier: GPL-2.0-or-later
+
+    MAXFLOW - software for computing mincut/maxflow in a graph
+                        Version 2.21
+    http://www.cs.ucl.ac.uk/staff/V.Kolmogorov/software.html
+
+    Yuri Boykov (yuri@csd.uwo.ca)
+    Vladimir Kolmogorov (v.kolmogorov@cs.ucl.ac.uk)
+    2001
+
+Copyright UCL Business PLC
+
+This program is available under dual licence:
+
+1) Under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.
+Note that any program that incorporates the code under this licence must, under the terms of the GNU GPL, be released under a licence compatible with the GPL. GNU GPL does not permit incorporating this program into proprietary programs. If you wish to do this, please see the alternative licence available below.
+GNU General Public License can be found at https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+
+------------------------------------------------------------------------
+
+CGAL/Polyhedral_envelope.h:
+
+MIT License
+
+Copyright (c) 2019 Bolun Wang, Teseo Schneider, Yixin Hu, Marco Attene, and Daniele Panozzo
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

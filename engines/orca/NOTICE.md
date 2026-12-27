@@ -19,7 +19,7 @@ OrcaEngineCore (the binary inside SlicerKitOrca) contains OrcaSlicer's slicing c
 | libigl | MPL-2.0 | `Licenses/Eigen/COPYING.MPL2` |
 | libnoise | LGPL-2.1-or-later | `Licenses/OCCT/LICENSE_LGPL_21.txt` |
 | nanosvg | Zlib | In its notice |
-| nlohmann/json | MIT | In its notice |
+| nlohmann/json | MIT (parts: MIT, Apache-2.0 and CC0-1.0) | In its notice; `Licenses/TBB/LICENSE.txt` and `Licenses/CGAL/LICENSES/CC0-1.0.txt` for the parts |
 | qoi | MIT | In its notice |
 | semver | MIT | In its notice |
 | Shiny | MIT | In its notice |
@@ -50,5 +50,15 @@ An app reads every notice, each with its full text, from `SlicerKitOrcaLicenses.
 | `clipper.txt`, `openddl-parser.txt`, `poly2tri.txt`, `rapidjson.txt` | assimp 5.4.3's `contrib/`: each one's license file, with the copyright line of its sources |
 | `pugixml.txt`, `stb-image.txt`, `utf8cpp.txt` | assimp 5.4.3's `contrib/`: the notices in the headers |
 | `minizip.txt` | assimp 5.4.3's `contrib/unzip/`: the headers of `unzip.h` and `unzip.c`, and the Info-ZIP license `unzip.c` names, which assimp leaves out: version 2009-Jan-02, from `LICENSE` of https://github.com/madler/unzip |
+| `irrxml.txt`, `pstdint.txt` | assimp 5.4.3's `include/assimp/fast_atof.h` and `Compiler/pstdint.h`: their headers, and the license in `contrib/irrXML/irrXML.h` of assimp 5.0.1, the file that `fast_atof.h` names and 5.4.3 no longer has |
+| `superfasthash.txt` | assimp 5.4.3's `include/assimp/Hash.h`: its header. Paul Hsieh offers the code under his own license or the LGPL 2.1 (http://www.azillionmonkeys.com/qed/hash.html); SlicerKit takes the LGPL |
+
+These have the notices and the copyright holders that a library's source files name and its own license files leave out. Each says which files, and follows the library's own license files in its notice:
+
+| File | From |
+|---|---|
+| `boost-parts.txt`, `cereal-optional.txt`, `cgal-parts.txt`, `eigen-parts.txt`, `openvdb-half.txt` | The headers of Boost 1.84.0, cereal 1.3.0, CGAL 6.2.1, Eigen 5.0.1 and OpenVDB in the Orca core's archive. Two of Boost's texts are from the projects the files name: LLVM 8.0.0's `libcxx/LICENSE.TXT` and GeographicLib 1.49's `LICENSE.txt` |
+| `miniz-zip.txt`, `nlohmann-json-parts.txt` | OrcaCore's `deps_src/miniz/miniz.c` and `deps_src/nlohmann/` at `03285e70`, and the header of the Abseil file that `detail/meta/cpp_future.hpp` names |
+| `assimp-create-anim-mesh.txt`, `draco-authors.txt`, `expat-authors.txt`, `libjpeg-turbo-parts.txt`, `nlopt-mersenne-twister.txt`, `occt-parts.txt`, `onetbb-header.txt` | The source files of assimp 5.4.3, Draco 1.5.7, Expat 2.10.0, libjpeg-turbo 3.2.0, NLopt 2.5.0, Open CASCADE Technology 8.0.1 and oneTBB 2021.5.0. Open CASCADE's UTF-8 converter is under Unicode, Inc.'s own terms (`LicenseRef-Unicode-converter`), and is to be replaced ([OrcaCore#24](https://github.com/h3ckman/OrcaCore/issues/24)) |
 
 `Licenses/` can include a few libraries the engine doesn't link (they come with OrcaSlicer's sources); listing them does no harm. An app that ships this engine takes on the AGPL-3.0 and must pass these notices on, for example on an acknowledgements screen.

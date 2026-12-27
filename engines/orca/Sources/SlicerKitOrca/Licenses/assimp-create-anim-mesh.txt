@@ -1,0 +1,6 @@
+assimp 5.4.3: the notice of code/Common/CreateAnimMesh.cpp, under the license above
+
+------------------------------------------------------------------------
+
+Copyright (C) 2016 The Qt Company Ltd.
+Copyright (c) 2006-2024, assimp team

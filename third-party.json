@@ -35,7 +35,7 @@
         "SlicerKitOrca"
       ],
       "source": "https://github.com/assimp/assimp/tree/v5.4.3",
-      "notes": "3D model import. Built by OrcaCore's deps/ at 03285e70 and linked into OrcaEngineCore. License read from OrcaEngineCore.framework/Licenses/Assimp/LICENSE on 2026-12-24 from the OrcaEngineCore framework built on OrcaCore's core archives (whose deps and their versions are unchanged from core-v2.5.3-r2 to core-v2.5.4-r1)"
+      "notes": "3D model import. Built by OrcaCore's deps/ at 03285e70 and linked into OrcaEngineCore. License read from OrcaEngineCore.framework/Licenses/Assimp/LICENSE on 2026-12-24 from the OrcaEngineCore framework built on OrcaCore's core archives (whose deps and their versions are unchanged from core-v2.5.3-r2 to core-v2.5.4-r1). What its source files name besides: engines/orca/Sources/SlicerKitOrca/Licenses/assimp-create-anim-mesh.txt, read from their headers on 2026-12-27"
     },
     {
       "id": "blosc",
@@ -54,14 +54,14 @@
       "id": "boost",
       "name": "Boost",
       "version": "1.84.0",
-      "license": "BSL-1.0",
+      "license": "BSL-1.0 AND MIT AND Zlib",
       "kind": "binary",
       "use": "shipped",
       "in": [
         "SlicerKitOrca"
       ],
       "source": "https://github.com/boostorg/boost/releases/tag/boost-1.84.0",
-      "notes": "C++ libraries. Built by OrcaCore's deps/ at 03285e70 and linked into OrcaEngineCore. License read from OrcaEngineCore.framework/Licenses/Boost/LICENSE_1_0.txt on 2026-12-24 from the OrcaEngineCore framework built on OrcaCore's core archives (whose deps and their versions are unchanged from core-v2.5.3-r2 to core-v2.5.4-r1)"
+      "notes": "C++ libraries. Built by OrcaCore's deps/ at 03285e70 and linked into OrcaEngineCore. License read from OrcaEngineCore.framework/Licenses/Boost/LICENSE_1_0.txt on 2026-12-24 from the OrcaEngineCore framework built on OrcaCore's core archives (whose deps and their versions are unchanged from core-v2.5.3-r2 to core-v2.5.4-r1). What its source files name besides: engines/orca/Sources/SlicerKitOrca/Licenses/boost-parts.txt, read from their headers on 2026-12-27; that file also has Silicon Graphics', Hewlett-Packard's, Alexandre Courpron's and Paul Moore's terms, which the kit's table has no id for (h3ckman/forge#412)"
     },
     {
       "id": "cereal",
@@ -74,7 +74,7 @@
         "SlicerKitOrca"
       ],
       "source": "https://github.com/USCiLab/cereal/tree/v1.3.0",
-      "notes": "Serialization. Built by OrcaCore's deps/ at 03285e70 and linked into OrcaEngineCore. License read from OrcaEngineCore.framework/Licenses/Cereal/LICENSE on 2026-12-24 from the OrcaEngineCore framework built on OrcaCore's core archives (whose deps and their versions are unchanged from core-v2.5.3-r2 to core-v2.5.4-r1)"
+      "notes": "Serialization. Built by OrcaCore's deps/ at 03285e70 and linked into OrcaEngineCore. License read from OrcaEngineCore.framework/Licenses/Cereal/LICENSE on 2026-12-24 from the OrcaEngineCore framework built on OrcaCore's core archives (whose deps and their versions are unchanged from core-v2.5.3-r2 to core-v2.5.4-r1). What its source files name besides: engines/orca/Sources/SlicerKitOrca/Licenses/cereal-optional.txt, read from their headers on 2026-12-27"
     },
     {
       "id": "draco",
@@ -87,33 +87,33 @@
         "SlicerKitOrca"
       ],
       "source": "https://github.com/google/draco/tree/1.5.7",
-      "notes": "Mesh compression. Built by OrcaCore's deps/ at 03285e70 and linked into OrcaEngineCore. License read from OrcaEngineCore.framework/Licenses/Draco/LICENSE on 2026-12-24 from the OrcaEngineCore framework built on OrcaCore's core archives (whose deps and their versions are unchanged from core-v2.5.3-r2 to core-v2.5.4-r1)"
+      "notes": "Mesh compression. Built by OrcaCore's deps/ at 03285e70 and linked into OrcaEngineCore. License read from OrcaEngineCore.framework/Licenses/Draco/LICENSE on 2026-12-24 from the OrcaEngineCore framework built on OrcaCore's core archives (whose deps and their versions are unchanged from core-v2.5.3-r2 to core-v2.5.4-r1). What its source files name besides: engines/orca/Sources/SlicerKitOrca/Licenses/draco-authors.txt, read from their headers on 2026-12-27"
     },
     {
       "id": "expat",
       "name": "Expat",
       "version": "2.10.0",
-      "license": "MIT",
+      "license": "MIT AND CC0-1.0",
       "kind": "binary",
       "use": "shipped",
       "in": [
         "SlicerKitOrca"
       ],
       "source": "https://github.com/libexpat/libexpat/releases/tag/R_2_10_0",
-      "notes": "XML parsing (3MF). Built by OrcaCore's deps/ at 03285e70 and linked into OrcaEngineCore. License read from OrcaEngineCore.framework/Licenses/EXPAT/COPYING on 2026-12-24 from the OrcaEngineCore framework built on OrcaCore's core archives (whose deps and their versions are unchanged from core-v2.5.3-r2 to core-v2.5.4-r1)"
+      "notes": "XML parsing (3MF). Built by OrcaCore's deps/ at 03285e70 and linked into OrcaEngineCore. License read from OrcaEngineCore.framework/Licenses/EXPAT/COPYING on 2026-12-24 from the OrcaEngineCore framework built on OrcaCore's core archives (whose deps and their versions are unchanged from core-v2.5.3-r2 to core-v2.5.4-r1). What its source files name besides: engines/orca/Sources/SlicerKitOrca/Licenses/expat-authors.txt, read from their headers on 2026-12-27"
     },
     {
       "id": "nlopt",
       "name": "NLopt",
       "version": "2.5.0",
-      "license": "LGPL-2.1-or-later AND MIT",
+      "license": "LGPL-2.1-or-later AND MIT AND BSD-3-Clause",
       "kind": "binary",
       "use": "shipped",
       "in": [
         "SlicerKitOrca"
       ],
       "source": "https://github.com/stevengj/nlopt/tree/v2.5.0",
-      "notes": "Nonlinear optimization; its COPYING says the compiled library is under the conjunction of its parts' terms, the most restrictive being luksan's LGPL 2.1 or later, and the rest MIT. Built by OrcaCore's deps/ at 03285e70 and linked into OrcaEngineCore. License read from OrcaEngineCore.framework/Licenses/NLopt/COPYING, OrcaEngineCore.framework/Licenses/NLopt/COPYRIGHT on 2026-12-24 from the OrcaEngineCore framework built on OrcaCore's core archives (whose deps and their versions are unchanged from core-v2.5.3-r2 to core-v2.5.4-r1)"
+      "notes": "Nonlinear optimization; its COPYING says the compiled library is under the conjunction of its parts' terms, the most restrictive being luksan's LGPL 2.1 or later, and the rest MIT. Built by OrcaCore's deps/ at 03285e70 and linked into OrcaEngineCore. License read from OrcaEngineCore.framework/Licenses/NLopt/COPYING, OrcaEngineCore.framework/Licenses/NLopt/COPYRIGHT on 2026-12-24 from the OrcaEngineCore framework built on OrcaCore's core archives (whose deps and their versions are unchanged from core-v2.5.3-r2 to core-v2.5.4-r1). What its source files name besides: engines/orca/Sources/SlicerKitOrca/Licenses/nlopt-mersenne-twister.txt, read from their headers on 2026-12-27"
     },
     {
       "id": "opencv",
@@ -145,14 +145,14 @@
       "id": "openvdb",
       "name": "OpenVDB",
       "version": "a68fd58d0e2b85f01adeb8b13d7555183ab10aa5",
-      "license": "MPL-2.0",
+      "license": "MPL-2.0 AND BSD-3-Clause",
       "kind": "binary",
       "use": "shipped",
       "in": [
         "SlicerKitOrca"
       ],
       "source": "https://github.com/tamasmeszaros/openvdb/tree/a68fd58d0e2b85f01adeb8b13d7555183ab10aa5",
-      "notes": "Volumes (hollowing), from tamasmeszaros' fork. Built by OrcaCore's deps/ at 03285e70 and linked into OrcaEngineCore. License read from OrcaEngineCore.framework/Licenses/OpenVDB/LICENSE on 2026-12-24 from the OrcaEngineCore framework built on OrcaCore's core archives (whose deps and their versions are unchanged from core-v2.5.3-r2 to core-v2.5.4-r1)"
+      "notes": "Volumes (hollowing), from tamasmeszaros' fork. Built by OrcaCore's deps/ at 03285e70 and linked into OrcaEngineCore. License read from OrcaEngineCore.framework/Licenses/OpenVDB/LICENSE on 2026-12-24 from the OrcaEngineCore framework built on OrcaCore's core archives (whose deps and their versions are unchanged from core-v2.5.3-r2 to core-v2.5.4-r1). What its source files name besides: engines/orca/Sources/SlicerKitOrca/Licenses/openvdb-half.txt, read from their headers on 2026-12-27"
     },
     {
       "id": "onetbb",
@@ -165,7 +165,7 @@
         "SlicerKitOrca"
       ],
       "source": "https://github.com/oneapi-src/oneTBB/tree/v2021.5.0",
-      "notes": "Parallel slicing. Built by OrcaCore's deps/ at 03285e70 and linked into OrcaEngineCore. License read from OrcaEngineCore.framework/Licenses/TBB/LICENSE.txt on 2026-12-24 from the OrcaEngineCore framework built on OrcaCore's core archives (whose deps and their versions are unchanged from core-v2.5.3-r2 to core-v2.5.4-r1)"
+      "notes": "Parallel slicing. Built by OrcaCore's deps/ at 03285e70 and linked into OrcaEngineCore. License read from OrcaEngineCore.framework/Licenses/TBB/LICENSE.txt on 2026-12-24 from the OrcaEngineCore framework built on OrcaCore's core archives (whose deps and their versions are unchanged from core-v2.5.3-r2 to core-v2.5.4-r1). What its source files name besides: engines/orca/Sources/SlicerKitOrca/Licenses/onetbb-header.txt, read from their headers on 2026-12-27"
     },
     {
       "id": "earcut",
@@ -230,7 +230,7 @@
         "SlicerKitOrca"
       ],
       "source": "https://github.com/h3ckman/OrcaCore/tree/03285e70cd5ec5d17ed8307e62c610f9d2f2f5e6/deps_src/miniz",
-      "notes": "In OrcaSlicer's deps_src/miniz, built by the core-only build and linked into OrcaEngineCore. License read from OrcaEngineCore.framework/Licenses/miniz/LICENSE on 2026-12-24 from the OrcaEngineCore framework built on OrcaCore's core archives (whose deps and their versions are unchanged from core-v2.5.3-r2 to core-v2.5.4-r1)"
+      "notes": "In OrcaSlicer's deps_src/miniz, built by the core-only build and linked into OrcaEngineCore. License read from OrcaEngineCore.framework/Licenses/miniz/LICENSE on 2026-12-24 from the OrcaEngineCore framework built on OrcaCore's core archives (whose deps and their versions are unchanged from core-v2.5.3-r2 to core-v2.5.4-r1). What its source files name besides: engines/orca/Sources/SlicerKitOrca/Licenses/miniz-zip.txt, read from their headers on 2026-12-27"
     },
     {
       "id": "admesh",
@@ -348,7 +348,7 @@
       "id": "nlohmann-json",
       "name": "JSON for Modern C++",
       "version": "h3ckman/OrcaCore@03285e70cd5ec5d17ed8307e62c610f9d2f2f5e6",
-      "license": "MIT",
+      "license": "MIT AND Apache-2.0 AND CC0-1.0",
       "kind": "binary",
       "use": "shipped",
       "in": [
@@ -356,7 +356,7 @@
       ],
       "licenseFile": "engines/orca/licenses/nlohmann-json.txt",
       "source": "https://github.com/h3ckman/OrcaCore/tree/03285e70cd5ec5d17ed8307e62c610f9d2f2f5e6/deps_src/nlohmann",
-      "notes": "In OrcaSlicer's deps_src/nlohmann; it keeps its license in its sources, so its notice is engines/orca/licenses/nlohmann-json.txt, bundled as OrcaEngineCore.framework/Licenses/source-notices/nlohmann-json.txt. License read from that file on 2026-12-24"
+      "notes": "In OrcaSlicer's deps_src/nlohmann; it keeps its license in its sources, so its notice is engines/orca/licenses/nlohmann-json.txt, bundled as OrcaEngineCore.framework/Licenses/source-notices/nlohmann-json.txt. License read from that file on 2026-12-24. What its source files name besides: engines/orca/Sources/SlicerKitOrca/Licenses/nlohmann-json-parts.txt, read from their headers on 2026-12-27"
     },
     {
       "id": "qoi",
