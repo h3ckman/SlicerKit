@@ -143,10 +143,23 @@ extension OrcaSlicerEngineTests {
                 filled.insert(String(name))
                 #expect(picked.allSatisfy { $0.contains(/CF|GF/) }, "\(filament.name) (\(filament.material ?? "")) for \(picked)")
             } else {
-                #expect(picked == [try #require(filament.material)], "\(filament.name)")
+                // Its own, and at most a grade of it that the name says: "PLA Silk" for a "PLA".
+                let own = try #require(filament.material)
+                #expect(picked.contains(own) && picked.allSatisfy { $0.hasPrefix(own) && !$0.contains(/CF|GF/) }, "\(filament.name) (\(own)) for \(picked)")
             }
         }
         print("filaments with a fiber: \(filled.count)")
         #expect(filled.count > 50)
+    }
+
+    @Test("A grade that Orca lists as the plain material is found, a generic one first", .newerThanRelease060, arguments: [
+        ("PLA Silk", "Generic PLA Silk"), ("PLA Matte", "Generic PLA Matte"), ("PETG HF", "Generic PETG HF"), ("TPU 95A", "Bambu TPU 95A"),
+    ])
+    func grades(asked: String, name: String) async throws {
+        let library = try await engine.bundledProfiles
+        let printer = try library.printer(named: Self.printerName)
+        let filament = try #require(library.defaultFilament(for: printer, material: asked))
+        #expect(filament.name.prefix { $0 != "@" }.trimmingCharacters(in: .whitespaces) == name)
+        #expect(asked.hasPrefix(try #require(filament.material)))
     }
 }

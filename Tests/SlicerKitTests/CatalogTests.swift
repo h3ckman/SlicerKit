@@ -114,6 +114,28 @@ struct CatalogTests {
         #expect(Self.pick("\(material)-\(filler)", from: [Self.filament(name, material)]) == name)
     }
 
+    @Test("A grade in the name counts when the filament is listed as the plain material", arguments: [
+        ("PLA Silk", "Generic PLA Silk", "PLA"), ("PLA Matte", "Generic PLA Matte @System", "PLA"), ("PETG HF", "Generic PETG HF", "PETG"),
+        ("TPU 95A", "Generic TPU 95A", "TPU"), ("PLA Silk-CF", "Generic PLA-CF Silk", "PLA"),
+    ])
+    func gradeInTheName(asked: String, name: String, listed: String) {
+        let plain = Self.filament("Generic \(listed)", listed), graded = Self.filament(name, listed)
+        // One that's listed as the grade itself fits too, but a generic one comes first.
+        let own = Self.filament("Acme \(asked)", asked)
+        #expect(Self.pick(asked, from: [own, plain, graded]) == name)
+        #expect(Self.pick(asked, from: [own, plain]) == own.name)
+        #expect(Self.pick(asked, from: [plain]) == nil, "nothing says it's that grade")
+        #expect(Self.pick(listed, from: [graded, plain]) == plain.name)
+    }
+
+    @Test("A grade in the name brings in no other material, no filler, and no printer's name")
+    func gradeOfAnother() {
+        #expect(Self.pick("PLA Silk", from: [Self.filament("Acme PLA Silk", "PVA")]) == nil, "another material")
+        #expect(Self.pick("PLA Silk", from: [Self.filament("Acme PLA-CF Silk", "PLA")]) == nil, "filled")
+        #expect(Self.pick("PLA Pro", from: [Self.filament("Generic PLA @Cube Pro V2", "PLA")]) == nil, "the printer is the Pro")
+        #expect(Self.pick("PLA Pro", from: [Self.filament("Generic PLA @Cube Pro V2", nil)]) == nil, "the printer is the Pro")
+    }
+
     @Test("Between slicers, the filament of the same material is the nearest, by the catalog before the name")
     func nearestFilament() throws {
         func nearest(to filament: FilamentProfile, in filaments: FilamentProfile...) throws -> String {
