@@ -42,4 +42,6 @@ And from these, whose licenses have notices of their own:
 - A conversion between RGB and HSV colors, by Jan Winkler (https://gist.github.com/fairlight1337/4935ae72bcbcc1ba5c72)
 - A test for where a ray meets a triangle, by Tomas Möller (https://github.com/erich666/jgt-code)
 
+And a class for sets of options, adapted from "Type-safe Bitmasks in C++" on General Protection Fault, a page that states no license (https://gpfault.net/posts/typesafe-bitmasks.txt.html).
+
 The full texts of the GNU General Public License and the GNU Lesser General Public License, version 3, are in the GMP notice. OrcaSlicer's own license follows.

@@ -28,7 +28,7 @@ An app reads every notice, each with its full text, from `SlicerKitOrcaLicenses.
 
 | File | From |
 |---|---|
-| `OrcaSlicer-credit.txt` | Our own words, ahead of OrcaSlicer's license: what it's built on, from its `README.md` at v2.5.4, and the code from elsewhere in its sources: the copyleft code with its copyright lines, from those files' headers (or, for Math-PlanePath, VisiLibity, Marlin, Grbl and Klipper, the originals'; QIDI's slicer states none), and the names of four projects under MIT and BSD, whose texts are files of their own below |
+| `OrcaSlicer-credit.txt` | Our own words, ahead of OrcaSlicer's license: what it's built on, from its `README.md` at v2.5.4, and the code from elsewhere in its sources: the copyleft code with its copyright lines, from those files' headers (or, for Math-PlanePath, VisiLibity, Marlin, Grbl and Klipper, the originals'; QIDI's slicer states none), and the names of four projects under MIT and BSD, whose texts are files of their own below. It also names the page that `enum_bitmask.hpp` is adapted from, which states no license ([#143](https://github.com/h3ckman/SlicerKit/issues/143)) |
 | `agg.txt` | Anti-Grain Geometry: `deps_src/agg/copying` in h3ckman/OrcaCore at `03285e70`; SlicerKit takes its Modified BSD license |
 | `stb_dxt.txt` | stb_dxt: the header of `deps_src/stb_dxt/stb_dxt.h` there |
 | `OCCT_LGPL_EXCEPTION.txt` | Open CASCADE Technology 8.0.1's source, the file of that name |
