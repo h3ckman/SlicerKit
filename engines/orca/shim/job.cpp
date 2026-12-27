@@ -21,6 +21,7 @@
 #include <libslic3r/Model.hpp>
 #include <libslic3r/Print.hpp>
 #include <libslic3r/PrintBase.hpp>
+#include <libslic3r/Thread.hpp>
 #include <libslic3r/TriangleMesh.hpp>
 
 #include <tbb/global_control.h>
@@ -520,6 +521,12 @@ sk_status job_run(sk_job *job, sk_progress_fn progress, sk_log_fn log, void *con
         std::string outside = first_outside(model, bed, printable_height(config));
         if (!outside.empty())
             return fail(SK_ERR_OUTSIDE_BUILD_VOLUME, outside);
+
+        // Once per process, Orca names its worker threads: it starts a task per core and waits
+        // until all of them run at once. Under a cap below the number of cores that never
+        // happens, and cancel can't end the wait, so it has to come before the cap. Every call
+        // after the first returns at once; g_slicing keeps two from meeting.
+        name_tbb_thread_pool_threads_set_locale();
 
         // Slice.
         std::unique_ptr<tbb::global_control> threads = std::make_unique<tbb::global_control>(
