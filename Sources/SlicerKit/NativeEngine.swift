@@ -58,7 +58,7 @@ public struct NativeEngine: SlicingEngine {
             let library = self.library
             if let schema = library.cachedSchema { return schema }
             return try await EngineThread.run(named: "SlicerKit settings (\(library.descriptor.id))") {
-                let instance = try EngineInstance(library: library, maximumThreadCount: 1)
+                let instance = try EngineInstance(library: library)
                 return try instance.settingsSchema()
             }
         }
@@ -72,7 +72,7 @@ public struct NativeEngine: SlicingEngine {
         }
         let library = self.library
         return try await EngineThread.run(named: "SlicerKit profiles (\(library.descriptor.id))") {
-            let instance = try EngineInstance(library: library, maximumThreadCount: 1)
+            let instance = try EngineInstance(library: library)
             let catalog = try instance.catalog(folder: folder)
             return ProfileLibrary(source: ProfileSource(engineID: library.descriptor.id, folder: folder),
                                   catalog: catalog)
@@ -235,7 +235,8 @@ final class EngineInstance: @unchecked Sendable {
     let handle: OpaquePointer
     let temporaryDirectory: URL
 
-    init(library: NativeLibrary, maximumThreadCount: Int?) throws(SlicingSession.Error) {
+    /// `maximumThreadCount` is the most threads the engine may use; `nil` gives it every processor.
+    init(library: NativeLibrary, maximumThreadCount: Int? = nil) throws(SlicingSession.Error) {
         guard let table = library.table, let create = table.pointee.create else {
             throw .engine(message: "The engine has no ABI table.")
         }
