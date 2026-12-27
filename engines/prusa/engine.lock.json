@@ -9,34 +9,35 @@
   "upstream": {
     "repo": "prusa3d/PrusaSlicer",
     "tag_prefix": "version_",
-    "tag": "version_2.9.7",
-    "commit": "450d70dd81c9b8990bc6bc8e690e31f82ddceb11",
-    "note": "Planned (SlicerKit M2). Versions start from the archived 2.9.6 iOS recipe; check them against 2.9.7's deps/ recipes (docs/build-notes.md) before the first build."
+    "tag": "version_3.0.0-beta1",
+    "commit": "e45e1e9d08781ef3aac1bfaed6af4be1e14b23fb",
+    "note": "Built from the fork below (SK-21): PrusaSlicer 3.0.0-beta1 plus its core-only build for iOS and the Mac, and profiles for the Creality Ender-3 Pro."
+  },
+  "fork": {
+    "repo": "h3ckman/PrusaCore",
+    "branch": "core/version_3.0.0-beta1",
+    "commit": "b8f18e843fcd2cb5f3fa1f6df41419ba44d90147",
+    "core": {
+      "release": "core-v3.0.0-beta1-r1",
+      "ios": {
+        "url": "https://github.com/h3ckman/PrusaCore/releases/download/core-v3.0.0-beta1-r1/PrusaCore-3.0.0-beta1-ios-device.tar.xz",
+        "sha256": "01eb5cbcf476041c62c048d7dfe535b1b5d5cc325fecf8e1603c2d639234030c"
+      },
+      "ios-simulator": {
+        "url": "https://github.com/h3ckman/PrusaCore/releases/download/core-v3.0.0-beta1-r1/PrusaCore-3.0.0-beta1-ios-simulator.tar.xz",
+        "sha256": "77b80599057e7ef32a9e5217d943d771b88ca2d24d50f8bcc36d98cca24f5f97"
+      },
+      "macos": {
+        "url": "https://github.com/h3ckman/PrusaCore/releases/download/core-v3.0.0-beta1-r1/PrusaCore-3.0.0-beta1-macos-arm64.tar.xz",
+        "sha256": "cd9ab011e3fea794356ce116e48a10333ed06c3de985768084bd72e32e0216ae"
+      }
+    }
   },
   "toolchain": {
-    "ios_cmake": "4.6.1",
     "deployment_target": {
       "ios": "17.0",
       "macos": "14.0"
     }
-  },
-  "deps": {
-    "zlib": "1.3.2",
-    "libpng": "1.6.43",
-    "boost": "1.84.0",
-    "onetbb": "2021.9.0",
-    "expat": "2.5.0",
-    "gmp": "6.3.0",
-    "mpfr": "4.2.2",
-    "cgal": "5.6.2",
-    "cereal": "1.3.2",
-    "qhull": "2020.2",
-    "eigen": "3.4.0",
-    "nlopt": "2.5.0",
-    "heatshrink": "0.4.1",
-    "libbgcode": "167c8e19a26e74de42bbb3622480ee04a9420394",
-    "nlohmann_json": "3.12.0",
-    "clipper2": null
   },
   "binary": {
     "revision": 0,
