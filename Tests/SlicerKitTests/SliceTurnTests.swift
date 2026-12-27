@@ -2,6 +2,7 @@
 import Foundation
 import SKTestEngine
 import SlicerKit
+import SlicerKitABI
 import Testing
 
 /// A phone hasn't the memory for two slices at once, whichever slicers they're for: one engine's
@@ -55,6 +56,33 @@ struct SliceTurnTests {
         #expect(try await !isCancelled(running))
     }
 
+    /// The jobs that ``watched`` made and destroyed, in order. A C function can't hold a list of its own.
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var events: [String] = []
+
+    /// The test engine, with a `job_create` and a `job_destroy` that write down each call. Never changed once made.
+    nonisolated(unsafe) private static let watched: OpaquePointer = {
+        let table = UnsafeMutablePointer<sk_engine_vtable>.allocate(capacity: 1)
+        table.initialize(to: sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee)
+        table.pointee.job_create = { engine, json, job in
+            SliceTurnTests.lock.withLock { SliceTurnTests.events.append("create") }
+            return sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee.job_create(engine, json, job)
+        }
+        table.pointee.job_destroy = { job in
+            sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee.job_destroy(job)
+            SliceTurnTests.lock.withLock { SliceTurnTests.events.append("destroy") }
+        }
+        return OpaquePointer(table)
+    }()
+
+    @Test("A waiting job holds no memory: it's made once the one before it is gone")
+    func madeInItsTurn() async throws {
+        let engines = (0..<3).map { _ in NativeEngine(entryPoint: { _ in SliceTurnTests.watched }, resources: .main) }
+        let sessions = try engines.map { try session($0, layerMilliseconds: 1) }
+        for session in sessions { #expect(try await !isCancelled(session)) }
+        #expect(Self.lock.withLock { Self.events } == ["create", "destroy", "create", "destroy", "create", "destroy"])
+    }
+
     @Test("A waiting job can be cancelled, and the running one goes on")
     func cancelWhileWaiting() async throws {
         let running = try session(first, layerMilliseconds: 20)
@@ -63,10 +91,8 @@ struct SliceTurnTests {
         try await Task.sleep(for: .milliseconds(100))
         #expect(waiting.isProcessing, "it's waiting")
         waiting.cancel()
-        let asked = ContinuousClock.now
         #expect(try await isCancelled(waiting))
-        #expect(ContinuousClock.now - asked < .milliseconds(500))
-        #expect(running.isProcessing)
+        #expect(running.isProcessing, "it ended without waiting for the running one")
         running.cancel()
         #expect(try await isCancelled(running))
     }
