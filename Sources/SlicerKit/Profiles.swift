@@ -33,10 +33,28 @@ public struct PrinterProfile: Sendable, Hashable, Identifiable {
     /// with, or `nil` when they name none. ``ProfileLibrary/defaultFilament(for:material:)``
     /// looks it up.
     public var defaultFilamentID: String?
+    /// The corners of the area this printer prints on, in order, in millimeters, or `nil` when the
+    /// slicer's profiles don't say.
+    ///
+    /// They're in the printer's own coordinates, as in its G-code, so the area needn't start at
+    /// zero: a bed can run from 5 to 230 mm. A plate's models are placed around ``bedCenter``.
+    public var bedOutline: [SIMD2<Double>]?
+    /// How tall a print can be, in millimeters, or `nil` when the slicer's profiles don't say.
+    public var printableHeight: Double?
+    /// The pictures this printer's screen shows, ready for
+    /// ``SlicingSession/Configuration/thumbnails``. It's empty when the slicer's profiles want
+    /// none, and `nil` when they don't say.
+    public var thumbnails: [SlicingSession.ThumbnailSpecification]?
+    /// What else the model is called, when one profile stands for several models.
+    /// ``ProfileLibrary/printers(vendor:model:)`` finds the printer by these names too.
+    public var otherModelNames: [String]
     public var source: ProfileSource
 
     public init(id: String, name: String, vendor: String, model: String?, nozzleDiameter: Double?,
-                defaultProcessID: String? = nil, defaultFilamentID: String? = nil, source: ProfileSource) {
+                defaultProcessID: String? = nil, defaultFilamentID: String? = nil,
+                bedOutline: [SIMD2<Double>]? = nil, printableHeight: Double? = nil,
+                thumbnails: [SlicingSession.ThumbnailSpecification]? = nil, otherModelNames: [String] = [],
+                source: ProfileSource) {
         self.id = id
         self.name = name
         self.vendor = vendor
@@ -44,7 +62,17 @@ public struct PrinterProfile: Sendable, Hashable, Identifiable {
         self.nozzleDiameter = nozzleDiameter
         self.defaultProcessID = defaultProcessID
         self.defaultFilamentID = defaultFilamentID
+        self.bedOutline = bedOutline
+        self.printableHeight = printableHeight
+        self.thumbnails = thumbnails
+        self.otherModelNames = otherModelNames
         self.source = source
+    }
+
+    /// The middle of the bed in the printer's own coordinates, in millimeters: the point a
+    /// ``Plate/Model/transform`` is relative to. `nil` when the profiles don't give the outline.
+    public var bedCenter: SIMD2<Double>? {
+        nil
     }
 }
 
@@ -76,14 +104,19 @@ public struct FilamentProfile: Sendable, Hashable, Identifiable {
     public var id: String
     public var name: String
     public var vendor: String?
+    /// What it's made of, as the slicer's profiles write it, such as `"PETG"` or `"PLA-CF"`, or
+    /// `nil` when they don't say.
+    public var material: String?
     /// The printers this filament is meant for, or `nil` for every printer.
     public var compatiblePrinterIDs: [String]?
     public var source: ProfileSource
 
-    public init(id: String, name: String, vendor: String?, compatiblePrinterIDs: [String]?, source: ProfileSource) {
+    public init(id: String, name: String, vendor: String?, material: String? = nil, compatiblePrinterIDs: [String]?,
+                source: ProfileSource) {
         self.id = id
         self.name = name
         self.vendor = vendor
+        self.material = material
         self.compatiblePrinterIDs = compatiblePrinterIDs
         self.source = source
     }

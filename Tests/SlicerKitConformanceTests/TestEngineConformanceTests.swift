@@ -28,7 +28,7 @@ struct TestEngineConformanceTests {
         #expect(report.engine.id == "sktest")
         let ids = report.checks.map(\.id)
         for expected in ["abi.negotiation", "abi.table", "abi.info", "settings.common", "settings.readBack", "profiles.resolve", "profiles.defaults",
-                         "jobs.cube_20mm", "jobs.d20_30mm", "jobs.deterministic", "jobs.copies", "jobs.brim", "jobs.meshInput",
+                         "jobs.cube_20mm", "jobs.d20_30mm", "jobs.deterministic", "jobs.copies", "jobs.bedCenter", "jobs.brim", "jobs.meshInput",
                          "jobs.estimate", "jobs.cancel", "errors.unreadableModel", "errors.outsideBuildVolume"] {
             #expect(ids.contains(expected), "\(expected)")
         }
@@ -97,6 +97,27 @@ struct TestEngineConformanceTests {
         #expect(filament?.outcome == .failed)
         let none = await outcome { $0.defaultProcessID = nil; $0.defaultFilamentID = nil }
         #expect(none?.outcome == .passed)
+    }
+
+    @Test("A bed that isn't where the engine places parts fails the kit; listing none skips the check")
+    func bedCenter() async {
+        var options = options
+        options.fixtures = []
+        func check(_ outline: [SIMD2<Double>]?) async -> ConformanceReport.Check? {
+            let engine = EngineWithChangedProfiles(nativeEngine: self.engine) { printers, _ in
+                for index in printers.indices { printers[index].bedOutline = outline }
+            }
+            return await ConformanceSuite(engine: engine, options: options).run().checks.first { $0.id == "jobs.bedCenter" }
+        }
+        let right = await check([[0, 0], [220, 0], [220, 220], [0, 220]])
+        #expect(right?.outcome == .passed)
+        // As wide and as deep as the real one, but 5 mm to the side.
+        let shifted = await check([[5, 0], [225, 0], [225, 220], [5, 220]])
+        #expect(shifted?.outcome == .failed)
+        #expect(shifted?.detail == "the part's middle is at 110.0, 110.0 mm in the G-code; the listed bed's is at 115.0, 110.0 mm")
+        let none = await check(nil)
+        #expect(none?.outcome == .skipped)
+        #expect(none?.detail == "the engine doesn't list Cube Printer 0.4 nozzle's bed")
     }
 
     @Test("A brim that's set but not printed, or printed when it's off, fails the kit", arguments: [
