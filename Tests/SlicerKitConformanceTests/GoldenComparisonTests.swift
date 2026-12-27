@@ -86,4 +86,23 @@ struct GoldenComparisonTests {
                                           reference: GCodeStatistics(gcode: Self.gcode()), tolerances: tolerances)
         #expect(comparison.matches, "\(comparison.differences)")
     }
+
+    @Test("PrusaSlicer's settings are read too, and a different one is a difference")
+    func prusaSettings() {
+        /// PrusaSlicer writes its settings twice: as JSON, then a line each.
+        func prusa(wallLoops: String) -> String {
+            Self.gcode(wallLoops: wallLoops)
+                .replacingOccurrences(of: "; CONFIG_BLOCK_START", with: """
+                    ; prusaslicer_json_config = begin
+                    ; {"format_version": 1, "note": "a = b"}
+                    ; prusaslicer_json_config = end
+                    ; prusaslicer_config = begin
+                    """)
+                .replacingOccurrences(of: "; CONFIG_BLOCK_END", with: "; prusaslicer_config = end")
+        }
+        let stats = GCodeStatistics(gcode: prusa(wallLoops: "2"))
+        #expect(stats.settings == ["layer_height": "0.2", "wall_loops": "2", "thumbnails": "96x96/PNG"])
+        let comparison = GoldenComparison(engine: GCodeStatistics(gcode: prusa(wallLoops: "3")), reference: stats)
+        #expect(comparison.differences.map(\.measure) == ["setting.wall_loops"])
+    }
 }
