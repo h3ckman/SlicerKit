@@ -28,7 +28,7 @@ struct SettingsTests {
         #expect(schema.settings(for: .brimWidth).map(\.key) == ["brim_type", "brim_width"])
         #expect(schema["brim_type"]?.options.map(\.common) == [nil, "off", "outer"])
         #expect(schema["no_such_setting"] == nil)
-        #expect(schema.settings.count == 20)
+        #expect(schema.settings.count == 21)
         // Every common setting the engine maps is one SlicerKit knows.
         let mapped = Set(schema.settings.compactMap(\.common))
         #expect(mapped.isSubset(of: Set(CommonSetting.allCases)))

@@ -24,6 +24,9 @@
  *   sktest_fail_layer      fail at this layer, with error detail (default 0, never)
  *   sktest_brim_width      print a brim this wide whatever the two above say, as a broken
  *                          engine would (default -1, follow them)
+ * And one that resolve_profiles reads:
+ *   sktest_misread         resolve supports, the layer height or the brim to another value
+ *                          than was set, as a broken engine would (default "nothing")
  * An object's transform moves it (translation only); copies sit 5 mm apart along X.
  */
 #ifndef SK_TEST_ENGINE_H

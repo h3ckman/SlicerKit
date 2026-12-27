@@ -292,6 +292,21 @@ struct OrcaSlicerEngineTests {
         #expect(library.matchingPrinter(vendor: "Nobody", model: "Printer 9000", nozzleDiameter: 0.4) == nil)
     }
 
+    @Test("A printer Orca has with other nozzles finds none, and the list shows its sizes")
+    func savedPrinterWithAnotherNozzle() async throws {
+        let library = try await engine.bundledProfiles
+        #expect(library.matchingPrinter(vendor: "Creality", model: "K1C", nozzleDiameter: 0.2) == nil)
+        let k1c = library.printers(vendor: nil, model: "K1C")
+        #expect(k1c.allSatisfy { $0.name.hasPrefix("Creality K1C ") }, "\(k1c.map(\.name))")
+        #expect(k1c.compactMap(\.nozzleDiameter).sorted() == [0.4, 0.6, 0.8])
+        #expect(library.printers(vendor: "Nobody", model: "Printer 9000").isEmpty)
+        // Every printer that ships is the one match for its own make, model, and nozzle.
+        for printer in library.printers {
+            let model = try #require(printer.model, "\(printer.name)")
+            #expect(library.matchingPrinter(vendor: nil, model: model, nozzleDiameter: printer.nozzleDiameter) == printer)
+        }
+    }
+
     @Test("The shared settings of a choice of profiles read back without a plate")
     func settingsWithoutAPlate() async throws {
         var configuration = try await configuration()

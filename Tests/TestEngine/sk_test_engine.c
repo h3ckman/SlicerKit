@@ -191,6 +191,13 @@ static const sktest_option sktest_brims[] = {
     { "auto", "Auto", NULL }, { "none", "None", "off" }, { "outer", "Outer", "outer" }, { NULL, NULL, NULL }
 };
 
+/* What the engine reads wrong, as a broken one would. */
+static const sktest_option sktest_misreads[] = {
+    { "nothing", "Nothing", NULL }, { "supports", "Supports are off", NULL },
+    { "layer_height", "The layer height is 0.5 mm", NULL }, { "no_brim", "The brim's width is 0", NULL },
+    { "brim", "The brim is an outer one of 5 mm", NULL }, { NULL, NULL, NULL }
+};
+
 static const char *const sktest_group_ids[] = { "quality", "walls", "infill", "support", "temperature", "machine", "test" };
 static const char *const sktest_group_labels[] = { "Quality", "Walls", "Infill", "Support", "Temperature", "Machine", "Test engine" };
 #define SKTEST_GROUP_COUNT (sizeof sktest_group_ids / sizeof sktest_group_ids[0])
@@ -216,6 +223,7 @@ static const sktest_setting sktest_settings[] = {
     { "sktest_layer_delay_ms", SKTEST_FLOAT, "ms", "0", 0, 10000, "Delay per layer", "Sleep per layer, so tests can cancel mid-job.", "test", "expert", NULL, NULL },
     { "sktest_fail_layer", SKTEST_INT, NULL, "0", 0, 100000, "Fail at layer", "Fail the job at this layer (1 is the first), with error detail; 0 never fails.", "test", "expert", NULL, NULL },
     { "sktest_brim_width", SKTEST_FLOAT, "mm", "-1", -1, 100, "Printed brim", "Print a brim this wide whatever the brim's settings say, as a broken engine would; -1 follows them.", "test", "expert", NULL, NULL },
+    { "sktest_misread", SKTEST_ENUM, NULL, "nothing", 0, 0, "Misread", "Resolve this to another value whatever is set, as a broken engine would.", "test", "expert", NULL, sktest_misreads },
 };
 #define SKTEST_SETTING_COUNT (sizeof sktest_settings / sizeof sktest_settings[0])
 
@@ -535,6 +543,21 @@ static sk_status sktest_apply_settings(const tj_value *settings, const char **va
     return SK_OK;
 }
 
+/* Puts a wrong value in place of what sktest_misread names. */
+static void sktest_apply_misread(const char **values) {
+    const char *what = values[sktest_find_setting("sktest_misread") - sktest_settings];
+    if (strcmp(what, "supports") == 0) {
+        values[sktest_find_setting("support") - sktest_settings] = "none";
+    } else if (strcmp(what, "layer_height") == 0) {
+        values[sktest_find_setting("layer_height") - sktest_settings] = "0.5";
+    } else if (strcmp(what, "no_brim") == 0) {
+        values[sktest_find_setting("brim_width") - sktest_settings] = "0";
+    } else if (strcmp(what, "brim") == 0) {
+        values[sktest_find_setting("brim_type") - sktest_settings] = "outer";
+        values[sktest_find_setting("brim_width") - sktest_settings] = "5";
+    }
+}
+
 static sk_status sktest_resolve_profiles(sk_engine *engine, const char *selection_json,
                                          const char **out_config_json) {
     char reason[128];
@@ -576,6 +599,7 @@ static sk_status sktest_resolve_profiles(sk_engine *engine, const char *selectio
     if (status == SK_OK) status = sktest_apply_settings(tj_get(process, "settings"), values, "the process");
     if (status == SK_OK) status = sktest_apply_settings(tj_get(filament, "settings"), values, "the filament");
     if (status == SK_OK) status = sktest_apply_settings(tj_get(&selection, "overrides"), values, "the overrides");
+    if (status == SK_OK) sktest_apply_misread(values);
 
     sktest_buffer json = { 0 };
     if (status == SK_OK) {

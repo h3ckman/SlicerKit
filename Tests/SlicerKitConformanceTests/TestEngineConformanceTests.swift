@@ -82,7 +82,9 @@ struct TestEngineConformanceTests {
         var options = options
         options.fixtures = []
         func outcome(_ change: @Sendable @escaping (inout PrinterProfile) -> Void) async -> ConformanceReport.Check? {
-            let engine = EngineWithChangedPrinters(nativeEngine: self.engine, change: change)
+            let engine = EngineWithChangedProfiles(nativeEngine: self.engine) { printers, _ in
+                for index in printers.indices { change(&printers[index]) }
+            }
             return await ConformanceSuite(engine: engine, options: options).run().checks.first { $0.id == "profiles.defaults" }
         }
         let missing = await outcome { $0.defaultProcessID = "SKTest/Nowhere" }
@@ -121,6 +123,85 @@ struct TestEngineConformanceTests {
         #expect(report.checks.first { $0.id == "jobs.brim" }?.detail == "prints none: https://example.com/issues/1")
     }
 
+    @Test("Leaving out any one check leaves every other as it was")
+    func skippingLeavesOutOneCheck() async {
+        var options = options
+        options.fixtures = [.cube]
+        options.overrides = ["sktest_brim_width": "0"]  // a broken engine, which only jobs.brim finds
+        let all = await ConformanceSuite(engine: engine, options: options).run()
+        #expect(all.failures.map(\.id) == ["jobs.brim"])
+        for id in all.checks.map(\.id) where id != "engine.available" {
+            options.skippedChecks = [id: "known: https://example.com/issues/1"]
+            let report = await ConformanceSuite(engine: engine, options: options).run()
+            #expect(report.checks.map(\.id) == all.checks.map(\.id), "without \(id)")
+            #expect(report.checks.filter { $0.outcome == .skipped }.map(\.id) == [id], "without \(id)")
+            #expect(report.failures.map(\.id) == (id == "jobs.brim" ? [] : ["jobs.brim"]), "without \(id)")
+            if id != "jobs.cube_20mm" {
+                #expect(report.fixtures.first?.profile == "Cube Printer 0.4 nozzle / 0.20mm Standard / Generic PLA", "without \(id)")
+            }
+        }
+    }
+
+    @Test("Whether the engine is available is always checked, and so is the rest")
+    func availabilityIsNeverSkipped() async {
+        var options = options
+        options.fixtures = []
+        options.skippedChecks = ["engine.available": "known: https://example.com/issues/1"]
+        let report = await ConformanceSuite(engine: engine, options: options).run()
+        #expect(report.checks.count > 1)
+        #expect(report.checks.allSatisfy { $0.outcome == .passed })
+        let broken = await ConformanceSuite(engine: NativeEngine(entryPoint: { _ in nil }, resources: .main), options: options).run()
+        #expect(!broken.passed)
+    }
+
+    @Test("An engine whose settings or profiles don't load fails, whatever is left out")
+    func loadingFails() async {
+        var options = options
+        options.fixtures = []
+        func outcomes(_ what: EngineThatCannotLoad.What, without id: String) async -> [String: ConformanceReport.Outcome] {
+            options.skippedChecks = [id: "known: https://example.com/issues/1"]
+            let report = await ConformanceSuite(engine: EngineThatCannotLoad(nativeEngine: engine, what: what), options: options).run()
+            #expect(!report.passed, "without \(id)")
+            return Dictionary(uniqueKeysWithValues: report.checks.map { ($0.id, $0.outcome) })
+        }
+        let withoutSchema = await outcomes(.settings, without: "settings.schema")
+        for id in ["settings.common", "settings.readBack", "jobs.brim"] { #expect(withoutSchema[id] == .failed, "\(id)") }
+        let withoutProfiles = await outcomes(.profiles, without: "profiles.bundled")
+        for id in ["profiles.defaults", "profiles.resolve", "jobs.deterministic"] { #expect(withoutProfiles[id] == .failed, "\(id)") }
+    }
+
+    @Test("Shared settings that read back wrong fail the kit, each one named", arguments: [
+        ("supports", ["supports: set choice(\"normal\"), read choice(\"off\")", "supports: set choice(\"tree\"), read choice(\"off\")"]),
+        ("layer_height", ["layer_height: set number(0.22), read number(0.5)"]),
+        ("no_brim", ["brim_width: set number(5.0), read number(0.0)"]),
+        ("brim", ["brim_width: set number(0.0), read number(5.0)"]),
+    ])
+    func readBack(misread: String, problems: [String]) async {
+        var options = options
+        options.fixtures = []
+        options.overrides = ["sktest_misread": misread]
+        let check = await ConformanceSuite(engine: engine, options: options).run().checks.first { $0.id == "settings.readBack" }
+        #expect(check?.outcome == .failed)
+        #expect(check?.detail == problems.joined(separator: "; "))
+    }
+
+    @Test("The report counts the profiles, and the processes that every printer is offered")
+    func profileCounts() async {
+        var options = options
+        options.fixtures = []
+        func check(_ engine: some SlicingEngine) async -> ConformanceReport.Check? {
+            await ConformanceSuite(engine: engine, options: options).run().checks.first { $0.id == "profiles.bundled" }
+        }
+        let counted = await check(engine)
+        #expect(counted?.outcome == .passed)
+        #expect(counted?.detail == "printers: 2, processes: 3 (offered to every printer: 1), filaments: 2")
+        // What Orca's engine did (#138): the kit can't know it's wrong, but the report shows it.
+        let lost = await check(EngineWithChangedProfiles(nativeEngine: engine) { _, processes in
+            for index in processes.indices { processes[index].compatiblePrinterIDs = nil }
+        })
+        #expect(lost?.detail == "printers: 2, processes: 3 (offered to every printer: 3), filaments: 2")
+    }
+
     @Test("Normalizing drops tool stamps and paths, nothing else")
     func normalizing() {
         let gcode = "; generated by X 1.0 on 2026-12-10\nG1 X1\n; file /tmp/run-1/out.gcode\nG1 X2"
@@ -128,20 +209,41 @@ struct TestEngineConformanceTests {
     }
 }
 
-/// The test engine with its printers changed, for contracts it keeps itself.
-private struct EngineWithChangedPrinters: SlicingEngine {
+/// The test engine with its profiles changed, for contracts it keeps itself.
+private struct EngineWithChangedProfiles: SlicingEngine {
     let nativeEngine: NativeEngine
-    let change: @Sendable (inout PrinterProfile) -> Void
+    let change: @Sendable (inout [PrinterProfile], inout [ProcessProfile]) -> Void
 
     var descriptor: EngineDescriptor { nativeEngine.descriptor }
     var availability: EngineAvailability { nativeEngine.availability }
     var bundledProfiles: ProfileLibrary {
         get async throws {
             let library = try await nativeEngine.bundledProfiles
-            var printers = library.printers
-            for index in printers.indices { change(&printers[index]) }
-            return ProfileLibrary(source: library.source, printers: printers, processes: library.processes,
-                                  filaments: library.filaments)
+            var printers = library.printers, processes = library.processes
+            change(&printers, &processes)
+            return ProfileLibrary(source: library.source, printers: printers, processes: processes, filaments: library.filaments)
+        }
+    }
+}
+
+/// The test engine, unable to load its settings or its profiles.
+private struct EngineThatCannotLoad: SlicingEngine {
+    enum What { case settings, profiles }
+    let nativeEngine: NativeEngine
+    let what: What
+
+    var descriptor: EngineDescriptor { nativeEngine.descriptor }
+    var availability: EngineAvailability { nativeEngine.availability }
+    var settingsSchema: SettingsSchema {
+        get async throws {
+            if what == .settings { throw SlicingSession.Error.engine(message: "no settings") }
+            return try await nativeEngine.settingsSchema
+        }
+    }
+    var bundledProfiles: ProfileLibrary {
+        get async throws {
+            if what == .profiles { throw SlicingSession.Error.engine(message: "no profiles") }
+            return try await nativeEngine.bundledProfiles
         }
     }
 }

@@ -199,9 +199,79 @@ struct SavedPrinterTests {
         #expect(library.matchingPrinter(for: nameless) == nameless, "even without a model to go by")
         var other = Self.other("Acme", "Cube", 0.4)
         let two = Self.library(Self.printer("Cube 0.4", "Acme", "Cube", 0.4), Self.printer("Cube 0.4 (Klipper)", "Acme", "Cube", 0.4))
-        #expect(two.matchingPrinter(for: other)?.name == "Cube 0.4")
+        #expect(two.matchingPrinter(for: other) == nil, "neither has the name, and both fit")
         other.name = "Cube 0.4 (Klipper)"
         #expect(two.matchingPrinter(for: other)?.name == "Cube 0.4 (Klipper)")
+        let twins = Self.library(Self.printer("Cube 0.4 (Klipper)", "Acme", "Cube", 0.4), Self.printer("Cube 0.4 (Klipper)", "Acme", "Cube", 0.4))
+        #expect(twins.matchingPrinter(for: other) == nil, "a name that two have settles nothing")
+    }
+
+    @Test("A printer that's carried with other nozzles has no match, and the list shows its sizes")
+    func otherNozzles() {
+        let library = Self.library(Self.printer("Acme K1C 0.4", "Acme", "Acme K1C", 0.4), Self.printer("Acme K1C 0.6", "Acme", "Acme K1C", 0.6),
+                                   Self.printer("Acme K1C 0.8", "Acme", "Acme K1C", 0.8), Self.printer("Acme K1 0.2", "Acme", "Acme K1", 0.2))
+        #expect(library.matchingPrinter(vendor: "Acme", model: "K1C", nozzleDiameter: 0.2) == nil)
+        #expect(library.matchingPrinter(for: Self.other("Acme", "K1C", 0.2)) == nil)
+        for vendor in ["Acme", nil] {
+            #expect(library.printers(vendor: vendor, model: "K1C").map(\.nozzleDiameter) == [0.4, 0.6, 0.8])
+        }
+    }
+
+    @Test("Several profiles that fit equally have no match, and the list has them all")
+    func severalFit() {
+        let klipper = Self.printer("Cube (Klipper)", "Acme", "Cube", 0.4), marlin = Self.printer("Cube (Marlin)", "Acme", "Cube", 0.4)
+        let library = Self.library(klipper, marlin, Self.printer("Cube 0.6", "Acme", "Cube", 0.6))
+        #expect(library.matchingPrinter(vendor: "Acme", model: "Cube", nozzleDiameter: 0.4) == nil)
+        #expect(library.matchingPrinter(vendor: "Acme", model: "Cube") == nil, "two have the usual nozzle")
+        #expect(library.matchingPrinter(vendor: "Acme", model: "Cube", nozzleDiameter: 0.6)?.name == "Cube 0.6")
+        #expect(library.matchingPrinter(for: Self.other("Acme", "Cube", 0.4)) == nil)
+        #expect(library.matchingPrinter(for: Self.other("Acme", "Cube", nil)) == nil)
+        #expect(library.printers(vendor: "Acme", model: "Cube").map(\.name) == ["Cube (Klipper)", "Cube (Marlin)", "Cube 0.6"])
+
+        // Two that don't say their nozzle fit one that does equally well.
+        let silent = Self.library(Self.printer("Cube A", "Acme", "Cube", nil), Self.printer("Cube B", "Acme", "Cube", nil))
+        #expect(silent.matchingPrinter(for: Self.other("Acme", "Cube", 0.4)) == nil)
+
+        var configuration = SlicingSession.Configuration()
+        configuration.printer = Self.other("Acme", "Cube", 0.4)
+        configuration.process = ProcessProfile(id: "p", name: "p", vendor: nil, compatiblePrinterIDs: nil, source: klipper.source)
+        configuration.filament = FilamentProfile(id: "f", name: "f", vendor: nil, compatiblePrinterIDs: nil, source: klipper.source)
+        #expect(throws: ProfileLibrary.LookupError.notFound(kind: .printer, name: "Another slicer's name")) {
+            _ = try configuration.carried(to: library)
+        }
+    }
+
+    @Test("When nobody names a nozzle it's the 0.4 mm one, or the only one there is")
+    func noNozzleNamed() {
+        let small = Self.printer("Cube 0.2", "Acme", "Cube", 0.2), usual = Self.printer("Cube 0.4", "Acme", "Cube", 0.4)
+        let large = Self.printer("Cube 0.6", "Acme", "Cube", 0.6)
+        for (library, name) in [(Self.library(small, usual, large), "Cube 0.4"), (Self.library(large), "Cube 0.6"),
+                                (Self.library(small, large), nil)] {
+            #expect(library.matchingPrinter(vendor: "Acme", model: "Cube")?.name == name)
+            #expect(library.matchingPrinter(for: Self.other("Acme", "Cube", nil))?.name == name)
+        }
+    }
+
+    @Test("A model that several makes have is listed from each of them, or from the make that's named")
+    func severalMakes() {
+        #expect(library.printers(vendor: nil, model: "Twin").map(\.name) == ["Acme Twin", "Bolt Twin"])
+        #expect(library.printers(vendor: "Bolt", model: "Twin").map(\.name) == ["Bolt Twin"])
+        #expect(library.matchingPrinter(vendor: nil, model: "Twin", nozzleDiameter: 0.4) == nil)
+        // Two makes that only start like the one that's named are both offered.
+        let alike = Self.library(Self.printer("BoltLabs Twin", "BoltLabs", "Twin", 0.4), Self.printer("Bolt Works Twin", "Bolt Works", "Twin", 0.4))
+        #expect(alike.printers(vendor: "Bolt", model: "Twin").map(\.name) == ["BoltLabs Twin", "Bolt Works Twin"])
+    }
+
+    @Test("Only a printer nobody carries gives an empty list")
+    func emptyList() {
+        #expect(library.printers(vendor: "Voron", model: "2.4").isEmpty)
+        #expect(library.printers(vendor: nil, model: "Ender-3 V9").isEmpty)
+        #expect(library.printers(vendor: "Voron", model: "Ender-3 Pro").isEmpty, "another make's model")
+        for printer in library.printers {
+            guard let model = printer.model else { continue }
+            #expect(library.printers(vendor: printer.vendor, model: model).contains(printer), "\(printer.name)")
+            #expect(library.printers(vendor: nil, model: model).contains(printer), "\(printer.name)")
+        }
     }
 
     static func library(_ printers: PrinterProfile...) -> ProfileLibrary {
