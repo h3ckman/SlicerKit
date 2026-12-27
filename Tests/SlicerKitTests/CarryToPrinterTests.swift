@@ -88,6 +88,21 @@ struct CarryToPrinterTests {
         }
     }
 
+    /// A printer whose profile names no print setting starts without one, until the person picks it.
+    @Test("What isn't picked yet stays open, and the rest moves", arguments: [(true, false), (false, true), (false, false)])
+    func partlyPicked(hasProcess: Bool, hasFilament: Bool) throws {
+        var configuration = try configuration()
+        if !hasProcess { configuration.process = nil }
+        if !hasFilament { configuration.filament = nil }
+        let (carried, report) = try configuration.carried(to: new, for: new.printer(named: "Cube HF"))
+        #expect(carried.printer?.name == "Cube HF")
+        #expect(carried.process?.name == (hasProcess ? "0.20mm for Cube HF" : nil))
+        #expect(carried.filament?.name == (hasFilament ? "PLA for Cube HF" : nil))
+        #expect(carried.common == configuration.common)
+        #expect(report.droppedOverrides == ["wall_loops": "4"])
+        #expect(report.substitutions.map(\.kind) == [.printer] + (hasProcess ? [.process] : []) + (hasFilament ? [.filament] : []))
+    }
+
     @Test("Without profiles there's no printer to change")
     func noProfiles() throws {
         var configuration = Configuration()
