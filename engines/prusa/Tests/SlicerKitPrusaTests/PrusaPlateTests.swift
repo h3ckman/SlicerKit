@@ -181,6 +181,17 @@ struct PrusaPlateTests {
         }
     }
 
+    @Test("A line break in a model's name starts no line of G-code", arguments: ["\n", "\r", "\r\n"])
+    func nameWithLineBreak(lineBreak: String) async throws {
+        for printer in [try await Prusa.coreOne(), try await Prusa.ender()] {
+            let configuration = try await Prusa.configuration(printer)
+            let sliced = try await Prusa.slice([Prusa.cube(10, name: "part\(lineBreak)M104 S299 ;")], configuration)
+            let lines = sliced.text.split { $0.isNewline }
+            #expect(!lines.contains { $0.hasPrefix("M104 S299") }, "\(printer.name)")
+            #expect(sliced.text.contains("part M104 S299") || sliced.text.contains("part  M104 S299"), "\(printer.name)")
+        }
+    }
+
     #if canImport(ImageIO)
     @Test("The pictures show the model: opaque in the middle, transparent at the corners")
     func picturesShowTheModel() async throws {
