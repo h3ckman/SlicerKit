@@ -59,9 +59,11 @@ core() {   # core <slice>
             echo "$archive doesn't match the SHA-256 in engine.lock.json." >&2
             return 1
         fi
-        rm -rf "$prefix"; mkdir -p "$prefix"
-        tar -C "$prefix" -xJf "$archive"
-        echo "$sha" > "$prefix/.sha256"
+        # Each step by itself: set -e doesn't reach into "$(core …)". The folder gets its name last,
+        # so that a half-unpacked core is never taken for a whole one.
+        rm -rf "$prefix" "$prefix.part" && mkdir -p "$prefix.part" || return 1
+        tar -C "$prefix.part" -xJf "$archive" || return 1
+        echo "$sha" > "$prefix.part/.sha256" && mv "$prefix.part" "$prefix" || return 1
     fi
     echo "$prefix"
 }
