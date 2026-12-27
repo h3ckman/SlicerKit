@@ -116,7 +116,7 @@ struct SlicerKitOrcaLicensesTests {
                  copyrights: ["Copyright 2006 Nemanja Trifunovic", "Copyright 2018 Nemanja Trifunovic"]),
     ]
 
-    /// A library with files that others hold the copyright in: its own license files leave them out.
+    /// A library whose own license files leave out copyright holders that its source files name.
     struct Borrowed: CustomTestStringConvertible {
         let id: String
         let license: String
@@ -147,9 +147,14 @@ struct SlicerKitOrcaLicensesTests {
         Borrowed(id: "cgal",
                  license: "GPL-3.0-or-later AND GPL-3.0-only AND GPL-2.0-or-later AND LGPL-3.0-or-later"
                      + " AND BSL-1.0 AND MIT AND CC0-1.0 AND LicenseRef-RFL",
-                 lines: ["Copyright (c) 2019 Bolun Wang, Teseo Schneider, Yixin Hu, Marco Attene, and Daniele Panozzo"]),
+                 lines: ["Copyright (c) 2019 Bolun Wang, Teseo Schneider, Yixin Hu, Marco Attene, and Daniele Panozzo",
+                         "Copyright (c) 2001 Yuri Boykov", "Vladimir Kolmogorov (v.kolmogorov@cs.ucl.ac.uk)",
+                         "Copyright UCL Business PLC"]),
         Borrowed(id: "draco", license: "Apache-2.0", lines: ["Copyright 2016 The Draco Authors."]),
         Borrowed(id: "eigen", license: "MPL-2.0 AND Apache-2.0 AND BSD-3-Clause AND Minpack", lines: [
+            "Copyright (C) 2006-2011 Benoit Jacob", "Copyright (C) 2008-2019 Gael Guennebaud",
+            "Copyright (C) 2010-2013 Jitse Niesen", "Copyright (C) 2020 Arm Limited and Contributors",
+            "Copyright (C) 2005, the Regents of the University of Minnesota",
             "Copyright (c) 2011-2014, Willow Garage, Inc.",
             "Copyright (c) 2014-2015, Open Source Robotics Foundation",
             "Neither the name of Open Source Robotics Foundation nor the names of its contributors",
@@ -162,7 +167,8 @@ struct SlicerKitOrcaLicensesTests {
             "Copyright (c) 2001 Intel Corporation.",
             "Intel makes no representations about the suitability of this software",
         ]),
-        Borrowed(id: "expat", license: "MIT", lines: [
+        Borrowed(id: "expat", license: "MIT AND CC0-1.0", lines: [
+            "Derived by William Ahern from the reference implementation",
             "Copyright (c) 2000-2006 Fred L. Drake, Jr.", "Copyright (c) 2002-2016 Karl Waclawek",
             "Copyright (c) 2016-2026 Sebastian Pipping", "Copyright (c) 2017-2022 Rhodri James",
             "Copyright (c) 2023-2024 Sony Corporation / Snild Dolkow", "Copyright (c) 2024-2025 Berkay Eren Ürün",
@@ -186,10 +192,48 @@ struct SlicerKitOrcaLicensesTests {
         Borrowed(id: "nlopt", license: "LGPL-2.1-or-later AND MIT AND BSD-3-Clause",
                  lines: ["Copyright (C) 1997 - 2002, Makoto Matsumoto and Takuji Nishimura,"]),
         Borrowed(id: "occt", license: "LGPL-2.1-only WITH OCCT-exception-1.0 AND MIT AND LicenseRef-Unicode-converter",
-                 lines: ["Copyright (C) 2018 GUMIX - Marcin Sokalski", "Copyright (c) 2001-2004 Unicode, Inc."]),
+                 lines: ["Copyright (c) 1990-1999 Matra Datavision", "Copyright (c) 1999-2026 OPEN CASCADE SAS",
+                         "Original implementation copyright (c) RINA S.p.A.",
+                         "Copyright (C) 2018 GUMIX - Marcin Sokalski", "Copyright (c) 2001-2004 Unicode, Inc."]),
         Borrowed(id: "onetbb", license: "Apache-2.0", lines: ["Copyright (c) 2005-2021 Intel Corporation"]),
         Borrowed(id: "openvdb", license: "MPL-2.0 AND BSD-3-Clause",
                  lines: ["Copyright (c) 2002, Industrial Light & Magic, a division of Lucas Digital Ltd. LLC"]),
+    ]
+
+    /// A package file with the notices of single files, and the line it ends with. The library's own
+    /// text can have the same terms, so only its end shows that nothing is cut off.
+    struct PartsFile: CustomTestStringConvertible {
+        let id: String
+        let file: String
+        let lastLine: String
+        var testDescription: String { file }
+    }
+
+    static let partsFiles: [PartsFile] = [
+        PartsFile(id: "assimp", file: "assimp-create-anim-mesh.txt", lastLine: "Copyright (c) 2006-2024, assimp team"),
+        PartsFile(id: "boost", file: "boost-parts.txt", lastLine: "DEALINGS IN THE SOFTWARE."),
+        PartsFile(id: "cereal", file: "cereal-optional.txt",
+                  lastLine: "SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE."),
+        PartsFile(id: "cgal", file: "cgal-parts.txt", lastLine: "SOFTWARE."),
+        PartsFile(id: "draco", file: "draco-authors.txt", lastLine: "limitations under the License."),
+        PartsFile(id: "eigen", file: "eigen-parts.txt", lastLine: "See LEGAL.TXT for all the legal information."),
+        PartsFile(id: "expat", file: "expat-authors.txt", lastLine: "USE OR OTHER DEALINGS IN THE SOFTWARE."),
+        PartsFile(id: "irrxml", file: "irrxml.txt",
+                  lastLine: "3. This notice may not be removed or altered from any source distribution."),
+        PartsFile(id: "libjpeg-turbo", file: "libjpeg-turbo-parts.txt",
+                  lastLine: "Copyright (C) 2022, Institute of Software, Chinese Academy of Sciences."),
+        PartsFile(id: "miniz", file: "miniz-zip.txt", lastLine: "THE SOFTWARE."),
+        PartsFile(id: "nlohmann-json", file: "nlohmann-json-parts.txt", lastLine: "limitations under the License."),
+        PartsFile(id: "nlopt", file: "nlopt-mersenne-twister.txt", lastLine: "OF THE POSSIBILITY OF SUCH DAMAGE."),
+        PartsFile(id: "occt", file: "occt-parts.txt", lastLine: "remains attached."),
+        PartsFile(id: "onetbb", file: "onetbb-header.txt", lastLine: "limitations under the License."),
+        PartsFile(id: "openvdb", file: "openvdb-half.txt",
+                  lastLine: "OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE."),
+        PartsFile(id: "pstdint", file: "pstdint.txt",
+                  lastLine: "THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE."),
+        PartsFile(id: "superfasthash", file: "superfasthash.txt",
+                  lastLine: "That page also gives the code \"under the LGPL 2.1 license\" (read on 2026-12-27)."
+                      + " That is the license SlicerKit takes, and its text follows."),
     ]
 
     /// Words only the full text of each license has, not a header that points to it.
@@ -292,13 +336,22 @@ struct SlicerKitOrcaLicensesTests {
         }
     }
 
-    @Test("A library's notice covers its files whose copyright others hold", arguments: borrowed)
+    @Test("A library's notice names the copyright holders its own license files leave out", arguments: borrowed)
     func borrowedFiles(_ library: Borrowed) throws {
         let notice = try Self.notice(library.id)
         #expect(notice.license == library.license)
         for line in library.lines {
             #expect(Self.words(notice.text).contains(Self.words(line)), "\(library.id) lacks \(line)")
         }
+    }
+
+    @Test("The notices of single files are whole, to their last line", arguments: partsFiles)
+    func wholePartsFiles(_ parts: PartsFile) throws {
+        let folder = Self.repository.appendingPathComponent("engines/orca/Sources/SlicerKitOrca/Licenses")
+        let text = try String(contentsOf: folder.appendingPathComponent(parts.file), encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        #expect(text.components(separatedBy: .newlines).last == parts.lastLine)
+        #expect(try Self.notice(parts.id).text.contains(text))
     }
 
     @Test("Each text holds the full text of every license its notice names")
