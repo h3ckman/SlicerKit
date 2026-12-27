@@ -42,10 +42,10 @@ xcrun simctl install "$SIM" "$ENGINE/build/smoke/ios-simulator/SKOrcaSmoke.app"
 # line decides.
 xcrun simctl launch --console "$SIM" "$APP_ID" "${ARGS[@]}" > "$OUTPUT" 2>&1 &
 LAUNCH=$!
-( sleep "$LIMIT"; kill "$LAUNCH" ) >/dev/null 2>&1 &
+( sleep "$LIMIT" && kill "$LAUNCH" ) >/dev/null 2>&1 &
 TIMER=$!
 wait "$LAUNCH" || true
-kill "$TIMER" 2>/dev/null || true
+pkill -P "$TIMER" || true   # its sleep, which would outlive the timer
 wait "$TIMER" 2>/dev/null || true
 cat "$OUTPUT"
 if grep -q '^ALL PASSED' "$OUTPUT" && ! grep -q '^ *FAIL' "$OUTPUT"; then
