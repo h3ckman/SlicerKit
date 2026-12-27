@@ -72,8 +72,14 @@ public struct PrinterProfile: Sendable, Hashable, Identifiable {
     /// The middle of the bed in the printer's own coordinates, in millimeters: the point a
     /// ``Plate/Model/transform`` is relative to. `nil` when the profiles don't give the outline.
     public var bedCenter: SIMD2<Double>? {
-        nil
+        guard let bedOutline, let first = bedOutline.first else { return nil }
+        let low = bedOutline.reduce(first) { pointwiseMin($0, $1) }
+        let high = bedOutline.reduce(first) { pointwiseMax($0, $1) }
+        return (low + high) / 2
     }
+
+    /// Every name of the model.
+    var modelNames: [String] { [model].compactMap(\.self) + otherModelNames }
 }
 
 /// How to print: layer height, walls, infill, speeds. PrusaSlicer calls these print settings.
@@ -180,17 +186,20 @@ public final class ProfileLibrary: Sendable {
     ///
     /// With a `material`, the printer's own default is still the answer when it's of that
     /// material. Otherwise it's the plainest filament of that material that's meant for the
-    /// printer, generic ones first. Filled materials are materials of their own: `"PLA"` never
-    /// picks a PLA-CF, which needs a hardened nozzle.
+    /// printer, generic ones first. What a filament is made of is its
+    /// ``FilamentProfile/material``; only when the slicer's profiles don't say is it read from the
+    /// name. Filled materials are materials of their own: `"PLA"` never picks a PLA-CF, which
+    /// needs a hardened nozzle, even when the profile lists a filled filament as `"PLA"`.
     ///
-    /// - Parameter material: A material such as `"PETG"`, or `nil` for the slicer's own choice.
+    /// - Parameter material: A material as the profiles write it, such as `"PETG"`, `"PLA-CF"`, or
+    ///   `"PLA Silk"`, or `nil` for the slicer's own choice. Capitals and punctuation don't matter.
     /// - Returns: `nil` when the profiles name no filament that fits the printer, or have none
     ///   of that material for it; never a filament of another material.
     public func defaultFilament(for printer: PrinterProfile, material: String? = nil) -> FilamentProfile? {
         let candidates = filaments(for: printer)
         let named = printer.defaultFilamentID.flatMap { id in candidates.first { $0.id == id } }
         guard let material else { return named }
-        if let named, Self.isMaterial(material, named.name) { return named }
+        if let named, Self.isMaterial(material, named) { return named }
         return plainestFilament(of: material, among: candidates, for: printer)
     }
 
@@ -243,15 +252,28 @@ extension ProfileLibrary {
             printers: catalog.printers.map {
                 PrinterProfile(id: $0.id, name: $0.name, vendor: $0.vendor, model: $0.model,
                                nozzleDiameter: $0.nozzleDiameter, defaultProcessID: $0.defaultProcess,
-                               defaultFilamentID: $0.defaultFilament, source: source)
+                               defaultFilamentID: $0.defaultFilament, bedOutline: $0.bedOutline,
+                               printableHeight: $0.printableHeight, thumbnails: Self.pictures($0.thumbnails),
+                               otherModelNames: $0.otherModelNames ?? [], source: source)
             },
             processes: catalog.processes.map {
                 ProcessProfile(id: $0.id, name: $0.name, vendor: $0.vendor,
                                compatiblePrinterIDs: $0.compatiblePrinters, source: source)
             },
             filaments: catalog.filaments.map {
-                FilamentProfile(id: $0.id, name: $0.name, vendor: $0.vendor,
+                FilamentProfile(id: $0.id, name: $0.name, vendor: $0.vendor, material: $0.material,
                                 compatiblePrinterIDs: $0.compatiblePrinters, source: source)
             })
+    }
+
+    /// The pictures in formats this version knows. A newer engine may list others, which mustn't
+    /// keep its profiles from loading. When it lists only others it's `nil`, not "wants none".
+    private static func pictures(_ listed: [JobDocument.Thumbnail]?) -> [SlicingSession.ThumbnailSpecification]? {
+        let known = listed?.compactMap { picture in
+            SlicingSession.ThumbnailSpecification.Format(rawValue: picture.format).map {
+                SlicingSession.ThumbnailSpecification(width: picture.width, height: picture.height, format: $0)
+            }
+        }
+        return known?.isEmpty == true && listed?.isEmpty == false ? nil : known
     }
 }

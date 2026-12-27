@@ -77,6 +77,11 @@ struct ProfileEntry {
     std::optional<std::vector<std::string>> compatible_printers;    // by name; empty for every printer
     std::optional<std::string> default_process;     // a printer's default_print_profile, by name
     std::optional<std::string> default_filament;    // the first of a printer's default_filament_profile
+    std::optional<std::string> printable_area;      // a printer's bed, as in "0x0,220x0,220x220,0x220"
+    std::optional<double> printable_height;
+    std::optional<std::string> thumbnails;          // the pictures a printer wants, as in "96x96/PNG,300x300"
+    std::optional<std::string> thumbnails_format;   // the format of those that name none
+    std::optional<std::string> filament_type;       // a filament's material
 };
 
 // Every profile found by load_profiles, keyed by vendor, type, and name.

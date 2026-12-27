@@ -77,8 +77,8 @@ extension SlicingSession.Configuration {
 }
 
 extension ProfileLibrary {
-    /// This library's printer for `other`, from any library: the same make and model, with the
-    /// same nozzle when both say.
+    /// This library's printer for `other`, from any library: the same make and model, by any name
+    /// that either profile has for it, with the same nozzle when both say.
     ///
     /// A profile with the same name comes first. When `other` doesn't say its nozzle, it's the
     /// one with 0.4 mm, or the only one there is.
@@ -89,8 +89,7 @@ extension ProfileLibrary {
         if other.source == source, let same = printers.first(where: { $0.id == other.id }) {
             return same
         }
-        guard let model = other.model else { return nil }
-        let fitting = printersOfOneMake(vendor: other.vendor, model: model).filter { printer in
+        let fitting = printersOfOneMake(vendor: other.vendor, models: other.modelNames).filter { printer in
             guard let nozzle = other.nozzleDiameter, printer.nozzleDiameter != nil else { return true }
             return Self.hasNozzle(printer, nozzle)
         }
@@ -112,10 +111,9 @@ extension ProfileLibrary {
     ///     the only profile there is.
     /// - Returns: `nil` when no profile fits, or when several fit equally, such as one for each
     ///   firmware. It doesn't mean that the slicer lacks the printer: it may have it with other
-    ///   nozzles. Offer ``printers(vendor:model:)`` then. Only when that's empty does the slicer
-    ///   not carry the printer.
+    ///   nozzles. Offer ``printers(vendor:model:)`` then, and every printer when that's empty.
     public func matchingPrinter(vendor: String?, model: String, nozzleDiameter: Double? = nil) -> PrinterProfile? {
-        let sameModel = printersOfOneMake(vendor: vendor, model: model)
+        let sameModel = printersOfOneMake(vendor: vendor, models: [model])
         guard let nozzleDiameter else {
             return Self.onlyPrinter(in: sameModel, preferringNozzle: Self.usualNozzle)
         }
@@ -127,24 +125,33 @@ extension ProfileLibrary {
     ///
     /// Capitals, spaces, and punctuation don't matter, nor does the make in front of the model:
     /// `"Ender-3 Pro"` finds the model that OrcaSlicer calls `"Creality Ender-3 Pro"`. A plus
-    /// does: a "2+" isn't a "2". A profile that names no model isn't found this way.
+    /// does: a "2+" isn't a "2". A profile that stands for several models is found by each of
+    /// their names (``PrinterProfile/otherModelNames``); one that names no model isn't found.
     ///
     /// - Parameters:
     ///   - vendor: The make, or `nil` for every make that has the model. A make that's written
     ///     shorter or longer in the profiles counts ("Prusa" and "Prusa Research") when none is
     ///     written the same.
     ///   - model: The model as people name it, such as `"Ender-3 Pro"`.
-    /// - Returns: The profiles in the library's order. Empty means that this slicer doesn't carry
-    ///   the printer.
+    /// - Returns: The profiles in the library's order. Empty means that none has this name. The
+    ///   slicer may still carry the printer under another: `"Ender-5 Pro"` finds nothing in
+    ///   OrcaSlicer, which calls it `"Ender-5 Pro (2019)"`. So offer every printer then, rather
+    ///   than say that there's none.
     public func printers(vendor: String?, model: String) -> [PrinterProfile] {
+        printers(vendor: vendor, models: [model])
+    }
+
+    /// ``printers(vendor:model:)`` for a model that goes by any of these names.
+    private func printers(vendor: String?, models: [String]) -> [PrinterProfile] {
         let vendor = vendor.map(Self.normalized)
         let sameModel = printers.filter { printer in
             let make = Self.normalized(printer.vendor)
             if let vendor, !Self.isSameMake(vendor, make) { return false }
-            guard let printerModel = printer.model else { return false }
             let makes = [make, vendor].compactMap(\.self)
-            let wanted = Self.normalizedModel(model, withoutMakes: makes)
-            return !wanted.isEmpty && wanted == Self.normalizedModel(printerModel, withoutMakes: makes)
+            func names(_ models: [String]) -> Set<String> {
+                Set(models.map { Self.normalizedModel($0, withoutMakes: makes) }).subtracting([""])
+            }
+            return !names(models).isDisjoint(with: names(printer.modelNames))
         }
         // The exact make comes before one that only starts the same.
         let exact = sameModel.filter { Self.normalized($0.vendor) == vendor }
@@ -152,8 +159,8 @@ extension ProfileLibrary {
     }
 
     /// ``printers(vendor:model:)``, or none when they're of several makes: any would be a guess.
-    private func printersOfOneMake(vendor: String?, model: String) -> [PrinterProfile] {
-        let sameModel = printers(vendor: vendor, model: model)
+    private func printersOfOneMake(vendor: String?, models: [String]) -> [PrinterProfile] {
+        let sameModel = printers(vendor: vendor, models: models)
         return Set(sameModel.map { Self.normalized($0.vendor) }).count == 1 ? sameModel : []
     }
 
@@ -199,15 +206,14 @@ extension ProfileLibrary {
         return best
     }
 
-    /// The filament for `printer` closest to `other`: the same name, else the same
-    /// material, preferring generic ones, else the most words in common.
+    /// The filament for `printer` closest to `other`: the same name, else the same material with
+    /// the same filler, else the same without, preferring generic ones, else the most words in
+    /// common.
     func nearestFilament(to other: FilamentProfile, for printer: PrinterProfile) throws(LookupError) -> FilamentProfile {
         let candidates = filaments(for: printer)
         if let same = candidates.first(where: { $0.name == other.name }) { return same }
-        let material = Self.material(in: other.name)
         let best = candidates.max { a, b in
-            Self.filamentScore(a, material: material, other: other.name)
-                < Self.filamentScore(b, material: material, other: other.name)
+            Self.filamentScore(a, against: other) < Self.filamentScore(b, against: other)
         }
         guard let best else { throw .notFound(kind: .filament, name: other.name) }
         return best
@@ -248,40 +254,56 @@ extension ProfileLibrary {
         return score
     }
 
-    static let materials = ["PLA", "PETG", "ABS", "ASA", "TPU", "PC", "PA", "NYLON", "PVA", "HIPS", "PET", "PP"]
+    /// The materials and fillers to look for in a filament's name, as ``materialWords(_:)`` writes
+    /// them.
+    private static let materials: Set<String> = ["pla", "petg", "abs", "asa", "tpu", "pc", "pa", "nylon", "pva", "hips", "pet", "pp"]
+    private static let fillers: Set<String> = ["cf", "gf", "kevlar"]
 
-    static func material(in name: String) -> String? {
-        let tokens = Set(name.uppercased().split { !$0.isLetter }.map(String.init))
-        return materials.first { tokens.contains($0) }
-    }
-
-    /// Whether a filament's name says it's of `material`: every word of the material, and no
-    /// other material or filler.
-    static func isMaterial(_ material: String, _ name: String) -> Bool {
+    /// Whether a filament is of `material`. Its profile's word decides, except that a filler in
+    /// the name counts too: some filaments with carbon or glass fiber are listed as the plain
+    /// material. When the profile doesn't say, the name has to have every word of the material,
+    /// and no other material or filler.
+    static func isMaterial(_ material: String, _ filament: FilamentProfile) -> Bool {
         let wanted = materialWords(material)
-        let found = materialWords(name)
-        let known = Set(materials.map { $0.lowercased() } + ["cf", "gf", "kevlar"])
-        return !wanted.isEmpty && wanted.isSubset(of: found) && found.intersection(known).isSubset(of: wanted)
+        guard !wanted.isEmpty else { return false }
+        let named = materialWords(filament.name)
+        if let listed = filament.material {
+            return materialWords(listed).union(named.intersection(fillers)) == wanted
+        }
+        return wanted.isSubset(of: named) && named.intersection(materials.union(fillers)).isSubset(of: wanted)
     }
 
-    /// The words of a filament's name, with one word for each material and filler: "PET-G" is
-    /// "petg"; "CF15", "rCF", and "Carbon Fiber" are "cf"; "GF10" and "Glass Fiber" are "gf".
+    /// The words of a material or a filament's name, with one word for each material and filler:
+    /// "PET-G" is "petg"; "CF15", "rCF", and "Carbon Fiber" are "cf"; "GF10" and "Glass Fiber" are
+    /// "gf"; "PPCF" is "pp" and "cf".
     private static func materialWords(_ text: String) -> Set<String> {
         var words: [String] = []
         for word in wordList(text) {
-            // The number behind a filler doesn't matter, nor an "r" in front of it.
-            let filler: String? = switch word.trimmingCharacters(in: .decimalDigits) {
-            case "cf", "rcf", "carbon": "cf"
-            case "gf", "rgf", "glass": "gf"
-            default: nil
-            }
+            // The number behind a filler doesn't matter, nor a letter in front of it ("rCF" is
+            // recycled, "LCF" is long).
+            let stem = word.trimmingCharacters(in: .decimalDigits)
             if word == "g", words.last == "pet" {
                 words[words.count - 1] = "petg"
+            } else if stem == "carbon" || stem == "glass" {
+                words.append(stem == "carbon" ? "cf" : "gf")
+            } else if stem.hasSuffix("cf") || stem.hasSuffix("gf") {
+                if stem.count > 3 { words.append(String(stem.dropLast(2))) }
+                words.append(String(stem.suffix(2)))
             } else if word != "fiber" || !["cf", "gf"].contains(words.last) {
-                words.append(filler ?? word)
+                words.append(word)
             }
         }
         return Set(words)
+    }
+
+    /// The plain material a filament is of, without grades ("PA6" is "pa") and without fillers,
+    /// and the fillers in it.
+    private static func plainMaterial(_ filament: FilamentProfile) -> (base: Set<String>, fillers: Set<String>) {
+        let named = materialWords(filament.name), words = filament.material.map(materialWords) ?? named
+        let base = Set(words.map { $0.trimmingCharacters(in: .decimalDigits) }).intersection(materials)
+        // A material that isn't among the known ones counts only when the profile lists it.
+        let unknown = filament.material == nil ? [] : words.subtracting(fillers)
+        return (base.isEmpty ? unknown : base, words.union(named).intersection(fillers))
     }
 
     /// The filament of `material` with the fewest words besides: generic ones first, and the
@@ -293,12 +315,13 @@ extension ProfileLibrary {
             let isGeneric = words.contains("generic") || filament.vendor?.lowercased() == "generic"
             return (isGeneric ? 0 : 1, words.count, filament.vendor == printer.vendor ? 0 : 1)
         }
-        return candidates.filter { Self.isMaterial(material, $0.name) }.min { rank($0) < rank($1) }
+        return candidates.filter { Self.isMaterial(material, $0) }.min { rank($0) < rank($1) }
     }
 
-    private static func filamentScore(_ filament: FilamentProfile, material: String?, other: String) -> Double {
-        var score = Double(words(filament.name).intersection(words(other)).count)
-        if let material, Self.material(in: filament.name) == material { score += 100 }
+    private static func filamentScore(_ filament: FilamentProfile, against other: FilamentProfile) -> Double {
+        var score = Double(words(filament.name).intersection(words(other.name)).count)
+        let material = plainMaterial(filament), wanted = plainMaterial(other)
+        if !wanted.base.isEmpty, material.base == wanted.base { score += material.fillers == wanted.fillers ? 100 : 50 }
         if filament.name.lowercased().contains("generic") || filament.vendor?.lowercased() == "generic" { score += 1 }
         return score
     }

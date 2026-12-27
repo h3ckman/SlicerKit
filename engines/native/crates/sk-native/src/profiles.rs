@@ -97,10 +97,14 @@ impl Catalog {
         let printers: Vec<_> = self
             .of(ProfileKind::Printer)
             .map(|p| {
-                let nozzle = p.settings.get("nozzle_diameter").and_then(|v| v.parse::<f64>().ok());
+                // Only what the profile itself says: a setting's default isn't its word.
+                let number = |key: &str| p.settings.get(key).and_then(|v| v.parse::<f64>().ok());
+                // The corners `place` puts objects between (engine.rs).
+                let bed = number("bed_width").zip(number("bed_depth")).map(|(w, d)| [[0.0, 0.0], [w, 0.0], [w, d], [0.0, d]]);
                 json!({
                     "id": p.id, "name": p.name, "vendor": p.vendor.clone().unwrap_or_default(), "model": p.model,
-                    "nozzle_diameter": nozzle,
+                    "nozzle_diameter": number("nozzle_diameter"),
+                    "bed_outline": bed, "printable_height": number("max_print_height"),
                     "default_process": self.default_id(p, ProfileKind::Process, p.default_process.as_deref()),
                     "default_filament": self.default_id(p, ProfileKind::Filament, p.default_filament.as_deref()),
                 })

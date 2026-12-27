@@ -691,6 +691,20 @@ final class Runner: @unchecked Sendable {
             let ratio = two.file.estimate.filamentMillimeters / max(one.file.estimate.filamentMillimeters, 1e-9)
             try require(ratio > 1.8 && ratio < 2.2, "two copies use \(ratio)× the filament of one")
         }
+        await check("jobs.bedCenter", "A part placed at the middle of the bed in the catalog is there in the G-code") {
+            guard let printer = try baseConfiguration.printer else { throw ConformanceSkip(reason: "the engine has no profile format") }
+            guard let center = printer.bedCenter else { throw ConformanceSkip(reason: "the engine doesn't list \(printer.name)'s bed") }
+            // The cube around its own middle, and a transform that only lifts it: its place comes from the bed.
+            var part = ConformanceFixture.cube.parts[0]
+            part.mesh.vertices = part.mesh.vertices.map { $0 - 10 }
+            part.translation = [0, 0, 10]
+            let folder = try folder("bed-center")
+            let plate = try ConformanceFixture(id: "bed_center", parts: [part]).plate(writingFilesTo: folder)
+            let (low, high) = try modelBounds(try await slice(plate, into: folder).document)
+            let middle = SIMD2<Double>(Double(low.x + high.x), Double(low.y + high.y)) / 2
+            try require(abs(middle.x - center.x) < 0.5 && abs(middle.y - center.y) < 0.5,
+                        "the part's middle is at \(Self.millimeters(middle)) mm in the G-code; the listed bed's is at \(Self.millimeters(center)) mm")
+        }
         await check("jobs.brim", "A brim width of 5 mm prints a brim, and 0 prints none") {
             let schema = try schema
             guard !schema.settings(for: .brimWidth).isEmpty else {
@@ -850,8 +864,12 @@ final class Runner: @unchecked Sendable {
         try require(slice.file.estimate.duration > .zero, "no time estimate")
     }
 
-    /// The model's height and footprint, from the extrusions that belong to it.
-    private func checkGeometry(_ document: GCodeDocument, fixture: ConformanceFixture) throws {
+    private static func millimeters(_ point: SIMD2<Double>) -> String {
+        [point.x, point.y].map { "\(($0 * 10).rounded() / 10)" }.joined(separator: ", ")
+    }
+
+    /// The box around the extrusions that belong to the model.
+    private func modelBounds(_ document: GCodeDocument) throws -> (low: SIMD3<Float>, high: SIMD3<Float>) {
         let ignored: Set<GCodeDocument.Feature> = [.skirt, .brim, .support, .supportInterface, .supportTransition,
                                                    .primeTower, .custom]
         var low = SIMD3<Float>(repeating: .infinity), high = SIMD3<Float>(repeating: -.infinity)
@@ -860,6 +878,12 @@ final class Runner: @unchecked Sendable {
             high = pointwiseMax(high, pointwiseMax(move.start, move.end))
         }
         try require(low.x.isFinite, "no model extrusions")
+        return (low, high)
+    }
+
+    /// The model's height and footprint, from the extrusions that belong to it.
+    private func checkGeometry(_ document: GCodeDocument, fixture: ConformanceFixture) throws {
+        let (low, high) = try modelBounds(document)
         let parts = fixture.parts.map { part -> (SIMD3<Float>, SIMD3<Float>) in
             let lo = part.mesh.vertices.reduce(SIMD3<Float>(repeating: .infinity)) { pointwiseMin($0, $1) } + part.translation
             let hi = part.mesh.vertices.reduce(SIMD3<Float>(repeating: -.infinity)) { pointwiseMax($0, $1) } + part.translation
