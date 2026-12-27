@@ -9,8 +9,9 @@ extension SlicingSession.Configuration {
     /// Translating whole profiles between engines is lossy by nature, so apps show the
     /// report rather than pretend otherwise (docs/engines.md › Profiles and G-code dialects).
     ///
-    /// - Throws: ``ProfileLibrary/LookupError/notFound(kind:name:)`` when the library has no
-    ///   printer of the same model, or no process or filament for it.
+    /// - Throws: ``ProfileLibrary/LookupError/notFound(kind:name:)`` when the library has no match
+    ///   for the printer (``ProfileLibrary/matchingPrinter(for:)``), also when several fit
+    ///   equally, or no process or filament for it.
     public func carried(to library: ProfileLibrary) throws(ProfileLibrary.LookupError) -> (Self, CarryReport) {
         var carried = Self()
         carried.common = common
@@ -76,52 +77,66 @@ extension SlicingSession.Configuration {
 }
 
 extension ProfileLibrary {
-    /// This library's printer of the same make and model as `other` (from any library),
-    /// with the same nozzle when both say, or `nil`. When `other` doesn't say, a 0.4 mm nozzle
-    /// comes first.
+    /// This library's printer for `other`, from any library: the same make and model, with the
+    /// same nozzle when both say.
+    ///
+    /// A profile with the same name comes first. When `other` doesn't say its nozzle, it's the
+    /// one with 0.4 mm, or the only one there is.
+    ///
+    /// - Returns: `nil` when no profile fits, or when several fit equally. What there is to choose
+    ///   from is in ``printers(vendor:model:)``.
     public func matchingPrinter(for other: PrinterProfile) -> PrinterProfile? {
         if other.source == source, let same = printers.first(where: { $0.id == other.id }) {
             return same
         }
         guard let model = other.model else { return nil }
-        let candidates = printers(vendor: other.vendor, model: model).filter { printer in
+        let fitting = printersOfOneMake(vendor: other.vendor, model: model).filter { printer in
             guard let nozzle = other.nozzleDiameter, printer.nozzleDiameter != nil else { return true }
             return Self.hasNozzle(printer, nozzle)
         }
-        return candidates.first { $0.name == other.name }
-            ?? candidates.first { Self.hasNozzle($0, other.nozzleDiameter ?? Self.usualNozzle) }
-            ?? candidates.first
+        let namesakes = fitting.filter { $0.name == other.name }
+        return Self.onlyPrinter(in: namesakes.isEmpty ? fitting : namesakes,
+                                preferringNozzle: other.nozzleDiameter ?? Self.usualNozzle)
     }
 
-    /// This library's printer for one an app saved, or `nil` when the slicer doesn't carry it.
+    /// This library's printer for one an app saved, when exactly one profile fits.
     ///
-    /// Capitals, spaces, and punctuation don't matter, nor does the make in front of the model:
-    /// `"Ender-3 Pro"` finds the model that OrcaSlicer calls `"Creality Ender-3 Pro"`. A plus
-    /// does: a "2+" isn't a "2". ``matchingPrinter(for:)`` finds makes and models the same way.
+    /// Makes and models are compared as in ``printers(vendor:model:)``.
     ///
     /// - Parameters:
     ///   - vendor: The make, or `nil` when the app doesn't know it. Then a model that two makes
     ///     share has no answer.
     ///   - model: The model as people name it, such as `"Ender-3 Pro"`.
     ///   - nozzleDiameter: The nozzle in millimeters, which the profile has to have too. With
-    ///     `nil`, a 0.4 mm nozzle comes first, the size nearly every printer is sold with.
+    ///     `nil`, it's the profile with 0.4 mm, the size nearly every printer is sold with, or
+    ///     the only profile there is.
+    /// - Returns: `nil` when no profile fits, or when several fit equally, such as one for each
+    ///   firmware. It doesn't mean that the slicer lacks the printer: it may have it with other
+    ///   nozzles. Offer ``printers(vendor:model:)`` then. Only when that's empty does the slicer
+    ///   not carry the printer.
     public func matchingPrinter(vendor: String?, model: String, nozzleDiameter: Double? = nil) -> PrinterProfile? {
-        let candidates = printers(vendor: vendor, model: model)
-        if let nozzleDiameter { return candidates.first { Self.hasNozzle($0, nozzleDiameter) } }
-        return candidates.first { Self.hasNozzle($0, Self.usualNozzle) } ?? candidates.first
+        let sameModel = printersOfOneMake(vendor: vendor, model: model)
+        guard let nozzleDiameter else {
+            return Self.onlyPrinter(in: sameModel, preferringNozzle: Self.usualNozzle)
+        }
+        return Self.onlyPrinter(in: sameModel.filter { Self.hasNozzle($0, nozzleDiameter) }, preferringNozzle: nozzleDiameter)
     }
 
-    /// The nozzle nearly every printer is sold with, in millimeters.
-    private static let usualNozzle = 0.4
-
-    /// Whether the profile says it's for this nozzle, however either number was rounded.
-    private static func hasNozzle(_ printer: PrinterProfile, _ diameter: Double) -> Bool {
-        printer.nozzleDiameter.map { abs($0 - diameter) < 0.001 } ?? false
-    }
-
-    /// The printers of one make and model, with any nozzle. Empty when several makes have the
-    /// model and `vendor` doesn't settle which: any of them would be a guess.
-    private func printers(vendor: String?, model: String) -> [PrinterProfile] {
+    /// Every profile of one make and model, with any nozzle. Offer these when
+    /// ``matchingPrinter(vendor:model:nozzleDiameter:)`` has no answer.
+    ///
+    /// Capitals, spaces, and punctuation don't matter, nor does the make in front of the model:
+    /// `"Ender-3 Pro"` finds the model that OrcaSlicer calls `"Creality Ender-3 Pro"`. A plus
+    /// does: a "2+" isn't a "2". A profile that names no model isn't found this way.
+    ///
+    /// - Parameters:
+    ///   - vendor: The make, or `nil` for every make that has the model. A make that's written
+    ///     shorter or longer in the profiles counts ("Prusa" and "Prusa Research") when none is
+    ///     written the same.
+    ///   - model: The model as people name it, such as `"Ender-3 Pro"`.
+    /// - Returns: The profiles in the library's order. Empty means that this slicer doesn't carry
+    ///   the printer.
+    public func printers(vendor: String?, model: String) -> [PrinterProfile] {
         let vendor = vendor.map(Self.normalized)
         let sameModel = printers.filter { printer in
             let make = Self.normalized(printer.vendor)
@@ -133,8 +148,28 @@ extension ProfileLibrary {
         }
         // The exact make comes before one that only starts the same.
         let exact = sameModel.filter { Self.normalized($0.vendor) == vendor }
-        guard exact.isEmpty else { return exact }
+        return exact.isEmpty ? sameModel : exact
+    }
+
+    /// ``printers(vendor:model:)``, or none when they're of several makes: any would be a guess.
+    private func printersOfOneMake(vendor: String?, model: String) -> [PrinterProfile] {
+        let sameModel = printers(vendor: vendor, model: model)
         return Set(sameModel.map { Self.normalized($0.vendor) }).count == 1 ? sameModel : []
+    }
+
+    /// The only printer with this nozzle, or, when none has it, the only printer.
+    private static func onlyPrinter(in printers: [PrinterProfile], preferringNozzle diameter: Double) -> PrinterProfile? {
+        let preferred = printers.filter { hasNozzle($0, diameter) }
+        let best = preferred.isEmpty ? printers : preferred
+        return best.count == 1 ? best[0] : nil
+    }
+
+    /// The nozzle nearly every printer is sold with, in millimeters.
+    private static let usualNozzle = 0.4
+
+    /// Whether the profile says it's for this nozzle, however either number was rounded.
+    private static func hasNozzle(_ printer: PrinterProfile, _ diameter: Double) -> Bool {
+        printer.nozzleDiameter.map { abs($0 - diameter) < 0.001 } ?? false
     }
 
     /// Whether two normalized makes are one: slicers write "Prusa" and "Prusa Research".
