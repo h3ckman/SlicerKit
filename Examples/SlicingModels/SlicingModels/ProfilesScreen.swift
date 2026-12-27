@@ -127,11 +127,13 @@ struct ProfilesSection: View {
             }
             if let printer = appModel.printer {
                 Picker("Process", selection: $appModel.process) {
+                    if appModel.process == nil { Text("Choose").tag(ProcessProfile?.none) }
                     ForEach(library.processes(for: printer)) { process in
                         Text(process.name).tag(ProcessProfile?.some(process))
                     }
                 }
                 Picker("Filament", selection: $appModel.filament) {
+                    if appModel.filament == nil { Text("Choose").tag(FilamentProfile?.none) }
                     ForEach(library.filaments(for: printer)) { filament in
                         Text(filament.name).tag(FilamentProfile?.some(filament))
                     }

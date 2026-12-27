@@ -79,7 +79,9 @@ when the app starts. The pickers offer every printer, then only the processes an
 meant for that printer (`library.processes(for:)`, `library.filaments(for:)`). When the
 printer changes, `AppModel` keeps the process and filament if they're still compatible, and
 otherwise takes the ones that the printer's own profile starts with
-(`library.defaultProcess(for:)`, `library.defaultFilament(for:material:)`).
+(`library.defaultProcess(for:)`, `library.defaultFilament(for:material:)`). When the profile
+names none that's there, as for PrusaSlicer's MINI with a 0.4 mm nozzle, the picker says *Choose*
+and the Slice screen says what's still missing: the sample never picks one by itself.
 
 The sample starts with an Ender-3 Pro. It finds the profile the way an app finds the one for a
 printer that a person saved, by make, model and nozzle:

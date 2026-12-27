@@ -120,7 +120,8 @@ final class AppModel {
     }
 
     /// Keeps the process and filament if they're meant for the printer too. Otherwise takes the
-    /// ones it starts with, as its own profile says, or the first that fit.
+    /// ones it starts with, as its own profile says. When it names none, nothing is picked and the
+    /// person chooses: the first that fits could be a very different one.
     private func pickProfiles(for printer: PrinterProfile?) {
         guard let library, let printer else {
             process = nil
@@ -128,10 +129,10 @@ final class AppModel {
             return
         }
         if !(process?.isCompatible(with: printer) ?? false) {
-            process = library.defaultProcess(for: printer) ?? library.processes(for: printer).first
+            process = library.defaultProcess(for: printer)
         }
         if !(filament?.isCompatible(with: printer) ?? false) {
-            filament = library.defaultFilament(for: printer, material: "PLA") ?? library.filaments(for: printer).first
+            filament = library.defaultFilament(for: printer, material: "PLA")
         }
     }
 
@@ -163,6 +164,16 @@ final class AppModel {
             configuration.thumbnails = printer.thumbnails ?? []
         }
         return configuration
+    }
+
+    /// What a slice still needs, in the order a person picks it.
+    var missing: [String] {
+        var missing: [String] = []
+        if modelFile == nil { missing.append(String(localized: "a model")) }
+        if printer == nil { missing.append(String(localized: "a printer")) }
+        if process == nil { missing.append(String(localized: "a process")) }
+        if filament == nil { missing.append(String(localized: "a filament")) }
+        return missing
     }
 
     /// What to slice: the plate and configuration, once there's a model and profiles.
