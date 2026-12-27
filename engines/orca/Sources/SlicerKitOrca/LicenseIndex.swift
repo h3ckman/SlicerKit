@@ -185,6 +185,8 @@ struct LicenseEntry {
         LicenseEntry(id: "assimp", name: "Open Asset Import Library (assimp)", version: "5.4.3",
                      license: "BSD-3-Clause", source: "https://github.com/assimp/assimp/tree/v5.4.3",
                      files: [.engine("Assimp/LICENSE"), .package("assimp-create-anim-mesh.txt")]),
+        // Its UTF-8 converter is under Unicode, Inc.'s own terms: a LicenseRef, our name for the text
+        // that occt-parts.txt has (h3ckman/OrcaCore#24).
         LicenseEntry(id: "occt", name: "Open CASCADE Technology", version: "8.0.1",
                      license: "LGPL-2.1-only WITH OCCT-exception-1.0 AND MIT AND LicenseRef-Unicode-converter",
                      source: "https://github.com/Open-Cascade-SAS/OCCT/tree/V8_0_1",
