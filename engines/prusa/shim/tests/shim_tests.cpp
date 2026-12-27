@@ -26,12 +26,28 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <map>
 #include <mutex>
+#include <new>
 #include <thread>
 #include <unistd.h>
+
+// Memory that runs out when a test says so, on the thread that says it.
+static thread_local bool t_is_out_of_memory = false;
+
+void *operator new(size_t size) {
+    void *memory = t_is_out_of_memory ? nullptr : std::malloc(size ? size : 1);
+    if (memory == nullptr) throw std::bad_alloc();
+    return memory;
+}
+void *operator new[](size_t size) { return operator new(size); }
+void operator delete(void *memory) noexcept { std::free(memory); }
+void operator delete[](void *memory) noexcept { std::free(memory); }
+void operator delete(void *memory, size_t) noexcept { std::free(memory); }
+void operator delete[](void *memory, size_t) noexcept { std::free(memory); }
 
 namespace {
 
@@ -332,7 +348,109 @@ void profiles_on_one_thread() {
     expect(watcher.joined == 0, "other threads joined in " + std::to_string(watcher.joined) + " times");
 }
 
+// Without memory for the message either, a call still gives its status and some message, and
+// nothing it throws gets out.
+void out_of_memory() {
+    const Engine engine;
+    sk_job *job = nullptr;
+    const auto gives = [&](sk_status wanted, const char *what, const auto &call) {
+        sk_status status = SK_OK;
+        bool has_message = false, got_out = false;
+        t_is_out_of_memory = true;
+        try {
+            status = call();
+            has_message = engine.api->last_error() != nullptr && *engine.api->last_error() != 0;
+            engine.api->last_error_json();
+        } catch (...) {
+            got_out = true;
+        }
+        t_is_out_of_memory = false;
+        expect(!got_out, std::string(what) + ": an exception crossed the C interface");
+        expect(status == wanted && has_message, std::string(what) + ": status " + std::to_string(status) + ", " + text(engine.api->last_error()));
+    };
+    gives(SK_ERR_INVALID_ARGUMENT, "job_create without an engine", [&] { return engine.api->job_create(nullptr, "{}", &job); });
+    gives(SK_ERR_OUT_OF_MEMORY, "job_create", [&] { return engine.api->job_create(engine.engine, "{\"config\": {}, \"objects\": []}", &job); });
+    gives(SK_ERR_EMPTY_PLATE, "a failure with its detail", [&] {
+        return fail(SK_ERR_EMPTY_PLATE, ErrorDetail{.code = "x", .message = "y"});
+    });
+    // The next error has its own message again.
+    expect(engine.api->job_create(engine.engine, "{}", &job) == SK_ERR_INVALID_ARGUMENT
+           && text(engine.api->last_error()).find("config") != std::string::npos, text(engine.api->last_error()));
+}
+
+// What a job refuses, the check finds: a configuration that doesn't say which printer it's for.
+void check_finds_missing_profiles() {
+    const Engine engine;
+    json config = engine.configuration("Creality Ender-3 Pro 0.4");
+    const auto issues = [&] {
+        const char *out = nullptr;
+        engine.ok(engine.api->validate_config(engine.engine, config.dump().c_str(), &out), "validate_config");
+        return json::parse(out).at("issues");
+    };
+    expect(issues().empty(), "a configuration that's whole: " + issues().dump());
+    config.erase(profiles_key);
+    const json found = issues();
+    expect(found.size() == 1 && found[0].at("key") == profiles_key && found[0].at("severity") == "error", found.dump());
+    const json job_json = {{"config", config}, {"objects", json::array({{{"name", "part"}, {"mesh", "part"}}})},
+                           {"outputs", {{"gcode_path", (engine.folder / "part.gcode").string()}}}};
+    sk_job *job = nullptr;
+    expect(engine.api->job_create(engine.engine, job_json.dump().c_str(), &job) == SK_ERR_INVALID_CONFIG, "the job took it");
+}
+
+// A job cancelled while another one runs has no message, whatever failed before it.
+void cancelled_while_waiting() {
+    const Engine engine;
+    const auto job = [&](const char *name) {
+        const json job_json = {{"config", engine.configuration("Creality Ender-3 Pro 0.4")},
+                               {"objects", json::array({{{"name", name}, {"mesh", "part"}}})},
+                               {"outputs", {{"gcode_path", (engine.folder / name).string()}}}};
+        sk_job *job = nullptr;
+        engine.ok(engine.api->job_create(engine.engine, job_json.dump().c_str(), &job), "job_create");
+        engine.ok(engine.api->job_add_mesh(job, "part", corners, 4, faces, 12), "job_add_mesh");
+        return job;
+    };
+    struct Gate {
+        std::mutex mutex;
+        std::condition_variable changed;
+        bool is_running = false, may_go_on = false;
+    } gate;
+    sk_job *running = job("running"), *waiting = job("waiting");
+    std::thread other([&] {
+        engine.api->job_run(running, [](void *context, double, const char *) {
+            auto &gate = *static_cast<Gate *>(context);
+            std::unique_lock lock(gate.mutex);
+            gate.is_running = true;
+            gate.changed.notify_all();
+            gate.changed.wait(lock, [&] { return gate.may_go_on; });
+        }, nullptr, &gate);
+    });
+    {
+        std::unique_lock lock(gate.mutex);
+        gate.changed.wait(lock, [&] { return gate.is_running; });
+    }
+    const char *out = nullptr;
+    const sk_status before = engine.api->job_result_json(waiting, &out);
+    const bool has_failed = before != SK_OK && engine.api->last_error() != nullptr;
+    engine.api->job_cancel(waiting);
+    const sk_status status = engine.api->job_run(waiting, nullptr, nullptr, nullptr);
+    const std::string message = text(engine.api->last_error());
+    const bool has_message = engine.api->last_error() != nullptr;
+    {
+        const std::lock_guard lock(gate.mutex);
+        gate.may_go_on = true;
+        gate.changed.notify_all();
+    }
+    other.join();
+    engine.api->job_destroy(running);
+    engine.api->job_destroy(waiting);
+    expect(has_failed, "the call before it was meant to fail");
+    expect(status == SK_ERR_CANCELLED && !has_message, "status " + std::to_string(status) + ", " + message);
+}
+
 const std::map<std::string, void (*)()> cases = {
+    {"out-of-memory", out_of_memory},
+    {"check-finds-missing-profiles", check_finds_missing_profiles},
+    {"cancelled-while-waiting", cancelled_while_waiting},
     {"check-in-calling-thread", check_in_calling_thread},
     {"check-in-parallel-for", check_in_parallel_for},
     {"check-in-task-group", check_in_task_group},

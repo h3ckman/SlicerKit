@@ -78,7 +78,8 @@ if (SK_PRUSA_TESTS)
     endif ()
     foreach (_case IN ITEMS check-in-calling-thread check-in-parallel-for check-in-task-group check-in-pipeline
                             check-in-slice side-by-side profiles-on-one-thread unreadable-profiles
-                            settings-round-trip)
+                            settings-round-trip out-of-memory check-finds-missing-profiles
+                            cancelled-while-waiting)
         add_test(NAME ${_case} COMMAND shim_tests ${_case} "${PrusaCore_DATA_DIR}")
         set_tests_properties(${_case} PROPERTIES TIMEOUT 300)
     endforeach ()

@@ -110,12 +110,21 @@ struct PrusaPlateTests {
 
     @Test("A slicer's own setting wins over the filament's exception to it")
     func overrideBeatsTheFilament() async throws {
-        // This filament has a retraction of its own, which PrusaSlicer uses instead of the print setting's.
+        // This filament has a retraction of its own, which PrusaSlicer uses instead of the printer's
+        // and writes as "filament_retract_length".
         var configuration = try await Prusa.configuration(Prusa.coreOne(), filament: "Generic FLEX")
+        let before = try await Prusa.slice([Prusa.cube(10)], configuration)
         configuration.overrides["retract_length"] = "1.25"
-        let sliced = try await Prusa.slice([Prusa.cube(10)], configuration)
-        #expect(try await Prusa.resolved(configuration)["retract_length"] == "1.25")
-        #expect(sliced.text.contains("; retract_length = 1.25"))
+        let after = try await Prusa.slice([Prusa.cube(10)], configuration)
+        func own(_ sliced: Prusa.Sliced) -> Substring? {
+            sliced.text.split(separator: "\n").first { $0.hasPrefix("; filament_retract_length = ") }
+        }
+        #expect(own(before) != nil && own(before) != own(after), "\(own(before) ?? "none")")
+        #expect(own(after) == "; filament_retract_length = 1.25")
+        #expect(after.text.contains("\n; retract_length = 1.25\n"))
+        // How far the filament goes back before a travel.
+        #expect(after.values("E", in: ["G1"]).filter { $0 < 0 }.contains(-1.25))
+        #expect(!before.values("E", in: ["G1"]).contains(-1.25))
     }
 
     @Test("An unknown setting and a value that isn't one are refused by name")
@@ -178,6 +187,19 @@ struct PrusaPlateTests {
             configuration.labelsObjects = isOn
             let sliced = try await Prusa.slice([Prusa.cube(10, name: "left", x: -20), Prusa.cube(10, name: "right", x: 20)], configuration)
             #expect(sliced.text.contains("\n\(line)") == isOn, "\(printer.name)")
+        }
+    }
+
+    @Test("Labels that are asked for are there, though the settings turn them off or the firmware has none", arguments: [
+        ("marlin2", "M486 S0"), ("marlin", "M486 S0"), ("klipper", "EXCLUDE_OBJECT_START NAME="), ("smoothie", "; printing object left"),
+    ])
+    func labelsAskedFor(firmware: String, line: String) async throws {
+        for style in ["disabled", "firmware"] {
+            var configuration = try await Prusa.configuration(Prusa.ender())
+            configuration.labelsObjects = true
+            configuration.overrides = ["gcode_flavor": .init(firmware), "gcode_label_objects": .init(style)]
+            let sliced = try await Prusa.slice([Prusa.cube(10, name: "left", x: -20), Prusa.cube(10, name: "right", x: 20)], configuration)
+            #expect(sliced.text.contains("\n\(line)"), "\(firmware), \(style)")
         }
     }
 
