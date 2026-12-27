@@ -1,0 +1,94 @@
+# Slicing with PrusaSlicer
+
+Learn what PrusaSlicer's engine supports on the device: platforms, printers, settings, memory,
+and the features it leaves out.
+
+## Overview
+
+``PrusaSlicerEngine`` runs PrusaSlicer's own slicing code, the same code the desktop app uses.
+It is built from a fork of PrusaSlicer that builds the slicing code without the desktop app, so a
+plate sliced on an iPhone gives the same print as the same plate sliced in the desktop app with the
+same settings. The engine's tests compare the two. Its `descriptor` says which PrusaSlicer release it
+carries (`version`) and which build of SlicerKit's engine binary (`revision`).
+
+### Check where the engine runs
+
+The engine binary has slices for iOS and iPadOS devices, for the iOS Simulator on Apple silicon
+(arm64 only, so build simulator targets for arm64), and for Macs with Apple silicon. Elsewhere the
+product still builds, and the engine reports `.unavailable`.
+
+### Choose profiles
+
+The engine ships with PrusaSlicer's own profiles for Prusa's printers, and profiles for the
+Creality Ender-3 Pro. Read them with `bundledProfiles`. The first call in an app works the list out,
+on every processor, in about a second. After that it's there at once.
+
+A printer that comes with a choice of nozzles is one profile for each. The list has the nozzle that
+the printer is sold with first:
+
+```swift
+let nozzles = library.printers(vendor: "Prusa", model: "CORE One")
+let printer = nozzles.first      // 0.4 mm, high flow
+```
+
+A CORE One has two nozzles of 0.4 mm, a plain and a high-flow one. So
+`matchingPrinter(vendor:model:nozzleDiameter:)` gives `nil` for that size: ask the person which one
+is in the printer.
+
+The list leaves out printers with several tools and those with a filament changer. It names a
+flexible filament's material `TPU`, where PrusaSlicer says `FLEX`.
+
+For other printers, `profiles(contentsOf:)` loads a folder of PrusaSlicer 3.0 profiles (YAML). Files
+from PrusaSlicer 2 don't load.
+
+### Set common settings and PrusaSlicer's settings
+
+SlicerKit's common settings reach PrusaSlicer's own keys:
+
+| Common setting | PrusaSlicer keys |
+|---|---|
+| `layerHeight` | `layer_height` |
+| `firstLayerHeight` | `first_layer_height` |
+| `wallCount` | `perimeters` |
+| `topLayers`, `bottomLayers` | `top_solid_layers`, `bottom_solid_layers` |
+| `infillDensity`, `infillPattern` | `fill_density`, `fill_pattern` |
+| `supports` | `support_material` and `support_material_style` |
+| `brimWidth` | `brim_type` and `brim_width` |
+| `skirtLoops` | `skirts` |
+| `seamPosition` | `seam_position` |
+| `nozzleTemperature` | `temperature` and `first_layer_temperature` |
+| `bedTemperature` | `bed_temperature` and `first_layer_bed_temperature` |
+
+Any other setting is an override, a string by PrusaSlicer's key. The engine's `settingsSchema` lists
+every key with its kind, range, and choices. An override wins over a common setting for the same key,
+and one the schema doesn't know fails with `SlicingSession.Error.unknownSetting(_:)` before slicing
+starts.
+
+### Place models
+
+Models load from STL files or come from memory as meshes. A model with a transform is placed where
+the transform puts it, in millimeters relative to the center of the bed, the same in every
+SlicerKit engine. Models without one are set in rows around the middle of the bed: the desktop app's
+arranging isn't in this beta's core.
+
+### Plan for memory
+
+The engine estimates a plate's peak memory itself (the `estimate` capability), from the triangles,
+the walls and the layers. It keeps the whole G-code in memory while it slices, so a tall, round
+model with thin layers takes the most: a ball of 100 mm takes about 650 MB, and a cube of that size
+about 160 MB. Call `estimate()` before slicing a big plate, and see *Keeping memory in check* in
+SlicerKit's documentation for what to do when it doesn't fit.
+
+### Know what's left out
+
+The engine declares its features in `descriptor.capabilities`. It supports cancellation, progress,
+estimates, meshes in memory, STL files, thumbnails, object labels for Klipper's exclude_object, tree
+and organic supports, and Arachne walls. Some of the desktop app's features don't apply on a phone,
+or aren't part of this engine yet:
+
+- 3MF, OBJ, and STEP files: read them with your own code and pass the meshes.
+- Binary G-code: the engine writes plain text, so SlicerKit can check and preview it.
+- Per-object settings: not yet; give every object on the plate the same settings.
+- Post-processing scripts: never; a phone can't run the desktop's scripts, so the engine ignores
+  them.
+- Printer networking: never in SlicerKit; send the G-code with your own code.

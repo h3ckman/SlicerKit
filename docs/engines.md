@@ -22,7 +22,7 @@ It works like database drivers. In Java, apps code against JDBC's interfaces and
 | Engine | Package | License | Upstream | Status |
 |---|---|---|---|---|
 | OrcaSlicer | `SlicerKitOrca` | AGPL-3.0 | OrcaSlicer/OrcaSlicer 2.5.4, built from the fork h3ckman/OrcaCore (2.4.2 was first light) | M0: slices on the simulator through SlicerKit's Swift API |
-| PrusaSlicer | `SlicerKitPrusa` | AGPL-3.0 | prusa3d/PrusaSlicer 3.0 (3.0.0-beta1), built from the fork [h3ckman/PrusaCore](https://github.com/h3ckman/PrusaCore) | M2, started 2026-12-26 ([plan](https://github.com/h3ckman/forge/blob/main/docs/plans/prusacore.md)) |
+| PrusaSlicer | `SlicerKitPrusa` | AGPL-3.0 | prusa3d/PrusaSlicer 3.0 (3.0.0-beta1), built from the fork [h3ckman/PrusaCore](https://github.com/h3ckman/PrusaCore) | M2: slices on the simulator and the Mac, and matches PrusaSlicer's own app ([`engines/prusa-build-notes.md`](engines/prusa-build-notes.md)); not released yet ([plan](https://github.com/h3ckman/forge/blob/main/docs/plans/prusacore.md)) |
 | Ours (`engines/native`) | `SlicerKitNative` (planned) | AGPL-3.0 or commercial | None: written from scratch in Rust (`native-engine.md`, SK-29) | N0: walls-only and spiral vase through `sk_engine.h` on macOS (`sk_native_engine`); not a product yet |
 
 Both descend from Slic3r: OrcaSlicer forked Bambu Studio, which forked PrusaSlicer. They share the pipeline and threading model but differ in setting names, profile formats, defaults, and features. That's what makes offering both worthwhile (and comparing them side by side).
@@ -120,7 +120,7 @@ Engines declare what they support, and apps hide what isn't there: `cancel`, `es
 ## Packaging per platform
 | Platform | What an engine ships | Registry | Status |
 |---|---|---|---|
-| iOS, iPadOS, macOS (later visionOS) | A **dynamic framework** per engine inside an XCFramework, exporting only its entry symbol, with its bundled profiles inside; a SwiftPM binary target, plus the Swift adapter | **SwiftPM** (binary on GitHub Releases) | Orca: iOS built since 2026-12-10 (SK-22); macOS slice next (M1) |
+| iOS, iPadOS, macOS (later visionOS) | A **dynamic framework** per engine inside an XCFramework, exporting only its entry symbol, with its bundled profiles inside; a SwiftPM binary target, plus the Swift adapter | **SwiftPM** (binary on GitHub Releases) | Orca: iOS built since 2026-12-10 (SK-22); macOS slice next (M1). Prusa: iOS and macOS |
 | Android | A `.so` per ABI (arm64-v8a, x86_64 for the emulator) in an **AAR**, linked with 16 KB page alignment (Google Play requires it for apps targeting Android 15+), exporting only the entry symbol; a **Kotlin API** | **Maven Central** | Right after G1 (M4) |
 | Web | A **WebAssembly** module with a **JS/TS API**; threads need cross-origin isolation (COOP/COEP) for `SharedArrayBuffer`; memory is capped, so big plates won't fit | **npm** | Right after G1 (M4). OrcaSlicer 2.5 already compiles to WebAssembly in another project (CubbySlicer) |
 
@@ -139,7 +139,7 @@ Each official engine builds from a **GitHub fork** of its upstream slicer that a
 3. On a new upstream release, rebase the topic commits onto the new tag with git's tools (`rerere` helps) as `core/<new-tag>`.
 4. Upstream contributions are pull requests from a topic branch rebased on the upstream's `main`: the core-only build and its platforms as one offer, bug fixes as their own small PRs.
 
-Orca's fork: `engines/orca-fork.md`; how the engine builds from it: `engines/orca-build-notes.md`. (First light on 2.4.2 used step scripts and a patch file, retired once the fork built 2.5.3.)
+Orca's fork: `engines/orca-fork.md`; how the engine builds from it: `engines/orca-build-notes.md`. PrusaSlicer's engine: `engines/prusa-build-notes.md`. (First light on 2.4.2 used step scripts and a patch file, retired once the fork built 2.5.3.)
 
 Why not make the engine package itself a fork: Swift Package Manager clones a package's whole repository, so a package repo that carries a slicer's full history would make every app download it; GitHub leaves forks out of repository search by default; and one repo can't fork two parents. The forks still show up in each upstream's fork network, and the upstream PRs are the visibility that counts.
 
