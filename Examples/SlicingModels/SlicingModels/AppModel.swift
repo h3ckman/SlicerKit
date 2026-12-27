@@ -23,6 +23,8 @@ final class AppModel {
 
     /// What each slicer has loaded, by its id. Loading takes a moment, so a slicer keeps its own.
     private var loaded: [String: LoadedProfiles] = [:]
+    /// The choices on their way to another slicer, until its profiles are there to take them.
+    private var choicesToCarry: SlicingSession.Configuration?
     /// What moving to another slicer changed, for the person to read.
     private(set) var switchNote: String?
 
@@ -81,13 +83,16 @@ final class AppModel {
     /// supports are in SlicerKit's common words, so they stay as they are.
     func use(_ engine: any SlicingEngine) async {
         guard engine.descriptor.id != self.engine.descriptor.id, !isSlicing else { return }
-        let previous = configuration
+        choicesToCarry = configuration ?? choicesToCarry
         self.engine = engine
         switchNote = nil
         printer = nil
         await load(engine)
-        // The person may have switched again while it loaded.
-        guard engine.descriptor.id == self.engine.descriptor.id, let library else { return }
+        // The person may have switched again while it loaded, or there and back: then one of the
+        // two calls has picked the printer already.
+        guard engine.descriptor.id == self.engine.descriptor.id, printer == nil, let library else { return }
+        let previous = choicesToCarry
+        choicesToCarry = nil
         guard let previous, let old = previous.printer else {
             printer = Self.startingPrinter(in: library)
             return
