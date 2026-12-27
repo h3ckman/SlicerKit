@@ -63,6 +63,8 @@ struct SlicerKitOrcaLicensesTests {
                  copyrights: ["Copyright Andrii Sydorchuk 2010-2012."]),
         Embedded(id: "clipper-int128", license: "BSL-1.0", path: "src/libslic3r/Int128.hpp",
                  copyrights: ["Copyright : Angus Johnson 2010-2015"]),
+        Embedded(id: "fast-quadric-mesh-simplification", license: "MIT", path: "src/libslic3r/QuadricEdgeCollapse.cpp",
+                 copyrights: ["(C) by Sven Forstmann in 2014"]),
         Embedded(id: "filament-mixer", license: "MIT", path: "src/libslic3r/FilamentMixerModel.hpp",
                  copyrights: ["Copyright (c) 2026 Justin Hayes"]),
         Embedded(id: "geometric-tools", license: "BSL-1.0", path: "src/libslic3r/MeasureUtils.hpp",
@@ -73,10 +75,16 @@ struct SlicerKitOrcaLicensesTests {
                  copyrights: ["Copyright (c) 2003-2019 University of Illinois at Urbana-Champaign."]),
         Embedded(id: "mathgeolib", license: "Apache-2.0", path: "src/libslic3r/Fill/FillAdaptive.cpp",
                  copyrights: ["Copyright Jukka Jylänki"]),
+        Embedded(id: "moller-ray-triangle", license: "MIT", path: "src/libslic3r/AABBTreeIndirect.hpp",
+                 copyrights: ["by Tomas Moller, May 2000", "Copyright (c) 2015 Eric Haines"]),
         Embedded(id: "prio-queue", license: "BSL-1.0", path: "src/libslic3r/MutablePriorityQueue.hpp",
                  copyrights: ["Copyright Björn Fahller 2015"]),
+        Embedded(id: "rgb-hsv-conversion", license: "BSD-3-Clause", path: "src/libslic3r/Color.cpp",
+                 copyrights: ["Copyright (c) 2014, Jan Winkler", "Universität Bremen"]),
         Embedded(id: "shared-ptr", license: "MIT", path: "src/libslic3r/clonable_ptr.hpp",
                  copyrights: ["Copyright (c) 2014-2019 Sebastien Rombauts"]),
+        Embedded(id: "smallvcm", license: "MIT", path: "src/libslic3r/GCode/SeamPlacer.cpp",
+                 copyrights: ["Copyright (C) 2012, Tomas Davidovic (http://www.davidovic.cz)"]),
         Embedded(id: "stb-truetype", license: "MIT OR Unlicense", path: "deps_src/imgui/imstb_truetype.h",
                  copyrights: ["Copyright (c) 2017 Sean Barrett"]),
         Embedded(id: "visvalingam-simplify", license: "BSD-2-Clause", path: "src/libslic3r/MultiPoint.cpp",
@@ -177,6 +185,13 @@ struct SlicerKitOrcaLicensesTests {
             // Copyleft code from elsewhere, by the lines its files or their sources carry.
             "Ultimaker B.V.", "Copyright (c) 2016 Scott Lenser", "Thomas Rahm", "Copyright(C) 2021 - Brad Hochgesang",
             "Copyright 2010, 2011, 2012, 2013, 2014, 2015 Kevin Ryde", "Alexander Þór", "Karl J. Obermeyer",
+            "Marlin", "Copyright (c) 2020 MarlinFirmware", "Copyright (c) 2011 Camiel Gubbels / Erik van der Zalm",
+            "Grbl", "Copyright (c) 2009-2011 Simen Svale Skogsrud", "Copyright (c) 2011 Sungeun K. Jeon",
+            "Copyright (c) 2020 Brad Hochgesang", "Klipper", "Copyright (C) 2016-2025 Kevin O'Connor",
+            "QIDI", "https://github.com/QIDITECH/QIDIStudio", "https://github.com/QIDITECH/QIDISlicer",
+            // Code under MIT and BSD, whose texts are notices of their own.
+            "Fast-Quadric-Mesh-Simplification", "Sven Forstmann", "SmallVCM", "Tomas Davidovic", "Jan Winkler",
+            "Tomas Möller",
         ] {
             #expect(credit.contains(Self.words(name)), "the credit doesn't name \(name)")
         }
