@@ -69,6 +69,14 @@ struct PrusaMemoryTests {
         #expect(estimate >= slice.measured && estimate <= 2 * slice.measured, "\(estimate) MB for a slice that takes \(slice.measured)")
     }
 
+    /// A square top, 2.5 mm thick, on a leg that ends 2 mm below its upper side.
+    private func table(width: Float, height: Float) -> Plate.Mesh {
+        let half = width / 2
+        let leg = Prusa.box([-3, -3, 0], [3, 3, height]), top = Prusa.box([-half, -half, height - 0.5], [half, half, height + 2])
+        let shift = UInt32(leg.vertices.count)
+        return Plate.Mesh(vertices: leg.vertices + top.vertices, indices: leg.indices + top.indices.map { $0 + shift })
+    }
+
     @Test("Large organic supports under a small part", arguments: [
         Table(width: 40, height: 30, measured: 209), Table(width: 40, height: 120, measured: 249), Table(width: 80, height: 60, measured: 602),
         Table(width: 80, height: 120, measured: 640), Table(width: 120, height: 60, measured: 1180), Table(width: 180, height: 200, measured: 2610),
@@ -77,15 +85,27 @@ struct PrusaMemoryTests {
         Table(width: 80, height: 60, overrides: ["layer_height": "0.3"], measured: 406),
     ])
     fileprivate func tables(_ slice: Table) async throws {
-        let half = slice.width / 2
-        let leg = Prusa.box([-3, -3, 0], [3, 3, slice.height]), top = Prusa.box([-half, -half, slice.height - 0.5], [half, half, slice.height + 2])
-        let shift = UInt32(leg.vertices.count)
-        let mesh = Plate.Mesh(vertices: leg.vertices + top.vertices, indices: leg.indices + top.indices.map { $0 + shift })
         var overrides = slice.overrides
         overrides["support_material"] = "everywhere"
         overrides["support_material_style"] = "organic"
-        let estimate = try await estimate(Plate.Model(mesh: mesh, name: "table", copies: slice.copies), overrides)
+        let estimate = try await estimate(Plate.Model(mesh: table(width: slice.width, height: slice.height), name: "table", copies: slice.copies), overrides)
         #expect(estimate >= slice.measured && estimate <= 2 * slice.measured, "\(estimate) MB for a slice that takes \(slice.measured)")
+    }
+
+    @Test("A part, its mirror image and its inside-out copy need the same, with supports too", arguments: ["cube", "table"])
+    func mirrored(shape: String) async throws {
+        let mesh = shape == "cube" ? Prusa.box([-50, -50, 0], [50, 50, 100]) : table(width: 80, height: 60)
+        var turned = mesh.indices
+        for face in stride(from: 0, to: turned.count, by: 3) { turned.swapAt(face, face + 1) }
+        let supports: [SettingKey: String] = ["support_material": "everywhere", "support_material_style": "organic"]
+        let mirror = Plate.Transform(scale: [-1, 1, 1])
+        let part = try await estimate(Plate.Model(mesh: mesh, name: shape, transform: .identity), supports)
+        for (what, copy) in [("mirrored", Plate.Model(mesh: mesh, name: shape, transform: mirror)),
+                             ("inside out", Plate.Model(mesh: Plate.Mesh(vertices: mesh.vertices, indices: turned), name: shape)),
+                             ("both", Plate.Model(mesh: Plate.Mesh(vertices: mesh.vertices, indices: turned), name: shape, transform: mirror))] {
+            let other = try await estimate(copy, supports)
+            #expect(abs(other - part) < 1, "\(what): \(other) MB, and \(part) MB as it is")
+        }
     }
 
     @Test("A part with a shell that's inside out needs as much as one that's right")

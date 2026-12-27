@@ -24,6 +24,7 @@
 #include <tbb/task_scheduler_observer.h>
 
 #include <atomic>
+#include <clocale>
 #include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
@@ -397,6 +398,42 @@ void check_finds_missing_profiles() {
     expect(engine.api->job_create(engine.engine, job_json.dump().c_str(), &job) == SK_ERR_INVALID_CONFIG, "the job took it");
 }
 
+// The estimate for the tetrahedron, 10% wider than it is, with 37.5% infill.
+int64_t estimate(const Engine &engine, double scale = 1) {
+    json config = engine.configuration("Creality Ender-3 Pro 0.4");
+    config["fill_density"] = "37.5%";
+    const json transform = {1.1 * scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, 1};
+    const json job_json = {{"config", config}, {"objects", json::array({{{"name", "part"}, {"mesh", "part"}, {"transform", transform}}})},
+                           {"outputs", {{"gcode_path", (engine.folder / "part.gcode").string()}}}};
+    sk_job *job = nullptr;
+    engine.ok(engine.api->job_create(engine.engine, job_json.dump().c_str(), &job), "job_create");
+    engine.ok(engine.api->job_add_mesh(job, "part", corners, 4, faces, 12), "job_add_mesh");
+    const char *out = nullptr;
+    engine.ok(engine.api->job_estimate(job, &out), "job_estimate");
+    const int64_t bytes = json::parse(out).at("peak_bytes_estimate").get<int64_t>();
+    engine.api->job_destroy(job);
+    return bytes;
+}
+
+// An app may set the C locale, and half of the world writes 37,5.
+void estimate_in_any_locale() {
+    const Engine engine;
+    const int64_t in_c = estimate(engine, 5);
+    expect(std::setlocale(LC_ALL, "de_DE.UTF-8") != nullptr, "this Mac has no German locale");
+    const int64_t in_german = estimate(engine, 5);
+    std::setlocale(LC_ALL, "C");
+    expect(in_german == in_c, std::to_string(in_german) + " bytes in German, and " + std::to_string(in_c) + " in C");
+}
+
+// More than any number of bytes is still a lot, never nothing or less.
+void estimate_of_an_extreme_scale() {
+    const Engine engine;
+    for (const double scale : {1e30, 1e200}) {
+        const int64_t bytes = estimate(engine, scale);
+        expect(bytes >= int64_t(1) << 60, std::to_string(bytes) + " bytes at " + std::to_string(scale));
+    }
+}
+
 // A job cancelled while another one runs has no message, whatever failed before it.
 void cancelled_while_waiting() {
     const Engine engine;
@@ -451,6 +488,8 @@ const std::map<std::string, void (*)()> cases = {
     {"out-of-memory", out_of_memory},
     {"check-finds-missing-profiles", check_finds_missing_profiles},
     {"cancelled-while-waiting", cancelled_while_waiting},
+    {"estimate-in-any-locale", estimate_in_any_locale},
+    {"estimate-of-an-extreme-scale", estimate_of_an_extreme_scale},
     {"check-in-calling-thread", check_in_calling_thread},
     {"check-in-parallel-for", check_in_parallel_for},
     {"check-in-task-group", check_in_task_group},
