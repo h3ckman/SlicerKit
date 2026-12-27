@@ -206,7 +206,7 @@ SlicerKit is the one layer between an app and a slicer. **An app asks SlicerKit,
 | opens a printer they saved | `bundledProfiles` (or `profiles(contentsOf:)`), then `matchingPrinter(vendor:model:nozzleDiameter:)`. `nil` means this slicer doesn't carry it: say so |
 | picks a printer | `printers`, then `defaultProcess(for:)` and `defaultFilament(for:material:)` for what it starts with. `nil` means nothing is picked yet |
 | picks a print setting or a filament | `processes(for:)` and `filaments(for:)`: only what fits the printer |
-| looks at the settings | `commonSettings(for:)` for the values the choice comes with; `settingsSchema` for every setting's label, limits and choices |
+| looks at the settings | `commonSettings(for:)` for the values the choice comes with, where a missing one is the profile's own; `settingsSchema` for every setting's label, limits and choices |
 | changes a setting | `Configuration.common` for the 13 shared settings, `Configuration.overrides` for any other, under its key in the schema |
 | slices, watches or stops | `estimate()` (will it fit in memory?), `process(requests:)`, `outputs`, `progress`, `cancel()` |
 | switches to another slicer | `carried(to:)`, and shows the report of what changed on the way |

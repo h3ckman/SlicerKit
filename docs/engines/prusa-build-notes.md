@@ -9,7 +9,7 @@ SlicerKitPrusa's engine is **PrusaSlicer 3.0**, 3.0.0-beta1 first (tag `version_
 - **What a printer starts with** is its `default_print`, and that print setting's `default_material`. The shim reports both in the catalog ([`../engines.md`](../engines.md) › *Documents at the boundary*).
 - **Supports** are a three-way choice (`none`, `enforcers_only`, `everywhere`) with a style beside it ([`../engines.md`](../engines.md) › *Common settings*).
 - **G-code for Klipper** is plain text, with object labels for exclude-object. Feature comments use `;TYPE:`, which GCodeKit maps onto the same features as Orca's `; FEATURE:` lines.
-- **Prusa's own printer profiles** write an `M862.3 P "…"` model check, which needs `printer_model` set.
+- **Prusa's own printer profiles** write an `M862.3 P "…"` model check. The MK2 and MK3 profiles fill in the name from `printer_model`, so that has to be set; the others write it out.
 
 ## History: the 2.9.6 recipe
 Everything from here on describes an older iOS port of PrusaSlicer 2.9.6 and our first plan for 2.9.7. **It isn't how this engine is built.** Its dependency problems are still worth reading; its patches and stubs don't apply to 3.0. That port did show PrusaSlicer slicing real prints on an iPhone 14 Pro.

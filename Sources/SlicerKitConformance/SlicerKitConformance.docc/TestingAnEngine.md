@@ -59,6 +59,8 @@ import Testing
   the upstream desktop slicer's output.
 - ``ConformanceSuite/Options/checksGeometry`` checks that the G-code has each model's height
   and footprint. Turn it off only for test doubles that don't really slice.
+- ``ConformanceSuite/Options/skippedChecks`` names the checks that this version of your engine
+  is known to fail, each with the reason and a link to its issue.
 
 ### Know what's checked
 
@@ -69,23 +71,24 @@ Each check has a stable identifier, which the report and the scoreboard use:
   capabilities; `create` rejects bad options with a message; an empty plate and a malformed
   job fail with the right status.
 - **Settings** (`settings.*`): the schema is consistent; every common setting the engine maps
-  reaches its keys; an unknown override fails with
-  `SlicingSession.Error.unknownSetting`.
+  reaches its keys, and the shared choices, the layer height, and a brim read back as they
+  were set; an unknown override fails with `SlicingSession.Error.unknownSetting`.
 - **Profiles** (`profiles.*`, engines with a profile format): the bundled catalog loads and
   matches its schema, and a selection resolves to the same settings every time.
 - **Jobs** (`jobs.*`): each fixture slices with steady progress into G-code that parses and
   agrees with what the engine reported; the same inputs give the same G-code after
-  ``ConformanceSuite/normalized(_:removing:)``; copies become instances; an in-memory mesh,
-  an OBJ file, and a 3MF file slice like the same STL; requested thumbnails are in the G-code
-  as PNGs of the sizes asked for; `SlicingSession.estimate()` counts triangles and
-  instances; and `SlicingSession.cancel()` ends a slice within 500 ms and leaves
-  no file.
+  ``ConformanceSuite/normalized(_:removing:)``; copies become instances; a brim width of 5 mm
+  prints a brim, and 0 prints none; an in-memory mesh, an OBJ file, and a 3MF file slice like
+  the same STL; requested thumbnails are in the G-code as PNGs of the sizes asked for;
+  `SlicingSession.estimate()` counts triangles and instances; and `SlicingSession.cancel()`
+  ends a slice within 500 ms and leaves no file.
 - **Errors** (`errors.*`): an unreadable model and an object off the bed fail with
   `SlicingSession.Error.unreadableModel` and
   `SlicingSession.Error.outsideBuildVolume`.
 
 Checks for capabilities your engine doesn't claim are skipped, not failed: an engine without
-the `meshInput` capability skips the mesh check.
+the `meshInput` capability skips the mesh check. The checks you name in
+``ConformanceSuite/Options/skippedChecks`` don't run either, and the report says why.
 
 ### Read the report
 

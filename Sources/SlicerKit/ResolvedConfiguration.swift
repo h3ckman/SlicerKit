@@ -7,8 +7,9 @@ extension SlicingEngine {
     ///
     /// Show these beside the profiles a person picks. A setting is missing when the engine
     /// doesn't have it, when the engine's value has no word in SlicerKit (supports painted by
-    /// hand), or when the engine splits it over keys that disagree (a bed temperature for each
-    /// kind of plate), so treat a missing one as "set by the profile".
+    /// hand, a brim whose width the slicer works out), or when the engine splits it over keys
+    /// that disagree (a bed temperature for each kind of plate), so treat a missing one as "set
+    /// by the profile".
     ///
     /// ```swift
     /// let settings = try await engine.commonSettings(for: configuration)

@@ -10,7 +10,7 @@ extension ABISchemas {
           "$id": "urn:slicerkit:abi:1:catalog",
           "$comment": "SPDX-License-Identifier: MPL-2.0",
           "title": "Profile catalog (load_profiles)",
-          "description": "The engine indexes a folder in its own profile format and lists what it found.",
+          "description": "The engine indexes a folder in its own profile format and lists what it found. What a profile inherits counts as its own.",
           "type": "object",
           "required": ["printers", "processes", "filaments"],
           "properties": {
@@ -30,7 +30,7 @@ extension ABISchemas {
                 "nozzle_diameter": { "type": ["number", "null"] },
                 "default_process": {
                   "type": ["string", "null"],
-                  "description": "Id of the process the engine's own profiles start this printer with. It must be in this catalog and apply to this printer; null or absent when the profiles name none that does."
+                  "description": "Id of the process the engine's own profiles start this printer with. It must be in this catalog and apply to this printer. When the profiles still name it as it was called before, that's the one that clearly replaced it. Null or absent when there's none."
                 },
                 "default_filament": {
                   "type": ["string", "null"],
@@ -356,7 +356,7 @@ extension ABISchemas {
                     "properties": {
                       "value": { "type": "string" },
                       "label": { "type": "string" },
-                      "common": { "type": ["string", "null"], "description": "The SlicerKit common value this choice means, for example \"tree\" for the supports setting." }
+                      "common": { "type": ["string", "null"], "description": "The SlicerKit common value this choice means, for example \"tree\" for the supports setting, or \"outer\" for the kind of brim beside the brim width." }
                     }
                   }
                 },

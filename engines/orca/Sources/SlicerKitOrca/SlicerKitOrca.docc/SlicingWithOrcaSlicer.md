@@ -51,7 +51,8 @@ SlicerKit's common settings reach OrcaSlicer's own keys:
 | `topLayers`, `bottomLayers` | `top_shell_layers`, `bottom_shell_layers` |
 | `infillDensity`, `infillPattern` | `sparse_infill_density`, `sparse_infill_pattern` |
 | `supports` | `enable_support` and `support_type` |
-| `brimWidth`, `skirtLoops` | `brim_width`, `skirt_loops` |
+| `brimWidth` | `brim_type` and `brim_width` |
+| `skirtLoops` | `skirt_loops` |
 | `seamPosition` | `seam_position` |
 | `nozzleTemperature` | `nozzle_temperature` and its first-layer value |
 | `bedTemperature` | the temperature of every bed plate type, and the first-layer values |

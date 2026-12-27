@@ -85,7 +85,11 @@ nothing on the plate:
 let settings = try await engine.commonSettings(for: configuration)
 settings[.layerHeight]   // .number(0.2)
 settings[.supports]      // .choice("off")
+settings[.brimWidth]     // nil: OrcaSlicer works out this profile's brim itself
 ```
+
+A setting is missing when no shared value says what the profile does. Show it as the profile's
+own, not as 0 or off.
 
 ### Look up a profile by name or identifier
 
