@@ -747,14 +747,6 @@ extension SlicingSession {
             } catch {
                 return .failed(error)
             }
-            let memory = memoryFigures
-            let job: OpaquePointer
-            switch instance.createJob(json, plate: plate, memory: memory) {
-            case .success(let created): job = created
-            case .failure(let error): return .failed(error)
-            }
-            defer { instance.destroyJob(job) }
-
             let base = Int64(index) * 1_000
             let lastStage = LockedValue<String?>(nil)
             let stageInterval = LockedValue<Instrumentation.Interval?>(nil)
@@ -767,16 +759,24 @@ extension SlicingSession {
                 }
                 continuation.yield(.requestProgress(request, fractionComplete: fraction))
             }
-            let outcome = SliceTurn.shared.run(unless: { locked { cancelRequested } }) {
-                instance.runJob(job, plate: plate, observer: observer, memory: memory,
-                                register: { job in
-                                    locked {
-                                        if cancelRequested { return false }
-                                        currentJob = job
-                                        return true
-                                    }
-                                },
-                                unregister: { locked { currentJob = nil } })
+            // A job holds its models from the start, so it's made, run and destroyed in its turn.
+            let outcome = SliceTurn.shared.run(unless: { locked { cancelRequested } }) { () -> JobOutcome in
+                let memory = memoryFigures
+                let job: OpaquePointer
+                switch instance.createJob(json, plate: plate, memory: memory) {
+                case .success(let created): job = created
+                case .failure(let error): return .failed(error)
+                }
+                defer { instance.destroyJob(job) }
+                return instance.runJob(job, plate: plate, observer: observer, memory: memory,
+                                       register: { job in
+                                           locked {
+                                               if cancelRequested { return false }
+                                               currentJob = job
+                                               return true
+                                           }
+                                       },
+                                       unregister: { locked { currentJob = nil } })
             } ?? .cancelled
             stageInterval.exchange(nil)?.end()
             switch outcome {
