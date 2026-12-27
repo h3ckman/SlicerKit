@@ -128,6 +128,7 @@ struct TestEngineConformanceTests {
         var options = options
         options.fixtures = [.cube]
         options.overrides = ["sktest_brim_width": "0"]  // a broken engine, which only jobs.brim finds
+        options.slowJobOverrides = ["sktest_layer_delay_ms": "20"]  // two seconds uncancelled, since the kit runs once per check
         let all = await ConformanceSuite(engine: engine, options: options).run()
         #expect(all.failures.map(\.id) == ["jobs.brim"])
         for id in all.checks.map(\.id) where id != "engine.available" {

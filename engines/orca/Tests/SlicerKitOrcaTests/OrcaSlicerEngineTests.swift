@@ -506,7 +506,7 @@ struct OrcaConformanceTests {
             options.skippedChecks["jobs.brim"] = "release 0.6.0 doesn't map a brim's kind: https://github.com/h3ckman/SlicerKit/issues/134"
         }
         let report = await ConformanceSuite(engine: OrcaSlicerEngine(), options: options).run()
-        for check in report.checks where check.outcome != .passed {
+        for check in report.checks where check.detail != nil {  // what failed, what was left out, and the counts
             print("conformance \(check.outcome.rawValue): \(check.id): \(check.detail ?? "")")
         }
         for check in report.failures {

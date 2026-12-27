@@ -38,7 +38,8 @@ public struct ConformanceReport: Sendable, Hashable, Codable {
         public var id: String
         public var title: String
         public var outcome: Outcome
-        /// Why it failed or was skipped.
+        /// Why it failed or was skipped. A check that passed can say what it found: the
+        /// profiles that `profiles.bundled` counted.
         public var detail: String?
         public var seconds: Double
 
