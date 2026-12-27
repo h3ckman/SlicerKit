@@ -115,6 +115,7 @@ struct OrcaSlicerEngineTests {
         #expect(engine.descriptor.id == "orcaslicer")
         #expect(engine.descriptor.name == "OrcaSlicer")
         #expect(engine.descriptor.license == "AGPL-3.0-only")
+        #expect(!engine.descriptor.isPrerelease)
         #expect(engine.descriptor.capabilities.isSuperset(of: [.cancel, .progress, .stlInput, .objInput, .threeMFInput, .thumbnails]))
     }
 
