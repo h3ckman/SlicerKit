@@ -32,6 +32,8 @@ endif ()
 set(_sources
     engine.cpp
     job.cpp
+    picture.cpp
+    picture.hpp
     profiles.cpp
     selection.cpp
     selection.hpp
