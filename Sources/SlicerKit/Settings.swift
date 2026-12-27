@@ -169,7 +169,7 @@ public struct SettingsSchema: Sendable, Hashable, Codable {
         public var defaultValue: String?
         public var minimum: Double?
         public var maximum: Double?
-        /// The choices of an ``Kind/enumeration`` setting.
+        /// The choices of an ``Kind/enumeration`` setting, each of the engine's values once.
         public var options: [Option]
         public var label: String
         public var tooltip: String?
@@ -237,11 +237,44 @@ public struct SettingsSchema: Sendable, Hashable, Codable {
             public var label: String
             /// The common choice it means, such as `"tree"` for supports.
             public var common: String?
+            /// What else it means, when another key decides between them: an engine lists such a
+            /// value once per meaning.
+            package var otherCommons: [String] = []
+
+            /// Every common choice it means.
+            package var commons: [String] { (common.map { [$0] } ?? []) + otherCommons }
+
+            enum CodingKeys: String, CodingKey {
+                case value, label, common
+            }
 
             public init(value: String, label: String, common: String? = nil) {
                 self.value = value
                 self.label = label
                 self.common = common
+            }
+
+            /// The choices for the ones an engine lists, with each value once.
+            static func joined(_ listed: [Option]) -> [Option] {
+                var options: [Option] = []
+                for option in listed {
+                    if let index = options.firstIndex(where: { $0.value == option.value }) {
+                        guard let common = option.common else { continue }
+                        if options[index].common == nil {
+                            options[index].common = common
+                        } else {
+                            options[index].otherCommons.append(common)
+                        }
+                    } else {
+                        options.append(option)
+                    }
+                }
+                return options
+            }
+
+            /// `joined` turned around: the option once per meaning, as the engine lists it.
+            var listed: [Option] {
+                [self] + otherCommons.map { Option(value: value, label: label, common: $0) }
             }
         }
 
@@ -263,7 +296,7 @@ public struct SettingsSchema: Sendable, Hashable, Codable {
             defaultValue = try container.decodeIfPresent(LooseString.self, forKey: .defaultValue)?.value
             minimum = try container.decodeIfPresent(Double.self, forKey: .minimum)
             maximum = try container.decodeIfPresent(Double.self, forKey: .maximum)
-            options = try container.decodeIfPresent([Option].self, forKey: .options) ?? []
+            options = Option.joined(try container.decodeIfPresent([Option].self, forKey: .options) ?? [])
             label = try container.decode(String.self, forKey: .label)
             tooltip = try container.decodeIfPresent(String.self, forKey: .tooltip)
             category = try container.decodeIfPresent(String.self, forKey: .category)
@@ -279,7 +312,7 @@ public struct SettingsSchema: Sendable, Hashable, Codable {
             try container.encode(defaultValue, forKey: .defaultValue)
             try container.encode(minimum, forKey: .minimum)
             try container.encode(maximum, forKey: .maximum)
-            try container.encode(kind == .enumeration ? options : nil, forKey: .options)
+            try container.encode(kind == .enumeration ? options.flatMap(\.listed) : nil, forKey: .options)
             try container.encode(label, forKey: .label)
             try container.encode(tooltip, forKey: .tooltip)
             try container.encode(category, forKey: .category)
@@ -381,14 +414,14 @@ extension SettingsSchema.Setting {
         case (.bool, .choice(let choice)):
             return ["off", "none"].contains(choice) ? "0" : "1"
         case (.enumeration, .choice(let choice)):
-            if let option = options.first(where: { $0.common == choice }) ?? options.first(where: { $0.value == choice }) {
+            if let option = options.first(where: { $0.commons.contains(choice) }) ?? options.first(where: { $0.value == choice }) {
                 return option.value
             }
             return nil
         case (.enumeration, .number(let width)) where common == .brimWidth:
             // The kind that prints a brim this wide around the outside, or none.
             let choice = width > 0 ? "outer" : "off"
-            guard let option = options.first(where: { $0.common == choice }) else { throw noSuchChoice(choice) }
+            guard let option = options.first(where: { $0.commons.contains(choice) }) else { throw noSuchChoice(choice) }
             return option.value
         case (.string, .choice(let choice)):
             return choice
@@ -414,7 +447,7 @@ extension SettingsSchema.Setting {
             guard common == .supports else { return [.toggle(isOn)] }
             return [.choice(isOn ? "normal" : "off")]
         case .enumeration:
-            return Set(options.filter { $0.value == value }.compactMap(\.common).map(SettingValue.choice))
+            return Set(options.filter { $0.value == value }.flatMap(\.commons).map(SettingValue.choice))
         case .int, .float, .ints, .floats, .percent, .floatOrPercent:
             // A vector setting has one value per extruder; it's one value when they're equal.
             let parts = Set(value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) })
