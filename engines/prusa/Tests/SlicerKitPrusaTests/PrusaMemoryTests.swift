@@ -11,6 +11,15 @@ private struct Ball: Sendable {
     var measured: Double
 }
 
+/// A square top on a thin leg: a small part that needs large supports.
+private struct Table: Sendable {
+    var width: Float
+    var height: Float
+    var copies = 1
+    var overrides: [SettingKey: String] = [:]
+    var measured: Double
+}
+
 /// The memory a slice is said to need, against what slices really took: the app's footprint at its
 /// highest, on a Mac with six threads (docs/engines/prusa-build-notes.md has the table). Too low, and iOS
 /// ends the app halfway through a slice. Far too high, and an app refuses a print that fits.
@@ -57,6 +66,25 @@ struct PrusaMemoryTests {
     ])
     fileprivate func balls(_ slice: Ball) async throws {
         let estimate = try await estimate(ball(slice.size, rings: slice.rings), slice.overrides)
+        #expect(estimate >= slice.measured && estimate <= 2 * slice.measured, "\(estimate) MB for a slice that takes \(slice.measured)")
+    }
+
+    @Test("Large organic supports under a small part", arguments: [
+        Table(width: 40, height: 30, measured: 209), Table(width: 40, height: 120, measured: 249), Table(width: 80, height: 60, measured: 602),
+        Table(width: 80, height: 120, measured: 640), Table(width: 120, height: 60, measured: 1180), Table(width: 180, height: 200, measured: 2610),
+        Table(width: 60, height: 60, copies: 6, measured: 1327),
+        Table(width: 80, height: 60, overrides: ["layer_height": "0.1"], measured: 1149),
+        Table(width: 80, height: 60, overrides: ["layer_height": "0.3"], measured: 406),
+    ])
+    fileprivate func tables(_ slice: Table) async throws {
+        let half = slice.width / 2
+        let leg = Prusa.box([-3, -3, 0], [3, 3, slice.height]), top = Prusa.box([-half, -half, slice.height - 0.5], [half, half, slice.height + 2])
+        let shift = UInt32(leg.vertices.count)
+        let mesh = Plate.Mesh(vertices: leg.vertices + top.vertices, indices: leg.indices + top.indices.map { $0 + shift })
+        var overrides = slice.overrides
+        overrides["support_material"] = "everywhere"
+        overrides["support_material_style"] = "organic"
+        let estimate = try await estimate(Plate.Model(mesh: mesh, name: "table", copies: slice.copies), overrides)
         #expect(estimate >= slice.measured && estimate <= 2 * slice.measured, "\(estimate) MB for a slice that takes \(slice.measured)")
     }
 
