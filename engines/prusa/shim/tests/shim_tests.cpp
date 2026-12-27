@@ -19,7 +19,9 @@
 
 #include <tbb/parallel_for.h>
 #include <tbb/parallel_pipeline.h>
+#include <tbb/task_arena.h>
 #include <tbb/task_group.h>
+#include <tbb/task_scheduler_observer.h>
 
 #include <atomic>
 #include <condition_variable>
@@ -314,6 +316,22 @@ void settings_round_trip() {
     std::printf("%d selections of %zu printers came back\n", count.load(), all.size());
 }
 
+// A cap of one thread holds for the profiles too, from the first file on. The calling thread is in an
+// arena with room for others: they join in what PrusaSlicer does outside of the engine's limit.
+void profiles_on_one_thread() {
+    struct Watcher : tbb::task_scheduler_observer {
+        std::atomic<int> joined = 0;
+        explicit Watcher(tbb::task_arena &arena) : task_scheduler_observer(arena) { observe(true); }
+        ~Watcher() override { observe(false); }
+        void on_scheduler_entry(bool is_worker) override { joined += is_worker; }
+    };
+    const Engine engine(1);
+    tbb::task_arena arena(4);
+    Watcher watcher(arena);
+    arena.execute([&] { engine.configuration("Creality Ender-3 Pro 0.4"); });
+    expect(watcher.joined == 0, "other threads joined in " + std::to_string(watcher.joined) + " times");
+}
+
 const std::map<std::string, void (*)()> cases = {
     {"check-in-calling-thread", check_in_calling_thread},
     {"check-in-parallel-for", check_in_parallel_for},
@@ -321,6 +339,7 @@ const std::map<std::string, void (*)()> cases = {
     {"check-in-pipeline", check_in_pipeline},
     {"check-in-slice", check_in_slice},
     {"side-by-side", side_by_side},
+    {"profiles-on-one-thread", profiles_on_one_thread},
     {"unreadable-profiles", unreadable_profiles},
     {"settings-round-trip", settings_round_trip},
 };
