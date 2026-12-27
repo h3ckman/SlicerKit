@@ -569,6 +569,23 @@ sk_status job_add_mesh(sk_job *job, const char *mesh_name, const float *vertices
     });
 }
 
+/// How many corners the outlines of a mesh's layers have, about. A triangle makes one edge in each
+/// layer that it spans, but PrusaSlicer joins edges shorter than about a millimeter.
+static double outline_corners(const TriangleMesh &mesh, const std::optional<Transform3d> &transform, double layer) {
+    double edges = 0, outline = 0;
+    for (const auto &face : mesh.its.indices) {
+        Vec3d corner[3];
+        for (int i = 0; i < 3; ++i) {
+            corner[i] = mesh.its.vertices[face[i]].cast<double>();
+            if (transform) corner[i] = *transform * corner[i];
+        }
+        const auto [low, high] = std::minmax({corner[0].z(), corner[1].z(), corner[2].z()});
+        edges += (high - low) / layer;
+        outline += (corner[1] - corner[0]).cross(corner[2] - corner[0]).norm() / 2 / layer;
+    }
+    return std::min(edges, outline);
+}
+
 sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
     if (job == nullptr || out_estimate_json == nullptr)
         return fail(SK_ERR_INVALID_ARGUMENT, "job_estimate: job or out_estimate_json is NULL");
@@ -577,7 +594,9 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
         const auto config = std::get<ConfigPackFDM>(job->selection->config());
         size_t triangles = 0;
         int64_t copies = 0;
-        double plastic = 0;                 // cubic millimeters, if every part were solid
+        double infill = 0;                  // cubic millimeters inside the parts
+        double corners = 0;                 // where the outlines of all the layers turn
+        const double layer = std::max(0.01, config.print.items.opt("layer_height").get<double>());
         json notes = json::array();
         for (const Part &part : job->parts) {
             copies += part.copies;
@@ -589,14 +608,21 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
             const TriangleMesh &mesh = found->second;
             triangles += mesh.facets_count();
             const double scale = part.transform ? std::abs(part.transform->linear().determinant()) : 1;
-            plastic += double(part.copies) * scale * std::abs(double(mesh.stats().volume));
+            infill += double(part.copies) * scale * std::abs(double(mesh.stats().volume));
+            corners += double(part.copies) * outline_corners(mesh, part.transform, layer);
         }
-        // PrusaSlicer 3.0 keeps the whole G-code in memory, with a record of every move beside it,
-        // so the length of the paths counts as much as the triangles.
-        const double layer = std::max(0.01, config.print.items.opt("layer_height").get<double>());
+        // PrusaSlicer 3.0 keeps the whole G-code in memory, with a record of every move beside it, so
+        // what counts is how many moves the walls and the infill make. The numbers are a fit to
+        // slices of balls and cubes, never under and at most twice as much
+        // (docs/engines/prusa-build-notes.md).
         const double nozzle = nozzle_diameter(job->selection->hw_config);
-        double peak = 200.0 * 1024 * 1024 + double(triangles) * 2048 + plastic / (layer * nozzle) * 400;
-        if (text_of(config.print.items.opt("support_material").value()) != "none") {
+        const double walls = std::max(1, config.print.items.opt("perimeters").get<int>());
+        const double density = std::stod(text_of(config.print.items.opt("fill_density").value())) / 100;
+        double peak = 1.1 * (160.0 * 1024 * 1024 + double(triangles) * 800 + corners * (2000 + 700 * walls)
+                             + infill * density / (layer * nozzle) * 16);
+        // The other choice, "enforcers_only", prints supports where someone painted them, and a job
+        // has no painting.
+        if (text_of(config.print.items.opt("support_material").value()) == "everywhere") {
             peak *= 1.5;
             notes.push_back("Supports raise the estimate by half.");
         }
