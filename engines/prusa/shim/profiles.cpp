@@ -17,9 +17,11 @@
 #include <Slic3r/Domain/ConfigBoxesFDM.hpp>
 #include <Slic3r/Domain/Preset/Bundle.hpp>
 
+#include <fast_float.h>
 #include <tbb/parallel_for.h>
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -168,13 +170,12 @@ std::string text_in(const ConfigBox &box, const char *key) {
     return box.items.opt(key).get<std::string>();
 }
 
-// The profile that another one names, without the part after the "@", or the first that fits when
-// it names none of them, as PrusaSlicer's app chooses.
+// The profile that another one names, without the part after the "@".
 template <typename Profile>
-const Profile *named_or_first(const std::vector<Profile> &profiles, const std::string &name) {
+const Profile *named(const std::vector<Profile> &profiles, const std::string &name) {
     for (const Profile &profile : profiles)
         if (profile.preset.short_name() == name) return &profile;
-    return profiles.empty() ? nullptr : &profiles.front();
+    return nullptr;
 }
 
 template <typename Profile>
@@ -187,6 +188,37 @@ const Profile *with_id(const std::vector<Profile> &profiles, const Preset::Vendo
 const std::vector<Preset::EvaluatedMaterialPreset> &filaments_of(const Preset::EvaluatedPrintPreset &print) {
     static const std::vector<Preset::EvaluatedMaterialPreset> none;
     return print.materials.empty() ? none : print.materials.front();
+}
+
+// The print setting that the printer's profile names. When that one is gone, the only one with its
+// layer height clearly replaced it. Several, or none, and the person has to choose: PrusaSlicer's app
+// takes the first that fits, which can be a very different one (abi/schemas/catalog.schema.json).
+const Preset::EvaluatedPrintPreset *starting_print(const std::vector<Preset::EvaluatedPrintPreset> &prints, const std::string &name) {
+    if (const auto *print = named(prints, name)) return print;
+    double height = 0;      // "0.15mm QUALITY" starts with it
+    if (fast_float::from_chars(name.data(), name.data() + name.size(), height).ec != std::errc()) return nullptr;
+    const Preset::EvaluatedPrintPreset *found = nullptr;
+    for (const auto &print : prints) {
+        if (std::abs(print.preset.config_box().items.opt("layer_height").get<double>() - height) > 1e-6) continue;
+        if (found != nullptr) return nullptr;
+        found = &print;
+    }
+    return found;
+}
+
+// The filament that the starting print setting names. Without one, the filament that every print
+// setting for the printer names, if they agree.
+const Preset::EvaluatedMaterialPreset *starting_filament(const std::vector<Preset::EvaluatedPrintPreset> &prints, const Preset::EvaluatedPrintPreset *print) {
+    const auto of = [](const Preset::EvaluatedPrintPreset &one) {
+        return named(filaments_of(one), text_in(one.preset.config_box(), "default_material"));
+    };
+    if (print != nullptr) return of(*print);
+    const Preset::EvaluatedMaterialPreset *found = prints.empty() ? nullptr : of(prints.front());
+    for (const auto &one : prints) {
+        const auto *filament = of(one);
+        if (found == nullptr || filament == nullptr || filament->preset.id != found->preset.id) return nullptr;
+    }
+    return found;
 }
 
 // The pictures as a job's options ask for them. Null when the profile wants only kinds that a job
@@ -219,9 +251,8 @@ Listed listed(const Printer &printer) {
     if (evaluated.empty()) return {};
     const auto &prints = evaluated.front().prints;
     const ConfigBox &settings = evaluated.front().preset.config_box();
-    const auto *print = named_or_first(prints, text_in(settings, "default_print"));
-    const auto *filament = print == nullptr ? nullptr : named_or_first(filaments_of(*print), text_in(print->preset.config_box(), "default_material"));
-    if (filament == nullptr) return {};
+    const auto *print = starting_print(prints, text_in(settings, "default_print"));
+    const auto *filament = starting_filament(prints, print);
 
     Listed listed;
     std::set<std::string> seen;
@@ -234,6 +265,7 @@ Listed listed(const Printer &printer) {
             listed.filaments.push_back({id_of(vendor, one.preset.id), std::string(one.preset.short_name()), type == "FLEX" ? "TPU" : type});
         }
     }
+    if (listed.filaments.empty()) return {};
     json outline = json::array();
     for (const auto &corner : settings.items.opt("bed_shape").get<Vec2ds>()) outline.push_back({corner.x(), corner.y()});
     const double height = settings.items.opt("max_print_height").get<double>();
@@ -248,8 +280,8 @@ Listed listed(const Printer &printer) {
         {"bed_outline", outline.size() < 3 ? json(nullptr) : std::move(outline)},
         {"printable_height", height > 0 ? json(height) : json(nullptr)},
         {"thumbnails", pictures(text_in(settings, "thumbnails"))},
-        {"default_process", id_of(vendor, print->preset.id)},
-        {"default_filament", id_of(vendor, filament->preset.id)},
+        {"default_process", print == nullptr ? json(nullptr) : json(id_of(vendor, print->preset.id))},
+        {"default_filament", filament == nullptr ? json(nullptr) : json(id_of(vendor, filament->preset.id))},
     };
     return listed;
 }
@@ -325,9 +357,13 @@ Preset::SelectedPreset selected(const Printer &printer, const std::string &proce
     if (print == nullptr) throw missing("process", process_id);
     const auto *filament = with_id(filaments_of(*print), *printer.vendor, filament_id);
     if (filament == nullptr) throw missing("filament", filament_id);
-    // The part of a print setting that belongs to one tool. Most printers' profiles have none.
+    // The part of a print setting that belongs to one tool. Most print settings have one that does
+    // nothing. The XL's have two of their layer height, SPEED and STRUCTURAL, and name the SPEED one of
+    // the starting layer height: the others take their first, which is SPEED too. A catalog has no
+    // place to offer the choice.
     const auto *tool = print->tools.empty() ? nullptr
-        : named_or_first(print->tools.front(), text_in(print->preset.config_box(), "default_tool_print"));
+        : named(print->tools.front(), text_in(print->preset.config_box(), "default_tool_print"));
+    if (tool == nullptr && !print->tools.empty() && !print->tools.front().empty()) tool = &print->tools.front().front();
 
     Preset::SelectedPreset selection{
         .hw_config = printer.hardware,
