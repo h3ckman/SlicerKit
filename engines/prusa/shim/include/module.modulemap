@@ -1,0 +1,4 @@
+framework module PrusaEngineCore {
+    umbrella header "sk_prusa_engine.h"
+    export *
+}

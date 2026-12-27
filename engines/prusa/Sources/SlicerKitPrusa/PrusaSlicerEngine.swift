@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// SlicerKitPrusa: PrusaSlicer as a SlicerKit engine. Part of SlicerKitPrusa (AGPL-3.0-only):
+// an app that links this product links PrusaSlicer's engine and takes on its license.
+import Foundation
+import SlicerKit
+#if canImport(PrusaEngineCore)
+import PrusaEngineCore
+#endif
+
+/// PrusaSlicer's slicing engine, running on the device.
+///
+/// It carries a beta of PrusaSlicer 3.0, and its `descriptor.isPrerelease` says so.
+///
+/// The engine binary exists for iOS, the iOS Simulator and the Mac.
+public struct PrusaSlicerEngine: SlicingEngine {
+    private let native: NativeEngine
+
+    /// Creates the engine, checking that its binary keeps SlicerKit's engine ABI.
+    public init() {
+        #if canImport(PrusaEngineCore)
+        let entryPoint: NativeEngine.EntryPoint = { OpaquePointer(sk_prusa_engine($0)) }
+        // The profiles live in the engine's framework.
+        let resources = PrusaEngineBundle.bundle?
+            .url(forResource: "PrusaResources", withExtension: nil)
+        #else
+        let entryPoint: NativeEngine.EntryPoint = { _ in nil }
+        let resources: URL? = nil
+        #endif
+        native = NativeEngine(entryPoint: entryPoint, resourcesDirectory: resources)
+    }
+
+    /// The engine's identity: PrusaSlicer's release, the binary's revision, its license, and
+    /// its capabilities.
+    public var descriptor: EngineDescriptor { native.descriptor }
+    /// Whether the engine runs here: available on iOS, the iOS Simulator and the Mac.
+    public var availability: EngineAvailability { native.availability }
+    /// The engine as SlicerKit loads it through the engine ABI.
+    public var nativeEngine: NativeEngine { native }
+}
