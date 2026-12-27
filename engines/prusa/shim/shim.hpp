@@ -17,6 +17,7 @@
 #include <nlohmann/json.hpp>
 
 #include <functional>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -93,6 +94,9 @@ void catch_failed_checks();
 // of it, from whichever thread it failed on.
 void with_threads(int max_threads, const std::function<void()> &work);
 
+// A folder of profiles that has been read (profiles.cpp).
+struct Profiles;
+
 } // namespace sk_prusa
 
 // ---------------------------------------------------------------- handles
@@ -101,6 +105,7 @@ struct sk_engine {
     std::string resources_dir;
     std::string temp_dir;
     int max_threads = 1;
+    std::shared_ptr<const sk_prusa::Profiles> profiles; // what load_profiles read last
     std::string out_json;   // the last string returned through an out_* parameter
 };
 

@@ -58,6 +58,21 @@ FlatSettings flattened(const Slic3r::Domain::Preset::SelectedPreset &selection);
 // Failure for a key or a value that PrusaSlicer doesn't know.
 Slic3r::Domain::Preset::SelectedPreset selection_from(const FlatSettings &settings);
 
+// PrusaSlicer's settings with their defaults, set one by one from entries of the list.
+class EditableConfig {
+public:
+    EditableConfig();
+    EditableConfig(const EditableConfig &) = delete;
+    // Throws Failure for a key or a value that PrusaSlicer doesn't know, and changes nothing then.
+    void set(const std::string &key, const std::string &text);
+    const Slic3r::Domain::ConfigPackFDM &config() const { return pack; }
+
+private:
+    Slic3r::Domain::ConfigPackFDM pack{1};
+    std::map<std::string, Slic3r::Domain::ConfigItem *> items;
+    std::map<std::string, std::pair<Slic3r::Domain::ConfigOverrides *, Slic3r::Domain::ConfigItem *>> exceptions;
+};
+
 // Gives a setting this value for the whole print: an exception to it gets the value too. Throws
 // Failure for a key or a value that PrusaSlicer doesn't know.
 void set_everywhere(FlatSettings &settings, const std::string &key, const std::string &text);

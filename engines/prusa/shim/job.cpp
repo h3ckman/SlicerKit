@@ -2,39 +2,649 @@
 /*
  * job.cpp: one slice, from its plate to the G-code file.
  *
+ * job_create reads the job document, turns its settings back into PrusaSlicer's types, and reads
+ * every model file, so a setting or a model that doesn't work fails early. job_run puts the models
+ * on the plate, checks that they're all on it (PrusaSlicer would leave out what isn't and only
+ * warn), and slices with PrusaSlicer's worker threads capped.
+ *
  * Written for SlicerKit. Part of SlicerKitPrusa (AGPL-3.0-only).
  */
+#include "picture.hpp"
+#include "selection.hpp"
 #include "shim.hpp"
 
+#include <Slic3r/App/DisplayStrings.hpp>
+#include <Slic3r/Biz/Algorithms/Bed.hpp>
+#include <Slic3r/Biz/Algorithms/Model.hpp>
+#include <Slic3r/Biz/Algorithms/ModelObject.hpp>
+#include <Slic3r/Biz/Algorithms/TriangleMesh.hpp>
+#include <Slic3r/Biz/Config/ConfigLegacy.hpp>
+#include <Slic3r/Biz/Config/ConfigSerialize.hpp>
+#include <Slic3r/Biz/Config/GCodeMetadataJson.hpp>
+#include <Slic3r/Biz/Format/STL.hpp>
+#include <Slic3r/Domain/Bed.hpp>
+#include <Slic3r/Domain/BedInstance.hpp>
+#include <Slic3r/Domain/GCodeMetadata.hpp>
+#include <Slic3r/Domain/Model.hpp>
+#include <Slic3r/Domain/ModelInstance.hpp>
+#include <Slic3r/Domain/ModelObject.hpp>
+#include <Slic3r/Domain/Project.hpp>
+#include <jthread/JThread.hpp>
+#include <libslic3r/CanceledException.hpp>
+#include <libslic3r/InitPrint.hpp>
+
+#include <tbb/global_control.h>
+#include <tbb/task_arena.h>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <bit>
+#include <chrono>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <future>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <unordered_map>
+
 namespace sk_prusa {
+namespace {
 
-void with_threads(int, const std::function<void()> &) {
-    throw Failure(SK_ERR_UNSUPPORTED, "a job's threads: not in this engine yet");
+using namespace Slic3r::Domain;
+namespace Algorithms = Slic3r::Biz::Algorithms;
+namespace Slicing = Slic3r::Biz::Slicing;
+
+struct Part {
+    std::string name;
+    std::string mesh_name;                  // in the job's meshes
+    std::optional<Transform3d> transform;   // from the middle of the bed; none lets the engine place it
+    int copies = 1;
+};
+
+struct Warning {
+    std::string code;
+    std::string message;
+    std::vector<std::string> objects;
+};
+
+struct Result {
+    double duration_s = 0, filament_mm = 0, filament_g = 0;
+    uint32_t layers = 0;
+    std::vector<Warning> warnings;
+};
+
+} // namespace
+} // namespace sk_prusa
+
+struct sk_job {
+    std::optional<Slic3r::Domain::Preset::SelectedPreset> selection;
+    std::vector<sk_prusa::Part> parts;
+    std::map<std::string, Slic3r::Domain::TriangleMesh> meshes;
+    std::string gcode_path;
+    int max_threads = 1;
+    // job_cancel sets it from any thread, and PrusaSlicer looks at it through a token.
+    Slic3r::Biz::JThread::StopSource stop = std::make_unique<std::atomic<bool>>(false);
+    std::optional<sk_prusa::Result> result;
+    std::string out_json;
+};
+
+namespace sk_prusa {
+namespace {
+
+// ---------------------------------------------------------------- reading the job
+
+[[noreturn]] void bad_job(const std::string &what) {
+    throw Failure(SK_ERR_INVALID_ARGUMENT, "" + what);
 }
 
-sk_status job_create(sk_engine *, const char *, sk_job **out_job) {
-    if (out_job != nullptr) *out_job = nullptr;
-    return fail(SK_ERR_UNSUPPORTED, "job_create: not in this engine yet");
+// 4x4, column after column, in millimeters (abi/sk_engine.h).
+Transform3d transform_from(const json &value, const std::string &name) {
+    Transform3d transform = Transform3d::Identity();
+    const auto is_number = [](const json &each) { return each.is_number(); };
+    if (!value.is_array() || value.size() != 16 || !std::all_of(value.begin(), value.end(), is_number))
+        bad_job("the transform of \"" + name + "\" isn't 16 numbers");
+    for (int column = 0; column < 4; ++column)
+        for (int row = 0; row < 4; ++row) transform.matrix()(row, column) = value[size_t(column * 4 + row)].get<double>();
+    return transform;
 }
 
-sk_status job_add_mesh(sk_job *, const char *, const float *, size_t, const uint32_t *, size_t) {
-    return fail(SK_ERR_UNSUPPORTED, "job_add_mesh: not in this engine yet");
+std::string pictures_setting(const json &wanted) {
+    static const std::map<std::string, std::string> formats = {{"png", "PNG"}, {"jpg", "JPG"}, {"qoi", "QOI"}};
+    std::string text;
+    for (const json &picture : wanted) {
+        const int width = picture.value("width", 0), height = picture.value("height", 0);
+        const auto format = formats.find(picture.value("format", std::string("png")));
+        // PrusaSlicer's own limit.
+        if (width < 1 || width > 999 || height < 1 || height > 999 || format == formats.end())
+            bad_job("a picture is 1 to 999 pixels a side, in png, jpg or qoi");
+        text += (text.empty() ? "" : ", ") + std::to_string(width) + "x" + std::to_string(height) + "/" + format->second;
+    }
+    return text;
 }
 
-sk_status job_estimate(sk_job *, const char **) {
-    return fail(SK_ERR_UNSUPPORTED, "job_estimate: not in this engine yet");
+TriangleMesh mesh_from(const std::string &path) {
+    auto mesh = Slic3r::Biz::load_stl(path);
+    if (!mesh) throw Failure(SK_ERR_UNREADABLE_MODEL, "can't read the model at " + path + ": " + mesh.error());
+    if (mesh->empty()) throw Failure(SK_ERR_UNREADABLE_MODEL, "there are no triangles in " + path);
+    return std::move(*mesh);
 }
 
-sk_status job_run(sk_job *, sk_progress_fn, sk_log_fn, void *) {
-    return fail(SK_ERR_UNSUPPORTED, "job_run: not in this engine yet");
+struct PointHash {
+    size_t operator()(const std::array<uint32_t, 3> &bits) const {
+        size_t hash = bits[0];
+        for (const uint32_t each : {bits[1], bits[2]}) hash = (hash * 0x9e3779b97f4a7c15ull) ^ each;
+        return hash;
+    }
+};
+
+// Equal vertices become one, as when PrusaSlicer reads an STL file: a layer's outline follows the
+// edges that triangles share, and a triangle soup shares none (abi/sk_engine.h, job_add_mesh).
+// Triangles that have no area left are dropped.
+TriangleMesh mesh_from(const float *vertices, size_t vertex_count, const uint32_t *indices, size_t index_count) {
+    const auto bad = [](const char *what) { return Failure(SK_ERR_INVALID_ARGUMENT, what); };
+    indexed_triangle_set triangles;
+    std::vector<int> joined(vertex_count);
+    std::unordered_map<std::array<uint32_t, 3>, int, PointHash> seen;
+    seen.reserve(vertex_count);
+    for (size_t index = 0; index < vertex_count; ++index) {
+        std::array<float, 3> point;
+        for (size_t axis = 0; axis < 3; ++axis) {
+            point[axis] = vertices[3 * index + axis];
+            if (!std::isfinite(point[axis])) throw bad("a vertex isn't a finite number");
+            if (point[axis] == 0) point[axis] = 0;      // -0 is the same place as 0
+        }
+        const auto [entry, is_new] = seen.try_emplace(std::bit_cast<std::array<uint32_t, 3>>(point), int(triangles.vertices.size()));
+        if (is_new) triangles.vertices.emplace_back(point[0], point[1], point[2]);
+        joined[index] = entry->second;
+    }
+    triangles.indices.reserve(index_count / 3);
+    for (size_t index = 0; index < index_count; index += 3) {
+        std::array<int, 3> corners;
+        for (size_t corner = 0; corner < 3; ++corner) {
+            if (indices[index + corner] >= vertex_count) throw bad("an index is out of range");
+            corners[corner] = joined[indices[index + corner]];
+        }
+        if (corners[0] != corners[1] && corners[1] != corners[2] && corners[0] != corners[2])
+            triangles.indices.push_back(corners);
+    }
+    if (triangles.indices.empty()) throw bad("every triangle has zero area");
+    return Algorithms::TriangleMesh::construct(std::move(triangles));
 }
 
-void job_cancel(sk_job *) {}
+// ---------------------------------------------------------------- the plate
 
-sk_status job_result_json(sk_job *, const char **) {
-    return fail(SK_ERR_UNSUPPORTED, "job_result_json: not in this engine yet");
+struct Copy {
+    ModelObject *object;
+    ModelInstance *instance;
+};
+
+BoundingBox3d box_of(const Copy &copy) {
+    return Algorithms::ModelObject::instance_bounding_box(*copy.object, *copy.instance);
 }
 
-void job_destroy(sk_job *) {}
+// Puts these in rows in the middle of the bed, 6 mm apart.
+void place(const std::vector<Copy> &copies, const Bed &bed) {
+    constexpr double gap = 6;
+    struct Row {
+        std::vector<size_t> copies;
+        double width = 0, depth = 0;
+    };
+    std::vector<Vec3d> sizes;
+    std::vector<Row> rows;
+    double depth = 0;
+    for (size_t index = 0; index < copies.size(); ++index) {
+        const BoundingBox3d box = box_of(copies[index]);
+        sizes.push_back(box.max - box.min);
+        if (rows.empty() || rows.back().width + gap + sizes[index].x() > bed.contour_aabb_extent().x()) rows.emplace_back();
+        Row &row = rows.back();
+        row.width += (row.copies.empty() ? 0 : gap) + sizes[index].x();
+        row.depth = std::max(row.depth, sizes[index].y());
+        row.copies.push_back(index);
+    }
+    for (const Row &row : rows) depth += (depth > 0 ? gap : 0) + row.depth;
+    double back = bed.center().y() + depth / 2;
+    for (const Row &row : rows) {
+        double left = bed.center().x() - row.width / 2;
+        for (const size_t index : row.copies) {
+            // Its middle is at its origin (job_run).
+            ModelInstance &instance = *copies[index].instance;
+            instance.set_offset(Vec3d(left + sizes[index].x() / 2, back - row.depth / 2, instance.get_offset().z()));
+            left += sizes[index].x() + gap;
+        }
+        back -= row.depth + gap;
+    }
+}
+
+// Whether a point is inside an outline or on its edge.
+bool contains(const Vec2ds &outline, const Vec2d &point) {
+    constexpr double tolerance = 0.01;
+    bool is_inside = false;
+    for (size_t index = 0; index < outline.size(); ++index) {
+        const Vec2d &a = outline[index], &b = outline[(index + 1) % outline.size()];
+        const Vec2d edge = b - a;
+        const double along = edge.squaredNorm() > 0 ? std::clamp((point - a).dot(edge) / edge.squaredNorm(), 0.0, 1.0) : 0;
+        if ((point - (a + along * edge)).norm() <= tolerance) return true;
+        if ((a.y() > point.y()) != (b.y() > point.y()) && point.x() < a.x() + edge.x() * (point.y() - a.y()) / edge.y())
+            is_inside = !is_inside;
+    }
+    return is_inside;
+}
+
+bool fits(const Copy &copy, const Bed &bed) {
+    if (box_of(copy).max.z() > bed.max_print_height() + 0.01) return false;
+    const Polygon hull = Algorithms::ModelObject::convex_hull_2d(*copy.object, copy.instance->get_matrix());
+    return std::all_of(hull.points.begin(), hull.points.end(), [&](const Point &point) {
+        return contains(bed.contour(), Vec2d(double(point.x()) * SCALING_FACTOR, double(point.y()) * SCALING_FACTOR));
+    });
+}
+
+// ---------------------------------------------------------------- what PrusaSlicer reports
+
+// Its stages are finer than the ABI's.
+const char *stage_of(Slicing::ProgressInfo info) {
+    using Slicing::ProgressInfo;
+    switch (info) {
+    case ProgressInfo::GeneratingPerimeters: return "perimeters";
+    case ProgressInfo::PreparingInfill:
+    case ProgressInfo::MakingInfill: return "infill";
+    case ProgressInfo::SearchingSupportSpots:
+    case ProgressInfo::CheckingStability:
+    case ProgressInfo::GeneratingSupportMaterial:
+    case ProgressInfo::EstimatingCurledExtrusions:
+    case ProgressInfo::CalculatingOverhangingPerimeters: return "supports";
+    case ProgressInfo::GeneratingWipeTower:
+    case ProgressInfo::GeneratingSkirtAndBrim:
+    case ProgressInfo::GeneratingGCode: return "gcode";
+    default: return "slice";
+    }
+}
+
+std::vector<std::string> names_of(const Model &model, const std::optional<ObjectID> &id) {
+    for (const ModelObject *object : model.objects)
+        if (id && object->id() == *id) return {object->name};
+    return {};
+}
+
+Failure failure_from(const Slicing::Error &error, const char *code, const Model &model, const ConfigPackFDM &config) {
+    ErrorDetail detail{.code = code, .message = Slic3r::App::to_display_string(error, Project{}), .objects = names_of(model, error.model_object_id)};
+    if (error.code == Slicing::ErrorCode::NoExtrusionInFirstLayer) {
+        detail.code = "empty_first_layer";
+        const auto height = config.print.items.opt("first_layer_height").get<FloatOrPercentage>();
+        const double layer = config.print.items.opt("layer_height").get<double>();
+        detail.height_mm = height.get_abs_value(layer);
+    }
+    if (error.item_keys.size() == 1) detail.setting = error.item_keys.front();
+    return Failure(SK_ERR_INVALID_CONFIG, std::move(detail));
+}
+
+Warning warning_from(const Slicing::Warning &warning, const char *code, const Model &model) {
+    using Slicing::WarningCode;
+    Warning ours{code, Slic3r::App::to_display_string(warning, Project{}), names_of(model, warning.model_object_id)};
+    if (warning.code == WarningCode::EmptyLayers) ours.code = "empty_layers";
+    if (warning.code == WarningCode::ToolpathOutsideBuildVolume) ours.code = "toolpath_outside";
+    if (warning.code == WarningCode::GCodeConflict) {
+        ours.code = "path_conflict";
+        const auto &names = std::get<Slicing::GCodeConflictWarningPayload>(warning.payload).object_names;
+        ours.objects.assign(names.begin(), names.end());
+    }
+    return ours;
+}
+
+class Callbacks : public Slicing::IProcessCallbacks {
+public:
+    std::optional<Slicing::FDMResult> result;
+
+    // Also called with a preview, before there's G-code.
+    void on_fdm_result(Slicing::FDMResult &&value, SlicingId) override {
+        if (!value.const_gcode()->str().empty()) result = std::move(value);
+    }
+    void on_sla_result(const SlicingId &, Slicing::SLAResult &&) override {}
+    void on_sla_object(const SlicingId &, Slicing::Sla::Object &&) override {}
+    void on_status(const Slicing::StatusUpdate, SlicingId) override {}
+    void on_wipe_tower_geometry(Slicing::OptWipeTowerGeometry &&, SlicingId) override {}
+    void on_generated_support_points(Slicing::GeneratedSupportPointsSnapshot &&, SlicingId) override {}
+    Slicing::StatusCode get_status(const SlicingId) const override { return Slicing::StatusCode::Running; }
+};
+
+// The G-code's pictures: the desktop app draws them on the graphics chip.
+class Pictures : public Slicing::IThumbnailImageGenerator {
+public:
+    Pictures(const Model &model, Color color) : model(model), color(color) {}
+
+    std::future<Slicing::ThumbnailImageResults> enqueue_thumbnail_requests(const Slicing::ThumbnailImageRequests &requests) override {
+        Slicing::ThumbnailImageResults results;
+        for (const auto &request : requests) {
+            Images images;
+            for (const Size &size : request.params.sizes)
+                images.emplace_back(PixelFormat::RGBA8, size.width, size.height,
+                                    draw_picture([this](const auto &visit) { triangles(visit); }, size.width, size.height, color));
+            results.push_back({request.type, request.params.project_id, request.params.bed_instance_id, std::move(images)});
+        }
+        std::promise<Slicing::ThumbnailImageResults> done;
+        done.set_value(std::move(results));
+        return done.get_future();
+    }
+    void handle_enqueued_requests() override {}
+
+private:
+    const Model &model;
+    const Color color;
+
+    void triangles(const std::function<void(const Triangle &)> &visit) const {
+        for (const ModelObject *object : model.objects)
+            for (const ModelInstance *instance : object->instances)
+                for (const ModelVolume *volume : object->volumes) {
+                    const Transform3d matrix = instance->get_matrix() * volume->get_matrix();
+                    const indexed_triangle_set &mesh = volume->mesh().its;
+                    for (const auto &face : mesh.indices) {
+                        Triangle triangle;
+                        for (int corner = 0; corner < 3; ++corner) {
+                            const Vec3d at = matrix * mesh.vertices[size_t(face[corner])].cast<double>();
+                            triangle[size_t(corner)] = {at.x(), at.y(), at.z()};
+                        }
+                        visit(triangle);
+                    }
+                }
+    }
+};
+
+// The two settings blocks at the G-code's end. PrusaSlicer's app also writes the time; here the
+// same job gives the same file.
+Slicing::SerializedConfig settings_blocks(const ConfigPack &config, const Preset::SelectedPresetMetadata &profiles) {
+    const std::string tag = SK_PRUSA_TAG, prefix = "version_";
+    const GCodeMetadata metadata{
+        .general = {.producer = "PrusaSlicer", .producer_version = tag.starts_with(prefix) ? tag.substr(prefix.size()) : tag, .time = ""},
+        .config = {.printer = profiles.hw_config,
+                   .presets = {.vendor = profiles.hw_config.vendor_id, .repo_id = profiles.hw_config.repo_id,
+                               .version = profiles.hw_config.repo_version, .printer = profiles.printer, .print = profiles.print,
+                               .tools = profiles.tools, .materials = profiles.materials}},
+        .presets = config,
+        .project = {.id = "slicerkit"},
+        .stats = {},
+    };
+    nlohmann::ordered_json document;
+    to_json(document, metadata);
+    return {.json = Slic3r::Biz::beautify_json(document, 2, 14), .ini = Slic3r::Biz::serialize_as_legacy_config(config, profiles.hw_config)};
+}
+
+std::string sentence_list(const std::vector<std::string> &names) {
+    std::string text;
+    for (size_t index = 0; index < names.size(); ++index)
+        text += (index == 0 ? "" : index + 1 == names.size() ? " and " : ", ") + names[index];
+    return text;
+}
+
+// ---------------------------------------------------------------- slicing
+
+Result slice(sk_job &job, sk_progress_fn progress, sk_log_fn log, void *context) {
+    // Progress and warnings come from PrusaSlicer's worker threads.
+    std::mutex mutex;
+    double reported = 0;
+    // PrusaSlicer goes back from 89 to 88 percent, and each object starts again.
+    const auto report = [&](double fraction, const char *stage) {
+        const std::lock_guard lock(mutex);
+        reported = std::clamp(fraction, reported, 1.0);
+        if (progress) progress(context, reported, stage);
+    };
+    Result result;
+    const auto warn = [&](Warning warning) {
+        const std::lock_guard lock(mutex);
+        for (const Warning &before : result.warnings)
+            if (before.message == warning.message && before.objects == warning.objects) return;
+        if (log) log(context, SK_LOG_WARNING, warning.message.c_str());
+        result.warnings.push_back(std::move(warning));
+    };
+    const auto stop_if_cancelled = [&] {
+        if (job.stop->load()) throw Slicing::CanceledException();
+    };
+    stop_if_cancelled();
+    report(0, "prepare");
+
+    const ConfigPack pack = job.selection->config();
+    const auto &config = std::get<ConfigPackFDM>(pack);
+    const Preset::SelectedPresetMetadata profiles = job.selection->metadata();
+    const auto outline = config.printer.items.opt("bed_shape").get<Vec2ds>();
+    const Bed bed = Bed::create({
+        .type = Algorithms::Bed::detect_bed_type_from_contour(outline),
+        .contour = outline,
+        .contour_mesh = Algorithms::Bed::bed_contour_as_its(outline),
+        .max_print_height = float(config.printer.items.opt("max_print_height").get<double>()),
+    });
+
+    Model model;
+    std::vector<Copy> copies, to_place;
+    for (const Part &part : job.parts) {
+        const auto mesh = job.meshes.find(part.mesh_name);
+        if (mesh == job.meshes.end())
+            throw Failure(SK_ERR_INVALID_ARGUMENT, "no mesh named \"" + part.mesh_name + "\" (job_add_mesh)");
+        ModelObject *object = Algorithms::Model::add_object(&model, part.name.c_str(), "", TriangleMesh(mesh->second));
+        if (!part.transform) Algorithms::ModelObject::center_around_origin(*object);
+        for (int copy = 0; copy < part.copies; ++copy) {
+            copies.push_back({object, object->add_instance()});
+            if (part.transform) {
+                Transformation transformation(*part.transform);
+                transformation.set_offset(transformation.get_offset() + Vec3d(bed.center().x(), bed.center().y(), 0));
+                copies.back().instance->set_transformation(transformation);
+            } else {
+                to_place.push_back(copies.back());
+            }
+        }
+    }
+    place(to_place, bed);
+    for (ModelObject *object : model.objects) Algorithms::ModelObject::ensure_on_bed(*object);
+    BedInstance plate(bed);
+    for (const Copy &copy : copies) {
+        if (!fits(copy, bed)) throw Failure(SK_ERR_OUTSIDE_BUILD_VOLUME, ErrorDetail{.code = "outside_build_volume", .message = copy.object->name, .objects = {copy.object->name}});
+        plate.model_instances.push_back(copy.instance);
+    }
+    if (config.print.items.opt("complete_objects").get<bool>() && copies.size() > 1) {
+        std::vector<std::string> names;
+        for (const ModelObject *object : model.objects) names.push_back(object->name);
+        warn({"print_head_clearance",
+              "PrusaSlicer doesn't check whether the print head hits a finished object when it prints one at a time. "
+              "Make sure there's room for it around " + sentence_list(names) + (names.size() == 1 ? " and its copies." : "."), names});
+    }
+
+    const SlicingId id{1, 1};
+    Callbacks callbacks;
+    const auto print = Slicing::init_print(profiles.hw_config.technology, callbacks, id);
+    print->stop_token = Slic3r::Biz::JThread::StopToken(job.stop);
+    print->progress_callback = [&](Slicing::Progress now) { report(now.progress.value / 100, stage_of(now.progress_info)); };
+    print->append_warning_callback = [&](const Slicing::Warning &warning) { warn(warning_from(warning, "slice", model)); };
+    try {
+        // update() returns its errors, and slice() doesn't look at them.
+        const auto updated = print->update(model, pack, plate, profiles, [&](const auto &) { return settings_blocks(pack, profiles); });
+        if (const auto *invalid = std::get_if<Slicing::ApplyStatus::InvalidData>(&updated.status)) {
+            if (invalid->errors.empty()) throw Failure(SK_ERR_INTERNAL, "PrusaSlicer refused the plate and didn't say why");
+            throw failure_from(invalid->errors.front(), "validate", model, config);
+        }
+        if (std::holds_alternative<Slicing::ApplyStatus::Empty>(updated.status))
+            throw Failure(SK_ERR_EMPTY_PLATE, "nothing on the plate can be printed");
+        if (const auto *changed = std::get_if<Slicing::ApplyStatus::Changed>(&updated.status))
+            for (const Slicing::Warning &warning : changed->warrnings) warn(warning_from(warning, "validate", model));
+        stop_if_cancelled();
+        report(0.01, "slice");
+        Pictures pictures(model, color_from(config.filament.front().items.opt("filament_colour").get<std::string>()));
+        print->slice(id, pictures, std::nullopt);
+    } catch (const Slicing::Exception &error) {
+        throw failure_from(error.error(), "slicing", model, config);
+    }
+    stop_if_cancelled();
+    if (!callbacks.result) throw Failure(SK_ERR_INTERNAL, "PrusaSlicer gave no G-code and didn't say why");
+
+    const auto &statistics = std::get<FullPrintStatistics>(callbacks.result->print_statistics);
+    result.duration_s = statistics.normal_mode_time.time;
+    result.filament_mm = statistics.total_used_filament_mm;
+    result.filament_g = statistics.total_used_filament_g;
+    for (const auto &move : *callbacks.result->const_moves())
+        if (move.is_extrusion()) result.layers = std::max(result.layers, move.layer_id + 1);
+
+    const std::string &gcode = callbacks.result->const_gcode()->str();
+    std::ofstream file(job.gcode_path, std::ios::binary);
+    file.write(gcode.data(), std::streamsize(gcode.size()));
+    file.close();
+    if (!file) {
+        std::error_code ignored;
+        std::filesystem::remove(job.gcode_path, ignored);
+        throw Failure(SK_ERR_IO, "can't write " + job.gcode_path);
+    }
+    report(1, "gcode");
+    return result;
+}
+
+} // namespace
+
+// The threading library can lose a cap of one that follows a higher one: the other threads then
+// spin with nothing to do. In an arena with one place no other thread can join.
+void with_threads(int max_threads, const std::function<void()> &work) {
+    catch_failed_checks();
+    const tbb::global_control cap(tbb::global_control::max_allowed_parallelism, size_t(std::max(1, max_threads)));
+    tbb::task_arena arena(std::max(1, max_threads));
+    arena.execute(work);
+}
+
+// ---------------------------------------------------------------- the ABI's calls
+
+sk_status job_create(sk_engine *engine, const char *job_json, sk_job **out_job) {
+    if (engine == nullptr || out_job == nullptr)
+        return fail(SK_ERR_INVALID_ARGUMENT, "job_create: engine or out_job is NULL");
+    *out_job = nullptr;
+    return guarded("job_create", [&] {
+        const json document = json::parse(job_json ? job_json : "");
+        if (!document.is_object() || !document.contains("config") || !document["config"].is_object())
+            bad_job("the job needs a \"config\" object");
+        if (!document.contains("objects") || !document["objects"].is_array())
+            bad_job("the job needs an \"objects\" array");
+        auto job = std::make_unique<sk_job>();
+        job->gcode_path = document.value("outputs", json::object()).value("gcode_path", std::string());
+        if (job->gcode_path.empty()) bad_job("\"outputs\" needs a \"gcode_path\"");
+        if (document["objects"].empty()) throw Failure(SK_ERR_EMPTY_PLATE, "the plate has no objects");
+
+        const json options = document.value("options", json::object());
+        job->max_threads = std::max(1, options.value("max_threads", engine->max_threads));
+        FlatSettings settings = flat_settings(document["config"]);
+        // The engine decides these: the pictures and the labels are the job's, a phone runs no
+        // scripts, and an app asks for G-code that can be read.
+        settings["thumbnails"] = pictures_setting(options.value("thumbnails", json::array()));
+        if (!options.value("label_objects", true)) settings["gcode_label_objects"] = "disabled";
+        settings["post_process"] = "";
+        settings["binary_gcode"] = "0";
+        job->selection = selection_from(settings);
+
+        for (const json &item : document["objects"]) {
+            Part part;
+            part.name = item.value("name", "Object " + std::to_string(job->parts.size() + 1));
+            part.copies = item.value("copies", 1);
+            if (part.copies < 1) bad_job("\"" + part.name + "\" needs at least one copy");
+            if (item.contains("overrides") && !item["overrides"].empty())
+                throw Failure(SK_ERR_UNSUPPORTED, "settings for one object aren't supported yet");
+            if (item.contains("transform")) part.transform = transform_from(item["transform"], part.name);
+            const std::string path = item.value("path", std::string()), mesh = item.value("mesh", std::string());
+            if (path.empty() == mesh.empty()) bad_job("\"" + part.name + "\" needs a \"path\" or a \"mesh\"");
+            part.mesh_name = path.empty() ? "mesh " + mesh : "file " + path;
+            if (!path.empty() && !job->meshes.contains(part.mesh_name)) job->meshes[part.mesh_name] = mesh_from(path);
+            job->parts.push_back(std::move(part));
+        }
+        *out_job = job.release();
+    });
+}
+
+sk_status job_add_mesh(sk_job *job, const char *mesh_name, const float *vertices, size_t vertex_count,
+                       const uint32_t *indices, size_t index_count) {
+    if (job == nullptr || mesh_name == nullptr || vertices == nullptr || indices == nullptr)
+        return fail(SK_ERR_INVALID_ARGUMENT, "job_add_mesh: a required argument is NULL");
+    if (vertex_count == 0 || index_count == 0 || index_count % 3 != 0)
+        return fail(SK_ERR_INVALID_ARGUMENT, "job_add_mesh: the mesh needs vertices and whole triangles");
+    return guarded("job_add_mesh", [&] {
+        job->meshes[std::string("mesh ") + mesh_name] = mesh_from(vertices, vertex_count, indices, index_count);
+    });
+}
+
+sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
+    if (job == nullptr || out_estimate_json == nullptr)
+        return fail(SK_ERR_INVALID_ARGUMENT, "job_estimate: job or out_estimate_json is NULL");
+    *out_estimate_json = nullptr;
+    return guarded("job_estimate", [&] {
+        const auto config = std::get<ConfigPackFDM>(job->selection->config());
+        size_t triangles = 0;
+        int64_t copies = 0;
+        double plastic = 0;                 // cubic millimeters, if every part were solid
+        json notes = json::array();
+        for (const Part &part : job->parts) {
+            copies += part.copies;
+            const auto found = job->meshes.find(part.mesh_name);
+            if (found == job->meshes.end()) {
+                notes.push_back("The mesh of \"" + part.name + "\" hasn't been added yet.");
+                continue;
+            }
+            const TriangleMesh &mesh = found->second;
+            triangles += mesh.facets_count();
+            const double scale = part.transform ? std::abs(part.transform->linear().determinant()) : 1;
+            plastic += double(part.copies) * scale * std::abs(double(mesh.stats().volume));
+        }
+        // PrusaSlicer 3.0 keeps the whole G-code in memory, with a record of every move beside it,
+        // so the length of the paths counts as much as the triangles.
+        const double layer = std::max(0.01, config.print.items.opt("layer_height").get<double>());
+        const double nozzle = nozzle_diameter(job->selection->hw_config);
+        double peak = 200.0 * 1024 * 1024 + double(triangles) * 2048 + plastic / (layer * nozzle) * 400;
+        if (config.print.items.opt("support_material").get<std::string>() != "none") {
+            peak *= 1.5;
+            notes.push_back("Supports raise the estimate by half.");
+        }
+        job->out_json = json({{"triangles", triangles}, {"objects", copies}, {"peak_bytes_estimate", int64_t(peak)}, {"notes", notes}}).dump();
+        *out_estimate_json = job->out_json.c_str();
+    });
+}
+
+sk_status job_run(sk_job *job, sk_progress_fn progress, sk_log_fn log, void *context) {
+    if (job == nullptr) return fail(SK_ERR_INVALID_ARGUMENT, "job_run: job is NULL");
+    job->result.reset();
+    // PrusaSlicer keeps some of its state per process, so jobs take turns.
+    static std::timed_mutex turns;
+    std::unique_lock turn(turns, std::defer_lock);
+    while (!turn.try_lock_for(std::chrono::milliseconds(50)))
+        if (job->stop->load()) return SK_ERR_CANCELLED;
+    const sk_status status = guarded("job_run", [&] {
+        with_threads(job->max_threads, [&] { job->result = slice(*job, progress, log, context); });
+    });
+    if (status == SK_OK || !job->stop->load()) return status;
+    clear_error();
+    return SK_ERR_CANCELLED;
+}
+
+void job_cancel(sk_job *job) {
+    if (job != nullptr) job->stop->store(true);
+}
+
+sk_status job_result_json(sk_job *job, const char **out_json) {
+    if (job == nullptr || out_json == nullptr)
+        return fail(SK_ERR_INVALID_ARGUMENT, "job_result_json: job or out_json is NULL");
+    *out_json = nullptr;
+    return guarded("job_result_json", [&] {
+        if (!job->result) throw Failure(SK_ERR_INVALID_ARGUMENT, "the job hasn't finished");
+        json warnings = json::array();
+        for (const Warning &warning : job->result->warnings) {
+            json item = {{"code", warning.code}, {"message", warning.message}};
+            if (!warning.objects.empty()) item["objects"] = warning.objects;
+            warnings.push_back(std::move(item));
+        }
+        job->out_json = json({
+            {"gcode_path", job->gcode_path},
+            {"statistics", {{"duration_s", job->result->duration_s}, {"filament_mm", job->result->filament_mm},
+                            {"filament_g", job->result->filament_g}, {"layers", job->result->layers}}},
+            {"warnings", std::move(warnings)},
+            {"resolved_settings_sha256", nullptr},
+            {"preview_data_path", nullptr},
+        }).dump();
+        *out_json = job->out_json.c_str();
+    });
+}
+
+void job_destroy(sk_job *job) {
+    delete job;
+}
 
 } // namespace sk_prusa

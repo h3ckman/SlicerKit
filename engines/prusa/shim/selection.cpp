@@ -228,6 +228,25 @@ FlatSettings flattened(const Preset::SelectedPreset &selection) {
     return settings;
 }
 
+EditableConfig::EditableConfig() {
+    for (const auto &[prefix, box] : boxes(pack)) {
+        for (ConfigItem &item : box.get().items.all_items()) items[item.name()] = &item;
+        for (ConfigItem &item : box.get().overrides.all_items()) exceptions[prefix + item.name()] = {&box.get().overrides, &item};
+    }
+}
+
+void EditableConfig::set(const std::string &key, const std::string &text) {
+    if (const auto item = items.find(key); item != items.end()) {
+        sk_prusa::set(*item->second, key, text);
+    } else if (const auto exception = exceptions.find(key); exception != exceptions.end()) {
+        const auto &[overrides, item] = exception->second;
+        sk_prusa::set(*item, key, text);
+        overrides->enable(item->name());
+    } else {
+        throw unknown_setting(key);
+    }
+}
+
 Preset::SelectedPreset selection_from(const FlatSettings &settings) {
     const auto written = settings.find(profiles_key);
     if (written == settings.end())
@@ -253,26 +272,10 @@ Preset::SelectedPreset selection_from(const FlatSettings &settings) {
         || metadata.hw_config.tools.size() != 1)
         throw unreadable("it isn't for a filament printer with one tool.");
 
-    ConfigPackFDM config(1);
-    std::map<std::string, ConfigItem *> items;
-    std::map<std::string, std::pair<ConfigOverrides *, ConfigItem *>> exceptions;
-    for (const auto &[prefix, box] : boxes(config)) {
-        for (ConfigItem &item : box.get().items.all_items()) items[item.name()] = &item;
-        for (ConfigItem &item : box.get().overrides.all_items()) exceptions[prefix + item.name()] = {&box.get().overrides, &item};
-    }
-    for (const auto &[key, text] : settings) {
-        if (key == profiles_key) continue;
-        if (const auto item = items.find(key); item != items.end()) {
-            set(*item->second, key, text);
-        } else if (const auto exception = exceptions.find(key); exception != exceptions.end()) {
-            const auto &[overrides, item] = exception->second;
-            set(*item, key, text);
-            overrides->enable(item->name());
-        } else {
-            throw unknown_setting(key);
-        }
-    }
-    return Preset::SelectedPreset::make(metadata, config);
+    EditableConfig config;
+    for (const auto &[key, text] : settings)
+        if (key != profiles_key) config.set(key, text);
+    return Preset::SelectedPreset::make(metadata, config.config());
 }
 
 void set_everywhere(FlatSettings &settings, const std::string &key, const std::string &text) {

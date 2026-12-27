@@ -11,6 +11,8 @@
 #include <Slic3r/Assert.hpp>
 #include <Slic3r/Log.hpp>
 
+#include <ryml.hpp>
+
 #include <algorithm>
 #include <memory>
 #include <mutex>
@@ -126,7 +128,8 @@ const char *info_json() {
             {"upstream", upstream},
             {"profile_format", "prusa-yaml"},
             // Only what the shim implements and has been tried.
-            {"capabilities", json::array()},
+            {"capabilities", {"cancel", "progress", "estimate", "mesh_input", "input:stl", "object_labels", "thumbnails",
+                              "tree_supports", "organic_supports", "arachne_walls"}},
         };
         return document.dump();
     }();
@@ -142,12 +145,24 @@ Slic3r::LogLevel prusa_log_level(const std::string &level) {
     return Slic3r::LogLevel::Error;
 }
 
-// Once per launch, PrusaSlicer names its worker threads: one task for each of the device's cores,
-// each waiting until all of them run. Under a cap below that number the last ones never start, and
-// the slice that does it never ends. So it happens here, before any job sets a cap.
-void name_threads() {
+// PrusaSlicer's YAML reader ends the program at a file that isn't YAML, unless it's told what to do
+// instead. PrusaSlicer catches this and leaves the file's maker out.
+void catch_bad_yaml() {
+    c4::yml::set_callbacks(c4::yml::Callbacks(nullptr, nullptr, nullptr, [](const char *message, size_t length, c4::yml::Location place, void *) {
+        throw std::runtime_error("line " + std::to_string(place.line + 1) + ": " + std::string(message, length));
+    }));
+}
+
+// What has to happen once per launch, before anything else. PrusaSlicer names its worker threads
+// with one task for each of the device's cores, each waiting until all of them run. Under a cap
+// below that number the last ones never start, and the slice that does it never ends. So it
+// happens here, before any job sets a cap.
+void prepare_process() {
     static std::once_flag once;
-    std::call_once(once, [] { Slic3r::name_tbb_thread_pool_threads_set_locale(); });
+    std::call_once(once, [] {
+        catch_bad_yaml();
+        Slic3r::name_tbb_thread_pool_threads_set_locale();
+    });
 }
 
 sk_status create(const char *options_json, sk_engine **out_engine) {
@@ -165,7 +180,7 @@ sk_status create(const char *options_json, sk_engine **out_engine) {
         if (engine->temp_dir.empty())
             throw Failure(SK_ERR_INVALID_ARGUMENT, "\"temp_dir\" is empty");
         Slic3r::set_log_level(prusa_log_level(options.value("log_level", std::string("warning"))));
-        name_threads();
+        prepare_process();
         *out_engine = engine.release();
     });
 }
