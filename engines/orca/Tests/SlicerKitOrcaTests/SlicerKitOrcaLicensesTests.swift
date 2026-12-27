@@ -92,6 +92,8 @@ struct SlicerKitOrcaLicensesTests {
         // assimp's
         Embedded(id: "clipper", license: "BSL-1.0", path: "contrib/clipper",
                  copyrights: ["Copyright : Angus Johnson 2010-2017"]),
+        Embedded(id: "irrxml", license: "Zlib", path: "include/assimp/fast_atof.h",
+                 copyrights: ["Copyright (C) 2002-2007 Nikolaus Gebhardt", "Copyright (C) 2002-2005 Nikolaus Gebhardt"]),
         Embedded(id: "minizip", license: "Zlib AND Info-ZIP", path: "contrib/unzip",
                  copyrights: ["Copyright (C) 1998-2010 Gilles Vollant", "Copyright (C) 2007-2008 Even Rouault",
                               "Copyright (C) 2009-2010 Mathias Svensson", "Copyright (c) 1990-2000 Info-ZIP."]),
@@ -99,6 +101,8 @@ struct SlicerKitOrcaLicensesTests {
                  copyrights: ["Copyright (c) 2014-2020 Kim Kulling"]),
         Embedded(id: "poly2tri", license: "BSD-3-Clause", path: "contrib/poly2tri",
                  copyrights: ["Copyright (c) 2009-2022, Poly2Tri Contributors"]),
+        Embedded(id: "pstdint", license: "BSD-3-Clause", path: "include/assimp/Compiler/pstdint.h",
+                 copyrights: ["Copyright (c) 2005-2016 Paul Hsieh"]),
         Embedded(id: "pugixml", license: "MIT", path: "contrib/pugixml",
                  copyrights: ["Copyright (c) 2006-2024 Arseny Kapoulkine", "Copyright (C) 2003, by Kristen Wegner"]),
         Embedded(id: "rapidjson", license: "MIT AND BSD-3-Clause", path: "contrib/rapidjson",
@@ -106,8 +110,86 @@ struct SlicerKitOrcaLicensesTests {
                               "Copyright IBM Corporation 2021"]),
         Embedded(id: "stb-image", license: "MIT OR Unlicense", path: "contrib/stb",
                  copyrights: ["Copyright (c) 2017 Sean Barrett"]),
+        Embedded(id: "superfasthash", license: "LGPL-2.1-only", path: "include/assimp/Hash.h",
+                 copyrights: ["This code is Copyright 2004-2008 by Paul Hsieh."]),
         Embedded(id: "utf8cpp", license: "BSL-1.0", path: "contrib/utf8cpp",
                  copyrights: ["Copyright 2006 Nemanja Trifunovic", "Copyright 2018 Nemanja Trifunovic"]),
+    ]
+
+    /// A library with files that others hold the copyright in: its own license files leave them out.
+    struct Borrowed: CustomTestStringConvertible {
+        let id: String
+        let license: String
+        /// The copyright lines of those files, and words from the terms no other text of the notice has.
+        let lines: [String]
+        var testDescription: String { id }
+    }
+
+    static let borrowed: [Borrowed] = [
+        Borrowed(id: "assimp", license: "BSD-3-Clause", lines: ["Copyright (C) 2016 The Qt Company Ltd."]),
+        // The terms of Silicon Graphics, Hewlett-Packard, Alexandre Courpron and Paul Moore have no
+        // id in the kit's table (h3ckman/forge#412), so the expression can't name them.
+        Borrowed(id: "boost", license: "BSL-1.0 AND MIT AND Zlib", lines: [
+            "Copyright (c) 1996,1997 Silicon Graphics Computer Systems, Inc.",
+            "Copyright (c) 1996-1998 Silicon Graphics Computer Systems, Inc.",
+            "Silicon Graphics makes no representations about the suitability of this software",
+            "Copyright (c) 1994 Hewlett-Packard Company",
+            "Hewlett-Packard Company makes no representations about the suitability of this software",
+            "Copyright 2007 Alexandre Courpron Permission to use, copy, modify, redistribute and sell this software",
+            "Copyright (c) 2015 Orson Peters",
+            "Copyright (C) 2004-2008 Rene Nyffenegger",
+            "must not be misrepresented as being the original source code",
+            "(C) Copyright Paul Moore 1999. Permission to copy, use, modify, sell and distribute this software",
+            "Copyright (c) 2009-2014 by the contributors listed in CREDITS.TXT",
+            "Copyright (c) Charles Karney (2008-2017)", "Copyright (c) 2008-2017, Charles Karney",
+        ]),
+        Borrowed(id: "cereal", license: "BSD-3-Clause", lines: ["Copyright (c) 2017, Juan Pedro Bolivar Puente"]),
+        Borrowed(id: "cgal",
+                 license: "GPL-3.0-or-later AND GPL-3.0-only AND GPL-2.0-or-later AND LGPL-3.0-or-later"
+                     + " AND BSL-1.0 AND MIT AND CC0-1.0 AND LicenseRef-RFL",
+                 lines: ["Copyright (c) 2019 Bolun Wang, Teseo Schneider, Yixin Hu, Marco Attene, and Daniele Panozzo"]),
+        Borrowed(id: "draco", license: "Apache-2.0", lines: ["Copyright 2016 The Draco Authors."]),
+        Borrowed(id: "eigen", license: "MPL-2.0 AND Apache-2.0 AND BSD-3-Clause AND Minpack", lines: [
+            "Copyright (c) 2011-2014, Willow Garage, Inc.",
+            "Copyright (c) 2014-2015, Open Source Robotics Foundation",
+            "Neither the name of Open Source Robotics Foundation nor the names of its contributors",
+            "Copyright (c) Fabian Giesen, 2016",
+            "Copyright (c) 1994 by Xerox Corporation. All rights reserved.",
+            "a notice that the code was modified is included with the above copyright notice",
+            "Copyright (c) 1998-2003 by the University of Florida.",
+            "accessible to the end-user of any code or package that includes COLAMD",
+            "Copyright 2017 The TensorFlow Authors. All Rights Reserved.",
+            "Copyright (c) 2001 Intel Corporation.",
+            "Intel makes no representations about the suitability of this software",
+        ]),
+        Borrowed(id: "expat", license: "MIT", lines: [
+            "Copyright (c) 2000-2006 Fred L. Drake, Jr.", "Copyright (c) 2002-2016 Karl Waclawek",
+            "Copyright (c) 2016-2026 Sebastian Pipping", "Copyright (c) 2017-2022 Rhodri James",
+            "Copyright (c) 2023-2024 Sony Corporation / Snild Dolkow", "Copyright (c) 2024-2025 Berkay Eren Ürün",
+        ]),
+        Borrowed(id: "libjpeg-turbo", license: "IJG AND BSD-3-Clause AND Zlib", lines: [
+            "Copyright 2009 Pierre Ossman <ossman@cendio.se> for Cendio AB", "Copyright (C) 1999-2006, MIYASAKA Masaru.",
+            "Copyright (C) 1999, Ken Murchison.", "Copyright (C) 2015, Matthieu Darbois.",
+            "Copyright (C) 2018, Matthias Räncker.", "Copyright (C) 2022, Felix Hanau.",
+            "Copyright (C) 2021, Alex Richardson.", "Copyright (C) 2014, Olle Liljenzin.",
+            "Copyright (C) 2015, Google, Inc.", "Copyright (C) 2019, Google LLC.",
+            "Copyright (C) 2011, Nokia Corporation and/or its subsidiary(-ies).",
+            "Copyright (C) 2016-2018, Loongson Technology Corporation Limited, BeiJing.",
+            "Copyright (C) 2025, Samsung Electronics Co., Ltd.", "Copyright (C) 2014, Linaro Limited.",
+            "Copyright (C) 2022, Institute of Software, Chinese Academy of Sciences.",
+        ]),
+        Borrowed(id: "miniz", license: "MIT", lines: ["Copyright 2016 Martin Raiber"]),
+        Borrowed(id: "nlohmann-json", license: "MIT AND Apache-2.0 AND CC0-1.0", lines: [
+            "Copyright (c) 2009 Florian Loitsch.", "Copyright (c) 2008-2009 Bjoern Hoehrmann",
+            "Created by Evan Nemerson", "Copyright 2017 The Abseil Authors.",
+        ]),
+        Borrowed(id: "nlopt", license: "LGPL-2.1-or-later AND MIT AND BSD-3-Clause",
+                 lines: ["Copyright (C) 1997 - 2002, Makoto Matsumoto and Takuji Nishimura,"]),
+        Borrowed(id: "occt", license: "LGPL-2.1-only WITH OCCT-exception-1.0 AND MIT AND LicenseRef-Unicode-converter",
+                 lines: ["Copyright (C) 2018 GUMIX - Marcin Sokalski", "Copyright (c) 2001-2004 Unicode, Inc."]),
+        Borrowed(id: "onetbb", license: "Apache-2.0", lines: ["Copyright (c) 2005-2021 Intel Corporation"]),
+        Borrowed(id: "openvdb", license: "MPL-2.0 AND BSD-3-Clause",
+                 lines: ["Copyright (c) 2002, Industrial Light & Magic, a division of Lucas Digital Ltd. LLC"]),
     ]
 
     /// Words only the full text of each license has, not a header that points to it.
@@ -131,6 +213,7 @@ struct SlicerKitOrcaLicensesTests {
         "libpng-2.0": "PNG Reference Library License version 2",
         "LLVM-exception": "---- LLVM Exceptions to the Apache 2.0 License ----",
         "LicenseRef-RFL": "Copyright (c) 2014 Stefan Walk",
+        "LicenseRef-Unicode-converter": "in the creation of products supporting the Unicode Standard",
         "LicenseRef-mdns-public-domain": "License: Public domain (no restrictions on use)",
         "Minpack": "Minpack Copyright Notice (1999) University of Chicago",
         "MIT": "to deal in the Software without restriction",
@@ -206,6 +289,15 @@ struct SlicerKitOrcaLicensesTests {
         #expect(notice.source.absoluteString.contains(piece.path))
         for line in piece.copyrights {
             #expect(Self.words(notice.text).contains(Self.words(line)), "\(piece.id) lacks \(line)")
+        }
+    }
+
+    @Test("A library's notice covers its files whose copyright others hold", arguments: borrowed)
+    func borrowedFiles(_ library: Borrowed) throws {
+        let notice = try Self.notice(library.id)
+        #expect(notice.license == library.license)
+        for line in library.lines {
+            #expect(Self.words(notice.text).contains(Self.words(line)), "\(library.id) lacks \(line)")
         }
     }
 
