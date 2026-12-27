@@ -30,6 +30,7 @@ struct PrusaCatalogTests {
     @Test("The first nozzle is the one Prusa sells the printer with", arguments: [
         ("CORE One", true), ("CORE One L", true), ("MK4S", true), ("MK3.9S", true), ("XL+", true),
         ("MK4", false), ("MK3.9", false), ("XL", false), ("MK3.5", false), ("MK3S", false), ("MINI", false),
+        ("Signature Oak", true),
     ])
     func soldWith(model: String, isHighFlow: Bool) async throws {
         let first = try #require(try await Prusa.library.printers(vendor: "Prusa", model: model).first)
@@ -60,9 +61,58 @@ struct PrusaCatalogTests {
             #expect(printer.bedOutline?.count ?? 0 >= 3, "\(printer.name)")
             #expect(printer.printableHeight ?? 0 > 100, "\(printer.name)")
             #expect(printer.thumbnails != nil, "\(printer.name)")
-            #expect(library.defaultProcess(for: printer) != nil, "\(printer.name)")
-            #expect(library.defaultFilament(for: printer) != nil, "\(printer.name)")
+            #expect(!library.processes(for: printer).isEmpty, "\(printer.name)")
+            #expect(!library.filaments(for: printer).isEmpty, "\(printer.name)")
         }
+    }
+
+    @Test("Every printer starts with the print setting and the filament that its own profile names, or with none")
+    func startsAsItsProfileSays() async throws {
+        let library = try await Prusa.library
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for (index, printer) in library.printers.enumerated() {
+                if index >= 8 { try await group.next() }
+                group.addTask { try await Self.startsAsItsProfileSays(printer, in: library) }
+            }
+            try await group.waitForAll()
+        }
+    }
+
+    private static func startsAsItsProfileSays(_ printer: PrinterProfile, in library: ProfileLibrary) async throws {
+        let filament = try #require(library.filaments(for: printer).first)
+        func settings(_ process: ProcessProfile) async throws -> [SettingKey: String] {
+            try await Prusa.resolved(.init(printer: printer, process: process, filament: filament))
+        }
+        let processes = library.processes(for: printer)
+        // The printer's part of the settings is the same with each print setting.
+        let first = try #require(processes.first)
+        let named = try #require(try await settings(first)["default_print"])
+        var expected = processes.first { $0.name == named }
+        if expected == nil, let height = Double(named.prefix { $0.isNumber || $0 == "." }) {
+            var sameHeight: [ProcessProfile] = []
+            for process in processes where try await settings(process)["layer_height"].flatMap(Double.init) == height {
+                sameHeight.append(process)
+            }
+            if sameHeight.count == 1 { expected = sameHeight.first }
+        }
+        let start = library.defaultProcess(for: printer)
+        #expect(start == expected, "\(printer.name) names \(named)")
+        // Each print setting names a filament. Without one to start with, only what they all name is clear.
+        var materials: Set<String> = []
+        for process in expected.map({ [$0] }) ?? processes {
+            materials.insert(try await settings(process)["default_material"] ?? "")
+        }
+        let filaments = library.filaments(for: printer)
+        #expect(library.defaultFilament(for: printer) == (materials.count == 1 ? filaments.first { materials.contains($0.name) } : nil),
+                "\(printer.name) names \(materials.sorted())")
+    }
+
+    @Test("A MINI with a 0.4 mm nozzle names a print setting that's gone, so the person picks one")
+    func noGuess() async throws {
+        let library = try await Prusa.library
+        let printer = try #require(library.matchingPrinter(vendor: "Prusa", model: "MINI", nozzleDiameter: 0.4))
+        #expect(library.defaultProcess(for: printer) == nil)
+        #expect(library.processes(for: printer).count > 1)
     }
 
     @Test("The CORE One's screen wants three QOI pictures and a PNG")
@@ -120,9 +170,11 @@ struct PrusaCatalogTests {
         try await withThrowingTaskGroup(of: Void.self) { group in
             for (index, printer) in library.printers.enumerated() {
                 if index >= 8 { try await group.next() }
+                let process = try #require(library.processes(for: printer).last)
+                let filament = try #require(library.filaments(for: printer).last)
                 group.addTask {
                     let session = try SlicingSession(engine: Prusa.engine, plate: Plate(models: [Prusa.cube(10)]),
-                                                     configuration: try await Prusa.configuration(printer))
+                                                     configuration: .init(printer: printer, process: process, filament: filament))
                     let estimate = try await session.estimate()
                     #expect(estimate.triangleCount == 12, "\(printer.name)")
                 }
