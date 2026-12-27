@@ -25,7 +25,7 @@ No call was removed or renamed. These change what your app gets back, or what it
 ### Fixed
 - The G-code check accepts the start code of most Prusa printers: a thick purge line and a wait beside the bed. The print itself is checked as strictly as before. ([#133](https://github.com/h3ckman/SlicerKit/issues/133))
 - The first slice no longer hangs when `maximumThreadCount` is lower than the number of the device's cores. ([#142](https://github.com/h3ckman/SlicerKit/issues/142))
-- `SlicerKitOrcaLicenses.notices()` names everyone we found whose code is in the engine and who was missing: seven more notices, and more names and terms in fifteen others, among them Boost's, Eigen's and Expat's. An app that shows the list needs no change. ([#143](https://github.com/h3ckman/SlicerKit/issues/143))
+- `SlicerKitOrcaLicenses.notices()` names many more of the people whose code is in the engine: seven more notices, and more names and terms in fifteen others, among them Boost's, Eigen's and Expat's. An app that shows the list needs no change. ([#143](https://github.com/h3ckman/SlicerKit/issues/143))
 
 ## 0.6.0 (2026-12-25)
 
