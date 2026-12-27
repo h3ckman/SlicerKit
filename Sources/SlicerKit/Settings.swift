@@ -139,8 +139,9 @@ public struct SettingsSchema: Sendable, Hashable, Codable {
         return nil
     }
 
-    /// The engine's settings that a common setting maps to (usually one; some engines split
-    /// one idea over two keys, such as a switch and a style).
+    /// The engine's settings that a common setting maps to: usually one. Some engines split one
+    /// idea over two keys, such as a switch and a style. A brim has its kind and its width, in
+    /// any order: to read a label or limits, choose by ``Setting/kind``, not the first.
     public func settings(for common: CommonSetting) -> [Setting] {
         settings.filter { $0.common == common }
     }

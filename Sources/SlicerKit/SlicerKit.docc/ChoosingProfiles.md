@@ -70,11 +70,27 @@ nothing, never another one.
 a printer your app knows by make, model, and nozzle:
 
 ```swift
-guard let printer = library.matchingPrinter(vendor: "Creality", model: "Ender-3 Pro", nozzleDiameter: 0.4) else {
-    // This slicer doesn't carry the printer. Say so; don't pick another.
-    return
+let vendor = "Creality", model = "Ender-3 Pro"
+if let printer = library.matchingPrinter(vendor: vendor, model: model, nozzleDiameter: 0.4) {
+    select(printer)
+} else {
+    let choices = library.printers(vendor: vendor, model: model)
+    if choices.isEmpty {
+        showNotCarried(model)   // This slicer doesn't carry the printer. Don't pick another.
+    } else {
+        offer(choices)          // It does, but the person has to choose.
+    }
 }
 ```
+
+It answers only when exactly one profile fits. `nil` means that none does, or that several fit
+equally: the slicer may have the printer with other nozzles, or one profile for each firmware.
+``ProfileLibrary/printers(vendor:model:)`` lists them all, with any nozzle, and without a make
+it lists every make that has the model. Only when that list is empty does the slicer not carry
+the printer.
+
+When your app doesn't know the nozzle, leave it out: the answer is the profile with 0.4 mm, or
+the only one there is.
 
 ### Show the settings a choice comes with
 
@@ -118,8 +134,10 @@ if !report.isLossless {
 ```
 
 Carrying picks the printer of the same make and model
-(``ProfileLibrary/matchingPrinter(for:)``), with the same nozzle when both profiles say;
-then the process with the same name, or else the same layer height; and the filament with the
+(``ProfileLibrary/matchingPrinter(for:)``), with the same nozzle when both profiles say. When
+none fits, or several fit equally, it throws
+``ProfileLibrary/LookupError/notFound(kind:name:)``: offer
+``ProfileLibrary/printers(vendor:model:)`` of the other library. Then it picks the process with the same name, or else the same layer height; and the filament with the
 same name, or else the same material, preferring generic ones. Common settings carry as they
 are. Engine-native overrides don't, because they name the old engine's settings; the
 ``SlicingSession/Configuration/CarryReport`` lists them along with every profile that changed.

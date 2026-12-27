@@ -167,8 +167,9 @@ public final class ProfileLibrary: Sendable {                  // one engine's c
     public func filament(named name: String, for printer: PrinterProfile) throws -> FilamentProfile
     public func defaultProcess(for printer: PrinterProfile) -> ProcessProfile?  // what the slicer's profiles name, or nil
     public func defaultFilament(for printer: PrinterProfile, material: String? = nil) -> FilamentProfile?
-    public func matchingPrinter(for other: PrinterProfile) -> PrinterProfile?   // across engines, by vendor and model
-    public func matchingPrinter(vendor: String?, model: String, nozzleDiameter: Double? = nil) -> PrinterProfile?  // a saved one
+    public func matchingPrinter(for other: PrinterProfile) -> PrinterProfile?   // across engines, when exactly one fits
+    public func matchingPrinter(vendor: String?, model: String, nozzleDiameter: Double? = nil) -> PrinterProfile?  // a saved one, when exactly one fits
+    public func printers(vendor: String?, model: String) -> [PrinterProfile]    // with any nozzle; empty: not carried
 }
 
 public struct CommonSetting: RawRepresentable, Hashable, Sendable {  // ../engines.md › Common settings
@@ -203,13 +204,13 @@ SlicerKit is the one layer between an app and a slicer. **An app asks SlicerKit,
 | When the person | The app calls |
 |---|---|
 | picks a slicer | `descriptor` and `availability`: its name, version and capabilities. What it can't do stays hidden |
-| opens a printer they saved | `bundledProfiles` (or `profiles(contentsOf:)`), then `matchingPrinter(vendor:model:nozzleDiameter:)`. `nil` means this slicer doesn't carry it: say so |
+| opens a printer they saved | `bundledProfiles` (or `profiles(contentsOf:)`), then `matchingPrinter(vendor:model:nozzleDiameter:)`. `nil` means no one profile fits: offer `printers(vendor:model:)`, which has the printer with other nozzles, or several that fit equally. Only when that's empty does this slicer not carry it: say so |
 | picks a printer | `printers`, then `defaultProcess(for:)` and `defaultFilament(for:material:)` for what it starts with. `nil` means nothing is picked yet |
 | picks a print setting or a filament | `processes(for:)` and `filaments(for:)`: only what fits the printer |
 | looks at the settings | `commonSettings(for:)` for the values the choice comes with, where a missing one is the profile's own; `settingsSchema` for every setting's label, limits and choices |
 | changes a setting | `Configuration.common` for the 13 shared settings, `Configuration.overrides` for any other, under its key in the schema |
 | slices, watches or stops | `estimate()` (will it fit in memory?), `process(requests:)`, `outputs`, `progress`, `cancel()` |
-| switches to another slicer | `carried(to:)`, and shows the report of what changed on the way |
+| switches to another slicer | `carried(to:)`, and shows the report of what changed on the way. When it finds no one printer that fits, it throws: offer `printers(vendor:model:)` of the other library |
 | previews, exports or prints the result | GCodeKit's `GCodeDocument` and `GCodeGuard` |
 
 **What an app never does itself:**
