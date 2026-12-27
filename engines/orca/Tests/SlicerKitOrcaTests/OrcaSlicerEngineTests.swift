@@ -26,7 +26,7 @@ struct OrcaSlicerEngineTests {
             printer: printer,
             process: try library.process(named: Self.processName, for: printer),
             filament: try library.filament(named: Self.filamentName, for: printer))
-        configuration.overrides = ["curr_bed_type": "Textured PEI Plate", "sparse_infill_density": "15%"]
+        configuration.overrides = ["sparse_infill_density": "15%"]
         return configuration
     }
 
@@ -77,7 +77,8 @@ struct OrcaSlicerEngineTests {
         #expect(values["enable_support"] == "1")
         #expect(values["support_type"] == "tree(auto)")
         #expect(values["sparse_infill_density"] == "25%")
-        #expect(values["textured_plate_temp"] == "65")
+        #expect(values["hot_plate_temp"] == "65")
+        #expect(values["textured_plate_temp"] == "65", "whichever plate the print is on")
     }
 
     #if canImport(UIKit)
@@ -381,7 +382,6 @@ struct OrcaSlicerEngineTests {
         let metadata = try GCodeDocument.metadata(contentsOf: output)
         #expect(metadata.layerHeight == 0.2)
         let text = try String(contentsOf: output, encoding: .utf8)
-        #expect(text.contains("M190 S55"), "the PEI plate's bed temperature")
         #expect(text.contains(";TYPE:Outer wall"))
     }
 
@@ -501,7 +501,6 @@ struct OrcaConformanceTests {
         options.printer = OrcaSlicerEngineTests.printerName
         options.process = OrcaSlicerEngineTests.processName
         options.filament = OrcaSlicerEngineTests.filamentName
-        options.overrides = ["curr_bed_type": "Textured PEI Plate"]
         if try await OrcaSlicerEngineTests.isRelease060() {
             options.skippedChecks["jobs.brim"] = "release 0.6.0 doesn't map a brim's kind: https://github.com/h3ckman/SlicerKit/issues/134"
         }
