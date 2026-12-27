@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import Foundation
-import SlicerKitPrusa
+@testable import SlicerKitPrusa
 import Testing
 
 /// The license notices an app shows, read from the built engine's own `Licenses/` folder.
@@ -23,16 +23,43 @@ struct SlicerKitPrusaLicensesTests {
         return try texts(in: try #require(bundle.url(forResource: "Licenses", withExtension: nil)))
     }
 
-    @Test("Every license text in the engine is in a notice")
+    @Test("The index names every license text in the engine, and no other")
     func nothingMissing() throws {
-        let notices = try SlicerKitPrusaLicenses.notices()
         let bundled = try Self.bundledTexts()
         #expect(bundled.count > 50)
-        for (path, text) in bundled.sorted(by: { $0.key < $1.key }) {
-            let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            #expect(!text.isEmpty && notices.contains { $0.text.contains(text) }, "Licenses/\(path) is in no notice")
+        #expect(Set(LicenseEntry.all.flatMap(\.files)) == Set(bundled.keys))
+        #expect(bundled.filter { $0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.isEmpty)
+    }
+
+    @Test("Each notice has the texts of its own files, in order, and nothing else")
+    func ownTexts() throws {
+        let bundled = try Self.bundledTexts()
+        let notices = try SlicerKitPrusaLicenses.notices()
+        #expect(notices.map(\.id) == LicenseEntry.all.map(\.id))
+        for (notice, entry) in zip(notices, LicenseEntry.all) {
+            var rest = Substring(notice.text)
+            for path in entry.files {
+                let text = try #require(bundled[path], "\(path)").trimmingCharacters(in: .whitespacesAndNewlines)
+                let found = try #require(rest.range(of: text), "\(notice.id) hasn't \(path) in its place")
+                #expect(!rest[..<found.lowerBound].contains { $0.isLetter }, "\(notice.id) has something else before \(path)")
+                rest = rest[found.upperBound...]
+            }
+            #expect(!rest.contains { $0.isLetter }, "\(notice.id) has something else at its end")
         }
     }
+
+    #if os(macOS)
+    @Test("NOTICE.md lists what the index has: names, versions, licenses, files and sources")
+    func noticeFile() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("NOTICE.md")
+        let rows = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
+            .drop { !$0.hasPrefix("| Name |") }.dropFirst(2).prefix { $0.hasPrefix("|") }
+        #expect(rows.map(String.init) == LicenseEntry.all.map { entry in
+            "| \(entry.name) | \(entry.version) | \(entry.license) | \(entry.files.map { "`\($0)`" }.joined(separator: ", ")) | \(entry.source) |"
+        })
+    }
+    #endif
 
     #if os(macOS)
     @Test("The engine carries every license of the core it's built on",
