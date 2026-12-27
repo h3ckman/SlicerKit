@@ -81,10 +81,12 @@ The settings screen shows a common setting only when the engine's settings schem
 (`schema.settings(for:)`), and offers tree supports only when the engine has the
 `.treeSupports` capability.
 
-The sample also sets one engine-native override. OrcaSlicer takes the bed temperature for the
-plate type and assumes the Cool Plate (35 °C for PLA) when the printer profile names none, as
-Creality's don't. `AppModel.configuration` sets `curr_bed_type` to the textured PEI plate,
-and only when the engine's schema has that key.
+The sample also sets one engine-native override. OrcaSlicer has a bed temperature for each
+kind of build plate, and `AppModel.configuration` sets `curr_bed_type` to the textured PEI
+plate, only when the engine's schema has that key. SlicerKit 0.6.0's engine needs it: with no
+plate named it takes the Cool Plate, which heats PLA to 35 °C and ABS not at all. Newer
+engines start with the plate OrcaSlicer's desktop app would, so the override goes once a
+release has one ([#144](https://github.com/h3ckman/SlicerKit/issues/144)).
 
 ## Estimate before slicing
 

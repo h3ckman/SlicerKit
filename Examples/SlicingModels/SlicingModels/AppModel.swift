@@ -107,9 +107,10 @@ final class AppModel {
         if offers(.supports), supports != .processDefault {
             configuration.common[.supports] = .choice(supports.rawValue)
         }
-        // OrcaSlicer takes the bed temperature for the plate type and assumes the Cool Plate
-        // (35 °C for PLA) when the printer profile names none, as Creality's don't. This is an
-        // engine-native override, so it applies only where the engine's schema has the key.
+        // OrcaSlicer has a bed temperature for each kind of plate, and SlicerKit 0.6.0's engine
+        // takes the Cool Plate's (35 °C for PLA) when nobody names one. Newer engines need no
+        // help (https://github.com/h3ckman/SlicerKit/issues/144). This is an engine-native
+        // override, so it applies only where the engine's schema has the key.
         if schema?[Defaults.plateTypeKey] != nil {
             configuration.overrides[Defaults.plateTypeKey] = Defaults.plateType
         }

@@ -183,8 +183,7 @@ func smoke() {
         "printer": "Creality/Creality Ender-3 Pro 0.4 nozzle",
         "process": "Creality/0.20mm Standard @Creality Ender3 Pro 0.4",
         "filaments": ["OrcaFilamentLibrary/Generic PLA @System"],
-        // Orca's default plate is the Cool Plate (PLA bed at 35 °C); pick the Ender's PEI plate.
-        "overrides": ["sparse_infill_density": "15%", "curr_bed_type": "Textured PEI Plate"],
+        "overrides": ["sparse_infill_density": "15%"],
     ]
     var configText: UnsafePointer<CChar>?
     t = Date()
@@ -221,6 +220,7 @@ func smoke() {
         check(text.contains("EXCLUDE_OBJECT_DEFINE") || text.contains("; printing object"), "objects are labeled")
         check((stats["layers"] as? Int ?? 0) >= 99, "about 100 layers at 0.2 mm")
         say("    header: " + lines.prefix(8).joined(separator: " | "))
+        check(lines.contains { $0.hasPrefix("M190 S55") }, "the bed is heated to 55 °C, PLA's temperature for the desktop app's plate")
         say("    temps: " + lines.filter { $0.hasPrefix("M140") || $0.hasPrefix("M190") || $0.hasPrefix("M109") }.prefix(3).joined(separator: " | "))
         // A second run must give the same G-code apart from the timestamp line.
         let gcode2 = URL.documentsDirectory.appending(path: "cube_20mm_again.gcode")
