@@ -170,6 +170,19 @@ struct TestEngineConformanceTests {
         for id in ["profiles.defaults", "profiles.resolve", "jobs.deterministic"] { #expect(withoutProfiles[id] == .failed, "\(id)") }
     }
 
+    @Test("A printer with nothing to print with fails the kit, and doesn't crash it")
+    func printerWithoutProcesses() async {
+        var options = options
+        options.fixtures = []
+        options.printer = "Cube Printer 0.4 nozzle"
+        let engine = EngineWithChangedProfiles(nativeEngine: engine) { _, processes in
+            for index in processes.indices { processes[index].compatiblePrinterIDs = [] }
+        }
+        let check = await ConformanceSuite(engine: engine, options: options).run().checks.first { $0.id == "profiles.bundled" }
+        #expect(check?.outcome == .failed)
+        #expect(check?.detail == "no process fits Cube Printer 0.4 nozzle")
+    }
+
     @Test("Shared settings that read back wrong fail the kit, each one named", arguments: [
         ("supports", ["supports: set choice(\"normal\"), read choice(\"off\")", "supports: set choice(\"tree\"), read choice(\"off\")"]),
         ("layer_height", ["layer_height: set number(0.22), read number(0.5)"]),
