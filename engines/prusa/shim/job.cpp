@@ -100,6 +100,13 @@ namespace {
     throw Failure(SK_ERR_INVALID_ARGUMENT, "" + what);
 }
 
+// A model's name on one line. It's written into the G-code, where a line break in it would start a
+// command.
+std::string one_line(std::string name) {
+    std::replace_if(name.begin(), name.end(), [](unsigned char each) { return each < 0x20 || each == 0x7f; }, ' ');
+    return name;
+}
+
 // 4x4, column after column, in millimeters (abi/sk_engine.h).
 Transform3d transform_from(const json &value, const std::string &name) {
     Transform3d transform = Transform3d::Identity();
@@ -542,7 +549,7 @@ sk_status job_create(sk_engine *engine, const char *job_json, sk_job **out_job) 
 
         for (const json &item : document["objects"]) {
             Part part;
-            part.name = item.value("name", "Object " + std::to_string(job->parts.size() + 1));
+            part.name = one_line(item.value("name", "Object " + std::to_string(job->parts.size() + 1)));
             part.copies = item.value("copies", 1);
             if (part.copies < 1) bad_job("\"" + part.name + "\" needs at least one copy");
             if (item.contains("overrides") && !item["overrides"].empty())
