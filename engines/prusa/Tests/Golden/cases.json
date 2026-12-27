@@ -1,0 +1,380 @@
+{
+  "about" : "The golden cases, and what the engine gave for each when last recorded. Edit the cases by hand; record the results with engines/prusa/scripts/golden/baselines.sh --record (README.md).",
+  "cases" : [
+    {
+      "filament" : "Prusament PLA",
+      "id" : "cube",
+      "model" : "cube_20mm",
+      "printer" : "Prusa CORE One & One+ 0.4 HF",
+      "process" : "0.20mm BALANCED",
+      "recorded" : {
+        "estimatedSeconds" : 934,
+        "extrudingMoves" : 3784,
+        "extrusion" : 1265.1446844830643,
+        "extrusionByFeature" : {
+          "bridge" : 39.552580039948225,
+          "custom" : 17,
+          "innerWall" : 253.70071756839752,
+          "outerWall" : 264.7495106011629,
+          "solidInfill" : 170.6215698204469,
+          "sparseInfill" : 491.30386640131474,
+          "topSurface" : 28.216440051794052
+        },
+        "footprint" : [
+          133.7750015258789,
+          122.2750015258789
+        ],
+        "height" : 20,
+        "layerCount" : 100,
+        "settings" : {
+
+        }
+      },
+      "why" : "Flat walls, solid top and bottom, sparse infill."
+    },
+    {
+      "filament" : "Prusament ASA",
+      "id" : "cube-asa",
+      "model" : "cube_20mm",
+      "printer" : "Prusa CORE One & One+ 0.4 HF",
+      "process" : "0.20mm BALANCED",
+      "recorded" : {
+        "estimatedSeconds" : 1129,
+        "extrudingMoves" : 3861,
+        "extrusion" : 1270.407373183174,
+        "extrusionByFeature" : {
+          "bridge" : 39.86497997865081,
+          "custom" : 17,
+          "innerWall" : 254.2974363565445,
+          "outerWall" : 265.3462293893099,
+          "solidInfill" : 171.61525966296904,
+          "sparseInfill" : 493.9319578818977,
+          "topSurface" : 28.351509913802147
+        },
+        "footprint" : [
+          133.7969970703125,
+          122.2969970703125
+        ],
+        "height" : 20,
+        "layerCount" : 100,
+        "settings" : {
+
+        }
+      },
+      "why" : "A warm chamber: the longest start code."
+    },
+    {
+      "filament" : "Prusament PETG",
+      "id" : "d20",
+      "model" : "d20_30mm",
+      "printer" : "Prusa CORE One & One+ 0.4 HF",
+      "process" : "0.20mm STRUCTURAL",
+      "recorded" : {
+        "estimatedSeconds" : 1079,
+        "extrudingMoves" : 8593,
+        "extrusion" : 1284.330448854249,
+        "extrusionByFeature" : {
+          "bridge" : 13.619259910658002,
+          "custom" : 17,
+          "innerWall" : 261.85811007244047,
+          "outerWall" : 272.7636298891157,
+          "solidInfill" : 232.31944969238248,
+          "sparseInfill" : 480.13971930905245,
+          "topSurface" : 6.63027998059988
+        },
+        "footprint" : [
+          137.31999969482422,
+          126.8489990234375
+        ],
+        "height" : 23.799999237060547,
+        "layerCount" : 119,
+        "settings" : {
+
+        }
+      },
+      "why" : "Slopes and overhangs, another print setting and filament."
+    },
+    {
+      "filament" : "Prusament PLA",
+      "id" : "d20-supports",
+      "model" : "d20_30mm",
+      "overrides" : {
+        "support_material" : "everywhere"
+      },
+      "printer" : "Prusa CORE One & One+ 0.4 HF",
+      "process" : "0.20mm BALANCED",
+      "recorded" : {
+        "estimatedSeconds" : 1090,
+        "extrudingMoves" : 8593,
+        "extrusion" : 1284.330448854249,
+        "extrusionByFeature" : {
+          "bridge" : 13.619259910658002,
+          "custom" : 17,
+          "innerWall" : 261.85811007244047,
+          "outerWall" : 272.7636298891157,
+          "solidInfill" : 232.31944969238248,
+          "sparseInfill" : 480.13971930905245,
+          "topSurface" : 6.63027998059988
+        },
+        "footprint" : [
+          137.31999969482422,
+          126.8489990234375
+        ],
+        "height" : 23.799999237060547,
+        "layerCount" : 119,
+        "settings" : {
+
+        }
+      },
+      "why" : "Supports."
+    },
+    {
+      "filament" : "Prusament PLA",
+      "id" : "cylinder",
+      "model" : "cylinder_20x30mm",
+      "printer" : "Prusa CORE One & One+ 0.4 HF",
+      "process" : "0.20mm SPEED",
+      "recorded" : {
+        "estimatedSeconds" : 1275,
+        "extrudingMoves" : 19918,
+        "extrusion" : 1376.7206969892723,
+        "extrusionByFeature" : {
+          "bridge" : 31.14991995319724,
+          "custom" : 17,
+          "innerWall" : 298.4966054307297,
+          "outerWall" : 311.50705671682954,
+          "solidInfill" : 134.10490002838196,
+          "sparseInfill" : 562.2805251218379,
+          "topSurface" : 22.181689738295972
+        },
+        "footprint" : [
+          133.76593017578125,
+          122.26996612548828
+        ],
+        "height" : 30,
+        "layerCount" : 150,
+        "settings" : {
+
+        }
+      },
+      "why" : "Curves, printed fast."
+    },
+    {
+      "filament" : "Prusament PLA",
+      "id" : "four-cubes",
+      "model" : "plate_4x_cube_10mm",
+      "printer" : "Prusa CORE One & One+ 0.4 HF",
+      "process" : "0.20mm BALANCED",
+      "recorded" : {
+        "estimatedSeconds" : 614,
+        "extrudingMoves" : 6111,
+        "extrusion" : 927.8332930793986,
+        "extrusionByFeature" : {
+          "bridge" : 34.08383966982365,
+          "custom" : 17,
+          "innerWall" : 236.3997278213501,
+          "outerWall" : 258.56068736314774,
+          "solidInfill" : 144.37464003171772,
+          "sparseInfill" : 213.8612381219864,
+          "topSurface" : 23.553160071372986
+        },
+        "footprint" : [
+          152.7750015258789,
+          117.2750015258789
+        ],
+        "height" : 10,
+        "layerCount" : 50,
+        "settings" : {
+
+        }
+      },
+      "why" : "Several objects, placed by PrusaSlicer."
+    },
+    {
+      "filament" : "Prusament PLA",
+      "id" : "figure",
+      "model" : "mini_32mm",
+      "printer" : "Prusa CORE One & One+ 0.4 HF",
+      "process" : "0.10mm FAST DETAIL",
+      "recorded" : {
+        "estimatedSeconds" : 2284,
+        "extrudingMoves" : 61955,
+        "extrusion" : 1160.1251901338183,
+        "extrusionByFeature" : {
+          "bridge" : 37.398349937284365,
+          "custom" : 17,
+          "innerWall" : 401.27442999140476,
+          "outerWall" : 223.62381970079878,
+          "solidInfill" : 261.24685991203296,
+          "sparseInfill" : 208.7682005886454,
+          "topSurface" : 10.813530003651977
+        },
+        "footprint" : [
+          136.26628875732422,
+          124.76754760742188
+        ],
+        "height" : 31.799999237060547,
+        "layerCount" : 317,
+        "settings" : {
+
+        }
+      },
+      "why" : "Small detail at fine layers."
+    },
+    {
+      "filament" : "Prusament PLA",
+      "id" : "vase",
+      "model" : "vase_twisted_128",
+      "overrides" : {
+        "fill_density" : "0%",
+        "perimeters" : "1",
+        "spiral_vase" : "1",
+        "top_solid_layers" : "0"
+      },
+      "printer" : "Prusa CORE One & One+ 0.4 HF",
+      "process" : "0.20mm BALANCED",
+      "recorded" : {
+        "estimatedSeconds" : 3750,
+        "extrudingMoves" : 90988,
+        "extrusion" : 3513.556948237281,
+        "extrusionByFeature" : {
+          "custom" : 17,
+          "outerWall" : 2960.1086395954917,
+          "solidInfill" : 355.82015926647,
+          "topSurface" : 180.62814937531948
+        },
+        "footprint" : [
+          156.89600372314453,
+          145.3979949951172
+        ],
+        "height" : 90,
+        "layerCount" : 451,
+        "settings" : {
+
+        }
+      },
+      "why" : "One wall that climbs without a seam."
+    },
+    {
+      "filament" : "Prusament PLA",
+      "id" : "knurl",
+      "model" : "knurl_25x20mm",
+      "printer" : "Prusa CORE One & One+ 0.4 HF",
+      "process" : "0.20mm BALANCED",
+      "recorded" : {
+        "estimatedSeconds" : 1180,
+        "extrudingMoves" : 52477,
+        "extrusion" : 1444.331123225158,
+        "extrusionByFeature" : {
+          "bridge" : 50.11127957003191,
+          "custom" : 17,
+          "innerWall" : 273.4227405167767,
+          "outerWall" : 285.42496001912514,
+          "solidInfill" : 213.166950498824,
+          "sparseInfill" : 570.1806826540269,
+          "topSurface" : 35.024509966373444
+        },
+        "footprint" : [
+          136.54299926757812,
+          125.04299926757812
+        ],
+        "height" : 20,
+        "layerCount" : 100,
+        "settings" : {
+
+        }
+      },
+      "why" : "Fine surface texture, the most triangles."
+    },
+    {
+      "filament" : "Generic FLEX",
+      "id" : "spring",
+      "model" : "wave_spring_36mm",
+      "printer" : "Prusa CORE One & One+ 0.4 HF",
+      "process" : "0.20mm BALANCED",
+      "recorded" : {
+        "estimatedSeconds" : 317,
+        "extrudingMoves" : 8731,
+        "extrusion" : 223.6916695515829,
+        "extrusionByFeature" : {
+          "custom" : 17,
+          "outerWall" : 206.6916695515829
+        },
+        "footprint" : [
+          141.23400115966797,
+          129.7259979248047
+        ],
+        "height" : 6,
+        "layerCount" : 30,
+        "settings" : {
+
+        }
+      },
+      "why" : "A thin part in a soft filament."
+    },
+    {
+      "filament" : "Generic PLA",
+      "id" : "ender-cube",
+      "model" : "cube_20mm",
+      "printer" : "Creality Ender-3 Pro 0.4",
+      "process" : "0.20 mm NORMAL (0.4 mm nozzle)",
+      "recorded" : {
+        "estimatedSeconds" : 2337,
+        "extrudingMoves" : 4466,
+        "extrusion" : 1468.2741554705426,
+        "extrusionByFeature" : {
+          "bridge" : 36.01575008779764,
+          "custom" : 20,
+          "innerWall" : 485.5711166858673,
+          "outerWall" : 245.35391491651535,
+          "skirt" : 12.655899728648365,
+          "solidInfill" : 186.79819978028536,
+          "sparseInfill" : 455.4986543059349,
+          "topSurface" : 26.38061996549368
+        },
+        "footprint" : [
+          127.06599426269531,
+          130
+        ],
+        "height" : 20,
+        "layerCount" : 100,
+        "settings" : {
+
+        }
+      },
+      "why" : "The Ender-3 Pro, whose profiles PrusaCore converted."
+    },
+    {
+      "filament" : "Generic PETG",
+      "id" : "ender-d20",
+      "model" : "d20_30mm",
+      "printer" : "Creality Ender-3 Pro 0.4",
+      "process" : "0.16 mm OPTIMAL (0.4 mm nozzle)",
+      "recorded" : {
+        "estimatedSeconds" : 3357,
+        "extrudingMoves" : 10975,
+        "extrusion" : 1540.418310493238,
+        "extrusionByFeature" : {
+          "bridge" : 9.828919993713498,
+          "custom" : 20,
+          "innerWall" : 513.0737394214739,
+          "outerWall" : 259.2073705321236,
+          "skirt" : 7.896190025727265,
+          "solidInfill" : 282.7301493387786,
+          "sparseInfill" : 443.495261172764,
+          "topSurface" : 4.186680008657277
+        },
+        "footprint" : [
+          126.86399841308594,
+          130
+        ],
+        "height" : 23.8799991607666,
+        "layerCount" : 149,
+        "settings" : {
+
+        }
+      },
+      "why" : "Its starting print setting, on slopes."
+    }
+  ]
+}
