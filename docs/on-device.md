@@ -15,12 +15,25 @@ Nothing guarantees that a phone slices every model well. Modern Apple chips are 
 - `os_proc_available_memory()` is iOS-only (not macOS) and returns 0 once the app is over its limit.
 
 **Safeguards in SlicerKit**
-1. **Estimate first.** `session.estimate()` counts triangles and objects, applies a per-feature cost model (tree supports, Arachne walls, painted regions) calibrated from device benchmarks, and compares the expected peak with `os_proc_available_memory()`. Apps show the result before slicing a big plate.
+1. **Estimate first.** `session.estimate()` counts triangles and objects, applies a per-feature cost model (tree supports, Arachne walls, painted regions) calibrated from device benchmarks, and compares the expected peak with `os_proc_available_memory()`. Apps show the result before slicing a big plate. PrusaSlicer's estimate against what slices took is below.
 2. **Triangle budget.** A 0.4 mm nozzle can't print detail finer than roughly its width, so scans get decimated before slicing (target: a few hundred thousand triangles per object; tune in M2). The budget is a setting, not a hard-coded number.
 3. **Instances, not copies.** Identical objects are sliced once and placed as instances.
 4. **Free early.** Release libslic3r's print and model state before parsing the G-code back; GCodeKit streams the file instead of loading it whole.
 5. **Watch pressure.** A memory-pressure source cancels the slice cleanly with `.insufficientMemory` and a suggestion (decimate, fewer objects, supports off) instead of letting the system end the app.
 6. **Bigger jobs elsewhere, optionally.** Apps can send a job that won't fit to desktop OrcaSlicer on a Mac. It's the app's choice; SlicerKit never uploads anything.
+
+**PrusaSlicer's estimate, checked** on a Mac with six threads (2026-12-27), for a CORE One with its default profiles. It's never below what the slice took. No phone has confirmed it yet, and [`engines/prusa-build-notes.md`](engines/prusa-build-notes.md) has the slices that it's fitted to.
+
+| Plate | Takes | Estimate |
+|---|---|---|
+| Small part: a 20 mm ball, 6,240 triangles | 103 MB | 204 MB |
+| Dense model: a 50 mm ball, 998,000 triangles | 686 MB | 1161 MB |
+| Full plate: nine 60 mm balls | 1192 MB | 2119 MB |
+| Full plate with organic supports | 1358 MB | 2818 MB |
+| Small part with large supports: an 80 mm top on a thin leg, organic | 617 MB | 783 MB |
+| The same with snug supports | 98 MB | 278 MB |
+
+A cancel takes effect within half a second, also late: on the full plate at most 0.45 s, while the G-code is prepared, and mostly under 0.01 s, with or without large pictures.
 
 ## G-code preview
 Parsing and previewing grow with the move count, not the model. GCodeKit keeps about 40 bytes per move. GCodePreview uploads 28 bytes per move to the GPU once, and scrubbing, recoloring and orbiting never add more. A 1.3-million-move plate needs about 90 MB in all, a 4.8-million-move plate about 320 MB. Loading a file can be cancelled. RealityKit's `LowLevelMesh` would need 472 bytes per move, 1.9 GB for the larger plate (SK-31, `benchmarks.md`).

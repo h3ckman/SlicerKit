@@ -34,7 +34,7 @@ SlicerKitPrusa's engine is **PrusaSlicer 3.0**, 3.0.0-beta1 first (tag `version_
 | Two profiles of the Ender-3 Pro lose a value in 3.0's reader: ABS's `top_fan_speed = 0`, and `external_fill_pattern = rectilinear` | Nothing; the app has the same |
 
 ## Memory
-PrusaSlicer 3.0 keeps the whole G-code in memory, with a record of every move beside it. So the number of moves counts more than the number of triangles: round walls, many of them, in thin layers. `job_estimate` fits the slices below, and `PrusaMemoryTests` holds it to them. Measured on a Mac with six threads (2026-12-27): the footprint at its highest, for a CORE One with its default profiles, by way of the C interface. A phone still has to confirm them.
+PrusaSlicer 3.0 keeps the whole G-code in memory, with a record of every move beside it. So the number of moves counts more than the number of triangles: round walls, many of them, in thin layers. Organic supports count the most: their branches go down through every layer, so they take memory by the area that they hold up, divided by the layer height. Grid and snug supports take little. `job_estimate` fits the slices below, and `PrusaMemoryTests` holds it to them. Measured on a Mac with six threads (2026-12-27): the footprint at its highest, for a CORE One with its default profiles, by way of the C interface. A phone still has to confirm them.
 
 | Model | Triangles | Takes | Estimate |
 |---|---|---|---|
@@ -46,8 +46,11 @@ PrusaSlicer 3.0 keeps the whole G-code in memory, with a record of every move be
 | The same with 6 walls | 6,240 | 621 MB | 745 MB |
 | Ball, 100 mm | 159,200 | 668 MB | 906 MB |
 | Ball, 150 mm | 159,200 | 1151 MB | 1669 MB |
-| Ball, 150 mm, organic supports | 39,600 | 1260 MB | 2097 MB |
+| Ball, 150 mm, organic supports | 39,600 | 1264 MB | 1883 MB |
+| A top of 180 × 180 mm on a thin leg, 200 mm high, organic supports | 24 | 2629 MB | 3233 MB |
 | Cube, 100 mm | 12 | 161 MB | 222 MB |
+
+[`../on-device.md`](../on-device.md) has the kinds of plate that the estimate was checked with.
 
 Working out the list of printers takes 60 MB on 6 threads and 98 MB on 14, once per app.
 

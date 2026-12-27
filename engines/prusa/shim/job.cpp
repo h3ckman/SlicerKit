@@ -45,6 +45,7 @@
 #include <filesystem>
 #include <fstream>
 #include <future>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <numeric>
@@ -632,6 +633,28 @@ static double inside(const TriangleMesh &mesh) {
     return sum;
 }
 
+/// The area that supports hold up, in square millimeters seen from above: the faces that slope less
+/// than `degrees` from flat and look down, without those that lie on the bed.
+static double hanging(const TriangleMesh &mesh, const std::optional<Transform3d> &transform, double degrees) {
+    std::vector<Vec3d> points;
+    points.reserve(mesh.its.vertices.size());
+    double bottom = std::numeric_limits<double>::infinity();
+    for (const auto &vertex : mesh.its.vertices) {
+        points.push_back(vertex.cast<double>());
+        if (transform) points.back() = *transform * points.back();
+        bottom = std::min(bottom, points.back().z());
+    }
+    const double flat = std::cos(degrees * M_PI / 180);
+    double area = 0;
+    for (const auto &face : mesh.its.indices) {
+        const Vec3d &a = points[face[0]], &b = points[face[1]], &c = points[face[2]];
+        const Vec3d normal = (b - a).cross(c - a);      // as long as twice the face's area
+        const bool is_on_bed = std::max({a.z(), b.z(), c.z()}) < bottom + 0.01;
+        if (!is_on_bed && -normal.z() >= flat * normal.norm()) area -= normal.z() / 2;
+    }
+    return area;
+}
+
 sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
     if (job == nullptr || out_estimate_json == nullptr)
         return fail(SK_ERR_INVALID_ARGUMENT, "job_estimate: job or out_estimate_json is NULL");
@@ -642,7 +665,12 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
         int64_t copies = 0;
         double infill = 0;                  // cubic millimeters inside the parts
         double corners = 0;                 // where the outlines of all the layers turn
+        double held = 0;                    // square millimeters that need supports
         const double layer = std::max(0.01, config.print.items.opt("layer_height").get<double>());
+        // The other choice, "enforcers_only", prints supports where someone painted them, and a job
+        // has no painting. A threshold of 0 leaves it to PrusaSlicer.
+        const bool has_supports = text_of(config.print.items.opt("support_material").value()) == "everywhere";
+        const int threshold = config.print.items.opt("support_material_threshold").get<int>();
         json notes = json::array();
         for (const Part &part : job->parts) {
             copies += part.copies;
@@ -656,19 +684,23 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
             const double scale = part.transform ? std::abs(part.transform->linear().determinant()) : 1;
             infill += double(part.copies) * scale * inside(mesh);
             corners += double(part.copies) * outline_corners(mesh, part.transform, layer);
+            if (has_supports) held += double(part.copies) * hanging(mesh, part.transform, threshold > 0 ? threshold + 1 : 45);
         }
         // PrusaSlicer 3.0 keeps the whole G-code in memory, with a record of every move beside it, so
         // what counts is how many moves the walls and the infill make. The numbers are a fit to
-        // slices of balls and cubes, never under and at most twice as much
+        // slices of balls, cubes and tables, never under and at most twice as much
         // (docs/engines/prusa-build-notes.md).
         const double nozzle = nozzle_diameter(job->selection->hw_config);
         const double walls = std::max(1, config.print.items.opt("perimeters").get<int>());
         const double density = std::stod(text_of(config.print.items.opt("fill_density").value())) / 100;
         double peak = 1.1 * (160.0 * 1024 * 1024 + double(triangles) * 800 + corners * (2000 + 700 * walls)
                              + infill * density / (layer * nozzle) * 16);
-        // The other choice, "enforcers_only", prints supports where someone painted them, and a job
-        // has no painting.
-        if (text_of(config.print.items.opt("support_material").value()) == "everywhere") {
+        // Organic supports are branches in every layer, as many as the area above them needs. The
+        // other styles are lines, which take little.
+        if (has_supports && text_of(config.print.items.opt("support_material_style").value()) == "organic") {
+            peak += 1.1 * held / layer * 17800;
+            notes.push_back("Organic supports are in the estimate by the area that they hold up.");
+        } else if (has_supports) {
             peak *= 1.5;
             notes.push_back("Supports raise the estimate by half.");
         }
