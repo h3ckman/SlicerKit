@@ -60,6 +60,20 @@ struct PrusaMemoryTests {
         #expect(estimate >= slice.measured && estimate <= 2 * slice.measured, "\(estimate) MB for a slice that takes \(slice.measured)")
     }
 
+    @Test("A part with a shell that's inside out needs as much as one that's right")
+    func insideOut() async throws {
+        let left = Prusa.box([0, 0, 0], [60, 60, 60]), right = Prusa.box([80, 0, 0], [140, 60, 60])
+        func estimate(turned: Bool) async throws -> Double {
+            let shift = UInt32(left.vertices.count)
+            var second = right.indices.map { $0 + shift }
+            if turned { for face in stride(from: 0, to: second.count, by: 3) { second.swapAt(face, face + 1) } }
+            let mesh = Plate.Mesh(vertices: left.vertices + right.vertices, indices: left.indices + second)
+            return try await self.estimate(Plate.Model(mesh: mesh, name: "pair"))
+        }
+        let whole = try await estimate(turned: false), turned = try await estimate(turned: true)
+        #expect(abs(turned - whole) < 1, "\(turned) MB, and \(whole) MB when both face out")
+    }
+
     @Test("Flat sides take little, whatever the size", arguments: [(50, 121.0), (100, 161), (200, 308)])
     func cubes(size: Float, measured: Double) async throws {
         let estimate = try await estimate(Prusa.cube(size))
