@@ -145,7 +145,7 @@ let package = Package(
             path: "Tests/TestEngine",
             linkerSettings: [.linkedLibrary("m", .when(platforms: [.linux]))]
         ),
-        .testTarget(name: "SlicerKitTests", dependencies: ["SlicerKit", "SKTestEngine"]),
+        .testTarget(name: "SlicerKitTests", dependencies: ["SlicerKit", "SlicerKitABI", "SKTestEngine"]),
         .testTarget(name: "SlicerKitABITests",
                     dependencies: ["SlicerKit", "SlicerKitABI", "SKTestEngine", "SlicerKitConformance"]),
         .testTarget(name: "SlicerKitConformanceTests", dependencies: ["SlicerKitConformance", "SlicerKit", "SKTestEngine"]),
