@@ -134,13 +134,15 @@ if !report.isLossless {
 ```
 
 Carrying picks the printer of the same make and model
-(``ProfileLibrary/matchingPrinter(for:)``), with the same nozzle when both profiles say. When
-none fits, or several fit equally, it throws
-``ProfileLibrary/LookupError/notFound(kind:name:)``: offer
-``ProfileLibrary/printers(vendor:model:)`` of the other library. Then it picks the process with the same name, or else the same layer height; and the filament with the
+(``ProfileLibrary/matchingPrinter(for:)``), with the same nozzle when both profiles say;
+then the process with the same name, or else the same layer height; and the filament with the
 same name, or else the same material, preferring generic ones. Common settings carry as they
 are. Engine-native overrides don't, because they name the old engine's settings; the
 ``SlicingSession/Configuration/CarryReport`` lists them along with every profile that changed.
+
+When no one printer fits, carrying throws ``ProfileLibrary/LookupError/notFound(kind:name:)``.
+Offer the other library's ``ProfileLibrary/printers(vendor:model:)`` then, as for a saved
+printer.
 
 Translating whole profiles between engines is lossy by nature. Show the report to the person
 rather than switching silently.
