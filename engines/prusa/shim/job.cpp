@@ -47,7 +47,9 @@
 #include <future>
 #include <memory>
 #include <mutex>
+#include <numeric>
 #include <optional>
+#include <set>
 #include <unordered_map>
 
 namespace sk_prusa {
@@ -130,6 +132,21 @@ std::string pictures_setting(const json &wanted) {
         text += (text.empty() ? "" : ", ") + std::to_string(width) + "x" + std::to_string(height) + "/" + format->second;
     }
     return text;
+}
+
+// How the file labels its objects. A job that wants labels gets them, whatever the settings say: the
+// firmware's own commands, or OctoPrint's comments where PrusaSlicer knows none for the firmware.
+std::string labels_setting(bool is_wanted, const FlatSettings &settings) {
+    if (!is_wanted) return "disabled";
+    const auto value = [&](const char *key) {
+        const auto found = settings.find(key);
+        return found == settings.end() ? std::string() : found->second;
+    };
+    static const std::set<std::string> with_commands = {"marlin", "marlin2", "prusabuddy", "reprapfirmware", "klipper"};
+    const bool has_commands = with_commands.contains(value("gcode_flavor"));
+    const std::string style = value("gcode_label_objects");
+    if (style.empty() || style == "disabled") return has_commands ? "firmware" : "octoprint";
+    return style == "firmware" && !has_commands ? "octoprint" : style;
 }
 
 TriangleMesh mesh_from(const std::string &path) {
@@ -542,7 +559,7 @@ sk_status job_create(sk_engine *engine, const char *job_json, sk_job **out_job) 
         // The engine decides these: the pictures and the labels are the job's, a phone runs no
         // scripts, and an app asks for G-code that can be read.
         settings["thumbnails"] = pictures_setting(options.value("thumbnails", json::array()));
-        if (!options.value("label_objects", true)) settings["gcode_label_objects"] = "disabled";
+        settings["gcode_label_objects"] = labels_setting(options.value("label_objects", true), settings);
         settings["post_process"] = "";
         settings["binary_gcode"] = "0";
         job->selection = selection_from(settings);
@@ -593,6 +610,28 @@ static double outline_corners(const TriangleMesh &mesh, const std::optional<Tran
     return std::min(edges, outline);
 }
 
+/// The space inside a mesh, in cubic millimeters. Each of its closed surfaces counts by itself, so
+/// that two that face opposite ways don't cancel out.
+static double inside(const TriangleMesh &mesh) {
+    const auto &faces = mesh.its.indices;
+    std::vector<int> parent(mesh.its.vertices.size());
+    std::iota(parent.begin(), parent.end(), 0);
+    const auto root = [&](int vertex) {
+        while (parent[vertex] != vertex) vertex = parent[vertex] = parent[parent[vertex]];
+        return vertex;
+    };
+    for (const auto &face : faces)
+        for (const int i : {1, 2}) parent[root(face[i])] = root(face[0]);
+    std::map<int, double> surfaces;
+    for (const auto &face : faces) {
+        const auto corner = [&](int i) -> Vec3d { return (mesh.its.vertices[face[i]] - mesh.its.vertices[0]).cast<double>(); };
+        surfaces[root(face[0])] += corner(0).dot(corner(1).cross(corner(2))) / 6;
+    }
+    double sum = 0;
+    for (const auto &[surface, volume] : surfaces) sum += std::abs(volume);
+    return sum;
+}
+
 sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
     if (job == nullptr || out_estimate_json == nullptr)
         return fail(SK_ERR_INVALID_ARGUMENT, "job_estimate: job or out_estimate_json is NULL");
@@ -615,7 +654,7 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
             const TriangleMesh &mesh = found->second;
             triangles += mesh.facets_count();
             const double scale = part.transform ? std::abs(part.transform->linear().determinant()) : 1;
-            infill += double(part.copies) * scale * std::abs(double(mesh.stats().volume));
+            infill += double(part.copies) * scale * inside(mesh);
             corners += double(part.copies) * outline_corners(mesh, part.transform, layer);
         }
         // PrusaSlicer 3.0 keeps the whole G-code in memory, with a record of every move beside it, so
@@ -645,7 +684,10 @@ sk_status job_run(sk_job *job, sk_progress_fn progress, sk_log_fn log, void *con
     static std::timed_mutex turns;
     std::unique_lock turn(turns, std::defer_lock);
     while (!turn.try_lock_for(std::chrono::milliseconds(50)))
-        if (job->stop->load()) return SK_ERR_CANCELLED;
+        if (job->stop->load()) {
+            clear_error();
+            return SK_ERR_CANCELLED;
+        }
     const sk_status status = guarded("job_run", [&] {
         with_threads(job->max_threads, [&] { job->result = slice(*job, progress, log, context); });
     });

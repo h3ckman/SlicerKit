@@ -197,7 +197,8 @@ struct PrusaPlateTests {
         for style in ["disabled", "firmware"] {
             var configuration = try await Prusa.configuration(Prusa.ender())
             configuration.labelsObjects = true
-            configuration.overrides = ["gcode_flavor": .init(firmware), "gcode_label_objects": .init(style)]
+            // PrusaSlicer writes the printer's limits for Marlin only.
+            configuration.overrides = ["gcode_flavor": .init(firmware), "gcode_label_objects": .init(style), "machine_limits_usage": "time_estimate_only"]
             let sliced = try await Prusa.slice([Prusa.cube(10, name: "left", x: -20), Prusa.cube(10, name: "right", x: 20)], configuration)
             #expect(sliced.text.contains("\n\(line)"), "\(firmware), \(style)")
         }
