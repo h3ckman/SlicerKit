@@ -43,7 +43,7 @@ iOS apps can't move the engine into a helper process, so a crash in libslic3r is
 
 ## Two engines in one app
 - Linking both official engines costs app size (each engine binary is recorded per release) and some clean, file-backed code memory, which the system can drop under pressure. Only the engine that's slicing allocates working memory.
-- Never slice with two engines at once: each has its own oneTBB thread pool, and memory is the limit. A cross-engine comparison slices one after the other.
+- Two engines never slice at once: each has its own oneTBB thread pool, and memory is the limit. SlicerKit sees to it: a job waits until any other is done, whichever engine it's for, and can be cancelled while it waits.
 - Budgets below apply per engine; the cross-engine report shows where they differ.
 
 ## Size and startup

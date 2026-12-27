@@ -77,6 +77,9 @@ public final class SlicingSession: Sendable {
     /// Starts processing `requests` in order. Results arrive on ``outputs``, ending with
     /// ``Output/processingComplete`` or ``Output/processingCancelled``.
     ///
+    /// One slice runs at a time in an app, whichever engine it's for: a second session's waits
+    /// for its turn.
+    ///
     /// - Throws: ``Error/alreadyProcessing`` if an earlier call hasn't finished.
     public func process(requests: [Request]) throws {
         try state.begin(requestCount: requests.count)
@@ -535,6 +538,7 @@ extension SlicingSession {
                 }
                 currentParse?.cancel()
             }
+            SliceTurn.shared.wakeWaiting()
         }
 
         func memoryPressure() {
@@ -763,15 +767,17 @@ extension SlicingSession {
                 }
                 continuation.yield(.requestProgress(request, fractionComplete: fraction))
             }
-            let outcome = instance.runJob(job, plate: plate, observer: observer, memory: memory,
-                                          register: { job in
-                                              locked {
-                                                  if cancelRequested { return false }
-                                                  currentJob = job
-                                                  return true
-                                              }
-                                          },
-                                          unregister: { locked { currentJob = nil } })
+            let outcome = SliceTurn.shared.run(unless: { locked { cancelRequested } }) {
+                instance.runJob(job, plate: plate, observer: observer, memory: memory,
+                                register: { job in
+                                    locked {
+                                        if cancelRequested { return false }
+                                        currentJob = job
+                                        return true
+                                    }
+                                },
+                                unregister: { locked { currentJob = nil } })
+            } ?? .cancelled
             stageInterval.exchange(nil)?.end()
             switch outcome {
             case .cancelled:
