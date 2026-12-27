@@ -167,9 +167,9 @@ if !report.isLossless {
 Carrying picks the printer of the same make and model
 (``ProfileLibrary/matchingPrinter(for:)``), with the same nozzle when both profiles say;
 then the process with the same name, or else the same layer height; and the filament with the
-same name, or else the same material (with the same filler, if it has one), preferring generic
-ones. Common settings carry as they
-are. Engine-native overrides don't, because they name the old engine's settings; the
+same name, or else the same material, preferring generic ones. A filled filament goes to one with
+the same filler, or else to a plain one, or else to one with another filler. Common settings
+carry as they are. Engine-native overrides don't, because they name the old engine's settings; the
 ``SlicingSession/Configuration/CarryReport`` lists them along with every profile that changed.
 
 When no one printer fits, carrying throws ``ProfileLibrary/LookupError/notFound(kind:name:)``.
