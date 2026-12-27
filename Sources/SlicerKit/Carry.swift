@@ -207,8 +207,8 @@ extension ProfileLibrary {
     }
 
     /// The filament for `printer` closest to `other`: the same name, else the same material with
-    /// the same filler, else the same without, preferring generic ones, else the most words in
-    /// common.
+    /// the same filler, else the same without, else the same with another, preferring generic ones,
+    /// else the most words in common.
     func nearestFilament(to other: FilamentProfile, for printer: PrinterProfile) throws(LookupError) -> FilamentProfile {
         let candidates = filaments(for: printer)
         if let same = candidates.first(where: { $0.name == other.name }) { return same }
@@ -328,7 +328,9 @@ extension ProfileLibrary {
     private static func filamentScore(_ filament: FilamentProfile, against other: FilamentProfile) -> Double {
         var score = Double(words(filament.name).intersection(words(other.name)).count)
         let material = plainMaterial(filament), wanted = plainMaterial(other)
-        if !wanted.base.isEmpty, material.base == wanted.base { score += material.fillers == wanted.fillers ? 100 : 50 }
+        if !wanted.base.isEmpty, material.base == wanted.base {
+            score += material.fillers == wanted.fillers ? 100 : material.fillers.isEmpty ? 50 : 25
+        }
         if filament.name.lowercased().contains("generic") || filament.vendor?.lowercased() == "generic" { score += 1 }
         return score
     }
