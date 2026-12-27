@@ -3,6 +3,29 @@
 SlicerKit follows [Semantic Versioning](https://semver.org); while it's 0.x, a breaking change
 bumps the minor version. Each engine package notes its engine version and binary revision.
 
+## 0.7.0 (2026-12-27)
+
+### Breaking
+No call was removed or renamed. These change what your app gets back, or what it prints:
+- **A slice with SlicerKitOrca heats the bed for the build plate that the OrcaSlicer desktop app starts with.** Before, it was always the Cool Plate: PLA got 35 °C instead of 55 °C, and ABS a cold bed. Take out any bed temperature you set to make up for that. If your app names the plate itself (the native setting `curr_bed_type`), nothing changes. ([#144](https://github.com/h3ckman/SlicerKit/issues/144))
+- **`ProfileLibrary.matchingPrinter(for:)` answers only when exactly one profile fits.** It's `nil` when several do, and `SlicingSession.Configuration.carried(to:)` throws `notFound` then; before, both took the first in the list. Offer `printers(vendor:model:)` when that happens, or every printer when that's empty. When the saved printer names no nozzle, it's the profile with 0.4 mm. A "2+" is no longer taken for a "2". ([#136](https://github.com/h3ckman/SlicerKit/pull/136))
+- **Setting `brimWidth` prints a brim of that width**, whatever kind of brim the profile has, and 0 prints none. Before, a profile's kind of brim could win over the width. ([#136](https://github.com/h3ckman/SlicerKit/pull/136))
+- `processes(for:)` leaves out the OrcaSlicer print settings that were made for another printer. If your app saved one of those for a person, ask them to choose again. ([#138](https://github.com/h3ckman/SlicerKit/issues/138))
+- Carrying a filament to another slicer goes by the material its profile lists, not by its name, and keeps filled filaments, such as carbon fiber, apart from plain ones. ([#147](https://github.com/h3ckman/SlicerKit/pull/147))
+- The G-code check has separate limits for the start code (under Fixed). An app that lowers `travelMargin` or `maximumCrossSection` should lower `startMargin` and `maximumStartCrossSection` too. ([#133](https://github.com/h3ckman/SlicerKit/issues/133))
+
+### Added
+- What a printer starts with: `defaultProcess(for:)` and `defaultFilament(for:material:)`, from the slicer's own profiles. Ask for `"PETG"` and you get a PETG that's meant for the printer, or `nil`. ([#136](https://github.com/h3ckman/SlicerKit/pull/136))
+- Finding a printer your app saved: `matchingPrinter(vendor:model:nozzleDiameter:)` gives the one profile that fits, and `printers(vendor:model:)` every profile of a make and model. ([#136](https://github.com/h3ckman/SlicerKit/pull/136))
+- `commonSettings(for:)` on an engine: the shared settings, such as layer height and supports, that a choice of profiles comes with, before anything is sliced. ([#136](https://github.com/h3ckman/SlicerKit/pull/136))
+- What a printer is like, on `PrinterProfile`: the outline and center of its bed (`bedOutline`, `bedCenter`), how tall it prints (`printableHeight`), the pictures its screen shows (`thumbnails`), and what else its model is called (`otherModelNames`). `FilamentProfile.material` says what a filament is made of. Each is `nil`, or empty for the names, when the profiles don't say. ([#147](https://github.com/h3ckman/SlicerKit/pull/147))
+- For people who build an engine: its catalog can give all of this, and the conformance kit checks it. The kit also checks that a brim is as wide as asked, and can leave out a check that one version of an engine is known to fail, with the reason in its report (`ConformanceSuite.Options.skippedChecks`). ([#136](https://github.com/h3ckman/SlicerKit/pull/136), [#147](https://github.com/h3ckman/SlicerKit/pull/147))
+
+### Fixed
+- The G-code check accepts the start code of most Prusa printers: a thick purge line and a wait beside the bed. The print itself is checked as strictly as before. An app that lowers `travelMargin` or `maximumCrossSection` should lower `startMargin` and `maximumStartCrossSection` too. ([#133](https://github.com/h3ckman/SlicerKit/issues/133))
+- The first slice no longer hangs when `maximumThreadCount` is lower than the number of the device's cores. ([#142](https://github.com/h3ckman/SlicerKit/issues/142))
+- `SlicerKitOrcaLicenses.notices()` names everyone we found whose code is in the engine and who was missing: seven more notices, and more names and terms in fifteen others, among them Boost's, Eigen's and Expat's. An app that shows the list needs no change. ([#143](https://github.com/h3ckman/SlicerKit/issues/143))
+
 ## 0.6.0 (2026-12-25)
 
 ### Added
