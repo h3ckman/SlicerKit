@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import CryptoKit
+import OSLog
 import SlicerKit
 import SwiftUI
 
@@ -134,5 +135,8 @@ enum LaunchTime {
         let start = process.kp_proc.p_starttime
         let started = Double(start.tv_sec) + Double(start.tv_usec) / 1_000_000
         toFirstScreen = .seconds(Date.now.timeIntervalSince1970 - started)
+        // In the system log, where Console finds it after a launch from the Home Screen too.
+        let text = Format.ms(toFirstScreen)
+        Logger(subsystem: "org.slicerkit.samples", category: "benchmark").notice("First screen \(text, privacy: .public) after the start")
     }
 }
