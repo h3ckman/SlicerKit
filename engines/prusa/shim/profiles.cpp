@@ -278,7 +278,7 @@ std::shared_ptr<const Profiles> read_profiles(const fs::path &folder, int max_th
     auto profiles = std::make_shared<Profiles>();
     Slic3r::Biz::Preset::IO::BundlePaths paths;
     paths.app_bundle_path = folder.string();
-    profiles->bundle = Slic3r::Biz::Preset::IO::load_bundle(paths);
+    with_threads(max_threads, [&] { profiles->bundle = Slic3r::Biz::Preset::IO::load_bundle(paths); });
     check_all_read(folder, profiles->bundle);
 
     for (const auto &[id, vendor] : profiles->bundle.vendor_bundles) {
