@@ -247,12 +247,15 @@ void EditableConfig::set(const std::string &key, const std::string &text) {
     }
 }
 
+Failure missing_profiles() {
+    return Failure(SK_ERR_INVALID_CONFIG, ErrorDetail{.code = "missing_setting",
+                   .message = "The configuration doesn't say which printer it's for (\"" + profiles_key + "\"). Start from one that the engine made from its profiles.",
+                   .setting = profiles_key});
+}
+
 Preset::SelectedPreset selection_from(const FlatSettings &settings) {
     const auto written = settings.find(profiles_key);
-    if (written == settings.end())
-        throw Failure(SK_ERR_INVALID_CONFIG, ErrorDetail{.code = "missing_setting",
-                      .message = "The configuration doesn't say which printer it's for (\"" + profiles_key + "\"). Start from one that the engine made from its profiles.",
-                      .setting = profiles_key});
+    if (written == settings.end()) throw missing_profiles();
     const auto profiles = nlohmann::ordered_json::parse(written->second, nullptr, false);
     const auto unreadable = [&](const std::string &why) {
         return Failure(SK_ERR_INVALID_CONFIG, ErrorDetail{.code = "invalid_setting",

@@ -177,6 +177,7 @@ sk_status validate_config(sk_engine *engine, const char *config_json, const char
                 issues.push_back({{"key", key}, {"severity", "error"}, {"message", problem.what()}});
             }
         };
+        check(profiles_key, [&] { if (!document.contains(profiles_key)) throw missing_profiles(); });
         EditableConfig config;
         for (const auto &[key, value] : document.items()) {
             check(key, [&] {

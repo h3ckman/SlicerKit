@@ -54,6 +54,9 @@ double nozzle_diameter(const Slic3r::Domain::Preset::HwPrinterConfig &hardware);
 // Every setting of the selection by its key, and the hardware and the profiles it's for.
 FlatSettings flattened(const Slic3r::Domain::Preset::SelectedPreset &selection);
 
+// What's wrong with a list that hasn't got profiles_key.
+Failure missing_profiles();
+
 // flattened() turned around. A setting that isn't in the list has PrusaSlicer's own default. Throws
 // Failure for a key or a value that PrusaSlicer doesn't know.
 Slic3r::Domain::Preset::SelectedPreset selection_from(const FlatSettings &settings);
