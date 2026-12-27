@@ -192,6 +192,8 @@ struct SlicerKitOrcaLicensesTests {
             // Code under MIT and BSD, whose texts are notices of their own.
             "Fast-Quadric-Mesh-Simplification", "Sven Forstmann", "SmallVCM", "Tomas Davidovic", "Jan Winkler",
             "Tomas Möller",
+            // Code from a page that states no license.
+            "https://gpfault.net/posts/typesafe-bitmasks.txt.html",
         ] {
             #expect(credit.contains(Self.words(name)), "the credit doesn't name \(name)")
         }
