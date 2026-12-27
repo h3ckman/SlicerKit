@@ -313,12 +313,13 @@ std::shared_ptr<const Profiles> read_profiles(const fs::path &folder, int max_th
     with_threads(max_threads, [&] { profiles->bundle = Slic3r::Biz::Preset::IO::load_bundle(paths); });
     check_all_read(folder, profiles->bundle);
 
-    for (const auto &[id, vendor] : profiles->bundle.vendor_bundles) {
-        profiles->evaluators.push_back(std::make_unique<PresetEvaluator>(vendor.presets, vendor.vendor_data.info));
-        for (Printer &printer : printers_of(vendor.vendor_data, *profiles->evaluators.back())) profiles->printers.push_back(std::move(printer));
-    }
-    std::vector<Listed> all(profiles->printers.size());
+    std::vector<Listed> all;
     with_threads(max_threads, [&] {
+        for (const auto &[id, vendor] : profiles->bundle.vendor_bundles) {
+            profiles->evaluators.push_back(std::make_unique<PresetEvaluator>(vendor.presets, vendor.vendor_data.info));
+            for (Printer &printer : printers_of(vendor.vendor_data, *profiles->evaluators.back())) profiles->printers.push_back(std::move(printer));
+        }
+        all.resize(profiles->printers.size());
         tbb::parallel_for(size_t(0), all.size(), [&](size_t index) { all[index] = listed(profiles->printers[index]); }, tbb::simple_partitioner());
     });
 
