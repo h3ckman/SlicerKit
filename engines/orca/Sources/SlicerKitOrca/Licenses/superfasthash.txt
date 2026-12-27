@@ -1,0 +1,15 @@
+assimp 5.4.3's include/assimp/Hash.h:
+
+------------------------------------------------------------------------
+
+Hashing function taken from
+http://www.azillionmonkeys.com/qed/hash.html
+(incremental version)
+
+This code is Copyright 2004-2008 by Paul Hsieh. It is used here in the belief that
+Assimp's license is considered compatible with Pauls's derivative license as specified
+on his web page.
+
+------------------------------------------------------------------------
+
+That page also gives the code "under the LGPL 2.1 license" (read on 2026-12-27). That is the license SlicerKit takes, and its text follows.
