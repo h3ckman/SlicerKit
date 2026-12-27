@@ -53,11 +53,11 @@ An app reads every notice, each with its full text, from `SlicerKitOrcaLicenses.
 | `irrxml.txt`, `pstdint.txt` | assimp 5.4.3's `include/assimp/fast_atof.h` and `Compiler/pstdint.h`: their headers, and the license in `contrib/irrXML/irrXML.h` of assimp 5.0.1, the file that `fast_atof.h` names and 5.4.3 no longer has |
 | `superfasthash.txt` | assimp 5.4.3's `include/assimp/Hash.h`: its header. Paul Hsieh offers the code under his own license or the LGPL 2.1 (http://www.azillionmonkeys.com/qed/hash.html); SlicerKit takes the LGPL |
 
-These have the notices of single files in a library, whose copyright others hold and which the library's own license files leave out. Each says which files, and follows the library's own license files in its notice:
+These have the notices and the copyright holders that a library's source files name and its own license files leave out. Each says which files, and follows the library's own license files in its notice:
 
 | File | From |
 |---|---|
-| `boost-parts.txt`, `cereal-optional.txt`, `cgal-polyhedral-envelope.txt`, `eigen-parts.txt`, `openvdb-half.txt` | The headers of Boost 1.84.0, cereal 1.3.0, CGAL 6.2.1, Eigen 5.0.1 and OpenVDB in the Orca core's archive. Two of Boost's texts are from the projects the files name: LLVM 8.0.0's `libcxx/LICENSE.TXT` and GeographicLib 1.49's `LICENSE.txt` |
+| `boost-parts.txt`, `cereal-optional.txt`, `cgal-parts.txt`, `eigen-parts.txt`, `openvdb-half.txt` | The headers of Boost 1.84.0, cereal 1.3.0, CGAL 6.2.1, Eigen 5.0.1 and OpenVDB in the Orca core's archive. Two of Boost's texts are from the projects the files name: LLVM 8.0.0's `libcxx/LICENSE.TXT` and GeographicLib 1.49's `LICENSE.txt` |
 | `miniz-zip.txt`, `nlohmann-json-parts.txt` | OrcaCore's `deps_src/miniz/miniz.c` and `deps_src/nlohmann/` at `03285e70`, and the header of the Abseil file that `detail/meta/cpp_future.hpp` names |
 | `assimp-create-anim-mesh.txt`, `draco-authors.txt`, `expat-authors.txt`, `libjpeg-turbo-parts.txt`, `nlopt-mersenne-twister.txt`, `occt-parts.txt`, `onetbb-header.txt` | The source files of assimp 5.4.3, Draco 1.5.7, Expat 2.10.0, libjpeg-turbo 3.2.0, NLopt 2.5.0, Open CASCADE Technology 8.0.1 and oneTBB 2021.5.0. Open CASCADE's UTF-8 converter is under Unicode, Inc.'s own terms (`LicenseRef-Unicode-converter`), and is to be replaced ([OrcaCore#24](https://github.com/h3ckman/OrcaCore/issues/24)) |
 

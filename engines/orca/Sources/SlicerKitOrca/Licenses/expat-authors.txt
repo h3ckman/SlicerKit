@@ -1,6 +1,24 @@
-Expat 2.10.0: the copyright holders that its source files (lib/) name, each with the first and the last year of any file. COPYING calls the later ones the Expat maintainers.
+Expat 2.10.0: the copyright holders and notices of its source files (lib/)
 
 ------------------------------------------------------------------------
+
+siphash.h:
+
+siphash.h - SipHash-2-4 in a single header file
+--------------------------------------------------------------------------
+Derived by William Ahern from the reference implementation[1] published[2]
+by Jean-Philippe Aumasson and Daniel J. Berstein.
+Minimal changes by Sebastian Pipping and Victor Stinner on top, see below.
+Licensed under the CC0 Public Domain Dedication license.
+
+1. https://www.131002.net/siphash/siphash24.c
+2. https://www.131002.net/siphash/
+
+SPDX-License-Identifier: CC0-1.0
+
+------------------------------------------------------------------------
+
+The copyright holders that the other files name, each with the first and the last year of any file. COPYING calls the later ones the Expat maintainers.
 
 Copyright (c) 1997-2000 Thai Open Source Software Center Ltd
 Copyright (c) 2000      Clark Cooper <coopercc@users.sourceforge.net>

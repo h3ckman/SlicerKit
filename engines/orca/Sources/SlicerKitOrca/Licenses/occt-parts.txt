@@ -1,4 +1,15 @@
-Open CASCADE Technology 8.0.1: the notices of single files that others wrote
+Open CASCADE Technology 8.0.1: the copyright holders and notices of its source files
+
+------------------------------------------------------------------------
+
+Its files name these holders, each with the first and the last year of any file, under the LGPL 2.1 with the exception, above:
+
+Copyright (c) 1990-1999 Matra Datavision
+Copyright (c) 1999-2026 OPEN CASCADE SAS
+
+Some of them add:
+
+Original implementation copyright (c) RINA S.p.A.
 
 ------------------------------------------------------------------------
 

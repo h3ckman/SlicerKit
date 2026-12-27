@@ -1,6 +1,36 @@
-CGAL 6.2.1: the notice of the code that CGAL/Polyhedral_envelope.h took over
+CGAL 6.2.1: the notices of single files that its own license files don't hold
 
 ------------------------------------------------------------------------
+
+CGAL/Surface_mesh_segmentation/internal/auxiliary/graph.h. Of the licenses it offers, SlicerKit takes the GPL:
+
+Copyright (c) 2001  Yuri Boykov
+All rights reserved.
+
+Re-licensed for CGAL distribution to:
+SPDX-License-Identifier: GPL-3.0-or-later
+Original license is:
+SPDX-License-Identifier: GPL-2.0-or-later
+
+    MAXFLOW - software for computing mincut/maxflow in a graph
+                        Version 2.21
+    http://www.cs.ucl.ac.uk/staff/V.Kolmogorov/software.html
+
+    Yuri Boykov (yuri@csd.uwo.ca)
+    Vladimir Kolmogorov (v.kolmogorov@cs.ucl.ac.uk)
+    2001
+
+Copyright UCL Business PLC
+
+This program is available under dual licence:
+
+1) Under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.
+Note that any program that incorporates the code under this licence must, under the terms of the GNU GPL, be released under a licence compatible with the GPL. GNU GPL does not permit incorporating this program into proprietary programs. If you wish to do this, please see the alternative licence available below.
+GNU General Public License can be found at https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+
+------------------------------------------------------------------------
+
+CGAL/Polyhedral_envelope.h:
 
 MIT License
 

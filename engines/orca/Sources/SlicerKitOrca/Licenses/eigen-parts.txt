@@ -1,4 +1,57 @@
-Eigen 5.0.1: the notices of single files that its own license files don't hold
+Eigen 5.0.1: the copyright holders and notices that its own license files don't have
+
+------------------------------------------------------------------------
+
+Eigen's authors, whom the files in the engine name, each with the first and the last year of any file. Their files are under the MPL 2.0:
+
+Copyright (C) 2006-2011 Benoit Jacob <jacob.benoit.1@gmail.com>
+Copyright (C) 2007 Julien Pommier
+Copyright (C) 2007 Michael Olbrich <michael.olbrich@gmx.net>
+Copyright (C) 2008-2019 Gael Guennebaud <gael.guennebaud@inria.fr>
+Copyright (C) 2009 Claire Maurice
+Copyright (C) 2009-2013 Hauke Heibel <hauke.heibel@gmail.com>
+Copyright (C) 2009 Keir Mierle <mierle@gmail.com>
+Copyright (C) 2009 Kenneth Riddile <kfriddile@yahoo.com>
+Copyright (C) 2009 Mathieu Gautier <mathieu.gautier@cea.fr>
+Copyright (C) 2009 Ricard Marxer <email@ricardmarxer.com>
+Copyright (C) 2009 Rohit Garg <rpg.314@gmail.com>
+Copyright (C) 2010 Daniel Lowengrub <lowdanie@gmail.com>
+Copyright (C) 2010-2013 Jitse Niesen <jitse@maths.leeds.ac.uk>
+Copyright (C) 2010 Konstantinos Margaritis <markos@freevec.org>
+Copyright (C) 2010 Thomas Capricelli <orzel@freehackers.org>
+Copyright (C) 2010 Vincent Lejeune
+Copyright (C) 2011 Timothy E. Holy <tim.holy@gmail.com >
+Copyright (C) 2012 Alexey Korepanov <kaikaikai@yandex.ru>
+Copyright (C) 2012-2013 Desire Nuentsa <desire.nuentsa_wakam@inria.fr>
+Copyright (C) 2012 Désiré Nuentsa-Wakam <desire.nuentsa_wakam@inria.fr>
+Copyright (C) 2013 Gauthier Brun <brun.gauthier@gmail.com>
+Copyright (C) 2013 Jean Ceccato <jean.ceccato@ensimag.fr>
+Copyright (C) 2013 Nicolas Carre <nicolas.carre@ensimag.fr>
+Copyright (C) 2013 Pavel Holoborodko <pavel@holoborodko.com>
+Copyright (C) 2013 Pierre Zoppitelli <pierre.zoppitelli@ensimag.fr>
+Copyright (C) 2014 Benoit Steiner <benoit.steiner.goog@gmail.com>
+Copyright (C) 2014 Pedro Gonnet (pedro.gonnet@gmail.com)
+Copyright (C) 2014 yoco <peter.xiau@gmail.com>
+Copyright (C) 2016 Eugene Brevdo <ebrevdo@gmail.com>
+Copyright (C) 2016-2018 Rasmus Munk Larsen <rmlarsen@google.com>
+Copyright (C) 2016 Tobias Wood <tobias@spinicist.org.uk>
+Copyright (C) 2020 Antonio Sanchez <cantonios@google.com>
+Copyright (C) 2020 Arm Limited and Contributors
+Copyright (C) 2021 NVIDIA CORPORATION. All rights reserved.
+Copyright (C) 2021 The Eigen Team
+Copyright (C) 2022 The Eigen authors.
+Copyright (C) 2023-2025 Charlie Schlosser <cs.schlosser@gmail.com>
+Copyright (C) 2023 Juraj Oršulić, University of Zagreb <juraj.orsulic@fer.hr>
+Copyright (C) 2024 Charles Schlosser <cs.schlosser@gmail.com>
+
+------------------------------------------------------------------------
+
+Eigen/src/IterativeLinearSolvers/IncompleteLUT.h, under the MPL 2.0 too:
+
+in the SPARSKIT package, Copyright (C) 2005, the Regents of the University of Minnesota
+ released under the terms of the GNU LGPL:
+   http://www-users.cs.umn.edu/~saad/software/SPARSKIT/README
+However, Yousef Saad gave us permission to relicense his ILUT code to MPL2.
 
 ------------------------------------------------------------------------
 

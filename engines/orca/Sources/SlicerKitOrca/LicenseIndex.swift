@@ -49,8 +49,8 @@ struct LicenseEntry {
     }
 
     /// OrcaSlicer first, then the rest by name. An entry says what its row in third-party.json
-    /// says (`SlicerKitOrcaLicensesTests`). A library's last package file has the notices of its
-    /// files whose copyright others hold, which its own license files leave out.
+    /// says (`SlicerKitOrcaLicensesTests`). A library's last package file has the notices and the
+    /// copyright holders of its source files that its own license files leave out.
     static let all: [LicenseEntry] = [
         LicenseEntry(id: "orcacore", name: "OrcaCore (OrcaSlicer's slicing core)", version: "core-v2.5.4-r1",
                      license: "AGPL-3.0-only",
@@ -89,7 +89,7 @@ struct LicenseEntry {
                              .engine("CGAL/LICENSES/GPL-2.0-or-later.txt"), .engine("CGAL/LICENSE.LGPL"),
                              .engine("CGAL/LICENSE.BSL"), .engine("CGAL/LICENSES/MIT.txt"),
                              .engine("CGAL/LICENSES/CC0-1.0.txt"), .engine("CGAL/LICENSE.RFL"),
-                             .package("cgal-polyhedral-envelope.txt")]),
+                             .package("cgal-parts.txt")]),
         inAssimp("clipper", "Clipper", "6.4.2", "BSL-1.0", folder: "clipper",
                  files: [.package("clipper.txt")]),
         inOrcaSlicer("clipper-int128", "Clipper (128-bit integers)", "BSL-1.0", path: "src/libslic3r/Int128.hpp",
@@ -107,9 +107,10 @@ struct LicenseEntry {
                      files: [.engine("Eigen/COPYING.README"), .engine("Eigen/COPYING.MPL2"),
                              .engine("Eigen/COPYING.APACHE"), .engine("Eigen/COPYING.BSD"),
                              .engine("Eigen/COPYING.MINPACK"), .package("eigen-parts.txt")]),
-        LicenseEntry(id: "expat", name: "Expat", version: "2.10.0", license: "MIT",
+        LicenseEntry(id: "expat", name: "Expat", version: "2.10.0", license: "MIT AND CC0-1.0",
                      source: "https://github.com/libexpat/libexpat/releases/tag/R_2_10_0",
-                     files: [.engine("EXPAT/COPYING"), .package("expat-authors.txt")]),
+                     files: [.engine("EXPAT/COPYING"), .package("expat-authors.txt"),
+                             .engine("CGAL/LICENSES/CC0-1.0.txt")]),
         inOrcaSlicer("fast-float", "fast_float", "MIT", folder: "fast_float",
                      files: [.engine("source-notices/fast_float.txt")]),
         // PrusaSlicer deleted the file that carried its notice, and kept the code.
