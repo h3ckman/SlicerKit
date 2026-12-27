@@ -14,7 +14,8 @@
  *
  * resolve_profiles starts from libslic3r's defaults and loads each file of the
  * printer, process, and filament chains, base first, with libslic3r's own JSON
- * loader (which also renames legacy keys); then it applies the overrides.
+ * loader (which also renames legacy keys). Then it picks the build plate the desktop app
+ * would start with, since libslic3r's own default is another, and applies the overrides.
  *
  * Written for SlicerKit. Part of SlicerKitOrca (AGPL-3.0-only).
  */
@@ -24,6 +25,7 @@
 #include <libslic3r/PrintConfig.hpp>
 
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <new>
@@ -229,6 +231,22 @@ sk_status apply_chain(Slic3r::DynamicPrintConfig &config, const std::vector<cons
     return SK_OK;
 }
 
+// The build plate the desktop app starts a printer on when nobody has picked one: the one the
+// printer's profile names (default_bed_type, as a name or as the enum's number), else the High
+// Temp Plate. Orca keeps a bed temperature for each kind of plate, so this decides how hot the
+// bed gets. The same rule as Preset::get_default_bed_type, which needs the desktop's
+// PresetBundle, without its exception for some Bambu Lab models.
+Slic3r::BedType default_plate(const Slic3r::DynamicPrintConfig &printer) {
+    const auto *option = printer.option<Slic3r::ConfigOptionString>("default_bed_type");
+    const std::string named = option == nullptr ? std::string() : option->value;
+    Slic3r::BedType plate;
+    if (Slic3r::ConfigOptionEnum<Slic3r::BedType>::from_string(named, plate) && plate > Slic3r::btDefault &&
+        plate < Slic3r::btCount)
+        return plate;
+    const int number = std::atoi(named.c_str());
+    return number > Slic3r::btDefault && number < Slic3r::btCount ? Slic3r::BedType(number) : Slic3r::btPEI;
+}
+
 } // namespace
 
 void reset_to_defaults(Slic3r::DynamicPrintConfig &config) {
@@ -356,6 +374,7 @@ sk_status resolve_profiles(sk_engine *engine, const char *selection_json, const 
         Slic3r::DynamicPrintConfig config;
         reset_to_defaults(config);
         if ((status = apply_chain(config, printer)) != SK_OK) return status;
+        const Slic3r::BedType plate = default_plate(config);
         if ((status = apply_chain(config, process)) != SK_OK) return status;
         if ((status = apply_chain(config, filament)) != SK_OK) return status;
 
@@ -364,6 +383,7 @@ sk_status resolve_profiles(sk_engine *engine, const char *selection_json, const 
         config.set_key_value("print_settings_id", new Slic3r::ConfigOptionString(process.back()->name));
         config.set_key_value("filament_settings_id", new Slic3r::ConfigOptionStrings({filament.back()->name}));
         config.erase("inherits");
+        config.set_key_value("curr_bed_type", new Slic3r::ConfigOptionEnum<Slic3r::BedType>(plate));
 
         if (selection.contains("overrides")) {
             const json &overrides = selection["overrides"];
