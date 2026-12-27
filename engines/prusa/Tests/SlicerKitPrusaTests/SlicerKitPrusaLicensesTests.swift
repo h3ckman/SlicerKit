@@ -6,13 +6,14 @@ import Testing
 /// The license notices an app shows, read from the built engine's own `Licenses/` folder.
 @Suite("SlicerKitPrusa's license notices")
 struct SlicerKitPrusaLicensesTests {
-    /// Every text in a folder, by path.
+    /// Every text in a folder, by path. TBB's isn't UTF-8, for one letter in a name.
     static func texts(in folder: URL) throws -> [String: String] {
         let folder = folder.resolvingSymlinksInPath()
         let files = try #require(FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey]))
         var texts: [String: String] = [:]
         for case let file as URL in files where try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true {
-            texts[String(file.resolvingSymlinksInPath().path.dropFirst(folder.path.count + 1))] = try String(contentsOf: file, encoding: .utf8)
+            let text = try (try? String(contentsOf: file, encoding: .utf8)) ?? String(contentsOf: file, encoding: .windowsCP1252)
+            texts[String(file.resolvingSymlinksInPath().path.dropFirst(folder.path.count + 1))] = text
         }
         return texts
     }
