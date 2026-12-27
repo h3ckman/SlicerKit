@@ -80,8 +80,9 @@ Each check has a stable identifier, which the report and the scoreboard use:
   and a selection resolves to the same settings every time.
 - **Jobs** (`jobs.*`): each fixture slices with steady progress into G-code that parses and
   agrees with what the engine reported; the same inputs give the same G-code after
-  ``ConformanceSuite/normalized(_:removing:)``; copies become instances; a brim width of 5 mm
-  prints a brim, and 0 prints none; an in-memory mesh, an OBJ file, and a 3MF file slice like
+  ``ConformanceSuite/normalized(_:removing:)``; copies become instances; a part placed at the
+  middle of the bed in the catalog is there in the G-code (`jobs.bedCenter`, skipped when the
+  engine lists no bed); a brim width of 5 mm prints a brim, and 0 prints none; an in-memory mesh, an OBJ file, and a 3MF file slice like
   the same STL; requested thumbnails are in the G-code as PNGs of the sizes asked for;
   `SlicingSession.estimate()` counts triangles and instances; and `SlicingSession.cancel()`
   ends a slice within 500 ms and leaves no file.

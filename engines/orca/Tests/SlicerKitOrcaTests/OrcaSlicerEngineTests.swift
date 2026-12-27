@@ -26,7 +26,7 @@ struct OrcaSlicerEngineTests {
             printer: printer,
             process: try library.process(named: Self.processName, for: printer),
             filament: try library.filament(named: Self.filamentName, for: printer))
-        configuration.overrides = ["curr_bed_type": "Textured PEI Plate", "sparse_infill_density": "15%"]
+        configuration.overrides = ["sparse_infill_density": "15%"]
         return configuration
     }
 
@@ -77,7 +77,8 @@ struct OrcaSlicerEngineTests {
         #expect(values["enable_support"] == "1")
         #expect(values["support_type"] == "tree(auto)")
         #expect(values["sparse_infill_density"] == "25%")
-        #expect(values["textured_plate_temp"] == "65")
+        #expect(values["hot_plate_temp"] == "65")
+        #expect(values["textured_plate_temp"] == "65", "whichever plate the print is on")
     }
 
     #if canImport(UIKit)
@@ -300,6 +301,9 @@ struct OrcaSlicerEngineTests {
         #expect(k1c.allSatisfy { $0.name.hasPrefix("Creality K1C ") }, "\(k1c.map(\.name))")
         #expect(k1c.compactMap(\.nozzleDiameter).sorted() == [0.4, 0.6, 0.8])
         #expect(library.printers(vendor: "Nobody", model: "Printer 9000").isEmpty)
+        // It has this one, under a name that people don't use.
+        #expect(library.printers(vendor: "Creality", model: "Ender-5 Pro").isEmpty)
+        #expect(!library.printers(vendor: "Creality", model: "Ender-5 Pro (2019)").isEmpty)
         // Every printer that ships is the one match for its own make, model, and nozzle.
         for printer in library.printers {
             let model = try #require(printer.model, "\(printer.name)")
@@ -381,7 +385,6 @@ struct OrcaSlicerEngineTests {
         let metadata = try GCodeDocument.metadata(contentsOf: output)
         #expect(metadata.layerHeight == 0.2)
         let text = try String(contentsOf: output, encoding: .utf8)
-        #expect(text.contains("M190 S55"), "the PEI plate's bed temperature")
         #expect(text.contains(";TYPE:Outer wall"))
     }
 
@@ -501,7 +504,6 @@ struct OrcaConformanceTests {
         options.printer = OrcaSlicerEngineTests.printerName
         options.process = OrcaSlicerEngineTests.processName
         options.filament = OrcaSlicerEngineTests.filamentName
-        options.overrides = ["curr_bed_type": "Textured PEI Plate"]
         if try await OrcaSlicerEngineTests.isRelease060() {
             options.skippedChecks["jobs.brim"] = "release 0.6.0 doesn't map a brim's kind: https://github.com/h3ckman/SlicerKit/issues/134"
         }

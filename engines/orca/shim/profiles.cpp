@@ -14,16 +14,20 @@
  *
  * resolve_profiles starts from libslic3r's defaults and loads each file of the
  * printer, process, and filament chains, base first, with libslic3r's own JSON
- * loader (which also renames legacy keys); then it applies the overrides.
+ * loader (which also renames legacy keys). Then it picks the build plate the desktop app
+ * would start with, since libslic3r's own default is another, and applies the overrides.
  *
  * Written for SlicerKit. Part of SlicerKitOrca (AGPL-3.0-only).
  */
 #include "shim.hpp"
 
+#include <libslic3r/BoundingBox.hpp>
 #include <libslic3r/Config.hpp>
+#include <libslic3r/GCode/Thumbnails.hpp>
 #include <libslic3r/PrintConfig.hpp>
 
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <new>
@@ -61,6 +65,16 @@ std::vector<std::string> string_list(const json &value) {
     }
     names.erase(std::remove(names.begin(), names.end(), std::string()), names.end());
     return names;
+}
+
+// A setting that profiles write as one text or as an array of its parts, as the one text that
+// libslic3r's own readers take.
+std::string joined(const json &value) {
+    if (!value.is_array()) return first_string(value);
+    std::string text;
+    for (const json &item : value)
+        if (item.is_string()) text += (text.empty() ? "" : ",") + item.get<std::string>();
+    return text;
 }
 
 bool is_true(const json &value) {
@@ -112,6 +126,13 @@ void index_vendor(ProfileIndex &index, const fs::path &bundle, std::vector<std::
                 }
                 if (profile.contains("compatible_printers"))
                     entry.compatible_printers = string_list(profile["compatible_printers"]);
+                if (profile.contains("printable_area")) entry.printable_area = joined(profile["printable_area"]);
+                if (profile.contains("printable_height"))
+                    entry.printable_height = std::strtod(first_string(profile["printable_height"]).c_str(), nullptr);
+                if (profile.contains("thumbnails")) entry.thumbnails = joined(profile["thumbnails"]);
+                if (profile.contains("thumbnails_format"))
+                    entry.thumbnails_format = first_string(profile["thumbnails_format"]);
+                if (profile.contains("filament_type")) entry.filament_type = first_string(profile["filament_type"]);
             } catch (const std::exception &error) {
                 problems.push_back(entry.path + ": " + error.what());
                 continue;
@@ -133,15 +154,52 @@ const ProfileEntry *parent_of(const ProfileIndex &index, const ProfileEntry &ent
 }
 
 // What a profile has under a key: from its own file, or else from the nearest parent whose
-// file has the key. Empty (or 0) when none has.
+// file has the key. No value when none has.
 template <typename Value>
-Value inherited(const ProfileIndex &index, const ProfileEntry &profile, std::optional<Value> ProfileEntry::*key) {
+std::optional<Value> stated(const ProfileIndex &index, const ProfileEntry &profile,
+                            std::optional<Value> ProfileEntry::*key) {
     const ProfileEntry *entry = &profile;
     for (int depth = 0; entry != nullptr && depth < kMaxInheritanceDepth; ++depth) {
-        if (entry->*key) return *(entry->*key);
+        if (entry->*key) return entry->*key;
         entry = parent_of(index, *entry);
     }
-    return Value();
+    return std::nullopt;
+}
+
+// The same, empty (or 0) when none has the key.
+template <typename Value>
+Value inherited(const ProfileIndex &index, const ProfileEntry &profile, std::optional<Value> ProfileEntry::*key) {
+    return stated(index, profile, key).value_or(Value());
+}
+
+// The corners of a printer's bed, read the way the slicer reads them for bed_box (job.cpp).
+// Null when the profiles don't say, or not with corners that enclose anything.
+json bed_outline(const std::string &printable_area) {
+    Slic3r::ConfigOptionPoints area;
+    if (!area.deserialize(printable_area) || area.values.size() < 3) return nullptr;
+    const Slic3r::BoundingBoxf box(area.values);
+    if (box.size().x() <= 0 || box.size().y() <= 0) return nullptr;
+    json corners = json::array();
+    for (const Slic3r::Vec2d &corner : area.values) corners.push_back({corner.x(), corner.y()});
+    return corners;
+}
+
+// The pictures a printer wants, read the way the slicer reads them. A size without a format is
+// in the printer's thumbnails_format, else a PNG, which is what the slicer takes it for. Null
+// when the profiles don't say, when they can't be read, or when they want only formats a job
+// can't ask for (SlicerKit's are PNG, JPG and QOI).
+json pictures(const std::optional<std::string> &thumbnails, const std::string &format) {
+    using Slic3r::GCodeThumbnailsFormat;
+    if (!thumbnails) return nullptr;
+    const auto [wanted, errors] = Slic3r::GCodeThumbnails::make_and_check_thumbnail_list(*thumbnails, format);
+    if (errors != Slic3r::ThumbnailErrors()) return nullptr;
+    json pictures = json::array();
+    for (const auto &[kind, size] : wanted) {
+        const char *name = kind == GCodeThumbnailsFormat::PNG ? "png" : kind == GCodeThumbnailsFormat::JPG ? "jpg"
+                         : kind == GCodeThumbnailsFormat::QOI ? "qoi" : nullptr;
+        if (name != nullptr) pictures.push_back({{"width", int(size.x())}, {"height", int(size.y())}, {"format", name}});
+    }
+    return pictures.empty() && !wanted.empty() ? json(nullptr) : pictures;
 }
 
 // Whether a process or filament names the printer among those it's meant for. The catalog
@@ -229,6 +287,22 @@ sk_status apply_chain(Slic3r::DynamicPrintConfig &config, const std::vector<cons
     return SK_OK;
 }
 
+// The build plate the desktop app starts a printer on when nobody has picked one: the one the
+// printer's profile names (default_bed_type, as a name or as the enum's number), else the High
+// Temp Plate. Orca keeps a bed temperature for each kind of plate, so this decides how hot the
+// bed gets. The same rule as Preset::get_default_bed_type, which needs the desktop's
+// PresetBundle, without its exception for some Bambu Lab models.
+Slic3r::BedType default_plate(const Slic3r::DynamicPrintConfig &printer) {
+    const auto *option = printer.option<Slic3r::ConfigOptionString>("default_bed_type");
+    const std::string named = option == nullptr ? std::string() : option->value;
+    Slic3r::BedType plate;
+    if (Slic3r::ConfigOptionEnum<Slic3r::BedType>::from_string(named, plate) && plate > Slic3r::btDefault &&
+        plate < Slic3r::btCount)
+        return plate;
+    const int number = std::atoi(named.c_str());
+    return number > Slic3r::btDefault && number < Slic3r::btCount ? Slic3r::BedType(number) : Slic3r::btPEI;
+}
+
 } // namespace
 
 void reset_to_defaults(Slic3r::DynamicPrintConfig &config) {
@@ -296,6 +370,11 @@ sk_status load_profiles(sk_engine *engine, const char *folder_path, const char *
                         default_id(index, entry, "process", inherited(index, entry, &ProfileEntry::default_process));
                     printer["default_filament"] =
                         default_id(index, entry, "filament", inherited(index, entry, &ProfileEntry::default_filament));
+                    const double height = inherited(index, entry, &ProfileEntry::printable_height);
+                    printer["bed_outline"] = bed_outline(inherited(index, entry, &ProfileEntry::printable_area));
+                    printer["printable_height"] = height > 0 ? json(height) : json(nullptr);
+                    printer["thumbnails"] = pictures(stated(index, entry, &ProfileEntry::thumbnails),
+                                                     inherited(index, entry, &ProfileEntry::thumbnails_format));
                     printers.push_back(std::move(printer));
                 } else {
                     json profile = {{"id", catalog_id(entry)}, {"name", entry.name}, {"vendor", entry.vendor}};
@@ -303,6 +382,10 @@ sk_status load_profiles(sk_engine *engine, const char *folder_path, const char *
                     for (const std::string &printer : inherited(index, entry, &ProfileEntry::compatible_printers))
                         ids.push_back(entry.vendor + "/" + printer);
                     profile["compatible_printers"] = ids.empty() ? json(nullptr) : std::move(ids);
+                    if (entry.type == "filament") {
+                        const std::string material = inherited(index, entry, &ProfileEntry::filament_type);
+                        profile["material"] = material.empty() ? json(nullptr) : json(material);
+                    }
                     (entry.type == "process" ? processes : filaments).push_back(std::move(profile));
                 }
             }
@@ -356,6 +439,7 @@ sk_status resolve_profiles(sk_engine *engine, const char *selection_json, const 
         Slic3r::DynamicPrintConfig config;
         reset_to_defaults(config);
         if ((status = apply_chain(config, printer)) != SK_OK) return status;
+        const Slic3r::BedType plate = default_plate(config);
         if ((status = apply_chain(config, process)) != SK_OK) return status;
         if ((status = apply_chain(config, filament)) != SK_OK) return status;
 
@@ -364,6 +448,7 @@ sk_status resolve_profiles(sk_engine *engine, const char *selection_json, const 
         config.set_key_value("print_settings_id", new Slic3r::ConfigOptionString(process.back()->name));
         config.set_key_value("filament_settings_id", new Slic3r::ConfigOptionStrings({filament.back()->name}));
         config.erase("inherits");
+        config.set_key_value("curr_bed_type", new Slic3r::ConfigOptionEnum<Slic3r::BedType>(plate));
 
         if (selection.contains("overrides")) {
             const json &overrides = selection["overrides"];

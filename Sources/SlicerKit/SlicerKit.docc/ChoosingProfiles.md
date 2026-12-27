@@ -62,32 +62,63 @@ if let process = library.defaultProcess(for: printer),
 When the profiles name nothing that fits, the answer is `nil`: show the list with nothing
 picked. For a person who prefers a material, pass it, as in
 `defaultFilament(for: printer, material: "PETG")`; the answer is a filament of that material or
-nothing, never another one.
+nothing, never another one. ``FilamentProfile/material`` says what a filament is made of. Read
+that rather than the name: a slicer can call its plain TPU "Generic FLEX". A grade can be added,
+as in `"PLA Silk"`. Ask with the slicer's word for the material: OrcaSlicer lists nylon as "PA",
+so `"Nylon"` finds nothing there.
+
+### Draw the printer's bed
+
+``PrinterProfile/bedOutline`` has the corners of the area the printer prints on, in the
+printer's own coordinates, and ``PrinterProfile/printableHeight`` how tall a print can be, both
+in millimeters:
+
+```swift
+if let outline = printer.bedOutline, let center = printer.bedCenter {
+    drawBed(outline.map { $0 - center })   // around the point a model's transform is relative to
+}
+```
+
+Don't take the bed to start at zero: the Creality CR-6 SE's runs from 5 to 230 mm. What's in the
+G-code is in the printer's coordinates, and a ``Plate/Model/transform`` is relative to
+``PrinterProfile/bedCenter``. All of these are `nil` when the slicer's profiles don't say: ask
+the person for the size, and don't draw another printer's bed.
+
+``PrinterProfile/thumbnails`` has the pictures the printer's screen shows, ready to set as the
+configuration's ``SlicingSession/Configuration/thumbnails``.
 
 ### Find a printer you saved
 
-``ProfileLibrary/matchingPrinter(vendor:model:nozzleDiameter:)`` finds the slicer's profile for
-a printer your app knows by make, model, and nozzle:
+When a person has chosen a printer, save the name of its profile beside the make, the model, and
+the nozzle, and look for that name first. Make, model, and nozzle alone often fit several
+profiles: in PrusaSlicer 3.0 that's so for 136 of 170 printers. An app that saved only those
+would have to ask again every time it opens the printer.
+
+For a printer without a saved name, or whose name is gone from the profiles,
+``ProfileLibrary/matchingPrinter(vendor:model:nozzleDiameter:)`` finds the profile by make, model,
+and nozzle:
 
 ```swift
-let vendor = "Creality", model = "Ender-3 Pro"
-if let printer = library.matchingPrinter(vendor: vendor, model: model, nozzleDiameter: 0.4) {
+if let profileName = saved.profileName, let printer = try? library.printer(named: profileName) {
+    select(printer)
+} else if let printer = library.matchingPrinter(vendor: saved.make, model: saved.model,
+                                                nozzleDiameter: saved.nozzle) {
     select(printer)
 } else {
-    let choices = library.printers(vendor: vendor, model: model)
-    if choices.isEmpty {
-        showNotCarried(model)   // This slicer doesn't carry the printer. Don't pick another.
-    } else {
-        offer(choices)          // It does, but the person has to choose.
-    }
+    let choices = library.printers(vendor: saved.make, model: saved.model)
+    offer(choices.isEmpty ? library.printers : choices)   // The person has to choose.
 }
 ```
 
 It answers only when exactly one profile fits. `nil` means that none does, or that several fit
 equally: the slicer may have the printer with other nozzles, or one profile for each firmware.
 ``ProfileLibrary/printers(vendor:model:)`` lists them all, with any nozzle, and without a make
-it lists every make that has the model. Only when that list is empty does the slicer not carry
-the printer.
+it lists every make that has the model. Both also find a profile by the other models it stands
+for (``PrinterProfile/otherModelNames``).
+
+An empty list means that no profile has this name, which isn't always that the slicer lacks the
+printer: it may call it something else. "Ender-5 Pro" finds nothing in OrcaSlicer, which calls it
+"Ender-5 Pro (2019)". So say that you didn't find it, offer every printer, and don't pick one.
 
 When your app doesn't know the nozzle, leave it out: the answer is the profile with 0.4 mm, or
 the only one there is.
@@ -112,8 +143,8 @@ own, not as 0 or off.
 ``ProfileLibrary/printer(named:)``, ``ProfileLibrary/process(named:for:)``, and
 ``ProfileLibrary/filament(named:for:)`` accept a profile's name or its identifier, and throw
 ``ProfileLibrary/LookupError/notFound(kind:name:)`` when the library has no such profile for
-that printer. Store the identifier, ``PrinterProfile/id``, to remember a person's choice: it's
-stable within its library.
+that printer. The identifier, such as ``PrinterProfile/id``, is stable within its library; the
+name is what another slicer's library may have too.
 
 ### Move a configuration to another engine
 
@@ -136,13 +167,14 @@ if !report.isLossless {
 Carrying picks the printer of the same make and model
 (``ProfileLibrary/matchingPrinter(for:)``), with the same nozzle when both profiles say;
 then the process with the same name, or else the same layer height; and the filament with the
-same name, or else the same material, preferring generic ones. Common settings carry as they
-are. Engine-native overrides don't, because they name the old engine's settings; the
+same name, or else the same material, preferring generic ones. A filled filament goes to one with
+the same filler, or else to a plain one, or else to one with another filler. Common settings
+carry as they are. Engine-native overrides don't, because they name the old engine's settings; the
 ``SlicingSession/Configuration/CarryReport`` lists them along with every profile that changed.
 
 When no one printer fits, carrying throws ``ProfileLibrary/LookupError/notFound(kind:name:)``.
-Offer the other library's ``ProfileLibrary/printers(vendor:model:)`` then, as for a saved
-printer.
+Offer the other library's ``ProfileLibrary/printers(vendor:model:)`` then, or every printer when
+that's empty, as for a saved printer.
 
 Translating whole profiles between engines is lossy by nature. Show the report to the person
 rather than switching silently.

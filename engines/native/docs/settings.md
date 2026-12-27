@@ -39,6 +39,9 @@ A profile folder holds JSON files, one profile each:
 - A printer's `default_process` and `default_filament` are the ids of the profiles it starts with.
   Both are optional. One that isn't in the folder, or isn't meant for the printer, is a warning, and
   the catalog says `null`.
+- The catalog gives a printer's `bed_outline` from its `bed_width` and `bed_depth`, when the profile
+  has both, and its `printable_height` from `max_print_height`. A setting's default isn't the
+  profile's word, so without them the catalog says `null`.
 - `resolve_profiles` starts from the registry defaults, then applies the printer, the process, the
   first filament, then the overrides (each must be a known key). The result is a flat map of every
   key with its value as a string. Multiple filaments are `SK_ERR_UNSUPPORTED` in N0.

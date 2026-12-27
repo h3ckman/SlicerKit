@@ -169,7 +169,17 @@ public final class ProfileLibrary: Sendable {                  // one engine's c
     public func defaultFilament(for printer: PrinterProfile, material: String? = nil) -> FilamentProfile?
     public func matchingPrinter(for other: PrinterProfile) -> PrinterProfile?   // across engines, when exactly one fits
     public func matchingPrinter(vendor: String?, model: String, nozzleDiameter: Double? = nil) -> PrinterProfile?  // a saved one, when exactly one fits
-    public func printers(vendor: String?, model: String) -> [PrinterProfile]    // with any nozzle; empty: not carried
+    public func printers(vendor: String?, model: String) -> [PrinterProfile]    // with any nozzle; empty: none by this name
+}
+public struct PrinterProfile: Sendable, Hashable, Identifiable {
+    public var id, name, vendor: String, model: String?, otherModelNames: [String], nozzleDiameter: Double?
+    public var bedOutline: [SIMD2<Double>]?                    // the corners, in mm and the printer's own coordinates
+    public var bedCenter: SIMD2<Double>? { get }               // what a model's transform is relative to
+    public var printableHeight: Double?                        // mm
+    public var thumbnails: [SlicingSession.ThumbnailSpecification]?  // for its screen; empty: none, nil: not said
+}
+public struct FilamentProfile: Sendable, Hashable, Identifiable {
+    public var id, name: String, vendor: String?, material: String?  // "PETG", "PLA-CF"
 }
 
 public struct CommonSetting: RawRepresentable, Hashable, Sendable {  // ../engines.md › Common settings
@@ -204,8 +214,9 @@ SlicerKit is the one layer between an app and a slicer. **An app asks SlicerKit,
 | When the person | The app calls |
 |---|---|
 | picks a slicer | `descriptor` and `availability`: its name, version and capabilities. What it can't do stays hidden |
-| opens a printer they saved | `bundledProfiles` (or `profiles(contentsOf:)`), then `matchingPrinter(vendor:model:nozzleDiameter:)`. `nil` means no one profile fits: offer `printers(vendor:model:)`, which has the printer with other nozzles, or several that fit equally. Only when that's empty does this slicer not carry it: say so |
+| opens a printer they saved | `bundledProfiles` (or `profiles(contentsOf:)`), then `printer(named:)` with the name of the profile they chose, which the app saved with the make, model and nozzle. Only without one that's still there: `matchingPrinter(vendor:model:nozzleDiameter:)`. By make, model and nozzle alone, 136 of PrusaSlicer 3.0's 170 printers fit equally with another, so the app would ask at every opening. `nil` means no one profile fits: offer `printers(vendor:model:)`, which has the printer with other nozzles, or several that fit equally. When that's empty, no profile has the name, though the slicer may call the printer something else ("Ender-5 Pro" is "Ender-5 Pro (2019)" in OrcaSlicer): offer every printer |
 | picks a printer | `printers`, then `defaultProcess(for:)` and `defaultFilament(for:material:)` for what it starts with. `nil` means nothing is picked yet |
+| looks at the plate | `bedOutline`, `bedCenter` and `printableHeight` of the printer. `nil` means the profiles don't say: ask for the size, don't draw another printer's bed |
 | picks a print setting or a filament | `processes(for:)` and `filaments(for:)`: only what fits the printer |
 | looks at the settings | `commonSettings(for:)` for the values the choice comes with, where a missing one is the profile's own; `settingsSchema` for every setting's label, limits and choices |
 | changes a setting | `Configuration.common` for the 13 shared settings, `Configuration.overrides` for any other, under its key in the schema |

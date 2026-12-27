@@ -150,10 +150,17 @@ struct CatalogDocument: Codable, Equatable {
         var nozzleDiameter: Double?
         var defaultProcess: String?
         var defaultFilament: String?
+        var otherModelNames: [String]?
+        var bedOutline: [SIMD2<Double>]?
+        var printableHeight: Double?
+        var thumbnails: [JobDocument.Thumbnail]?
 
         enum CodingKeys: String, CodingKey {
-            case id, name, vendor, model
+            case id, name, vendor, model, thumbnails
+            case otherModelNames = "other_model_names"
             case nozzleDiameter = "nozzle_diameter"
+            case bedOutline = "bed_outline"
+            case printableHeight = "printable_height"
             case defaultProcess = "default_process"
             case defaultFilament = "default_filament"
         }
@@ -163,10 +170,12 @@ struct CatalogDocument: Codable, Equatable {
         var id: String
         var name: String
         var vendor: String?
+        /// Filaments only.
+        var material: String?
         var compatiblePrinters: [String]?
 
         enum CodingKeys: String, CodingKey {
-            case id, name, vendor
+            case id, name, vendor, material
             case compatiblePrinters = "compatible_printers"
         }
     }

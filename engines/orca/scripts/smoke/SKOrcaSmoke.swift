@@ -4,7 +4,11 @@
 // through SlicerKit's C ABI, without SlicerKit's Swift layer. It loads the bundled profiles,
 // resolves an Ender-3 Pro selection, slices a 20 mm cube (from an STL file and from an
 // in-memory mesh), checks cancel and two error paths, and writes what happened to
-// Documents/smoke.txt (also shown on screen). Built and packaged by build-smoke.sh.
+// Documents/smoke.txt (also shown on screen). Built and packaged by build-smoke.sh; run-smoke.sh
+// runs it on a simulator and says whether it passed.
+//
+// Launch arguments: `-firstSliceThreads 2` limits the first slice of the process to two threads
+// (without it, one per core), and `-exitWhenDone YES` ends the app after the last check.
 //
 // Part of SlicerKitOrca (AGPL-3.0-only).
 import Darwin
@@ -42,6 +46,27 @@ func footprintMB() -> Double {
         }
     }
     return result == KERN_SUCCESS ? Double(info.phys_footprint) / 1_048_576 : -1
+}
+
+/// Ends the process when the checks don't: a slice that hangs can't be cancelled.
+final class Watchdog: Sendable {
+    private let done = DispatchSemaphore(value: 0)
+
+    init(seconds: Int) {
+        Thread { [done] in
+            guard done.wait(timeout: .now() + .seconds(seconds)) == .timedOut else { return }
+            say("  FAIL no result after \(seconds) s")
+            endProcess(status: 1)
+        }.start()
+    }
+
+    func stop() { done.signal() }
+}
+
+/// Ends the app at once: exit() would wait for the engine's threads, which may hang.
+func endProcess(status: Int32) -> Never {
+    fflush(stdout)
+    _exit(status)
 }
 
 // MARK: - The engine
@@ -183,8 +208,7 @@ func smoke() {
         "printer": "Creality/Creality Ender-3 Pro 0.4 nozzle",
         "process": "Creality/0.20mm Standard @Creality Ender3 Pro 0.4",
         "filaments": ["OrcaFilamentLibrary/Generic PLA @System"],
-        // Orca's default plate is the Cool Plate (PLA bed at 35 °C); pick the Ender's PEI plate.
-        "overrides": ["sparse_infill_density": "15%", "curr_bed_type": "Textured PEI Plate"],
+        "overrides": ["sparse_infill_density": "15%"],
     ]
     var configText: UnsafePointer<CChar>?
     t = Date()
@@ -199,7 +223,10 @@ func smoke() {
     check(table.resolve_profiles(handle, json(badSelection), &bad) == SK_ERR_INVALID_CONFIG, "an unknown override is SK_ERR_INVALID_CONFIG: \(engine.lastError())")
     guard resolved == SK_OK else { return say("Stopping: no config.") }
 
-    // Slice a cube from an STL file.
+    // Slice a cube from an STL file. It's the first slice of the process, when Orca sets up its
+    // worker threads, so a limit on the threads matters here and not in the slices after it.
+    let limit = UserDefaults.standard.integer(forKey: "firstSliceThreads")
+    let threads = limit > 0 ? limit : ProcessInfo.processInfo.activeProcessorCount
     let stl = temp.appending(path: "cube_20mm.stl")
     try? writeSTL(size: 20, to: stl)
     let gcode = URL.documentsDirectory.appending(path: "cube_20mm.gcode")
@@ -207,8 +234,9 @@ func smoke() {
     let job: [String: Any] = ["config": config,
                               "objects": [["name": "cube_20mm", "path": stl.path, "copies": 1]],
                               "outputs": ["gcode_path": gcode.path],
-                              "options": ["label_objects": true, "max_threads": ProcessInfo.processInfo.activeProcessorCount]]
+                              "options": ["label_objects": true, "max_threads": threads]]
     let before = footprintMB()
+    say("    the first slice: \(threads) of \(ProcessInfo.processInfo.activeProcessorCount) threads")
     let (status, result, progress, seconds) = runJob(engine, job)
     let stats = result["statistics"] as? [String: Any] ?? [:]
     check(status == SK_OK, "slice cube_20mm.stl in \(String(format: "%.2f", seconds)) s: \(status == SK_OK ? json(stats) : "\(status.rawValue) \(result["error"] ?? "")")")
@@ -221,6 +249,7 @@ func smoke() {
         check(text.contains("EXCLUDE_OBJECT_DEFINE") || text.contains("; printing object"), "objects are labeled")
         check((stats["layers"] as? Int ?? 0) >= 99, "about 100 layers at 0.2 mm")
         say("    header: " + lines.prefix(8).joined(separator: " | "))
+        check(lines.contains { $0.hasPrefix("M190 S55") }, "the bed is heated to 55 °C, PLA's temperature for the desktop app's plate")
         say("    temps: " + lines.filter { $0.hasPrefix("M140") || $0.hasPrefix("M190") || $0.hasPrefix("M109") }.prefix(3).joined(separator: " | "))
         // A second run must give the same G-code apart from the timestamp line.
         let gcode2 = URL.documentsDirectory.appending(path: "cube_20mm_again.gcode")
@@ -269,9 +298,13 @@ func smoke() {
 @MainActor final class Model: ObservableObject {
     @Published var text = "Slicing…"
     init() {
+        setvbuf(stdout, nil, _IOLBF, 0)  // a line at a time, so a crash doesn't take the last ones
         // job_run blocks, so it gets its own thread (libslic3r wants a deep stack).
         let thread = Thread {
+            let watchdog = Watchdog(seconds: 60)
             smoke()
+            watchdog.stop()
+            if UserDefaults.standard.bool(forKey: "exitWhenDone") { endProcess(status: 0) }
             let text = Log.shared.lines.joined(separator: "\n")
             DispatchQueue.main.async { self.text = text }
         }

@@ -28,13 +28,17 @@ An app reads every notice, each with its full text, from `SlicerKitOrcaLicenses.
 
 | File | From |
 |---|---|
-| `OrcaSlicer-credit.txt` | Our own words, ahead of OrcaSlicer's license: what it's built on, from its `README.md` at v2.5.4, and the copyleft code in its sources, from those files' headers (or, for Math-PlanePath and VisiLibity, the originals') |
+| `OrcaSlicer-credit.txt` | Our own words, ahead of OrcaSlicer's license: what it's built on, from its `README.md` at v2.5.4, and the code from elsewhere in its sources: the copyleft code with its copyright lines, from those files' headers (or, for Math-PlanePath, VisiLibity, Marlin, Grbl and Klipper, the originals'; QIDI's slicer states none), and the names of four projects under MIT and BSD, whose texts are files of their own below. It also names the page that `enum_bitmask.hpp` is adapted from, which states no license ([#143](https://github.com/h3ckman/SlicerKit/issues/143)) |
 | `agg.txt` | Anti-Grain Geometry: `deps_src/agg/copying` in h3ckman/OrcaCore at `03285e70`; SlicerKit takes its Modified BSD license |
 | `stb_dxt.txt` | stb_dxt: the header of `deps_src/stb_dxt/stb_dxt.h` there |
 | `OCCT_LGPL_EXCEPTION.txt` | Open CASCADE Technology 8.0.1's source, the file of that name |
 | `libjpeg-turbo-README.ijg` | libjpeg-turbo 3.2.0's `README.ijg`: the IJG license its `LICENSE.md` points to |
 | `libjpeg-turbo-neon.txt` | libjpeg-turbo 3.2.0: the zlib license in the header of `simd/arm/jidctint-neon.c` |
 | `boost-polygon.txt`, `clipper-int128.txt`, `filament-mixer.txt` | The headers of `Geometry/MedialAxis.cpp`, `Int128.hpp` and `FilamentMixerModel.hpp` in OrcaCore's `src/libslic3r/` at `03285e70` |
+| `fast-quadric-mesh-simplification.txt` | The header of `src.cmd/Simplify.h`, and `LICENSE.md`, of https://github.com/sp4cerat/Fast-Quadric-Mesh-Simplification |
+| `moller-ray-triangle.txt` | The header of `Volume_02/Number_1/Moller1997a/raytri.c`, which states no terms, and `LICENSE`, of https://github.com/erich666/jgt-code, whose README has its code under MIT |
+| `rgb-hsv-conversion.txt` | The header of https://gist.github.com/fairlight1337/4935ae72bcbcc1ba5c72 |
+| `smallvcm.txt` | The header of `src/frame.hxx` in https://github.com/SmallVCM/SmallVCM |
 | `stb-truetype.txt` | OrcaCore's `deps_src/imgui/imstb_truetype.h` there |
 | `shared-ptr.txt` | The header of OrcaCore's `src/libslic3r/clonable_ptr.hpp`, and `LICENSE.txt` of https://github.com/SRombauts/shared_ptr |
 | `geometric-tools.txt` | `GTE/Mathematics/Polynomial1.h` of https://github.com/davideberly/GeometricTools at `961c680d`, the version of August 2023; OrcaSlicer's `MeasureUtils.hpp` links to the project |

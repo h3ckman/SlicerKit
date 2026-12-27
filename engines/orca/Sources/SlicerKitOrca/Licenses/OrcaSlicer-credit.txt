@@ -23,5 +23,25 @@ Its sources also hold code from these projects:
 - Small-Area-Flow-Comp by Alexander Þór, under the GNU General Public License, version 3 (https://github.com/Alexander-T-Moss/Small-Area-Flow-Comp)
 - VisiLibity, under the GNU Lesser General Public License, version 3 or later (https://github.com/karlobermeyer/VisiLibity1)
   Copyright (C) 2008 Karl J. Obermeyer
+- Marlin, under the GNU General Public License, version 3 or later (how speed carries over between moves, corners and arcs, for the print time; https://github.com/MarlinFirmware/Marlin)
+  Copyright (c) 2020 MarlinFirmware
+  Based on Sprinter and grbl.
+  Copyright (c) 2011 Camiel Gubbels / Erik van der Zalm
+- Grbl, through Prusa's firmware, under the GNU General Public License, version 3 or later (arcs, for the print time; https://github.com/prusa3d/Prusa-Firmware)
+  Copyright (c) 2009-2011 Simen Svale Skogsrud
+  Copyright (c) 2011 Sungeun K. Jeon
+  Copyright (c) 2020 Brad Hochgesang
+- Klipper, under the GNU General Public License, version 3 (planning ahead, for the print time; https://github.com/Klipper3d/klipper)
+  Copyright (C) 2016-2025 Kevin O'Connor
+- QIDI's slicer, under the GNU Affero General Public License, version 3 (resonance avoidance; https://github.com/QIDITECH/QIDIStudio and https://github.com/QIDITECH/QIDISlicer)
+
+And from these, whose licenses have notices of their own:
+
+- Fast-Quadric-Mesh-Simplification, by Sven Forstmann (simpler meshes; https://github.com/sp4cerat/Fast-Quadric-Mesh-Simplification)
+- SmallVCM, by Tomas Davidovic (placing seams; https://github.com/SmallVCM/SmallVCM)
+- A conversion between RGB and HSV colors, by Jan Winkler (https://gist.github.com/fairlight1337/4935ae72bcbcc1ba5c72)
+- A test for where a ray meets a triangle, by Tomas Möller (https://github.com/erich666/jgt-code)
+
+And a class for sets of options, adapted from "Type-safe Bitmasks in C++" on General Protection Fault, a page that states no license (https://gpfault.net/posts/typesafe-bitmasks.txt.html).
 
 The full texts of the GNU General Public License and the GNU Lesser General Public License, version 3, are in the GMP notice. OrcaSlicer's own license follows.

@@ -149,6 +149,28 @@ fn a_printer_names_what_it_starts_with() {
 }
 
 #[test]
+fn a_printer_says_how_big_its_bed_is() {
+    let dir = tempfile::tempdir().unwrap();
+    let write = |name: &str, settings: &str| {
+        let id = name.trim_end_matches(".json");
+        let body = format!(r#"{{"type":"printer","id":"{id}","name":"{id}","settings":{settings}}}"#);
+        std::fs::write(dir.path().join(name), body).unwrap();
+    };
+    write("a.json", r#"{"bed_width":"235","bed_depth":"220.5","max_print_height":"250"}"#);
+    write("b.json", r#"{"bed_width":"235"}"#);
+    write("c.json", "{}");
+    let catalog = profiles::load_folder(dir.path()).unwrap();
+    let json: serde_json::Value = serde_json::from_str(&catalog.to_json()).unwrap();
+    assert_eq!(json["printers"][0]["bed_outline"], serde_json::json!([[0.0, 0.0], [235.0, 0.0], [235.0, 220.5], [0.0, 220.5]]));
+    assert_eq!(json["printers"][0]["printable_height"], 250.0);
+    // The settings' own defaults aren't the profile's word: half a bed, or none, is left out.
+    for printer in [1, 2] {
+        assert!(json["printers"][printer]["bed_outline"].is_null());
+        assert!(json["printers"][printer]["printable_height"].is_null());
+    }
+}
+
+#[test]
 fn duplicate_profile_ids_are_an_error() {
     let dir = tempfile::tempdir().unwrap();
     for name in ["a.json", "b.json"] {
@@ -166,6 +188,9 @@ fn the_bundled_profiles_are_valid() {
     for printer in catalog.of(ProfileKind::Printer) {
         assert_eq!(printer.default_process.as_deref(), Some("0.20mm-shell"));
         assert_eq!(printer.default_filament.as_deref(), Some("generic-pla"));
+        for key in ["bed_width", "bed_depth", "max_print_height"] {
+            assert!(printer.settings.contains_key(key), "{} doesn't say its {key}", printer.id);
+        }
         for process in catalog.of(ProfileKind::Process) {
             let selection = Selection {
                 printer: printer.id.clone(),

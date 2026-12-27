@@ -292,7 +292,9 @@ static int sktest_check_value(const sktest_setting *setting, const char *value, 
 static const char sktest_builtin_profiles[] =
     "{\"printers\":["
     "{\"id\":\"SKTest/Cube Printer 0.4\",\"name\":\"Cube Printer 0.4 nozzle\",\"vendor\":\"SKTest\","
-    "\"model\":\"Cube Printer\",\"nozzle_diameter\":0.4,\"default_process\":\"SKTest/0.20mm Standard\","
+    "\"model\":\"Cube Printer\",\"other_model_names\":[\"Cube Printer+\"],\"nozzle_diameter\":0.4,"
+    "\"thumbnails\":[{\"width\":96,\"height\":96,\"format\":\"png\"},{\"width\":300,\"height\":300,\"format\":\"png\"}],"
+    "\"default_process\":\"SKTest/0.20mm Standard\","
     "\"default_filament\":\"SKTest/Generic PLA\",\"settings\":{\"bed_size\":\"220\",\"max_height\":\"250\"}},"
     "{\"id\":\"SKTest/Big Cube Printer 0.6\",\"name\":\"Big Cube Printer 0.6 nozzle\",\"vendor\":\"SKTest\","
     "\"model\":\"Big Cube Printer\",\"nozzle_diameter\":0.6,\"settings\":{\"bed_size\":\"300\",\"max_height\":\"300\"}}],"
@@ -304,9 +306,9 @@ static const char sktest_builtin_profiles[] =
     "{\"id\":\"SKTest/0.30mm Draft\",\"name\":\"0.30mm Draft\",\"vendor\":\"SKTest\",\"compatible_printers\":[\"SKTest/Big Cube Printer 0.6\"],"
     "\"settings\":{\"layer_height\":\"0.3\",\"first_layer_height\":\"0.3\"}}],"
     "\"filaments\":["
-    "{\"id\":\"SKTest/Generic PLA\",\"name\":\"Generic PLA\",\"vendor\":\"Generic\",\"compatible_printers\":null,"
+    "{\"id\":\"SKTest/Generic PLA\",\"name\":\"Generic PLA\",\"vendor\":\"Generic\",\"material\":\"PLA\",\"compatible_printers\":null,"
     "\"settings\":{\"nozzle_temperature\":\"210\",\"bed_temperature\":\"60\"}},"
-    "{\"id\":\"SKTest/Generic PETG\",\"name\":\"Generic PETG\",\"vendor\":\"Generic\",\"compatible_printers\":null,"
+    "{\"id\":\"SKTest/Generic PETG\",\"name\":\"Generic PETG\",\"vendor\":\"Generic\",\"material\":\"PETG\",\"compatible_printers\":null,"
     "\"settings\":{\"nozzle_temperature\":\"240\",\"bed_temperature\":\"80\"}}]}";
 
 struct sk_engine {
@@ -435,7 +437,43 @@ static const tj_value *sktest_find_profile(const tj_value *list, const char *id)
     return NULL;
 }
 
-static void sktest_append_catalog_entries(sktest_buffer *json, const tj_value *list, int printers) {
+/* Writes a parsed value back as JSON; NULL as null. */
+static void sktest_append_value(sktest_buffer *json, const tj_value *value) {
+    switch (value == NULL ? TJ_NULL : value->type) {
+    case TJ_NULL: sktest_appendf(json, "null"); break;
+    case TJ_BOOL: sktest_appendf(json, value->boolean ? "true" : "false"); break;
+    case TJ_NUMBER: sktest_appendf(json, "%.17g", value->number); break;
+    case TJ_STRING: sktest_append_string(json, value->string); break;
+    case TJ_ARRAY:
+    case TJ_OBJECT:
+        sktest_append(json, value->type == TJ_ARRAY ? "[" : "{", 1);
+        for (size_t i = 0; i < value->count; i++) {
+            if (i) sktest_append(json, ",", 1);
+            if (value->type == TJ_OBJECT) {
+                sktest_append_string(json, value->keys[i]);
+                sktest_append(json, ":", 1);
+            }
+            sktest_append_value(json, &value->items[i]);
+        }
+        sktest_append(json, value->type == TJ_ARRAY ? "]" : "}", 1);
+        break;
+    }
+}
+
+/* A printer's bed and height, from the settings the engine places and checks parts by. */
+static void sktest_append_bed(sktest_buffer *json, const tj_value *settings) {
+    double size, height;
+    if (tj_number(tj_get(settings, "bed_size"), &size) == 0) {
+        sktest_appendf(json, ",\"bed_outline\":[[0,0],[%g,0],[%g,%g],[0,%g]]", size, size, size, size);
+    }
+    if (tj_number(tj_get(settings, "max_height"), &height) == 0) {
+        sktest_appendf(json, ",\"printable_height\":%g", height);
+    }
+}
+
+typedef enum sktest_profile_kind { SKTEST_PRINTER, SKTEST_PROCESS, SKTEST_FILAMENT } sktest_profile_kind;
+
+static void sktest_append_catalog_entries(sktest_buffer *json, const tj_value *list, sktest_profile_kind kind) {
     for (size_t i = 0; list != NULL && list->type == TJ_ARRAY && i < list->count; i++) {
         const tj_value *entry = &list->items[i];
         sktest_append(json, i ? ",{\"id\":" : "{\"id\":", i ? 7 : 6);
@@ -444,7 +482,7 @@ static void sktest_append_catalog_entries(sktest_buffer *json, const tj_value *l
         sktest_append_string(json, tj_string(tj_get(entry, "name")));
         sktest_appendf(json, ",\"vendor\":");
         sktest_append_string(json, tj_string(tj_get(entry, "vendor")));
-        if (printers) {
+        if (kind == SKTEST_PRINTER) {
             double nozzle;
             sktest_appendf(json, ",\"model\":");
             sktest_append_string(json, tj_string(tj_get(entry, "model")));
@@ -457,18 +495,17 @@ static void sktest_append_catalog_entries(sktest_buffer *json, const tj_value *l
             sktest_append_string(json, tj_string(tj_get(entry, "default_process")));
             sktest_appendf(json, ",\"default_filament\":");
             sktest_append_string(json, tj_string(tj_get(entry, "default_filament")));
+            sktest_appendf(json, ",\"other_model_names\":");
+            sktest_append_value(json, tj_get(entry, "other_model_names"));
+            sktest_appendf(json, ",\"thumbnails\":");
+            sktest_append_value(json, tj_get(entry, "thumbnails"));
+            sktest_append_bed(json, tj_get(entry, "settings"));
         } else {
-            const tj_value *compatible = tj_get(entry, "compatible_printers");
             sktest_appendf(json, ",\"compatible_printers\":");
-            if (compatible == NULL || compatible->type != TJ_ARRAY) {
-                sktest_appendf(json, "null");
-            } else {
-                sktest_append(json, "[", 1);
-                for (size_t k = 0; k < compatible->count; k++) {
-                    if (k) sktest_append(json, ",", 1);
-                    sktest_append_string(json, tj_string(&compatible->items[k]));
-                }
-                sktest_append(json, "]", 1);
+            sktest_append_value(json, tj_get(entry, "compatible_printers"));
+            if (kind == SKTEST_FILAMENT) {
+                sktest_appendf(json, ",\"material\":");
+                sktest_append_value(json, tj_get(entry, "material"));
             }
         }
         sktest_append(json, "}", 1);
@@ -511,11 +548,11 @@ static sk_status sktest_load_profiles(sk_engine *engine, const char *folder_path
 
     sktest_buffer json = { 0 };
     sktest_appendf(&json, "{\"printers\":[");
-    sktest_append_catalog_entries(&json, tj_get(&profiles, "printers"), 1);
+    sktest_append_catalog_entries(&json, tj_get(&profiles, "printers"), SKTEST_PRINTER);
     sktest_appendf(&json, "],\"processes\":[");
-    sktest_append_catalog_entries(&json, tj_get(&profiles, "processes"), 0);
+    sktest_append_catalog_entries(&json, tj_get(&profiles, "processes"), SKTEST_PROCESS);
     sktest_appendf(&json, "],\"filaments\":[");
-    sktest_append_catalog_entries(&json, tj_get(&profiles, "filaments"), 0);
+    sktest_append_catalog_entries(&json, tj_get(&profiles, "filaments"), SKTEST_FILAMENT);
     sktest_appendf(&json, "]}");
     if (json.failed) {
         free(json.data);

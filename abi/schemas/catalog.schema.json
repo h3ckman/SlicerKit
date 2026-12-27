@@ -9,7 +9,7 @@
   "properties": {
     "printers": { "type": "array", "items": { "$ref": "#/$defs/printer" } },
     "processes": { "type": "array", "items": { "$ref": "#/$defs/profile" } },
-    "filaments": { "type": "array", "items": { "$ref": "#/$defs/profile" } }
+    "filaments": { "type": "array", "items": { "$ref": "#/$defs/filament" } }
   },
   "$defs": {
     "printer": {
@@ -20,7 +20,36 @@
         "name": { "type": "string" },
         "vendor": { "type": "string" },
         "model": { "type": ["string", "null"], "description": "Printer model, for matching printers across engines by vendor and model." },
+        "other_model_names": {
+          "type": ["array", "null"],
+          "items": { "type": "string", "minLength": 1 },
+          "description": "What else the model is called, when this profile stands for several models. Null or absent when the profiles name no others."
+        },
         "nozzle_diameter": { "type": ["number", "null"] },
+        "bed_outline": {
+          "type": ["array", "null"],
+          "minItems": 3,
+          "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } },
+          "description": "The corners [x, y] of the area the printer prints on, in order, in mm and in the printer's own coordinates, as in its G-code. The middle of the box around them is the center of the bed that an object's transform is relative to. Null or absent when the profiles don't say; never a default of the engine's."
+        },
+        "printable_height": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "description": "How tall a print can be, in mm. Null or absent when the profiles don't say."
+        },
+        "thumbnails": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "required": ["width", "height", "format"],
+            "properties": {
+              "width": { "type": "integer", "minimum": 1 },
+              "height": { "type": "integer", "minimum": 1 },
+              "format": { "type": "string", "enum": ["png", "jpg", "qoi"] }
+            }
+          },
+          "description": "The pictures the printer's screen shows, as a job's options ask for them. Empty when the profiles want none; null or absent when they don't say, or want only formats that a job can't ask for."
+        },
         "default_process": {
           "type": ["string", "null"],
           "description": "Id of the process the engine's own profiles start this printer with. It must be in this catalog and apply to this printer. When the profiles still name it as it was called before, that's the one that clearly replaced it. Null or absent when there's none."
@@ -42,6 +71,16 @@
           "type": ["array", "null"],
           "items": { "type": "string" },
           "description": "Printer ids this profile applies to; null or absent means every printer."
+        }
+      }
+    },
+    "filament": {
+      "$ref": "#/$defs/profile",
+      "properties": {
+        "material": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "description": "What the filament is made of, as the profiles write it, such as PETG or PLA-CF. Null or absent when they don't say."
         }
       }
     }
