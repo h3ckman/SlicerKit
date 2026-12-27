@@ -21,6 +21,8 @@ struct GoldenCases: Codable {
         var filament: String
         /// PrusaSlicer's own settings on top of the profiles.
         var overrides: [String: String]?
+        /// GCodeKit's features that the app's file must have: what the case is for.
+        var features: [String]?
         /// Why this case is here.
         var why: String
         /// What the engine gave, without the file's settings: the desktop's file has those.
@@ -96,11 +98,10 @@ struct PrusaGoldenTests {
     private static let isRecording = environment("SLICERKIT_BASELINES_RECORD") == "1"
     private static let desktopFiles = environment("SLICERKIT_GOLDEN_DIR").map { URL(fileURLWithPath: $0, isDirectory: true) }
 
-    /// Settings the engine sets for itself (`shim/job.cpp`): plain text, no scripts, and pictures
-    /// and object labels as the job asks for them. And the color that the app gives a filament on
-    /// its screen, which changes nothing in the print.
-    private static let ignoredSettings: Set<String> = ["binary_gcode", "post_process", "thumbnails", "gcode_label_objects",
-                                                       "extruder_colour"]
+    /// Settings the engine sets for itself (`shim/job.cpp`): plain text, and the pictures that the
+    /// job asks for. And the color that the app gives a filament on its screen, which changes
+    /// nothing in the print.
+    private static let ignoredSettings: Set<String> = ["binary_gcode", "thumbnails", "extruder_colour"]
 
     @Test("Every case slices as PrusaSlicer's own app slices it", arguments: try GoldenCases.load().cases)
     func matchesDesktop(_ item: GoldenCases.Case) async throws {
@@ -111,11 +112,16 @@ struct PrusaGoldenTests {
         let reference = try JSONDecoder().decode(GCodeStatistics.self, from: Data(contentsOf: measured))
         var tolerances = GoldenComparison.Tolerances()
         tolerances.ignoredSettings = Self.ignoredSettings
+        // A fraction of the whole part's filament: at 2%, a top surface could be missing.
+        tolerances.featureExtrusion = 0.002
         // The engine puts several objects in rows, the app its own way.
         if try GoldenSlices.fixture(item).parts.count > 1 { tolerances.footprint = nil }
         let comparison = GoldenComparison(engine: try await GoldenSlices.shared.statistics(item), reference: reference,
                                           tolerances: tolerances)
         #expect(!reference.settings.isEmpty)
+        for feature in item.features ?? [] {
+            #expect(reference.extrusionByFeature[feature, default: 0] > 0, "the app's file has no \(feature)")
+        }
         #expect(comparison.settingsOnlyInEngine.isEmpty)
         #expect(comparison.settingsOnlyInReference.isEmpty)
         for difference in comparison.differences { Issue.record("\(item.id): \(difference)") }

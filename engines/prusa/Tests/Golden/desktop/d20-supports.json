@@ -1,18 +1,20 @@
 {
-  "estimatedSeconds" : 1090,
-  "extrudingMoves" : 8593,
-  "extrusion" : 1284.330448824563,
+  "estimatedSeconds" : 1171,
+  "extrudingMoves" : 12966,
+  "extrusion" : 1431.3285285070306,
   "extrusionByFeature" : {
     "bridge" : 13.619259910658002,
     "custom" : 17,
     "innerWall" : 261.85814007220324,
     "outerWall" : 272.76360986195505,
-    "solidInfill" : 232.31943969009444,
+    "solidInfill" : 232.31943968264386,
     "sparseInfill" : 480.13971930905245,
+    "support" : 95.67892984300852,
+    "supportInterface" : 51.31914984690957,
     "topSurface" : 6.63027998059988
   },
   "footprint" : [
-    137.31999969482422,
+    140.74199676513672,
     126.8489990234375
   ],
   "height" : 23.799999237060547,
@@ -335,7 +337,7 @@
     "support_material_speed" : "120",
     "support_material_style" : "snug",
     "support_material_synchronize_layers" : "0",
-    "support_material_threshold" : "35",
+    "support_material_threshold" : "50",
     "support_material_with_sheath" : "0",
     "support_material_xy_spacing" : "80%",
     "support_tree_angle" : "40",

@@ -95,29 +95,36 @@
       "why" : "Slopes and overhangs, another print setting and filament."
     },
     {
+      "features" : [
+        "support",
+        "supportInterface"
+      ],
       "filament" : "Prusament PLA",
       "id" : "d20-supports",
       "model" : "d20_30mm",
       "overrides" : {
-        "support_material" : "everywhere"
+        "support_material" : "everywhere",
+        "support_material_threshold" : "50"
       },
       "printer" : "Prusa CORE One & One+ 0.4 HF",
       "process" : "0.20mm BALANCED",
       "recorded" : {
-        "estimatedSeconds" : 1090,
-        "extrudingMoves" : 8593,
-        "extrusion" : 1284.330448854249,
+        "estimatedSeconds" : 1171,
+        "extrudingMoves" : 12966,
+        "extrusion" : 1431.3285285385791,
         "extrusionByFeature" : {
           "bridge" : 13.619259910658002,
           "custom" : 17,
           "innerWall" : 261.85811007244047,
           "outerWall" : 272.7636298891157,
-          "solidInfill" : 232.31944969238248,
+          "solidInfill" : 232.3194496849319,
           "sparseInfill" : 480.13971930905245,
+          "support" : 95.67892984300852,
+          "supportInterface" : 51.31914984877221,
           "topSurface" : 6.63027998059988
         },
         "footprint" : [
-          137.31999969482422,
+          140.74199676513672,
           126.8489990234375
         ],
         "height" : 23.799999237060547,
@@ -126,7 +133,7 @@
 
         }
       },
-      "why" : "Supports."
+      "why" : "Supports: its lower faces are flatter than the 50 degrees that this case allows."
     },
     {
       "filament" : "Prusament PLA",
@@ -375,6 +382,45 @@
         }
       },
       "why" : "Its starting print setting, on slopes."
+    },
+    {
+      "features" : [
+        "skirt"
+      ],
+      "filament" : "Prusament PLA",
+      "id" : "cylinder-brim",
+      "model" : "cylinder_20x30mm",
+      "overrides" : {
+        "brim_type" : "outer_only",
+        "brim_width" : "5"
+      },
+      "printer" : "Prusa CORE One & One+ 0.4 HF",
+      "process" : "0.20mm BALANCED",
+      "recorded" : {
+        "estimatedSeconds" : 1297,
+        "extrudingMoves" : 20415,
+        "extrusion" : 1405.78994685394,
+        "extrusionByFeature" : {
+          "bridge" : 31.14991995319724,
+          "custom" : 17,
+          "innerWall" : 298.4966054307297,
+          "outerWall" : 311.50705671682954,
+          "skirt" : 29.069249864667654,
+          "solidInfill" : 134.10490002838196,
+          "sparseInfill" : 562.2805251218379,
+          "topSurface" : 22.181689738295972
+        },
+        "footprint" : [
+          138.24176025390625,
+          126.73579406738281
+        ],
+        "height" : 30,
+        "layerCount" : 150,
+        "settings" : {
+
+        }
+      },
+      "why" : "A brim."
     }
   ]
 }
