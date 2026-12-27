@@ -8,7 +8,10 @@
  * inherit from OrcaFilamentLibrary. Only files with "instantiation": "true" are
  * selectable; the rest are bases.
  *
- * Catalog ids are "<Vendor>/<name>", stable for a given set of profile files.
+ * What the catalog says about a profile comes from the nearest file in its chain that has
+ * the key, the way its settings do. Catalog ids are "<Vendor>/<name>", stable for a given
+ * set of profile files.
+ *
  * resolve_profiles starts from libslic3r's defaults and loads each file of the
  * printer, process, and filament chains, base first, with libslic3r's own JSON
  * loader (which also renames legacy keys); then it applies the overrides.
@@ -24,6 +27,7 @@
 #include <filesystem>
 #include <fstream>
 #include <new>
+#include <optional>
 
 namespace fs = std::filesystem;
 
@@ -44,6 +48,19 @@ std::string first_string(const json &value) {
     if (value.is_string()) return value.get<std::string>();
     if (value.is_array() && !value.empty() && value[0].is_string()) return value[0].get<std::string>();
     return {};
+}
+
+// The names in a list setting: an array, or one text the way libslic3r writes such a list.
+std::vector<std::string> string_list(const json &value) {
+    std::vector<std::string> names;
+    if (value.is_string()) {
+        Slic3r::unescape_strings_cstyle(value.get<std::string>(), names);
+    } else if (value.is_array()) {
+        for (const json &item : value)
+            if (item.is_string()) names.push_back(item.get<std::string>());
+    }
+    names.erase(std::remove(names.begin(), names.end(), std::string()), names.end());
+    return names;
 }
 
 bool is_true(const json &value) {
@@ -84,21 +101,17 @@ void index_vendor(ProfileIndex &index, const fs::path &bundle, std::vector<std::
                 entry.name = profile.value("name", item.value("name", std::string()));
                 entry.inherits = profile.value("inherits", std::string());
                 entry.instantiated = profile.contains("instantiation") && is_true(profile["instantiation"]);
-                entry.printer_model = profile.value("printer_model", std::string());
-                if (profile.contains("nozzle_diameter")) {
-                    std::string nozzle = first_string(profile["nozzle_diameter"]);
-                    if (!nozzle.empty()) entry.nozzle_diameter = std::strtod(nozzle.c_str(), nullptr);
+                if (profile.contains("printer_model")) entry.printer_model = first_string(profile["printer_model"]);
+                if (profile.contains("nozzle_diameter"))
+                    entry.nozzle_diameter = std::strtod(first_string(profile["nozzle_diameter"]).c_str(), nullptr);
+                if (profile.contains("default_print_profile"))
+                    entry.default_process = first_string(profile["default_print_profile"]);
+                if (profile.contains("default_filament_profile")) {
+                    const auto names = string_list(profile["default_filament_profile"]);
+                    entry.default_filament = names.empty() ? std::string() : names.front();
                 }
-                if (entry.type == "machine") {
-                    if (profile.contains("default_print_profile"))
-                        entry.default_process = first_string(profile["default_print_profile"]);
-                    if (profile.contains("default_filament_profile"))
-                        entry.default_filament = first_string(profile["default_filament_profile"]);
-                }
-                if (profile.contains("compatible_printers") && profile["compatible_printers"].is_array())
-                    for (const json &printer : profile["compatible_printers"])
-                        if (printer.is_string() && !printer.get<std::string>().empty())
-                            entry.compatible_printers.push_back(printer.get<std::string>());
+                if (profile.contains("compatible_printers"))
+                    entry.compatible_printers = string_list(profile["compatible_printers"]);
             } catch (const std::exception &error) {
                 problems.push_back(entry.path + ": " + error.what());
                 continue;
@@ -113,20 +126,62 @@ std::string catalog_id(const ProfileEntry &entry) {
     return entry.vendor + "/" + entry.name;
 }
 
-// The catalog id of the profile a printer names as its default, or null when that profile
-// isn't in the catalog or isn't meant for the printer: some of Orca's printers name one that
-// was renamed, or one written for another model.
+// The profile that this one inherits from, or null when it names none or the profiles don't
+// have it.
+const ProfileEntry *parent_of(const ProfileIndex &index, const ProfileEntry &entry) {
+    return entry.inherits.empty() ? nullptr : index.find(entry.vendor, entry.type, entry.inherits);
+}
+
+// What a profile has under a key: from its own file, or else from the nearest parent whose
+// file has the key. Empty (or 0) when none has.
+template <typename Value>
+Value inherited(const ProfileIndex &index, const ProfileEntry &profile, std::optional<Value> ProfileEntry::*key) {
+    const ProfileEntry *entry = &profile;
+    for (int depth = 0; entry != nullptr && depth < kMaxInheritanceDepth; ++depth) {
+        if (entry->*key) return *(entry->*key);
+        entry = parent_of(index, *entry);
+    }
+    return Value();
+}
+
+// Whether a process or filament names the printer among those it's meant for. The catalog
+// lists them by the profile's own vendor (load_profiles).
+bool lists_printer(const ProfileIndex &index, const ProfileEntry &profile, const ProfileEntry &printer) {
+    if (profile.vendor != printer.vendor) return false;
+    const auto printers = inherited(index, profile, &ProfileEntry::compatible_printers);
+    return std::find(printers.begin(), printers.end(), printer.name) != printers.end();
+}
+
+// A profile's name without the printers after the "@": "0.20mm Standard" of
+// "0.20mm Standard @Creality K1C".
+std::string plain_name(const std::string &name) {
+    std::string plain = name.substr(0, name.find('@'));
+    plain.erase(plain.find_last_not_of(' ') + 1);
+    return plain;
+}
+
+// The catalog id of the process or filament a printer starts with: the one it names, when
+// that's in the catalog and meant for the printer. Some of Orca's printers still name one that
+// was renamed since, or one written for another model. Then it's the profile with the same
+// plain name that lists the printer, and null when there's none, or more than one to pick from.
 json default_id(const ProfileIndex &index, const ProfileEntry &printer, const std::string &type,
                 const std::string &name) {
     if (name.empty()) return nullptr;
-    const ProfileEntry *entry = index.find(printer.vendor, type, name);
-    if (entry == nullptr || !entry->instantiated) return nullptr;
-    // The catalog lists compatible printers by the profile's own vendor (load_profiles).
-    const auto &fits = entry->compatible_printers;
-    if (!fits.empty() &&
-        (entry->vendor != printer.vendor || std::find(fits.begin(), fits.end(), printer.name) == fits.end()))
-        return nullptr;
-    return catalog_id(*entry);
+    const ProfileEntry *named = index.find(printer.vendor, type, name);
+    if (named != nullptr && named->instantiated &&
+        (lists_printer(index, *named, printer) ||
+         inherited(index, *named, &ProfileEntry::compatible_printers).empty()))
+        return catalog_id(*named);
+    const auto profiles = index.by_vendor_type.find(key_of(printer.vendor, type));
+    if (profiles == index.by_vendor_type.end()) return nullptr;
+    const ProfileEntry *renamed = nullptr;
+    for (const auto &[_, entry] : profiles->second) {
+        if (!entry.instantiated || plain_name(entry.name) != plain_name(name) || !lists_printer(index, entry, printer))
+            continue;
+        if (renamed != nullptr) return nullptr;
+        renamed = &entry;
+    }
+    return renamed == nullptr ? json(nullptr) : json(catalog_id(*renamed));
 }
 
 // Splits "<Vendor>/<name>" at the first slash (vendor folder names have none).
@@ -153,7 +208,7 @@ sk_status chain_for(const ProfileIndex &index, const std::string &id, const std:
             return fail(SK_ERR_INVALID_CONFIG, "resolve_profiles: \"" + id + "\" inherits in a cycle");
         chain.insert(chain.begin(), entry);
         if (entry->inherits.empty()) break;
-        const ProfileEntry *parent = index.find(entry->vendor, type, entry->inherits);
+        const ProfileEntry *parent = parent_of(index, *entry);
         if (parent == nullptr)
             return fail(SK_ERR_INVALID_CONFIG, "resolve_profiles: \"" + entry->name + "\" inherits \"" +
                                                    entry->inherits + "\", which isn't in the profiles");
@@ -233,21 +288,21 @@ sk_status load_profiles(sk_engine *engine, const char *folder_path, const char *
                 if (!entry.instantiated) continue;
                 if (entry.type == "machine") {
                     json printer = {{"id", catalog_id(entry)}, {"name", entry.name}, {"vendor", entry.vendor}};
-                    printer["model"] = entry.printer_model.empty() ? json(nullptr) : json(entry.printer_model);
-                    printer["nozzle_diameter"] = entry.nozzle_diameter > 0 ? json(entry.nozzle_diameter) : json(nullptr);
-                    printer["default_process"] = default_id(index, entry, "process", entry.default_process);
-                    printer["default_filament"] = default_id(index, entry, "filament", entry.default_filament);
+                    const std::string model = inherited(index, entry, &ProfileEntry::printer_model);
+                    const double nozzle = inherited(index, entry, &ProfileEntry::nozzle_diameter);
+                    printer["model"] = model.empty() ? json(nullptr) : json(model);
+                    printer["nozzle_diameter"] = nozzle > 0 ? json(nozzle) : json(nullptr);
+                    printer["default_process"] =
+                        default_id(index, entry, "process", inherited(index, entry, &ProfileEntry::default_process));
+                    printer["default_filament"] =
+                        default_id(index, entry, "filament", inherited(index, entry, &ProfileEntry::default_filament));
                     printers.push_back(std::move(printer));
                 } else {
                     json profile = {{"id", catalog_id(entry)}, {"name", entry.name}, {"vendor", entry.vendor}};
-                    if (entry.compatible_printers.empty()) {
-                        profile["compatible_printers"] = nullptr;
-                    } else {
-                        json ids = json::array();
-                        for (const std::string &printer : entry.compatible_printers)
-                            ids.push_back(entry.vendor + "/" + printer);
-                        profile["compatible_printers"] = std::move(ids);
-                    }
+                    json ids = json::array();
+                    for (const std::string &printer : inherited(index, entry, &ProfileEntry::compatible_printers))
+                        ids.push_back(entry.vendor + "/" + printer);
+                    profile["compatible_printers"] = ids.empty() ? json(nullptr) : std::move(ids);
                     (entry.type == "process" ? processes : filaments).push_back(std::move(profile));
                 }
             }
