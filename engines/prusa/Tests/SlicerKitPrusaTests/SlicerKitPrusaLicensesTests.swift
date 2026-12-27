@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import Foundation
+import SlicerKitPrusa
+import Testing
+
+/// The license notices an app shows, read from the built engine's own `Licenses/` folder.
+@Suite("SlicerKitPrusa's license notices")
+struct SlicerKitPrusaLicensesTests {
+    /// Every text in a folder, by path.
+    static func texts(in folder: URL) throws -> [String: String] {
+        let folder = folder.resolvingSymlinksInPath()
+        let files = try #require(FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey]))
+        var texts: [String: String] = [:]
+        for case let file as URL in files where try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true {
+            texts[String(file.resolvingSymlinksInPath().path.dropFirst(folder.path.count + 1))] = try String(contentsOf: file, encoding: .utf8)
+        }
+        return texts
+    }
+
+    static func bundledTexts() throws -> [String: String] {
+        let bundle = try #require(Bundle(identifier: "io.github.h3ckman.slicerkit.PrusaEngineCore"))
+        return try texts(in: try #require(bundle.url(forResource: "Licenses", withExtension: nil)))
+    }
+
+    @Test("Every license text in the engine is in a notice")
+    func nothingMissing() throws {
+        let notices = try SlicerKitPrusaLicenses.notices()
+        let bundled = try Self.bundledTexts()
+        #expect(bundled.count > 50)
+        for (path, text) in bundled.sorted(by: { $0.key < $1.key }) {
+            let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            #expect(!text.isEmpty && notices.contains { $0.text.contains(text) }, "Licenses/\(path) is in no notice")
+        }
+    }
+
+    #if os(macOS)
+    @Test("The engine carries every license of the core it's built on",
+          .enabled(if: FileManager.default.fileExists(atPath: coreLicenses.path)))
+    func everyLicenseOfTheCore() throws {
+        let core = try Self.texts(in: Self.coreLicenses)
+        #expect(core.count > 50)
+        #expect(try Self.bundledTexts() == core)
+    }
+
+    /// In the core's package, where the engine was built on this Mac.
+    static let coreLicenses = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().appendingPathComponent("build/prusa-core/macos/share/licenses")
+    #endif
+
+    @Test("PrusaSlicer comes first, and each notice says what, which version, which license, and where from")
+    func complete() throws {
+        let notices = try SlicerKitPrusaLicenses.notices()
+        #expect(notices.first?.id == "prusaslicer")
+        #expect(notices.first?.license == "AGPL-3.0-only")
+        #expect(notices.first?.text.contains("GNU AFFERO GENERAL PUBLIC LICENSE") == true)
+        #expect(Set(notices.map(\.id)).count == notices.count)
+        #expect(notices.dropFirst().map { $0.name.lowercased() } == notices.dropFirst().map { $0.name.lowercased() }.sorted())
+        for notice in notices {
+            #expect(!notice.name.isEmpty && !notice.version.isEmpty && !notice.license.isEmpty, "\(notice.id)")
+            #expect(notice.source.scheme == "https", "\(notice.id)")
+        }
+    }
+
+    /// Words that only the license's own text has.
+    static let words = [
+        "AGPL-3.0-only": "GNU AFFERO GENERAL PUBLIC LICENSE", "Apache-2.0": "Apache License", "BSL-1.0": "Boost Software License",
+        "GPL-3.0-or-later": "GNU GENERAL PUBLIC LICENSE", "LGPL-3.0-or-later": "GNU LESSER GENERAL PUBLIC LICENSE",
+        "LGPL-2.1-or-later": "GNU LESSER GENERAL PUBLIC LICENSE", "MPL-2.0": "Mozilla Public License",
+        "MIT": "Permission is hereby granted, free of charge", "BSD-3-Clause": "Redistribution and use in source and binary forms",
+        "BSD-2-Clause": "Redistribution and use in source and binary forms", "Zlib": "freely, subject to the following restrictions",
+    ]
+
+    @Test("A notice has the terms of every license it names")
+    func terms() throws {
+        let notices = try SlicerKitPrusaLicenses.notices()
+        #expect(notices.count > 30)
+        for notice in notices {
+            let text = notice.text.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
+            let ids = notice.license.replacingOccurrences(of: "(", with: "").replacingOccurrences(of: ")", with: "")
+                .replacingOccurrences(of: " OR ", with: " AND ").components(separatedBy: " AND ")
+            for id in ids {
+                guard let words = Self.words[id] else { continue }
+                #expect(text.contains(words.lowercased()), "\(notice.id) names \(id)")
+            }
+        }
+    }
+}

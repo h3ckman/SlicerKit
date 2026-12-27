@@ -8,6 +8,10 @@
 
 namespace sk_prusa {
 
+void with_threads(int, const std::function<void()> &) {
+    throw Failure(SK_ERR_UNSUPPORTED, "a job's threads: not in this engine yet");
+}
+
 sk_status job_create(sk_engine *, const char *, sk_job **out_job) {
     if (out_job != nullptr) *out_job = nullptr;
     return fail(SK_ERR_UNSUPPORTED, "job_create: not in this engine yet");

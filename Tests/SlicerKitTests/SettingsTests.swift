@@ -197,6 +197,31 @@ struct SettingsTests {
         #expect(file?.warnings == warnings)
     }
 
+    @Test("A choice that means two things is listed once, and still carries both")
+    func oneChoiceTwoMeanings() throws {
+        // PrusaSlicer's: one value prints supports of either kind, and the style beside it decides.
+        let json = """
+            {"version": "1", "groups": [{"id": "supports", "label": "Supports", "settings": [
+              {"key": "supports", "type": "enum", "unit": null, "default": "none", "min": null, "max": null, "label": "Supports",
+               "tooltip": null, "category": null, "mode": "simple", "common": "supports",
+               "enum": [{"value": "none", "label": "None", "common": "off"}, {"value": "painted", "label": "Painted", "common": null},
+                        {"value": "everywhere", "label": "Everywhere", "common": "normal"},
+                        {"value": "everywhere", "label": "Everywhere", "common": "tree"}]},
+              {"key": "style", "type": "enum", "unit": null, "default": "grid", "min": null, "max": null, "label": "Style",
+               "tooltip": null, "category": null, "mode": "simple", "common": "supports",
+               "enum": [{"value": "grid", "label": "Grid", "common": "normal"}, {"value": "organic", "label": "Organic", "common": "tree"}]}
+            ]}]}
+            """
+        let schema = try JSONDecoder().decode(SettingsSchema.self, from: Data(json.utf8))
+        #expect(schema["supports"]?.options.map(\.value) == ["none", "painted", "everywhere"], "what a screen lists")
+        let supports = try #require(schema["supports"]), style = try #require(schema["style"])
+        for choice in ["normal", "tree"] {
+            #expect(try supports.engineValue(for: .choice(choice)) == "everywhere")
+        }
+        #expect(try style.engineValue(for: .choice("tree")) == "organic")
+        #expect(try JSONDecoder().decode(SettingsSchema.self, from: JSONEncoder().encode(schema)) == schema)
+    }
+
     @Test("A configuration carries to another library: same printer model, nearest process and filament")
     func carried() async throws {
         let library = try await engine.bundledProfiles

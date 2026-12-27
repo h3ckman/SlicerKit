@@ -1,0 +1,277 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// What only C++ can test of the shim, one case per process, so that one that ends the program
+// doesn't hide the others:
+//
+//   shim_tests <case> <resources folder>
+//
+// scripts/test-shim.sh builds and runs them all, with a sanitizer if asked. The shim's sources are
+// compiled in, so its own functions are in reach.
+#include "../selection.hpp"
+#include "../shim.hpp"
+#include "sk_prusa_engine.h"
+
+#include <Slic3r/Assert.hpp>
+#include <Slic3r/Biz/Preset/HwConfigEvaluator.hpp>
+#include <Slic3r/Biz/Preset/IO/BundleLoader.hpp>
+#include <Slic3r/Biz/Preset/PresetEvaluator.hpp>
+#include <Slic3r/Domain/ConfigBoxesFDM.hpp>
+
+#include <tbb/parallel_for.h>
+#include <tbb/parallel_pipeline.h>
+#include <tbb/task_group.h>
+
+#include <atomic>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <unistd.h>
+
+namespace {
+
+using namespace sk_prusa;
+namespace Preset = Slic3r::Domain::Preset;
+
+std::string g_resources;
+
+void expect(bool condition, const std::string &what) {
+    if (!condition) throw std::runtime_error(what);
+}
+
+std::string text(const char *message) {
+    return message ? message : "(no message)";
+}
+
+// ---------------------------------------------------------------- a check that fails
+
+// One of PrusaSlicer's own checks, which would end the program.
+void check(int value) {
+    ASSERT(value != 7, "a check made to fail");
+}
+
+// The job that `work` is ends with the check's message, and the next job works.
+void fails_with_the_check(const std::function<void()> &work) {
+    for (int round = 0; round < 50; ++round) {
+        const sk_status status = guarded("job_run", [&] { with_threads(4, work); });
+        expect(status == SK_ERR_INTERNAL && text(last_error()).find("a check made to fail") != std::string::npos,
+               "status " + std::to_string(status) + ": " + text(last_error()));
+        expect(text(last_error_json()).find("\"internal_check\"") != std::string::npos, text(last_error_json()));
+        std::atomic<int> sum = 0;
+        const sk_status next = guarded("job_run", [&] {
+            with_threads(4, [&] { tbb::parallel_for(0, 1000, [&](int each) { sum += each; }); });
+        });
+        expect(next == SK_OK && sum == 499500, "the next job: " + text(last_error()));
+    }
+}
+
+void check_in_calling_thread() {
+    fails_with_the_check([] { check(7); });
+}
+
+void check_in_parallel_for() {
+    fails_with_the_check([] { tbb::parallel_for(0, 1000, [](int each) { check(each % 100); }); });
+}
+
+void check_in_task_group() {
+    fails_with_the_check([] {
+        tbb::task_group group;
+        for (int each = 0; each < 20; ++each) group.run([each] { check(each); });
+        group.wait();
+    });
+}
+
+void check_in_pipeline() {
+    fails_with_the_check([] {
+        int next = 0;
+        tbb::parallel_pipeline(8, tbb::make_filter<void, int>(tbb::filter_mode::serial_in_order, [&](tbb::flow_control &flow) {
+            if (next == 100) flow.stop();
+            return next++;
+        }) & tbb::make_filter<int, int>(tbb::filter_mode::parallel, [](int each) { check(each); return each; })
+           & tbb::make_filter<int, void>(tbb::filter_mode::serial_in_order, [](int) {}));
+    });
+}
+
+// ---------------------------------------------------------------- through the ABI
+
+struct Engine {
+    const sk_engine_vtable *api = sk_prusa_engine(SK_ABI_VERSION_MAJOR);
+    sk_engine *engine = nullptr;
+    std::filesystem::path folder;
+
+    Engine() {
+        folder = std::filesystem::temp_directory_path() / ("shim_tests-" + std::to_string(getpid()));
+        std::filesystem::create_directories(folder);
+        const json options = {{"resources_dir", g_resources}, {"temp_dir", folder.string()}, {"max_threads", 4}};
+        ok(api->create(options.dump().c_str(), &engine), "create");
+    }
+    ~Engine() {
+        api->destroy(engine);
+        std::error_code ignored;
+        std::filesystem::remove_all(folder, ignored);
+    }
+    void ok(sk_status status, const std::string &call) const {
+        expect(status == SK_OK, call + " gave status " + std::to_string(status) + ": " + text(api->last_error()));
+    }
+    // A configuration of this printer with what it starts with.
+    json configuration(const std::string &printer_name) const {
+        const char *out = nullptr;
+        ok(api->load_profiles(engine, nullptr, &out), "load_profiles");
+        const json catalog = json::parse(out);
+        for (const json &printer : catalog.at("printers")) {
+            if (printer.at("name") != printer_name) continue;
+            const json selection = {{"printer", printer.at("id")}, {"process", printer.at("default_process")},
+                                    {"filaments", json::array({printer.at("default_filament")})}, {"overrides", json::object()}};
+            ok(api->resolve_profiles(engine, selection.dump().c_str(), &out), "resolve_profiles");
+            return json::parse(out).at("config");
+        }
+        throw std::runtime_error("no printer " + printer_name);
+    }
+};
+
+// The four corners of a tetrahedron, 20 mm high.
+const float corners[] = {0, 0, 0, 20, 0, 0, 0, 20, 0, 0, 0, 20};
+const uint32_t faces[] = {0, 2, 1, 0, 1, 3, 1, 2, 3, 0, 3, 2};
+
+// A check fails in the middle of a real slice: in the progress callback, wherever that is called.
+void check_in_slice() {
+    const Engine engine;
+    const json job_json = {{"config", engine.configuration("Creality Ender-3 Pro 0.4")},
+                           {"objects", json::array({{{"name", "part"}, {"mesh", "part"}}})},
+                           {"outputs", {{"gcode_path", (engine.folder / "part.gcode").string()}}},
+                           {"options", {{"max_threads", 4}}}};
+    for (const char *stage : {"perimeters", "infill", "gcode", "nowhere"}) {
+        sk_job *job = nullptr;
+        engine.ok(engine.api->job_create(engine.engine, job_json.dump().c_str(), &job), "job_create");
+        engine.ok(engine.api->job_add_mesh(job, "part", corners, 4, faces, 12), "job_add_mesh");
+        const auto progress = [](void *context, double, const char *now) {
+            ASSERT(std::string(now ? now : "") != static_cast<const char *>(context), "a check made to fail");
+        };
+        const sk_status status = engine.api->job_run(job, progress, nullptr, const_cast<char *>(stage));
+        if (std::string(stage) == "nowhere") engine.ok(status, "the slice after those that failed");
+        else expect(status == SK_ERR_INTERNAL && text(engine.api->last_error()).find("a check made to fail") != std::string::npos,
+                    std::string(stage) + ": status " + std::to_string(status) + ", " + text(engine.api->last_error()));
+        engine.api->job_destroy(job);
+    }
+}
+
+// A folder of profiles that isn't there, or holds nonsense, is an error with a message.
+void unreadable_profiles() {
+    const Engine engine;
+    const char *out = nullptr;
+    const auto refused = [&](const std::filesystem::path &folder, const char *what) {
+        const sk_status status = engine.api->load_profiles(engine.engine, folder.c_str(), &out);
+        expect(status != SK_OK && status != SK_ERR_UNSUPPORTED && !text(engine.api->last_error()).empty(),
+               std::string(what) + ": status " + std::to_string(status) + ", " + text(engine.api->last_error()));
+        std::printf("%s: %s\n", what, text(engine.api->last_error()).c_str());
+    };
+    refused(engine.folder / "nowhere", "a folder that isn't there");
+    const auto vendor = engine.folder / "presets" / "repo" / "Broken";
+    std::filesystem::create_directories(vendor);
+    std::ofstream(vendor / "vendor.yaml") << "kind: vendor\nid: [Broken\n";
+    refused(engine.folder / "presets", "a file that isn't YAML");
+}
+
+// ---------------------------------------------------------------- settings
+
+struct Printer {
+    const Preset::VendorBundle *vendor;
+    Preset::HwPrinterConfig hardware;
+};
+
+// Every printer with one tool, with each nozzle that fits.
+std::vector<Printer> printers(const Preset::Bundle &bundle) {
+    const Slic3r::Biz::Preset::HwConfigEvaluator evaluator;
+    std::vector<Printer> found;
+    for (const auto &[id, vendor] : bundle.vendor_bundles) {
+        for (const auto &entry : vendor.vendor_data.printer_configs) {
+            const auto hardware = evaluator.create_printer_config(entry, vendor.vendor_data);
+            if (hardware.technology != Slic3r::Domain::PrinterTechnology::FFF || hardware.tool_count != 1 || !hardware.feeders.empty())
+                continue;
+            const auto &tools = vendor.vendor_data.defs.at(hardware.technology).tools;
+            for (auto tool = evaluator.iterate_tools(hardware, tools); tool != std::end(tool); ++tool) {
+                found.push_back({&vendor, hardware});
+                found.back().hardware.tools = {Slic3r::Biz::Preset::from_def(vendor.vendor_data, *tool)};
+            }
+        }
+    }
+    return found;
+}
+
+// For every printer and nozzle, each print setting and each filament comes back out of the flat
+// list as it went in.
+void settings_round_trip() {
+    Slic3r::Biz::Preset::IO::BundlePaths paths;
+    paths.app_bundle_path = g_resources + "/presets";
+    const auto bundle = Slic3r::Biz::Preset::IO::load_bundle(paths);
+    const auto all = printers(bundle);
+    expect(all.size() > 100, "only " + std::to_string(all.size()) + " printers");
+    // One evaluator per vendor, as the shim has.
+    std::map<const Preset::VendorBundle *, std::unique_ptr<Slic3r::Biz::Preset::PresetEvaluator>> evaluators;
+    for (const Printer &printer : all) {
+        auto &evaluator = evaluators[printer.vendor];
+        if (!evaluator)
+            evaluator = std::make_unique<Slic3r::Biz::Preset::PresetEvaluator>(printer.vendor->presets, printer.vendor->vendor_data.info);
+    }
+    std::atomic<int> count = 0;
+    tbb::parallel_for(size_t(0), all.size(), [&](size_t index) {
+        const Printer &printer = all[index];
+        const auto evaluated = evaluators.at(printer.vendor)->evaluate(printer.hardware);
+        expect(!evaluated.empty(), "no profile for " + printer.hardware.name);
+        const auto &prints = evaluated.front().prints;
+        const auto comes_back = [&](const Preset::EvaluatedPrintPreset &print, const Preset::EvaluatedMaterialPreset &filament) {
+            Preset::SelectedPreset selection{
+                .hw_config = printer.hardware,
+                .printer = evaluated.front().preset,
+                .print = print.preset,
+                .materials = {filament.preset},
+                .material_matdb_uuids = Preset::MatDbUuids(1),
+                .macro_overrides = Slic3r::Domain::MacroOverridesMapFDM{},
+            };
+            selection.tools.push_back(print.tools.empty() || print.tools.front().empty()
+                ? Slic3r::Biz::Preset::PresetEvaluator::tool_print_placeholder(print.preset, printer.hardware)
+                : print.tools.front().front().preset);
+            const auto after = selection_from(flattened(selection));
+            const std::string which = printer.hardware.name + ", " + print.preset.name + ", " + filament.preset.name;
+            expect(after.config() == selection.config(), "other settings: " + which);
+            expect(after.hw_config.has_same_values(selection.hw_config), "other hardware: " + which);
+            expect(after.print.name == selection.print.name && after.materials.front().name == selection.materials.front().name,
+                   "other names: " + which);
+            ++count;
+        };
+        for (const auto &print : prints) comes_back(print, print.materials.front().front());
+        for (const auto &filament : prints.front().materials.front()) comes_back(prints.front(), filament);
+    });
+    std::printf("%d selections of %zu printers came back\n", count.load(), all.size());
+}
+
+const std::map<std::string, void (*)()> cases = {
+    {"check-in-calling-thread", check_in_calling_thread},
+    {"check-in-parallel-for", check_in_parallel_for},
+    {"check-in-task-group", check_in_task_group},
+    {"check-in-pipeline", check_in_pipeline},
+    {"check-in-slice", check_in_slice},
+    {"unreadable-profiles", unreadable_profiles},
+    {"settings-round-trip", settings_round_trip},
+};
+
+} // namespace
+
+int main(int argc, char **argv) {
+    const auto found = argc == 3 ? cases.find(argv[1]) : cases.end();
+    if (found == cases.end()) {
+        std::fprintf(stderr, "usage: shim_tests <case> <resources folder>. The cases:\n");
+        for (const auto &[name, run] : cases) std::fprintf(stderr, "  %s\n", name.c_str());
+        return 2;
+    }
+    g_resources = argv[2];
+    sk_prusa_engine(SK_ABI_VERSION_MAJOR);  // sets the handler for failed checks
+    try {
+        found->second();
+    } catch (const std::exception &error) {
+        std::printf("FAILED %s: %s\n", argv[1], error.what());
+        return 1;
+    }
+    std::printf("passed %s\n", argv[1]);
+    return 0;
+}

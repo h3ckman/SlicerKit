@@ -16,6 +16,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <functional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -87,6 +88,10 @@ sk_status guarded(const char *call, Work &&work) {
 // per process, and a PresetEvaluator swaps in its own while it lives, so the shim sets this when
 // the engine loads and again around each job.
 void catch_failed_checks();
+
+// Runs one job's work on at most this many threads. A failed internal check throws FailedCheck out
+// of it, from whichever thread it failed on.
+void with_threads(int max_threads, const std::function<void()> &work);
 
 } // namespace sk_prusa
 

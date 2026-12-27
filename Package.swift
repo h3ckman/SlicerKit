@@ -53,6 +53,11 @@ func engine(_ folder: String, binary: String, product: String,
 
 let orca = engine("engines/orca", binary: "OrcaEngineCore", product: "SlicerKitOrca", platforms: [.iOS])
 let prusa = engine("engines/prusa", binary: "PrusaEngineCore", product: "SlicerKitPrusa", platforms: [.iOS, .macOS])
+// What an app with two slicers does, where both are there.
+let together: [Target] = orca.products.isEmpty || prusa.products.isEmpty ? [] : [
+    .testTarget(name: "EnginesTogetherTests", dependencies: ["SlicerKitOrca", "SlicerKitPrusa", "SlicerKit", "GCodeKit"],
+                path: "engines/Tests/EnginesTogetherTests"),
+]
 
 // GCodeKitUI's wgpu renderer: Sampo3D's renderer and its G-code layer (forge D-55, D-56), its
 // Sampo3DRender product, which carries the Sampo3DFFI binary and its C module Sampo3DRenderFFI.
@@ -145,6 +150,6 @@ let package = Package(
                     dependencies: ["SlicerKit", "SlicerKitABI", "SKTestEngine", "SlicerKitConformance"]),
         .testTarget(name: "SlicerKitConformanceTests", dependencies: ["SlicerKitConformance", "SlicerKit", "SKTestEngine"]),
         .testTarget(name: "GCodeKitTests", dependencies: ["GCodeKit"]),
-    ] + ui.targets + orca.targets + prusa.targets,
+    ] + ui.targets + orca.targets + prusa.targets + together,
     cLanguageStandard: .c11
 )

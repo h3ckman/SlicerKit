@@ -29,30 +29,60 @@ if (NOT APPLE)
     message(FATAL_ERROR "Packaging the engine for ${CMAKE_SYSTEM_NAME} isn't written yet; the shim itself is portable.")
 endif ()
 
-add_library(PrusaEngineCore SHARED
+set(_sources
     engine.cpp
     job.cpp
     profiles.cpp
+    selection.cpp
+    selection.hpp
     settings.cpp
     shim.hpp
     include/sk_prusa_engine.h
 )
-target_include_directories(PrusaEngineCore PRIVATE
-    include
-    "${CMAKE_CURRENT_SOURCE_DIR}/../../../abi"
-)
-target_compile_definitions(PrusaEngineCore PRIVATE
-    SK_PRUSA_TAG="${SK_PRUSA_TAG}"
-    SK_PRUSA_COMMIT="${SK_PRUSA_COMMIT}"
-    SK_PRUSA_REVISION=${SK_PRUSA_REVISION}
-)
-target_link_libraries(PrusaEngineCore PRIVATE PrusaCore::libslic3r PrusaCore::prusa_core_profiles)
-set_target_properties(PrusaEngineCore PROPERTIES
-    CXX_STANDARD 20
-    CXX_STANDARD_REQUIRED ON
-    CXX_VISIBILITY_PRESET hidden
-    VISIBILITY_INLINES_HIDDEN ON
-)
+
+# What the framework and the tests' program compile alike.
+function(add_shim _target)
+    target_include_directories(${_target} PRIVATE
+        include
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../../abi"
+    )
+    target_compile_definitions(${_target} PRIVATE
+        SK_PRUSA_TAG="${SK_PRUSA_TAG}"
+        SK_PRUSA_COMMIT="${SK_PRUSA_COMMIT}"
+        SK_PRUSA_REVISION=${SK_PRUSA_REVISION}
+    )
+    target_link_libraries(${_target} PRIVATE PrusaCore::libslic3r PrusaCore::prusa_core_profiles)
+    set_target_properties(${_target} PROPERTIES
+        CXX_STANDARD 20
+        CXX_STANDARD_REQUIRED ON
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON
+    )
+endfunction()
+
+# The shim's own tests, one process per case (scripts/test-shim.sh). SK_PRUSA_SANITIZE is
+# "address" or "thread": it sees the shim, not the prebuilt core.
+option(SK_PRUSA_TESTS "Build the shim's tests instead of the framework" OFF)
+if (SK_PRUSA_TESTS)
+    set(SK_PRUSA_SANITIZE "" CACHE STRING "A sanitizer for the tests: address or thread")
+    enable_testing()
+    add_executable(shim_tests tests/shim_tests.cpp ${_sources})
+    add_shim(shim_tests)
+    target_link_options(shim_tests PRIVATE "LINKER:-no_warn_duplicate_libraries")
+    if (SK_PRUSA_SANITIZE)
+        target_compile_options(shim_tests PRIVATE -fsanitize=${SK_PRUSA_SANITIZE} -g -fno-omit-frame-pointer)
+        target_link_options(shim_tests PRIVATE -fsanitize=${SK_PRUSA_SANITIZE})
+    endif ()
+    foreach (_case IN ITEMS check-in-calling-thread check-in-parallel-for check-in-task-group check-in-pipeline
+                            check-in-slice unreadable-profiles settings-round-trip)
+        add_test(NAME ${_case} COMMAND shim_tests ${_case} "${PrusaCore_DATA_DIR}")
+        set_tests_properties(${_case} PROPERTIES TIMEOUT 300)
+    endforeach ()
+    return()
+endif ()
+
+add_library(PrusaEngineCore SHARED ${_sources})
+add_shim(PrusaEngineCore)
 
 # Only the entry point is visible, so several engines (two libslic3r forks with the same C++
 # symbols) can live in one app.
