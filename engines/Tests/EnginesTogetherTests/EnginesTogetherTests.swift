@@ -20,6 +20,34 @@ struct EnginesTogetherTests {
                                      filament: try #require(library.defaultFilament(for: printer, material: "PLA")))
     }
 
+    /// A folder of OrcaSlicer's profiles with these printers of one model, a print setting and a filament.
+    private func orcaProfiles(for printers: [String], of model: String) throws -> URL {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("EnginesTogether-\(UUID().uuidString)")
+        func list(_ kind: String, _ profiles: [[String: Any]]) throws -> [[String: String]] {
+            let folder = root.appendingPathComponent("Prusa/\(kind)")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            return try profiles.map { profile in
+                let name = try #require(profile["name"] as? String)
+                var profile = profile
+                profile["type"] = kind
+                profile["instantiation"] = "true"
+                try JSONSerialization.data(withJSONObject: profile).write(to: folder.appendingPathComponent("\(name).json"))
+                return ["name": name, "sub_path": "\(kind)/\(name).json"]
+            }
+        }
+        let vendor: [String: Any] = [
+            "name": "Prusa", "version": "01.00.00.00",
+            "machine_list": try list("machine", printers.map {
+                ["name": $0, "printer_model": model, "nozzle_diameter": ["0.4"],
+                 "default_print_profile": "0.20mm Standard", "default_filament_profile": ["Generic PLA"]]
+            }),
+            "process_list": try list("process", [["name": "0.20mm Standard", "layer_height": "0.2", "compatible_printers": printers]]),
+            "filament_list": try list("filament", [["name": "Generic PLA", "filament_type": ["PLA"], "compatible_printers": printers]]),
+        ]
+        try JSONSerialization.data(withJSONObject: vendor).write(to: root.appendingPathComponent("Prusa.json"))
+        return root
+    }
+
     @Test("An Ender-3 Pro moved to the other slicer and back is the same printer")
     func enderThereAndBack() async throws {
         let (here, there) = try await (orca.bundledProfiles, prusa.bundledProfiles)
@@ -36,7 +64,9 @@ struct EnginesTogetherTests {
 
     @Test("A CORE One moved to the other slicer and back is the same printer, with either nozzle")
     func coreOneThereAndBack() async throws {
-        let (here, there) = try await (prusa.bundledProfiles, orca.bundledProfiles)
+        // OrcaSlicer's engine carries Creality's printers only, so its CORE One is one the person adds.
+        let folder = try orcaProfiles(for: ["Prusa CORE One 0.4 nozzle", "Prusa CORE One HF 0.4 nozzle"], of: "Prusa CORE One")
+        let (here, there) = try await (prusa.bundledProfiles, orca.profiles(contentsOf: folder))
         let printers = here.printers(vendor: "Prusa", model: "CORE One").filter { $0.nozzleDiameter == 0.4 }
         #expect(printers.count == 2)
         for printer in printers {
