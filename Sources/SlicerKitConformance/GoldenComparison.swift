@@ -62,14 +62,22 @@ public struct GCodeStatistics: Sendable, Hashable, Codable {
         self.settings = settings
     }
 
-    /// The `; key = value` lines between `; CONFIG_BLOCK_START` and `; CONFIG_BLOCK_END`.
+    /// The lines that a slicer's settings are between: OrcaSlicer's and PrusaSlicer's.
+    private static let settingsBlocks = [
+        (start: "; CONFIG_BLOCK_START", end: "; CONFIG_BLOCK_END"),
+        (start: "; prusaslicer_config = begin", end: "; prusaslicer_config = end"),
+    ]
+
+    /// The `; key = value` lines of the slicer's block of settings.
     static func settings(in text: String) -> [String: String] {
-        guard let start = text.range(of: "; CONFIG_BLOCK_START"),
-              let end = text.range(of: "; CONFIG_BLOCK_END", range: start.upperBound..<text.endIndex) else {
-            return [:]
+        let blocks = settingsBlocks.lazy.compactMap { block -> Range<String.Index>? in
+            guard let start = text.range(of: block.start),
+                  let end = text.range(of: block.end, range: start.upperBound..<text.endIndex) else { return nil }
+            return start.upperBound..<end.lowerBound
         }
+        guard let block = blocks.first else { return [:] }
         var settings: [String: String] = [:]
-        for line in text[start.upperBound..<end.lowerBound].split(whereSeparator: \.isNewline) {
+        for line in text[block].split(whereSeparator: \.isNewline) {
             guard line.hasPrefix(";"), let equals = line.firstIndex(of: "=") else { continue }
             let key = line[line.index(after: line.startIndex)..<equals].trimmingCharacters(in: .whitespaces)
             let value = line[line.index(after: equals)...].trimmingCharacters(in: .whitespaces)
