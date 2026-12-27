@@ -8,6 +8,7 @@ struct ProfilesScreen: View {
 
     var body: some View {
         Form {
+            if appModel.engines.count > 1 { EnginePicker() }
             EngineSection(engine: appModel.engine)
             if let library = appModel.library {
                 ProfilesSection(library: library)
@@ -19,6 +20,37 @@ struct ProfilesScreen: View {
             }
         }
         .navigationTitle("Printer and Settings")
+    }
+}
+
+/// Which slicer to use, in an app that links several.
+struct EnginePicker: View {
+    @Environment(AppModel.self) private var appModel
+
+    var body: some View {
+        Section {
+            Picker("Slicer", selection: selection) {
+                ForEach(appModel.engines.map(\.descriptor), id: \.id) { descriptor in
+                    Text(descriptor.isPrerelease ? "\(descriptor.name) (Beta)" : descriptor.name).tag(descriptor.id)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .disabled(appModel.isSlicing)
+        } header: {
+            Text("Slicer")
+        } footer: {
+            if let note = appModel.switchNote, !note.isEmpty { Text(note) }
+        }
+    }
+
+    private var selection: Binding<String> {
+        Binding {
+            appModel.engine.descriptor.id
+        } set: { id in
+            guard let engine = appModel.engines.first(where: { $0.descriptor.id == id }) else { return }
+            Task { await appModel.use(engine) }
+        }
     }
 }
 
@@ -42,7 +74,11 @@ struct EngineSection: View {
         } header: {
             Text("Engine")
         } footer: {
-            Text("An app that links an engine takes on the engine's license.")
+            if descriptor.isPrerelease {
+                Text("This is a beta of \(descriptor.name). An app that links an engine takes on the engine's license.")
+            } else {
+                Text("An app that links an engine takes on the engine's license.")
+            }
         }
     }
 }
