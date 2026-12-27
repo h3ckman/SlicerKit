@@ -306,7 +306,7 @@ extension ProfileLibrary {
     /// The plain material a filament is of, without grades ("PA6" is "pa") and without fillers,
     /// and the fillers in it.
     private static func plainMaterial(_ filament: FilamentProfile) -> (base: Set<String>, fillers: Set<String>) {
-        let named = materialWords(filament.name), words = filament.material.map(materialWords) ?? named
+        let named = materialWords(nameWithoutPrinters(filament)), words = filament.material.map(materialWords) ?? named
         let base = Set(words.map { $0.trimmingCharacters(in: .decimalDigits) }).intersection(materials)
         // A material that isn't among the known ones counts only when the profile lists it.
         let unknown = filament.material == nil ? [] : words.subtracting(fillers)
