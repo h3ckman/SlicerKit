@@ -39,6 +39,9 @@ public struct SettingKey: RawRepresentable, Hashable, Sendable, Codable, Express
 /// - ``supports``: `"off"`, `"normal"`, `"tree"`
 /// - ``infillPattern``: `"grid"`, `"lines"`, `"gyroid"`, `"honeycomb"`, `"cubic"`, `"triangles"`, `"concentric"`
 /// - ``seamPosition``: `"aligned"`, `"nearest"`, `"random"`, `"back"`
+///
+/// ``brimWidth`` is a width, not a choice. An engine with several kinds of brims marks two of
+/// them `"off"` and `"outer"`, and the width picks between those.
 public struct CommonSetting: RawRepresentable, Hashable, Sendable, Codable, CaseIterable, CustomStringConvertible {
     public var rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
@@ -60,7 +63,11 @@ public struct CommonSetting: RawRepresentable, Hashable, Sendable, Codable, Case
     public static let infillPattern = CommonSetting(rawValue: "infill_pattern")
     /// Supports: `"off"`, `"normal"`, or `"tree"`.
     public static let supports = CommonSetting(rawValue: "supports")
-    /// Brim width in millimeters; 0 for none.
+    /// The width of a brim around the outside of the print, in millimeters; 0 for none.
+    ///
+    /// Setting it decides the kind of brim too, whatever the profile says. It reads as missing
+    /// (``SlicingEngine/commonSettings(for:)``) when the profile's brim is of another kind,
+    /// such as one whose width the slicer works out itself.
     public static let brimWidth = CommonSetting(rawValue: "brim_width")
     /// Skirt loops; 0 for none.
     public static let skirtLoops = CommonSetting(rawValue: "skirt_loops")
@@ -377,11 +384,22 @@ extension SettingsSchema.Setting {
                 return option.value
             }
             return nil
+        case (.enumeration, .number(let width)) where common == .brimWidth:
+            // The kind that prints a brim this wide around the outside, or none.
+            let choice = width > 0 ? "outer" : "off"
+            guard let option = options.first(where: { $0.common == choice }) else { throw noSuchChoice(choice) }
+            return option.value
         case (.string, .choice(let choice)):
             return choice
         default:
             throw mismatch
         }
+    }
+
+    /// The error for a shared choice that none of the setting's own choices means.
+    func noSuchChoice(_ choice: String) -> SlicingSession.Error {
+        .invalidSetting(key, reason: Localized.string(
+            "reason.noSuchChoice", default: "The slicer has no choice that means “%@”.", choice))
     }
 }
 
@@ -430,12 +448,11 @@ extension SettingsSchema {
                     firstError = firstError ?? error
                 }
             }
+            // A brim's keys only work together: its width without its kind prints another brim.
+            if let firstError, !handled || setting == .brimWidth { throw firstError }
             if !handled {
-                if case .choice(let choice) = value, firstError == nil {
-                    throw .invalidSetting(targets[0].key, reason: Localized.string(
-                        "reason.noSuchChoice", default: "The slicer has no choice that means “%@”.", choice))
-                }
-                throw firstError ?? .unsupportedSetting(setting)
+                guard case .choice(let choice) = value else { throw .unsupportedSetting(setting) }
+                throw targets[0].noSuchChoice(choice)
             }
         }
         return values
@@ -450,20 +467,34 @@ extension SettingsSchema {
             let readings = targets.map { target in
                 (values[target.key] ?? target.defaultValue).map(target.commonReadings(of:)) ?? []
             }
-            // A part that says "off" settles it, whatever style is chosen beside it.
-            let off = SettingValue.choice("off")
-            if common == .supports, readings.contains([off]) {
-                result[common] = off
-                continue
+            // A part that says "off" settles it, whatever style or width is set beside it.
+            let isOff = readings.contains([.choice("off")])
+            switch common {
+            case .supports where isOff:
+                result[common] = .choice("off")
+            case .brimWidth where isOff:
+                result[common] = .millimeters(0)
+            case .brimWidth:
+                // Only an outer brim is as wide as the width beside its kind. One number can't
+                // say any other kind, so those don't read as a width.
+                let parts = zip(targets, readings)
+                let kinds = parts.filter { $0.0.kind == .enumeration }.map(\.1)
+                let widths = parts.filter { $0.0.kind != .enumeration }.map(\.1)
+                if kinds.allSatisfy({ $0 == [.choice("outer")] }) { result[common] = Self.agreed(widths) }
+            default:
+                // A bare switch says "on" and no more, so it only decides when nothing else does.
+                let styles = zip(targets, readings).filter { $0.0.kind != .bool }.map(\.1)
+                if !readings.contains([]) { result[common] = Self.agreed(styles.isEmpty ? readings : styles) }
             }
-            // A bare switch says "on" and no more, so it only decides when nothing else does.
-            let styles = zip(targets, readings).filter { $0.0.kind != .bool }.map(\.1)
-            let deciding = styles.isEmpty ? readings : styles
-            guard let first = deciding.first, !readings.contains([]) else { continue }
-            let agreed = deciding.dropFirst().reduce(first) { $0.intersection($1) }
-            if agreed.count == 1 { result[common] = agreed.first }
         }
         return result
+    }
+
+    /// The one value that all of a setting's readings allow, if there's just one.
+    private static func agreed(_ readings: [Set<SettingValue>]) -> SettingValue? {
+        guard let first = readings.first else { return nil }
+        let agreed = readings.dropFirst().reduce(first) { $0.intersection($1) }
+        return agreed.count == 1 ? agreed.first : nil
     }
 
     /// Checks engine-native overrides: every key known, every value within its limits.

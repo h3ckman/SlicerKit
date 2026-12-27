@@ -31,7 +31,8 @@ namespace sk_orca {
 namespace {
 
 // Orca keys → SlicerKit common settings. A common setting may span several keys: the
-// support switch and its style, and a temperature for every bed plate and the first layer.
+// support switch and its style, a brim's kind and its width, and a temperature for every bed
+// plate and the first layer.
 const std::map<std::string, std::string> &common_settings() {
     static const std::map<std::string, std::string> map = {
         {"layer_height", "layer_height"},
@@ -43,6 +44,7 @@ const std::map<std::string, std::string> &common_settings() {
         {"sparse_infill_pattern", "infill_pattern"},
         {"enable_support", "supports"},
         {"support_type", "supports"},
+        {"brim_type", "brim_width"},
         {"brim_width", "brim_width"},
         {"skirt_loops", "skirt_loops"},
         {"seam_position", "seam_position"},
@@ -60,10 +62,12 @@ const std::map<std::string, std::string> &common_settings() {
     return map;
 }
 
-// Orca choices → SlicerKit common choices, per key.
+// Orca choices → SlicerKit common choices, per key. A brim's other kinds have none: Orca works
+// out an automatic brim's width itself, and the rest aren't just around the outside.
 const char *common_choice(const std::string &key, const std::string &value) {
     static const std::map<std::string, std::map<std::string, const char *>> map = {
         {"support_type", {{"normal(auto)", "normal"}, {"tree(auto)", "tree"}}},
+        {"brim_type", {{"no_brim", "off"}, {"outer_only", "outer"}}},
         {"sparse_infill_pattern", {{"grid", "grid"}, {"line", "lines"}, {"gyroid", "gyroid"},
                                    {"honeycomb", "honeycomb"}, {"cubic", "cubic"}, {"triangles", "triangles"},
                                    {"concentric", "concentric"}}},
