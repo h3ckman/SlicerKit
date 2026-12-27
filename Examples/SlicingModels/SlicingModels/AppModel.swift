@@ -83,7 +83,7 @@ final class AppModel {
     /// supports are in SlicerKit's common words, so they stay as they are.
     func use(_ engine: any SlicingEngine) async {
         guard engine.descriptor.id != self.engine.descriptor.id, !isSlicing else { return }
-        choicesToCarry = configuration ?? choicesToCarry
+        if printer != nil { choicesToCarry = choices }
         self.engine = engine
         switchNote = nil
         printer = nil
@@ -98,8 +98,10 @@ final class AppModel {
             return
         }
         // When several fit equally, such as a plain and a high-flow nozzle of one size, the list
-        // has the one the printer is sold with first. The Printer picker has the others.
-        let same = library.matchingPrinter(for: old)
+        // has the one the printer is sold with first. The note names it, and the Printer picker has
+        // the others.
+        let onlyMatch = library.matchingPrinter(for: old)
+        let same = onlyMatch
             ?? library.printers(vendor: old.vendor, model: old.model ?? old.name).first { $0.nozzleDiameter == old.nozzleDiameter }
         guard let same, let (carried, report) = try? previous.carried(to: library, for: same) else {
             printer = Self.startingPrinter(in: library)
@@ -107,9 +109,10 @@ final class AppModel {
             return
         }
         printer = same
-        process = carried.process
-        filament = carried.filament
-        switchNote = report.substitutions.filter { $0.kind != .printer }.map { "\($0.from) → \($0.to)" }
+        // What wasn't picked is what this printer's own profile starts with, or still open.
+        process = carried.process ?? process
+        filament = carried.filament ?? filament
+        switchNote = report.substitutions.filter { $0.kind != .printer || onlyMatch == nil }.map { "\($0.from) → \($0.to)" }
             .formatted(.list(type: .and, width: .narrow))
     }
 
@@ -132,7 +135,7 @@ final class AppModel {
             process = library.defaultProcess(for: printer)
         }
         if !(filament?.isCompatible(with: printer) ?? false) {
-            filament = library.defaultFilament(for: printer, material: "PLA")
+            filament = library.defaultFilament(for: printer)
         }
     }
 
@@ -150,8 +153,15 @@ final class AppModel {
 
     /// The configuration for the current choices, or `nil` until the profiles are picked.
     var configuration: SlicingSession.Configuration? {
-        guard let printer, let process, let filament else { return nil }
-        var configuration = SlicingSession.Configuration(printer: printer, process: process, filament: filament)
+        printer == nil || process == nil || filament == nil ? nil : choices
+    }
+
+    /// The current choices, also when some of the profiles aren't picked yet.
+    private var choices: SlicingSession.Configuration {
+        var configuration = SlicingSession.Configuration()
+        configuration.printer = printer
+        configuration.process = process
+        configuration.filament = filament
         // Common settings use SlicerKit's words and units, which every engine maps to its own.
         if offers(.infillDensity) {
             configuration.common[.infillDensity] = .percent(infillDensity)
@@ -161,7 +171,7 @@ final class AppModel {
         }
         // The pictures the printer shows on its screen, in the sizes its profile names.
         if engine.descriptor.capabilities.contains(.thumbnails) {
-            configuration.thumbnails = printer.thumbnails ?? []
+            configuration.thumbnails = printer?.thumbnails ?? []
         }
         return configuration
     }
