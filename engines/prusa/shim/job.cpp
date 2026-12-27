@@ -234,7 +234,13 @@ bool contains(const Vec2ds &outline, const Vec2d &point) {
 }
 
 bool fits(const Copy &copy, const Bed &bed) {
-    if (box_of(copy).max.z() > bed.max_print_height() + 0.01) return false;
+    constexpr double tolerance = 0.01;
+    // First with plain numbers: PrusaSlicer's own coordinates end about 2 m from the corner.
+    const BoundingBox3d box = box_of(copy);
+    const Vec2d middle = bed.center(), half = bed.contour_aabb_extent() / 2 + Vec2d(tolerance, tolerance);
+    for (const Vec3d &corner : {box.min, box.max})
+        if (std::abs(corner.x() - middle.x()) > half.x() || std::abs(corner.y() - middle.y()) > half.y()) return false;
+    if (box.max.z() > bed.max_print_height() + tolerance) return false;
     const Polygon hull = Algorithms::ModelObject::convex_hull_2d(*copy.object, copy.instance->get_matrix());
     return std::all_of(hull.points.begin(), hull.points.end(), [&](const Point &point) {
         return contains(bed.contour(), Vec2d(double(point.x()) * SCALING_FACTOR, double(point.y()) * SCALING_FACTOR));
@@ -590,7 +596,7 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
         const double layer = std::max(0.01, config.print.items.opt("layer_height").get<double>());
         const double nozzle = nozzle_diameter(job->selection->hw_config);
         double peak = 200.0 * 1024 * 1024 + double(triangles) * 2048 + plastic / (layer * nozzle) * 400;
-        if (config.print.items.opt("support_material").get<std::string>() != "none") {
+        if (text_of(config.print.items.opt("support_material").value()) != "none") {
             peak *= 1.5;
             notes.push_back("Supports raise the estimate by half.");
         }

@@ -22,10 +22,13 @@
 #include <tbb/task_group.h>
 
 #include <atomic>
+#include <condition_variable>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <mutex>
+#include <thread>
 #include <unistd.h>
 
 namespace {
@@ -99,10 +102,10 @@ struct Engine {
     sk_engine *engine = nullptr;
     std::filesystem::path folder;
 
-    Engine() {
-        folder = std::filesystem::temp_directory_path() / ("shim_tests-" + std::to_string(getpid()));
+    explicit Engine(int max_threads = 4, const std::string &name = "engine") {
+        folder = std::filesystem::temp_directory_path() / ("shim_tests-" + std::to_string(getpid()) + "-" + name);
         std::filesystem::create_directories(folder);
-        const json options = {{"resources_dir", g_resources}, {"temp_dir", folder.string()}, {"max_threads", 4}};
+        const json options = {{"resources_dir", g_resources}, {"temp_dir", folder.string()}, {"max_threads", max_threads}};
         ok(api->create(options.dump().c_str(), &engine), "create");
     }
     ~Engine() {
@@ -123,7 +126,7 @@ struct Engine {
             const json selection = {{"printer", printer.at("id")}, {"process", printer.at("default_process")},
                                     {"filaments", json::array({printer.at("default_filament")})}, {"overrides", json::object()}};
             ok(api->resolve_profiles(engine, selection.dump().c_str(), &out), "resolve_profiles");
-            return json::parse(out).at("config");
+            return json::parse(out);
         }
         throw std::runtime_error("no printer " + printer_name);
     }
@@ -153,6 +156,72 @@ void check_in_slice() {
                     std::string(stage) + ": status " + std::to_string(status) + ", " + text(engine.api->last_error()));
         engine.api->job_destroy(job);
     }
+}
+
+// Engines on threads of their own, as SlicerKit makes one for each list, look at the settings and
+// slice. With a cap of one, all of a job runs on its caller's thread, so the thread sanitizer sees
+// everything the shim shares between them. Four slices of one plate give one file; the fifth is
+// cancelled from another thread.
+void side_by_side() {
+    struct Watcher {
+        std::mutex mutex;
+        std::condition_variable changed;
+        bool is_slicing = false, is_done = false;
+    } watcher;
+    const auto slice = [&](const Engine &engine, bool is_cancelled) {
+        const auto path = engine.folder / (is_cancelled ? "cancelled.gcode" : "part.gcode");
+        const json job_json = {{"config", engine.configuration("Creality Ender-3 Pro 0.4")},
+                               {"objects", json::array({{{"name", "part"}, {"mesh", "part"}, {"copies", is_cancelled ? 20 : 1}}})},
+                               {"outputs", {{"gcode_path", path.string()}}}, {"options", {{"max_threads", 1}}}};
+        sk_job *job = nullptr;
+        engine.ok(engine.api->job_create(engine.engine, job_json.dump().c_str(), &job), "job_create");
+        engine.ok(engine.api->job_add_mesh(job, "part", corners, 4, faces, 12), "job_add_mesh");
+        std::string file;
+        if (is_cancelled) {
+            std::thread canceller([&] {
+                std::unique_lock lock(watcher.mutex);
+                watcher.changed.wait(lock, [&] { return watcher.is_slicing || watcher.is_done; });
+                engine.api->job_cancel(job);
+            });
+            const auto progress = [](void *context, double, const char *stage) {
+                auto &watcher = *static_cast<Watcher *>(context);
+                const std::lock_guard lock(watcher.mutex);
+                if (std::string(stage) == "perimeters") watcher.is_slicing = true;
+                watcher.changed.notify_all();
+            };
+            const sk_status status = engine.api->job_run(job, progress, nullptr, &watcher);
+            {
+                const std::lock_guard lock(watcher.mutex);
+                watcher.is_done = true;
+                watcher.changed.notify_all();
+            }
+            canceller.join();
+            expect(status == SK_ERR_CANCELLED, "cancelled: status " + std::to_string(status) + ", " + text(engine.api->last_error()));
+            expect(!std::filesystem::exists(path), "a cancelled slice left a file");
+        } else {
+            engine.ok(engine.api->job_run(job, nullptr, nullptr, nullptr), "job_run");
+            std::ifstream stream(path, std::ios::binary);
+            std::getline(stream, file);     // has the time
+            file.assign(std::istreambuf_iterator<char>(stream), {});
+        }
+        engine.api->job_destroy(job);
+        return file;
+    };
+    std::vector<std::string> files(5), problems(5);
+    std::vector<std::thread> threads;
+    for (size_t index = 0; index < files.size(); ++index) {
+        threads.emplace_back([&, index] {
+            try {
+                files[index] = slice(Engine(1, "side-" + std::to_string(index)), index == 4);
+            } catch (const std::exception &error) {
+                problems[index] = error.what();
+            }
+        });
+    }
+    for (std::thread &thread : threads) thread.join();
+    for (const std::string &problem : problems) expect(problem.empty(), problem);
+    expect(files[0].size() > 10000, "a file of " + std::to_string(files[0].size()) + " bytes");
+    for (size_t index = 1; index < 4; ++index) expect(files[index] == files[0], "another file for the same plate");
 }
 
 // A folder of profiles that isn't there, or holds nonsense, is an error with a message.
@@ -251,6 +320,7 @@ const std::map<std::string, void (*)()> cases = {
     {"check-in-task-group", check_in_task_group},
     {"check-in-pipeline", check_in_pipeline},
     {"check-in-slice", check_in_slice},
+    {"side-by-side", side_by_side},
     {"unreadable-profiles", unreadable_profiles},
     {"settings-round-trip", settings_round_trip},
 };

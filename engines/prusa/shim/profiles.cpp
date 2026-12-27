@@ -381,7 +381,7 @@ sk_status resolve_profiles(sk_engine *engine, const char *selection_json, const 
         for (const auto &[key, text] : flat_settings(selection.value("overrides", json::object()))) set_everywhere(settings, key, text);
         // A phone runs no scripts, whatever a profile says.
         settings["post_process"] = "";
-        engine->out_json = json({{"config", settings}}).dump();
+        engine->out_json = json(settings).dump();
         *out_config_json = engine->out_json.c_str();
     });
 }

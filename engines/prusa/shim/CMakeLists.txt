@@ -77,7 +77,7 @@ if (SK_PRUSA_TESTS)
         target_link_options(shim_tests PRIVATE -fsanitize=${SK_PRUSA_SANITIZE})
     endif ()
     foreach (_case IN ITEMS check-in-calling-thread check-in-parallel-for check-in-task-group check-in-pipeline
-                            check-in-slice unreadable-profiles settings-round-trip)
+                            check-in-slice side-by-side unreadable-profiles settings-round-trip)
         add_test(NAME ${_case} COMMAND shim_tests ${_case} "${PrusaCore_DATA_DIR}")
         set_tests_properties(${_case} PROPERTIES TIMEOUT 300)
     endforeach ()
