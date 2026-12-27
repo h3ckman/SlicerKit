@@ -51,7 +51,8 @@ function(add_shim _target)
         SK_PRUSA_COMMIT="${SK_PRUSA_COMMIT}"
         SK_PRUSA_REVISION=${SK_PRUSA_REVISION}
     )
-    target_link_libraries(${_target} PRIVATE PrusaCore::libslic3r PrusaCore::prusa_core_profiles)
+    target_link_libraries(${_target} PRIVATE PrusaCore::libslic3r PrusaCore::prusa_core_profiles
+        PrusaCore::fastfloat)
     set_target_properties(${_target} PROPERTIES
         CXX_STANDARD 20
         CXX_STANDARD_REQUIRED ON
