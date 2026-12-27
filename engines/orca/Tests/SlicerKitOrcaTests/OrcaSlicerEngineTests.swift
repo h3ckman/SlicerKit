@@ -301,6 +301,9 @@ struct OrcaSlicerEngineTests {
         #expect(k1c.allSatisfy { $0.name.hasPrefix("Creality K1C ") }, "\(k1c.map(\.name))")
         #expect(k1c.compactMap(\.nozzleDiameter).sorted() == [0.4, 0.6, 0.8])
         #expect(library.printers(vendor: "Nobody", model: "Printer 9000").isEmpty)
+        // It has this one, under a name that people don't use.
+        #expect(library.printers(vendor: "Creality", model: "Ender-5 Pro").isEmpty)
+        #expect(!library.printers(vendor: "Creality", model: "Ender-5 Pro (2019)").isEmpty)
         // Every printer that ships is the one match for its own make, model, and nozzle.
         for printer in library.printers {
             let model = try #require(printer.model, "\(printer.name)")
