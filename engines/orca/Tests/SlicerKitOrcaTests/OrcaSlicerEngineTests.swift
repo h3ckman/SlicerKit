@@ -204,7 +204,7 @@ struct OrcaSlicerEngineTests {
     func inheritedCatalog() async throws {
         let root = try folder()
         func profile(_ name: String, from parent: String? = nil, _ values: [String: Any] = [:]) -> [String: Any] {
-            var profile = values.merging(["name": name, "instantiation": name.hasPrefix("base") ? "false" : "true"]) { $1 }
+            var profile = values.merging(["name": name, "instantiation": name.hasPrefix("base") ? "false" : "true"]) { own, _ in own }
             profile["inherits"] = parent
             return profile
         }
@@ -219,6 +219,10 @@ struct OrcaSlicerEngineTests {
             profile("Cube 1.0", from: "base machine", ["nozzle_diameter": ["1.0"], "default_print_profile": ""]),
             profile("Sphere 0.4", from: "base machine", ["printer_model": "Acme Sphere", "default_print_profile": "0.30mm Standard @Acme 0.4"]),
             profile("Cone 0.4", from: "base machine", ["printer_model": "Acme Cone", "default_print_profile": "0.10mm Any @Acme Cone"]),
+            profile("Ring 0.4", from: "base machine", ["printer_model": "Acme Ring", "default_print_profile": "0.10mm Any"]),
+            profile("Tube 0.4", from: "base machine", ["printer_model": "Acme Tube", "default_print_profile": "base any"]),
+            profile("Disc 0.4", from: "base machine", ["printer_model": "Acme Disc", "default_print_profile": "0.35mm Wide"]),
+            profile("Blank"),
         ], processes: [
             profile("base process", ["compatible_printers": ["Cube 0.4"]]),
             profile("base in between", from: "base process"),
@@ -226,11 +230,14 @@ struct OrcaSlicerEngineTests {
             profile("0.30mm Standard @Acme 0.6", from: "base process", ["compatible_printers": ["Cube 0.6"]]),
             profile("0.30mm Standard @Acme 0.4", from: "base process"),
             profile("0.30mm Standard @Acme Sphere", ["compatible_printers": ["Sphere 0.4"]]),
+            profile("0.30mm Standard @Acme", ["compatible_printers": ["Cube 0.6"], "instantiation": "false"]),
             profile("0.30mm Draft @Acme 0.6", from: "base process", ["compatible_printers": ["Cube 0.6"]]),
             profile("0.40mm Standard @Acme A", ["compatible_printers": ["Cube 0.8"]]),
             profile("0.40mm Standard @Acme B", ["compatible_printers": ["Cube 0.8"]]),
             profile("0.10mm Any", from: "base process", ["compatible_printers": [String]()]),
             profile("0.10mm Text", from: "base process", ["compatible_printers": "\"Cube 0.6\";\"Cube 0.8\""]),
+            profile("0.35mm Wide @Acme", ["compatible_printers": ["Disc 0.4"]]),
+            profile("base any", ["compatible_printers": [""]]), profile("0.10mm Blank", from: "base any"),
             profile("0.10mm Orphan", from: "base that isn't there"),
             profile("base loop A", from: "base loop B"), profile("base loop B", from: "base loop A"),
             profile("0.10mm Loop", from: "base loop A"),
@@ -243,9 +250,11 @@ struct OrcaSlicerEngineTests {
         let printers = Dictionary(uniqueKeysWithValues: library.printers.map { ($0.name, $0) })
         #expect(printers.mapValues(\.nozzleDiameter) == [
             "Cube 0.4": 0.4, "Cube 0.6": 0.6, "Cube 0.8": 0.8, "Cube 1.0": 1, "Sphere 0.4": 0.4, "Cone 0.4": 0.4,
+            "Ring 0.4": 0.4, "Tube 0.4": 0.4, "Disc 0.4": 0.4, "Blank": nil,
         ])
         #expect(printers["Cube 0.6"]?.model == "Acme Cube", "its parent's parent's")
         #expect(printers["Sphere 0.4"]?.model == "Acme Sphere", "its own, not its parent's")
+        #expect(printers["Blank"]?.model == nil)
         #expect(printers.mapValues(\.defaultProcessID) == [
             "Cube 0.4": "Acme/0.20mm Standard @Acme",  // its parent's
             "Cube 0.6": "Acme/0.30mm Standard @Acme 0.6",  // renamed: the one with the same words that lists it
@@ -253,11 +262,16 @@ struct OrcaSlicerEngineTests {
             "Cube 0.8": nil,  // two could be the renamed one
             "Cube 1.0": nil,  // its own file says none, whatever its parent says
             "Cone 0.4": nil,  // the only one with the same words lists no printer
+            "Ring 0.4": "Acme/0.10mm Any",  // the one named is for every printer
+            "Tube 0.4": nil,  // the one named is only a base for others
+            "Disc 0.4": "Acme/0.35mm Wide @Acme",  // renamed from a name without an "@"
+            "Blank": nil,
         ])
         #expect(printers.mapValues(\.defaultFilamentID) == [
             "Cube 0.4": "Acme/Acme PLA",  // its parent's
             "Cube 0.6": "Acme/Acme PETG",  // the first of its own list, written as one text
             "Cube 0.8": nil, "Cube 1.0": nil, "Sphere 0.4": nil, "Cone 0.4": nil,  // the one named is for other printers
+            "Ring 0.4": nil, "Tube 0.4": nil, "Disc 0.4": nil, "Blank": nil,
         ])
 
         let fits = Dictionary(uniqueKeysWithValues: library.processes.map { ($0.name, $0.compatiblePrinterIDs) })
@@ -265,6 +279,7 @@ struct OrcaSlicerEngineTests {
         #expect(fits["0.30mm Standard @Acme 0.6"] == ["Acme/Cube 0.6"], "its own, not its parent's")
         #expect(fits["0.10mm Any"] == .some(nil), "its own empty list means every printer")
         #expect(fits["0.10mm Text"] == ["Acme/Cube 0.6", "Acme/Cube 0.8"], "a list written as one text")
+        #expect(fits["0.10mm Blank"] == .some(nil), "a list with only an empty name is an empty list")
         #expect(fits["0.10mm Orphan"] == .some(nil))
         #expect(fits["0.10mm Loop"] == .some(nil))
     }
@@ -472,6 +487,9 @@ struct OrcaConformanceTests {
         options.process = OrcaSlicerEngineTests.processName
         options.filament = OrcaSlicerEngineTests.filamentName
         options.overrides = ["curr_bed_type": "Textured PEI Plate"]
+        if try await OrcaSlicerEngineTests.isRelease060() {
+            options.skippedChecks["jobs.brim"] = "release 0.6.0 doesn't map a brim's kind: https://github.com/h3ckman/SlicerKit/issues/134"
+        }
         let report = await ConformanceSuite(engine: OrcaSlicerEngine(), options: options).run()
         for check in report.checks where check.outcome != .passed {
             print("conformance \(check.outcome.rawValue): \(check.id): \(check.detail ?? "")")

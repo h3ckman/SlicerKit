@@ -107,6 +107,7 @@ struct PrinterDefaultsTests {
         #expect(Self.pick("PET", from: ["V/Acme PET-G"]) == nil)
         #expect(Self.pick("PETG", from: ["V/Acme PET", "V/Acme PET-G"]) == "Acme PET-G")
         #expect(Self.pick("PET-G", from: ["V/Acme PET", "V/Acme PETG"]) == "Acme PETG")
+        #expect(Self.pick("PLA", from: ["V/Acme PLA 500 g"]) == "Acme PLA 500 g", "a G anywhere else is only a letter")
     }
 
     @Test("Generic filaments come first, then the fewest words, then the printer's own make")
@@ -115,6 +116,15 @@ struct PrinterDefaultsTests {
         #expect(Self.pick("PETG", from: ["V/PETG", "Generic/PETG Matte"]) == "PETG Matte", "the make can say generic too")
         #expect(Self.pick("PETG", from: ["V/Generic PETG Matte", "L/Generic PETG"]) == "Generic PETG")
         #expect(Self.pick("PETG", from: ["L/Generic PETG @All", "V/Generic PETG @V"]) == "Generic PETG @V")
+        #expect(Self.pick("PETG", from: ["L/Generic PETG Matte", "V/Generic PETG @V 0.4 nozzle"]) == "Generic PETG @V 0.4 nozzle",
+                "the printers after the @ aren't words of the filament's name")
+    }
+
+    @Test("Without a material's name in what's asked for, no filament is picked")
+    func noMaterial() {
+        for asked in ["", " ", "-"] {
+            #expect(Self.pick(asked, from: ["V/Mystery", "V/Generic PLA"]) == nil, "\"\(asked)\"")
+        }
     }
 
     @Test("The test engine names defaults for one printer and none for the other")
@@ -183,6 +193,17 @@ struct SavedPrinterTests {
         #expect(library.matchingPrinter(for: other) == nil)
     }
 
+    @Test("A library's own printer is its own match, and between slicers the same name comes first")
+    func sameProfile() throws {
+        let nameless = try library.printer(named: "Nameless")
+        #expect(library.matchingPrinter(for: nameless) == nameless, "even without a model to go by")
+        var other = Self.other("Acme", "Cube", 0.4)
+        let two = Self.library(Self.printer("Cube 0.4", "Acme", "Cube", 0.4), Self.printer("Cube 0.4 (Klipper)", "Acme", "Cube", 0.4))
+        #expect(two.matchingPrinter(for: other)?.name == "Cube 0.4")
+        other.name = "Cube 0.4 (Klipper)"
+        #expect(two.matchingPrinter(for: other)?.name == "Cube 0.4 (Klipper)")
+    }
+
     static func library(_ printers: PrinterProfile...) -> ProfileLibrary {
         ProfileLibrary(source: ProfileSource(engineID: "sktest", folder: nil), printers: printers, processes: [], filaments: [])
     }
@@ -239,6 +260,22 @@ struct SavedPrinterTests {
         #expect(Self.library(labs).matchingPrinter(for: Self.other("Bolt", "Twin", 0.4))?.name == "BoltLabs Twin")
         #expect(Self.library(labs, works).matchingPrinter(vendor: "Bolt", model: "Twin", nozzleDiameter: 0.4) == nil)
         #expect(Self.library(labs, works).matchingPrinter(for: Self.other("Bolt", "Twin", 0.4)) == nil)
+    }
+
+    @Test("The whole make in front of a model goes, not just the part that both write")
+    func longerMake() {
+        let library = Self.library(Self.printer("Twin 0.4", "Bolt Works", "Twin", 0.4))
+        #expect(library.matchingPrinter(vendor: "Bolt", model: "Bolt Works Twin")?.name == "Twin 0.4")
+        #expect(library.matchingPrinter(for: Self.other("Bolt", "Bolt Works Twin", 0.4))?.name == "Twin 0.4")
+    }
+
+    @Test("Nothing to go by finds nothing, not a profile that has no model either")
+    func noModel() {
+        let library = Self.library(Self.printer("Blank", "Acme", "", 0.4))
+        for model in ["", " ", "-"] {
+            #expect(library.matchingPrinter(vendor: "Acme", model: model) == nil, "\"\(model)\"")
+            #expect(library.matchingPrinter(vendor: nil, model: model) == nil, "\"\(model)\"")
+        }
     }
 
     @Test("A plus is part of a model's name, as a sign or a word")
@@ -492,5 +529,24 @@ struct CommonSettingValuesTests {
         let always = Self.brimSchema(kinds: [.init(value: "outer", label: "Outer", common: "outer")])
         #expect(failure(always, .millimeters(0)) == "kind")
         #expect(failure(always, .millimeters(5)) == nil)
+    }
+
+    @Test("Any other setting reaches the keys that can take it, and a number never picks a choice")
+    func otherSettings() {
+        let schema = Self.schema([
+            Setting(key: "cool_plate", kind: .int, maximum: 120, label: "Cool plate", common: .bedTemperature),
+            Setting(key: "hot_plate", kind: .int, maximum: 300, label: "Hot plate", common: .bedTemperature),
+            Setting(key: "pattern", kind: .enumeration, options: [
+                .init(value: "grid", label: "Grid", common: "grid"), .init(value: "rings", label: "Rings", common: "outer"),
+            ], label: "Pattern", common: .infillPattern),
+        ])
+        func written(_ common: CommonSetting, _ value: SettingValue, _ schema: SettingsSchema) -> [SettingKey: String]? {
+            try? schema.engineValues(for: [common: value])
+        }
+        #expect(written(.bedTemperature, .celsius(60), schema) == ["cool_plate": "60", "hot_plate": "60"])
+        #expect(written(.bedTemperature, .celsius(130), schema) == ["hot_plate": "130"], "too hot for one plate only")
+        #expect(written(.bedTemperature, .celsius(400), schema) == nil, "too hot for both")
+        #expect(written(.supports, .toggle(true), Self.switchAndStyle) == ["enable_support": "1"], "the style stays as it is")
+        #expect(written(.infillPattern, .number(5), schema) == nil)
     }
 }
