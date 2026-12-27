@@ -100,6 +100,10 @@ struct LicenseEntry {
                      files: [.engine("EXPAT/COPYING")]),
         inOrcaSlicer("fast-float", "fast_float", "MIT", folder: "fast_float",
                      files: [.engine("source-notices/fast_float.txt")]),
+        // PrusaSlicer deleted the file that carried its notice, and kept the code.
+        inOrcaSlicer("fast-quadric-mesh-simplification", "Fast-Quadric-Mesh-Simplification", "MIT",
+                     path: "src/libslic3r/QuadricEdgeCollapse.cpp",
+                     files: [.package("fast-quadric-mesh-simplification.txt")]),
         inOrcaSlicer("filament-mixer", "FilamentMixer", "MIT", path: "src/libslic3r/FilamentMixerModel.hpp",
                      files: [.package("filament-mixer.txt")]),
         inOrcaSlicer("geometric-tools", "Geometric Tools", "BSL-1.0", path: "src/libslic3r/MeasureUtils.hpp",
@@ -194,10 +198,17 @@ struct LicenseEntry {
         // Its license file also covers parts of its source tree that aren't here (bin/jsonchecker).
         inAssimp("rapidjson", "RapidJSON", "assimp 5.4.3", "MIT AND BSD-3-Clause", folder: "rapidjson",
                  files: [.package("rapidjson.txt")]),
+        // Its file states no terms; the journal's archive has it under MIT.
+        inOrcaSlicer("moller-ray-triangle", "Ray-triangle intersection by Tomas Möller", "MIT",
+                     path: "src/libslic3r/AABBTreeIndirect.hpp", files: [.package("moller-ray-triangle.txt")]),
+        inOrcaSlicer("rgb-hsv-conversion", "RGB and HSV conversion by Jan Winkler", "BSD-3-Clause",
+                     path: "src/libslic3r/Color.cpp", files: [.package("rgb-hsv-conversion.txt")]),
         inOrcaSlicer("semver", "semver.c", "MIT", folder: "semver", files: [.engine("source-notices/semver.txt")]),
         inOrcaSlicer("shared-ptr", "shared_ptr", "MIT", path: "src/libslic3r/clonable_ptr.hpp",
                      files: [.package("shared-ptr.txt")]),
         inOrcaSlicer("shiny", "Shiny", "MIT", folder: "Shiny", files: [.engine("source-notices/Shiny.txt")]),
+        inOrcaSlicer("smallvcm", "SmallVCM", "MIT", path: "src/libslic3r/GCode/SeamPlacer.cpp",
+                     files: [.package("smallvcm.txt")]),
         inOrcaSlicer("stb-dxt", "stb_dxt", "BSD-2-Clause", folder: "stb_dxt", files: [.package("stb_dxt.txt")]),
         inAssimp("stb-image", "stb_image", "2.29", "MIT OR Unlicense", folder: "stb",
                  files: [.package("stb-image.txt")]),
