@@ -131,6 +131,8 @@ extension OrcaSlicerEngineTests {
         #expect(unlisted.isEmpty, "\(unlisted)")
         let printer = try library.printer(named: Self.printerName)
         let materials = Set(library.filaments.compactMap(\.material))
+        // Whole words: "PETG" isn't a grade of "PET".
+        func words(_ material: String) -> Set<Substring> { Set(material.split { $0 == " " || $0 == "-" }) }
         var filled = Set<String>()
         for filament in library.filaments {
             var alone = filament
@@ -145,7 +147,8 @@ extension OrcaSlicerEngineTests {
             } else {
                 // Its own, and at most a grade of it that the name says: "PLA Silk" for a "PLA".
                 let own = try #require(filament.material)
-                #expect(picked.contains(own) && picked.allSatisfy { $0.hasPrefix(own) && !$0.contains(/CF|GF/) }, "\(filament.name) (\(own)) for \(picked)")
+                let isOwnOrGrade = { (material: String) in words(own).isSubset(of: words(material)) && !material.contains(/CF|GF/) }
+                #expect(picked.contains(own) && picked.allSatisfy(isOwnOrGrade), "\(filament.name) (\(own)) for \(picked)")
             }
         }
         print("filaments with a fiber: \(filled.count)")
