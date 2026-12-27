@@ -45,6 +45,14 @@ public struct ConformanceSuite: Sendable {
         public var checksGeometry = true
         /// A folder to copy each fixture's G-code into, for golden comparisons.
         public var gcodeFolder: URL?
+        /// Checks that this version of the engine is known to fail: each one's id, and the
+        /// reason with a link to its issue. They don't run, and the report has them as skipped,
+        /// with the reason.
+        ///
+        /// Leaving one out changes no other check. The settings schema and the profiles still
+        /// load, and an engine that can't load them fails the checks that need them.
+        /// `engine.available` always runs, even when it's named here.
+        public var skippedChecks: [String: String] = [:]
 
         public init() {}
     }
@@ -123,10 +131,13 @@ final class Runner: @unchecked Sendable {
     let options: ConformanceSuite.Options
     private(set) var checks: [ConformanceReport.Check] = []
     private(set) var fixtures: [ConformanceReport.FixtureResult] = []
-    private var baseConfiguration = SlicingSession.Configuration()
-    private var profileName: String?
-    private var schema: SettingsSchema?
+    /// What the engine loads before the checks, or why it couldn't: ``load()`` fills them in.
+    private var loadedSchema = Result<SettingsSchema, any Error>.failure(notLoaded)
+    private var loadedProfiles = Result<ProfileLibrary, any Error>.failure(notLoaded)
+    private var loadedConfiguration = Result<SlicingSession.Configuration, any Error>.failure(notLoaded)
     private let scratch: URL
+
+    private static let notLoaded = ConformanceFailure(description: "the kit didn't load it")
 
     init(engine: any SlicingEngine, options: ConformanceSuite.Options) {
         self.engine = engine
@@ -137,13 +148,19 @@ final class Runner: @unchecked Sendable {
 
     var capabilities: Set<EngineCapability> { engine.descriptor.capabilities }
 
-    func check(_ id: String, _ title: String, _ body: () async throws -> Void) async {
+    /// Runs one check and records its outcome. A check that passes keeps what `finding` says.
+    func check(_ id: String, _ title: String, finding: () -> String? = { nil }, _ body: () async throws -> Void) async {
+        if let reason = options.skippedChecks[id], id != Self.availabilityCheck {
+            checks.append(.init(id: id, title: title, outcome: .skipped, detail: reason, seconds: 0))
+            return
+        }
         let start = Date()
         let outcome: ConformanceReport.Outcome
         var detail: String?
         do {
             try await body()
             outcome = .passed
+            detail = finding()
         } catch let skip as ConformanceSkip {
             outcome = .skipped
             detail = skip.reason
@@ -164,15 +181,19 @@ final class Runner: @unchecked Sendable {
         return url
     }
 
+    /// The check that always runs: without an engine there's nothing else to check.
+    private static let availabilityCheck = "engine.available"
+
     func runAll() async {
         defer { try? FileManager.default.removeItem(at: scratch) }
-        await check("engine.available", "The engine is available") {
+        await check(Self.availabilityCheck, "The engine is available") {
             if case .unavailable(let reason) = engine.availability {
                 throw ConformanceFailure(description: "unavailable: \(reason)")
             }
         }
         guard checks.last?.outcome == .passed else { return }
 
+        await load()
         await abiChecks()
         await settingsChecks()
         await profileChecks()
@@ -180,6 +201,36 @@ final class Runner: @unchecked Sendable {
         await jobChecks()
         await errorChecks()
     }
+
+    // MARK: Loading
+
+    /// Loads what several checks need, before any of them, so that leaving one out leaves the
+    /// others as they were. What fails here fails each check that asks for it.
+    private func load() async {
+        loadedSchema = await result { try await engine.settingsSchema }
+        if hasProfiles { loadedProfiles = await result { try await engine.bundledProfiles } }
+        loadedConfiguration = await result {
+            var configuration = SlicingSession.Configuration()
+            if hasProfiles {
+                let library = try profiles
+                let printer = try pickPrinter(library)
+                configuration = .init(printer: printer, process: try pickProcess(library, printer),
+                                      filament: try pickFilament(library, printer))
+            }
+            configuration.overrides = options.overrides
+            return configuration
+        }
+    }
+
+    private func result<Value>(_ load: () async throws -> Value) async -> Result<Value, any Error> {
+        do { return .success(try await load()) } catch { return .failure(error) }
+    }
+
+    private var schema: SettingsSchema { get throws { try loadedSchema.get() } }
+    private var profiles: ProfileLibrary { get throws { try loadedProfiles.get() } }
+    /// What every check slices with: the chosen profiles, if the engine has any, and the
+    /// options' overrides.
+    private var baseConfiguration: SlicingSession.Configuration { get throws { try loadedConfiguration.get() } }
 
     // MARK: ABI
 
@@ -316,8 +367,7 @@ final class Runner: @unchecked Sendable {
 
     private func settingsChecks() async {
         await check("settings.schema", "The schema is consistent: unique keys, known common settings, valid defaults") {
-            let schema = try await engine.settingsSchema
-            self.schema = schema
+            let schema = try schema
             try require(!schema.version.isEmpty, "no version")
             try require(!schema.settings.isEmpty, "no settings")
             var seen = Set<SettingKey>()
@@ -351,22 +401,36 @@ final class Runner: @unchecked Sendable {
         }
     }
 
-    /// The common values SlicerKit defines for its choice settings.
+    /// The words SlicerKit defines for what an engine's choices mean.
     static let commonChoices: [CommonSetting: Set<String>] = [
         .supports: ["off", "normal", "tree"],
         .infillPattern: ["grid", "lines", "gyroid", "honeycomb", "cubic", "triangles", "concentric"],
         .seamPosition: ["aligned", "nearest", "random", "back"],
+        .brimWidth: ["off", "outer"],  // the kind beside the width; apps set the width alone
     ]
+
+    /// The configuration every check slices with, with these shared settings and no override in
+    /// their way.
+    private func configuration(with common: [CommonSetting: SettingValue]) throws -> SlicingSession.Configuration {
+        var configuration = try baseConfiguration
+        for (setting, value) in common {
+            for target in try schema.settings(for: setting) { configuration.overrides[target.key] = nil }
+            configuration.common[setting] = value
+        }
+        return configuration
+    }
 
     private func settingsRoundTrip() async {
         await check("settings.common", "Every common setting the engine maps reaches its own keys") {
-            guard let schema else { throw ConformanceSkip(reason: "no settings schema") }
-            var configuration = baseConfiguration
+            let schema = try schema
+            var configuration = try baseConfiguration
             var expected: [SettingKey: String] = [:]
             for common in CommonSetting.allCases {
                 let targets = schema.settings(for: common)
                 // A choice reaches both a switch and a style, so sample the style when there is one.
-                guard let first = targets.first(where: { $0.kind == .enumeration }) ?? targets.first,
+                // A brim is set by its width, whatever kinds the engine has.
+                let styles = common == .brimWidth ? [] : targets.filter { $0.kind == .enumeration }
+                guard let first = styles.first ?? targets.first(where: { $0.kind != .enumeration }),
                       let value = Self.sampleValue(for: first, common: common) else { continue }
                 configuration.common[common] = value
                 for target in targets {
@@ -379,8 +443,34 @@ final class Runner: @unchecked Sendable {
                 .map { "\($0.key): expected \($0.value), got \(resolved.values[$0.key] ?? "nothing")" }
             try require(wrong.isEmpty, wrong.sorted().joined(separator: "; "))
         }
+        await check("settings.readBack", "Common settings read back from a configuration as they were set") {
+            let schema = try schema
+            var problems: [String] = []
+            func readBack(_ common: CommonSetting, _ value: SettingValue) async throws {
+                let read = try await engine.commonSettings(for: try configuration(with: [common: value]))[common]
+                if read != value { problems.append("\(common): set \(value), read \(read.map { "\($0)" } ?? "nothing")") }
+            }
+            // Every shared choice the engine has a value for, off included.
+            for (common, choices) in Self.commonChoices where common != .brimWidth {
+                let targets = schema.settings(for: common)
+                let mapped = Set(targets.flatMap(\.options).compactMap(\.common))
+                let switched = common == .supports && targets.contains { $0.kind == .bool }
+                for choice in choices.sorted() where mapped.contains(choice) || (switched && choice == "off") {
+                    try await readBack(common, .choice(choice))
+                }
+            }
+            if let height = schema.settings(for: .layerHeight).first,
+               let value = Self.sampleValue(for: height, common: .layerHeight) {
+                try await readBack(.layerHeight, value)
+            }
+            // A kind beside the width decides whether a brim is printed, so none has to read back too.
+            if !schema.settings(for: .brimWidth).isEmpty {
+                for width in [5.0, 0] { try await readBack(.brimWidth, .millimeters(width)) }
+            }
+            try require(problems.isEmpty, problems.sorted().joined(separator: "; "))
+        }
         await check("settings.unknownKey", "An override the schema doesn't list fails with unknownSetting") {
-            var configuration = baseConfiguration
+            var configuration = try baseConfiguration
             configuration.overrides["slicerkit_conformance_no_such_setting"] = "1"
             let fixture = try folder("unknown")
             let plate = try ConformanceFixture.cube.plate(writingFilesTo: fixture)
@@ -446,17 +536,11 @@ final class Runner: @unchecked Sendable {
     }
 
     private func profileChecks() async {
-        await check("profiles.bundled", "The bundled profiles load, and their catalog matches its schema") {
+        await check("profiles.bundled", "The bundled profiles load, and their catalog matches its schema",
+                    finding: profileCounts) {
             guard hasProfiles else { throw ConformanceSkip(reason: "the engine has no profile format") }
-            let library = try await engine.bundledProfiles
-            try require(!library.printers.isEmpty, "no printers")
-            let printer = try pickPrinter(library)
-            let process = try pickProcess(library, printer)
-            let filament = try pickFilament(library, printer)
-            var configuration = SlicingSession.Configuration(printer: printer, process: process, filament: filament)
-            configuration.overrides = options.overrides
-            baseConfiguration = configuration
-            profileName = "\(printer.name) / \(process.name) / \(filament.name)"
+            try require(!(try profiles).printers.isEmpty, "no printers")
+            _ = try baseConfiguration
             try withEngine { table, engine, _ in
                 var output: UnsafePointer<CChar>?
                 let status = table.load_profiles!(engine, nil, &output)
@@ -465,12 +549,23 @@ final class Runner: @unchecked Sendable {
                 try require(problems.isEmpty, problems.prefix(5).joined(separator: "; "))
             }
         }
-        if !hasProfiles {
-            baseConfiguration.overrides = options.overrides
+        await check("profiles.defaults", "Each printer's default process and filament are in the catalog and fit it") {
+            guard hasProfiles else { throw ConformanceSkip(reason: "the engine has no profile format") }
+            let library = try profiles
+            var problems: [String] = []
+            for printer in library.printers {
+                if let id = printer.defaultProcessID, library.defaultProcess(for: printer) == nil {
+                    problems.append("\(printer.id): the default process \(id) isn't in the catalog or doesn't fit")
+                }
+                if let id = printer.defaultFilamentID, library.defaultFilament(for: printer) == nil {
+                    problems.append("\(printer.id): the default filament \(id) isn't in the catalog or doesn't fit")
+                }
+            }
+            try require(problems.isEmpty, problems.prefix(5).joined(separator: "; "))
         }
         await check("profiles.resolve", "A selection resolves to the same settings every time") {
-            let first = try await resolvedSettings(baseConfiguration)
-            let second = try await resolvedSettings(baseConfiguration)
+            let first = try await resolvedSettings(try baseConfiguration)
+            let second = try await resolvedSettings(try baseConfiguration)
             try require(first.sha256 == second.sha256, "two resolutions hash differently")
             try require(first.sha256.count == 64, "the hash isn't SHA-256 hex")
             if hasProfiles {
@@ -481,6 +576,15 @@ final class Runner: @unchecked Sendable {
                 try require(problems.isEmpty, problems.prefix(5).joined(separator: "; "))
             }
         }
+    }
+
+    /// How many profiles there are, and how many processes every printer is offered. The kit can't
+    /// know which printers a process is for, but a person sees when the lists went missing.
+    private func profileCounts() -> String? {
+        guard let library = try? profiles else { return nil }
+        let forEveryPrinter = library.processes.filter { process in library.printers.allSatisfy(process.isCompatible) }
+        return "printers: \(library.printers.count), processes: \(library.processes.count) "
+            + "(offered to every printer: \(forEveryPrinter.count)), filaments: \(library.filaments.count)"
     }
 
     private func pickPrinter(_ library: ProfileLibrary) throws -> PrinterProfile {
@@ -495,14 +599,19 @@ final class Runner: @unchecked Sendable {
     private func pickProcess(_ library: ProfileLibrary, _ printer: PrinterProfile) throws -> ProcessProfile {
         if let name = options.process { return try library.process(named: name, for: printer) }
         let processes = library.processes(for: printer)
-        return processes.first { $0.name.contains("0.20") } ?? processes[0]
+        guard let process = processes.first(where: { $0.name.contains("0.20") }) ?? processes.first else {
+            throw ConformanceFailure(description: "no process fits \(printer.name)")
+        }
+        return process
     }
 
     private func pickFilament(_ library: ProfileLibrary, _ printer: PrinterProfile) throws -> FilamentProfile {
         if let name = options.filament { return try library.filament(named: name, for: printer) }
         let filaments = library.filaments(for: printer)
-        return filaments.first { $0.name.contains("PLA") && $0.name.lowercased().contains("generic") }
-            ?? filaments.first { $0.name.contains("PLA") } ?? filaments[0]
+        let picked = filaments.first { $0.name.contains("PLA") && $0.name.lowercased().contains("generic") }
+            ?? filaments.first { $0.name.contains("PLA") } ?? filaments.first
+        guard let picked else { throw ConformanceFailure(description: "no filament fits \(printer.name)") }
+        return picked
     }
 
     // MARK: Jobs
@@ -518,7 +627,7 @@ final class Runner: @unchecked Sendable {
     private func slice(_ plate: Plate, into folder: URL, name: String = "out.gcode",
                        configuration: SlicingSession.Configuration? = nil) async throws -> Slice {
         let url = folder.appendingPathComponent(name)
-        let session = try SlicingSession(engine: engine, plate: plate, configuration: configuration ?? baseConfiguration)
+        let session = try SlicingSession(engine: engine, plate: plate, configuration: try configuration ?? baseConfiguration)
         let start = Date()
         try session.process(requests: [.gcode(to: url)])
         var outputs: [SlicingSession.Output] = []
@@ -551,7 +660,7 @@ final class Runner: @unchecked Sendable {
                 let contents = try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
                 let expected = (fixture.parts.map { "\($0.name).stl" } + ["out.gcode"]).sorted()
                 try require(contents == expected, "files outside the output path: \(Set(contents).subtracting(expected).sorted())")
-                fixtures.append(measure(slice, fixture: fixture, folder: folder))
+                fixtures.append(try measure(slice, fixture: fixture, folder: folder))
                 if let keep = options.gcodeFolder {
                     try FileManager.default.createDirectory(at: keep, withIntermediateDirectories: true)
                     let target = keep.appendingPathComponent("\(engine.descriptor.id)-\(fixture.id).gcode")
@@ -581,6 +690,34 @@ final class Runner: @unchecked Sendable {
                         "layers: \(one.document.layers.count) for one, \(two.document.layers.count) for two")
             let ratio = two.file.estimate.filamentMillimeters / max(one.file.estimate.filamentMillimeters, 1e-9)
             try require(ratio > 1.8 && ratio < 2.2, "two copies use \(ratio)× the filament of one")
+        }
+        await check("jobs.brim", "A brim width of 5 mm prints a brim, and 0 prints none") {
+            let schema = try schema
+            guard !schema.settings(for: .brimWidth).isEmpty else {
+                throw ConformanceSkip(reason: "the engine maps no brim")
+            }
+            let folder = try folder("brim")
+            let plate = try ConformanceFixture.cube.plate(writingFilesTo: folder)
+            let mapsSkirt = !schema.settings(for: .skirtLoops).isEmpty
+            func brimLines(_ width: Int) async throws -> Int {
+                var settings: [CommonSetting: SettingValue] = [.brimWidth: .millimeters(Double(width))]
+                if mapsSkirt { settings[.skirtLoops] = .count(0) }
+                let slice = try await slice(plate, into: folder, name: "brim-\(width).gcode",
+                                            configuration: try configuration(with: settings))
+                let lines = slice.document.moves.filter { $0.kind == .extrusion }
+                guard lines.contains(where: { $0.feature != .unknown && $0.feature != .custom }) else {
+                    throw ConformanceSkip(reason: "the G-code doesn't say what its lines are for")
+                }
+                // PrusaSlicer's "Skirt/Brim" reads as a skirt, so with the skirt off those lines are the brim.
+                let skirts = lines.filter { $0.feature == .skirt }.count
+                guard mapsSkirt || skirts == 0 else {
+                    throw ConformanceSkip(reason: "the engine prints a skirt that no shared setting turns off")
+                }
+                return lines.filter { $0.feature == .brim }.count + skirts
+            }
+            let some = try await brimLines(5), none = try await brimLines(0)
+            try require(some > 0, "a width of 5 mm prints no brim")
+            try require(none == 0, "a width of 0 prints a brim (\(none) lines)")
         }
         await check("jobs.meshInput", "An in-memory mesh slices like the same file") {
             guard capabilities.contains(.meshInput) else { throw ConformanceSkip(reason: "no mesh_input capability") }
@@ -622,7 +759,7 @@ final class Runner: @unchecked Sendable {
         await check("jobs.thumbnails", "Requested thumbnails are in the G-code, at their sizes and formats") {
             guard capabilities.contains(.thumbnails) else { throw ConformanceSkip(reason: "no thumbnails capability") }
             let folder = try folder("thumbnails")
-            var configuration = baseConfiguration
+            var configuration = try baseConfiguration
             configuration.thumbnails = [.init(width: 48, height: 48), .init(width: 300, height: 240)]
             let slice = try await slice(try ConformanceFixture.d20.plate(writingFilesTo: folder), into: folder,
                                         configuration: configuration)
@@ -642,7 +779,7 @@ final class Runner: @unchecked Sendable {
             var fixture = ConformanceFixture.d20
             fixture.parts[0].copies = 2
             let session = try SlicingSession(engine: engine, plate: try fixture.plate(writingFilesTo: folder),
-                                             configuration: baseConfiguration)
+                                             configuration: try baseConfiguration)
             let estimate = try await session.estimate()
             try require(estimate.isFromEngine, "the engine didn't estimate")
             try require(estimate.triangleCount == fixture.triangleCount, "\(estimate.triangleCount) triangles, expected \(fixture.triangleCount)")
@@ -653,7 +790,7 @@ final class Runner: @unchecked Sendable {
             guard capabilities.contains(.cancel) else { throw ConformanceSkip(reason: "no cancel capability") }
             let folder = try folder("cancel")
             let fixture = options.fixtures.max { $0.triangleCount < $1.triangleCount } ?? .cube
-            var configuration = baseConfiguration
+            var configuration = try baseConfiguration
             configuration.overrides.merge(options.slowJobOverrides) { _, slow in slow }
             let url = folder.appendingPathComponent("cancelled.gcode")
             let session = try SlicingSession(engine: engine, plate: try fixture.plate(writingFilesTo: folder),
@@ -741,9 +878,12 @@ final class Runner: @unchecked Sendable {
         document.moves.reduce(0) { $0 + Double($1.extrusion) }
     }
 
-    private func measure(_ slice: Slice, fixture: ConformanceFixture, folder: URL) -> ConformanceReport.FixtureResult {
+    private func measure(_ slice: Slice, fixture: ConformanceFixture, folder: URL) throws -> ConformanceReport.FixtureResult {
+        let configuration = try baseConfiguration
+        let names = [configuration.printer?.name, configuration.process?.name, configuration.filament?.name].compactMap(\.self)
         let normalized = ConformanceSuite.normalized(slice.text, removing: [folder.path, scratch.path])
-        return .init(fixture: fixture.id, profile: profileName, triangles: fixture.triangleCount, sliceSeconds: slice.seconds,
+        return .init(fixture: fixture.id, profile: names.isEmpty ? nil : names.joined(separator: " / "),
+                     triangles: fixture.triangleCount, sliceSeconds: slice.seconds,
                      layers: slice.document.layers.count, moves: slice.document.moves.count,
                      extrudedMillimeters: Self.extruded(slice.document),
                      filamentMillimeters: slice.file.estimate.filamentMillimeters,

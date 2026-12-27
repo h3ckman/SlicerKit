@@ -31,10 +31,14 @@ bottom fill) and spiral vase. Any other value of `infill_density` or `top_layers
 A profile folder holds JSON files, one profile each:
 ```json
 { "type": "printer" | "process" | "filament", "id": "…", "name": "…", "vendor": "…",
-  "model": "…", "compatible_printers": ["…"], "settings": { "key": "value" } }
+  "model": "…", "default_process": "…", "default_filament": "…",
+  "compatible_printers": ["…"], "settings": { "key": "value" } }
 ```
 - `load_profiles` reads every `*.json` file in the folder (not recursive), sorted by file name, and
   returns the catalog. A malformed file is skipped with a warning; duplicate ids are an error.
+- A printer's `default_process` and `default_filament` are the ids of the profiles it starts with.
+  Both are optional. One that isn't in the folder, or isn't meant for the printer, is a warning, and
+  the catalog says `null`.
 - `resolve_profiles` starts from the registry defaults, then applies the printer, the process, the
   first filament, then the overrides (each must be a known key). The result is a flat map of every
   key with its value as a string. Multiple filaments are `SK_ERR_UNSUPPORTED` in N0.

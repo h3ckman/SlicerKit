@@ -45,12 +45,69 @@ list only what's compatible with it:
 let printer = try library.printer(named: "Creality Ender-3 Pro 0.4 nozzle")
 let processes = library.processes(for: printer)
 let filaments = library.filaments(for: printer)
-
-let configuration = SlicingSession.Configuration(
-    printer: printer,
-    process: processes.first { $0.name.hasPrefix("0.20mm") } ?? processes[0],
-    filament: try library.filament(named: "Generic PLA @System", for: printer))
 ```
+
+### Start with what the slicer recommends
+
+A slicer's own profiles say what each printer starts with. Ask for it rather than looking for
+words in the names, which every slicer writes differently:
+
+```swift
+if let process = library.defaultProcess(for: printer),
+   let filament = library.defaultFilament(for: printer) {
+    configuration = SlicingSession.Configuration(printer: printer, process: process, filament: filament)
+}
+```
+
+When the profiles name nothing that fits, the answer is `nil`: show the list with nothing
+picked. For a person who prefers a material, pass it, as in
+`defaultFilament(for: printer, material: "PETG")`; the answer is a filament of that material or
+nothing, never another one.
+
+### Find a printer you saved
+
+``ProfileLibrary/matchingPrinter(vendor:model:nozzleDiameter:)`` finds the slicer's profile for
+a printer your app knows by make, model, and nozzle:
+
+```swift
+let vendor = "Creality", model = "Ender-3 Pro"
+if let printer = library.matchingPrinter(vendor: vendor, model: model, nozzleDiameter: 0.4) {
+    select(printer)
+} else {
+    let choices = library.printers(vendor: vendor, model: model)
+    if choices.isEmpty {
+        showNotCarried(model)   // This slicer doesn't carry the printer. Don't pick another.
+    } else {
+        offer(choices)          // It does, but the person has to choose.
+    }
+}
+```
+
+It answers only when exactly one profile fits. `nil` means that none does, or that several fit
+equally: the slicer may have the printer with other nozzles, or one profile for each firmware.
+``ProfileLibrary/printers(vendor:model:)`` lists them all, with any nozzle, and without a make
+it lists every make that has the model. Only when that list is empty does the slicer not carry
+the printer.
+
+When your app doesn't know the nozzle, leave it out: the answer is the profile with 0.4 mm, or
+the only one there is.
+
+### Show the settings a choice comes with
+
+``SlicingEngine/commonSettings(for:)`` gives the shared settings of a configuration, with
+nothing on the plate:
+
+```swift
+let settings = try await engine.commonSettings(for: configuration)
+settings[.layerHeight]   // .number(0.2)
+settings[.supports]      // .choice("off")
+settings[.brimWidth]     // nil: OrcaSlicer works out this profile's brim itself
+```
+
+A setting is missing when no shared value says what the profile does. Show it as the profile's
+own, not as 0 or off.
+
+### Look up a profile by name or identifier
 
 ``ProfileLibrary/printer(named:)``, ``ProfileLibrary/process(named:for:)``, and
 ``ProfileLibrary/filament(named:for:)`` accept a profile's name or its identifier, and throw
@@ -82,6 +139,10 @@ then the process with the same name, or else the same layer height; and the fila
 same name, or else the same material, preferring generic ones. Common settings carry as they
 are. Engine-native overrides don't, because they name the old engine's settings; the
 ``SlicingSession/Configuration/CarryReport`` lists them along with every profile that changed.
+
+When no one printer fits, carrying throws ``ProfileLibrary/LookupError/notFound(kind:name:)``.
+Offer the other library's ``ProfileLibrary/printers(vendor:model:)`` then, as for a saved
+printer.
 
 Translating whole profiles between engines is lossy by nature. Show the report to the person
 rather than switching silently.

@@ -16,6 +16,7 @@
 #include <nlohmann/json.hpp>
 
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -61,7 +62,9 @@ const char *last_error_json();
 
 // ---------------------------------------------------------------- profiles
 
-// One profile file from a vendor bundle (machine, process, or filament).
+// One profile file from a vendor bundle (machine, process, or filament): what the file itself
+// says. An optional without a value is a key the file doesn't have, which the profile takes
+// from its parents (inherited, in profiles.cpp); an empty value is the file's own word.
 struct ProfileEntry {
     std::string vendor;
     std::string type;       // "machine", "process", "filament"
@@ -69,9 +72,11 @@ struct ProfileEntry {
     std::string path;       // absolute path of the JSON file
     std::string inherits;   // parent's name, or empty
     bool instantiated = false;
-    std::string printer_model;
-    double nozzle_diameter = 0;
-    std::vector<std::string> compatible_printers;
+    std::optional<std::string> printer_model;
+    std::optional<double> nozzle_diameter;
+    std::optional<std::vector<std::string>> compatible_printers;    // by name; empty for every printer
+    std::optional<std::string> default_process;     // a printer's default_print_profile, by name
+    std::optional<std::string> default_filament;    // the first of a printer's default_filament_profile
 };
 
 // Every profile found by load_profiles, keyed by vendor, type, and name.

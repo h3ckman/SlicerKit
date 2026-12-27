@@ -79,8 +79,8 @@ Alongside M1–M2; never blocks a release.
 - [ ] Lawyer review of the sourcing (facts, the EU database right) before the library ships
 
 ## M2: The second engine, and what Forge's slice screen needs → gate G2 (M/L)
-- [ ] **SlicerKitPrusa:** create `engines/prusa` from the `engines/orca` template (`engines.md` › *Adding an engine*); add an iOS mode to PrusaSlicer 2.9.7's own build in a PrusaSlicer fork, as for Orca (`docs/engines/prusa-build-notes.md`); first light on device and simulator
-- [ ] **SlicerKitPrusa:** shim (schema from PrusaSlicer's option registry, INI vendor bundles, ASCII G-code with object labels for Klipper), conformance, golden tests against the PrusaSlicer CLI of the same version, dynamic framework exporting only `sk_prusa_engine`, CI, `engine-prusa-2.9.7-r1`
+- [ ] **SlicerKitPrusa:** create `engines/prusa` from the `engines/orca` template (`engines.md` › *Adding an engine*); on PrusaSlicer 3.0's core (3.0.0-beta1 first), which the fork [PrusaCore](https://github.com/h3ckman/PrusaCore) builds and publishes the way OrcaCore does Orca's ([the plan](https://github.com/h3ckman/forge/blob/main/docs/plans/prusacore.md), [#132](https://github.com/h3ckman/SlicerKit/issues/132)); first light on device and simulator
+- [ ] **SlicerKitPrusa:** shim (schema from PrusaSlicer's option registry, its YAML profiles, plain-text G-code with object labels for Klipper), conformance, golden tests against the PrusaSlicer CLI of the same version, dynamic framework exporting only `sk_prusa_engine`, CI
 - [ ] **Two engines in one app:** the sample links both; slicing alternately with each works; `nm` shows only the two entry symbols; record the app-size cost
 - [ ] Cross-engine report: the fixtures through both engines on the floor device and Alex's iPad (time, filament, layers, peak memory) in `docs/benchmarks.md`
 - [ ] Object labels for Klipper's exclude-object verified in both engines' output
@@ -99,7 +99,7 @@ Alongside M1–M2; never blocks a release.
 ## M4: Android and WebAssembly packages, right after G1 (M/L)
 Starts right after G1, alongside M2 (Forge D-40). Nobody publishes either, and both are recipe work on top of what exists. The Forge apps for Android and the web still follow iOS 1.0 (Forge D-29); with these packages, those apps only need a UI. OrcaCore publishes the raw cores ([h3ckman/OrcaCore#5](https://github.com/h3ckman/OrcaCore/issues/5)); this repo packages them (`ci.md`).
 - [ ] **Android engine:** SlicerKitOrca's shim on OrcaCore's Android archives (arm64-v8a; x86_64 for the emulator), a `.so` per ABI linked with 16 KB page alignment, exporting only `sk_orca_engine`; a JNI smoke test slices the cube on an Android device
-- [ ] **Android package:** an AAR with a Kotlin API over the ABI, published to **Maven Central** (engine-neutral parts MPL-2.0, the engine AGPL-3.0, Forge D-23)
+- [ ] **Android package:** an AAR with a Kotlin API over the ABI, published to **Maven Central** (engine-neutral parts MPL-2.0, the engine AGPL-3.0, Forge D-23). How much the Kotlin API has to cover is settled by the Android trial ([h3ckman/forge-android#1](https://github.com/h3ckman/forge-android/issues/1)): if SlicerKit's Swift runs there, a thin wrapper; if not, the same calls in Kotlin ([`design/api.md`](design/api.md) › *The calls every app makes*)
 - [ ] **WebAssembly engine:** the same shim on OrcaCore's WebAssembly archive (Emscripten), slicing the cube in a test page with cross-origin isolation; record size, time, and memory
 - [ ] **Web package:** an **npm** package with a JS/TS API and types, the same licence split
 - [ ] SlicerKit's core and GCodeKit built with the Swift SDK for Android, at the same time; note what didn't port

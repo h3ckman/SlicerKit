@@ -34,6 +34,12 @@ pub struct Profile {
     pub model: Option<String>,
     #[serde(default)]
     pub compatible_printers: Option<Vec<String>>,
+    /// The id of the process a printer starts with.
+    #[serde(default)]
+    pub default_process: Option<String>,
+    /// The id of the filament a printer starts with.
+    #[serde(default)]
+    pub default_filament: Option<String>,
     #[serde(default)]
     pub settings: BTreeMap<String, String>,
 }
@@ -63,13 +69,41 @@ impl Catalog {
         self.of(kind).find(|p| p.id == id)
     }
 
+    /// The profile `printer` starts with, if it names one that's here and meant for it.
+    fn default_id<'a>(&self, printer: &Profile, kind: ProfileKind, id: Option<&'a str>) -> Option<&'a str> {
+        let profile = self.find(kind, id?)?;
+        let fits = profile.compatible_printers.as_ref().is_none_or(|ids| ids.contains(&printer.id));
+        if fits { id } else { None }
+    }
+
+    /// The defaults that `to_json` leaves out, one message each.
+    fn unusable_defaults(&self) -> Vec<String> {
+        let mut messages = Vec::new();
+        for printer in self.of(ProfileKind::Printer) {
+            for (kind, id) in [(ProfileKind::Process, &printer.default_process), (ProfileKind::Filament, &printer.default_filament)] {
+                if let Some(id) = id
+                    && self.default_id(printer, kind, Some(id)).is_none()
+                {
+                    messages
+                        .push(format!("{}: the default {kind:?} '{id}' isn't in the folder or isn't meant for this printer", printer.id));
+                }
+            }
+        }
+        messages
+    }
+
     /// The ABI's catalog document.
     pub fn to_json(&self) -> String {
         let printers: Vec<_> = self
             .of(ProfileKind::Printer)
             .map(|p| {
                 let nozzle = p.settings.get("nozzle_diameter").and_then(|v| v.parse::<f64>().ok());
-                json!({"id": p.id, "name": p.name, "vendor": p.vendor.clone().unwrap_or_default(), "model": p.model, "nozzle_diameter": nozzle})
+                json!({
+                    "id": p.id, "name": p.name, "vendor": p.vendor.clone().unwrap_or_default(), "model": p.model,
+                    "nozzle_diameter": nozzle,
+                    "default_process": self.default_id(p, ProfileKind::Process, p.default_process.as_deref()),
+                    "default_filament": self.default_id(p, ProfileKind::Filament, p.default_filament.as_deref()),
+                })
             })
             .collect();
         let others = |kind| -> Vec<_> {
@@ -99,6 +133,8 @@ pub fn load_folder(folder: &Path) -> Result<Catalog, String> {
             Err(message) => catalog.warnings.push(message),
         }
     }
+    let unusable = catalog.unusable_defaults();
+    catalog.warnings.extend(unusable);
     Ok(catalog)
 }
 

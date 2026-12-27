@@ -128,6 +128,27 @@ fn profiles_load_and_resolve() {
 }
 
 #[test]
+fn a_printer_names_what_it_starts_with() {
+    let dir = tempfile::tempdir().unwrap();
+    let write = |name: &str, body: &str| std::fs::write(dir.path().join(name), body).unwrap();
+    write("a.json", r#"{"type":"printer","id":"good","name":"Good","default_process":"fast","default_filament":"pla","settings":{}}"#);
+    write("b.json", r#"{"type":"printer","id":"bad","name":"Bad","default_process":"fast","default_filament":"nowhere","settings":{}}"#);
+    write("c.json", r#"{"type":"printer","id":"none","name":"None","settings":{}}"#);
+    write("d.json", r#"{"type":"process","id":"fast","name":"Fast","compatible_printers":["good"],"settings":{}}"#);
+    write("e.json", r#"{"type":"filament","id":"pla","name":"PLA","settings":{}}"#);
+    let catalog = profiles::load_folder(dir.path()).unwrap();
+    let json: serde_json::Value = serde_json::from_str(&catalog.to_json()).unwrap();
+    assert_eq!(json["printers"][0]["default_process"], "fast");
+    assert_eq!(json["printers"][0]["default_filament"], "pla");
+    // Not meant for the printer, not in the folder, not named: null, and the first two are warnings.
+    for printer in [1, 2] {
+        assert!(json["printers"][printer]["default_process"].is_null());
+        assert!(json["printers"][printer]["default_filament"].is_null());
+    }
+    assert_eq!(catalog.warnings.len(), 2, "{:?}", catalog.warnings);
+}
+
+#[test]
 fn duplicate_profile_ids_are_an_error() {
     let dir = tempfile::tempdir().unwrap();
     for name in ["a.json", "b.json"] {
@@ -143,6 +164,8 @@ fn the_bundled_profiles_are_valid() {
     assert!(catalog.warnings.is_empty(), "{:?}", catalog.warnings);
     assert!(catalog.of(ProfileKind::Printer).count() >= 2);
     for printer in catalog.of(ProfileKind::Printer) {
+        assert_eq!(printer.default_process.as_deref(), Some("0.20mm-shell"));
+        assert_eq!(printer.default_filament.as_deref(), Some("generic-pla"));
         for process in catalog.of(ProfileKind::Process) {
             let selection = Selection {
                 printer: printer.id.clone(),

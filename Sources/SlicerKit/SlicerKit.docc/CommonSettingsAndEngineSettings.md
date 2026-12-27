@@ -41,7 +41,7 @@ SlicerKit defines thirteen common settings (``CommonSetting/allCases``):
 | ``CommonSetting/infillDensity`` | A percentage |
 | ``CommonSetting/infillPattern`` | A choice |
 | ``CommonSetting/supports`` | A choice |
-| ``CommonSetting/brimWidth`` | Millimeters; 0 for none |
+| ``CommonSetting/brimWidth`` | Millimeters around the outside of the print; 0 for none |
 | ``CommonSetting/skirtLoops`` | A count; 0 for none |
 | ``CommonSetting/seamPosition`` | A choice |
 | ``CommonSetting/nozzleTemperature`` | °C |
@@ -57,6 +57,8 @@ Choices use SlicerKit's own words, which each engine's schema maps to its values
 A common setting may map to more than one key: OrcaSlicer splits supports into a switch,
 `enable_support`, and a style, `support_type`. Setting ``CommonSetting/supports`` to
 `.choice("off")` turns the switch off; `.choice("tree")` turns it on and picks the tree style.
+A brim has a kind and a width: `.millimeters(5)` for ``CommonSetting/brimWidth`` picks an outer
+brim that wide, and `.millimeters(0)` picks none, whatever kind the profile has.
 
 ### Set engine settings
 

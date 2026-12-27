@@ -1,7 +1,9 @@
 # SK-24 · PrusaSlicer as the second engine
 
-**Status:** Proposed (Alex's direction) · **Date:** 2026-12-09
+**Status:** Proposed (Alex's direction) · **Date:** 2026-12-09, changed 2026-12-26
 
-**Decision:** **PrusaSlicer is the second official engine** (SlicerKitPrusa), from the archived 2.9.6 iOS recipe, targeting the latest stable 2.9.x (2.9.7); 3.0 after it's stable
+**Decision:** **PrusaSlicer is the second official engine** (SlicerKitPrusa), built from PrusaSlicer 3.0, 3.0.0-beta1 first, through the fork [PrusaCore](https://github.com/h3ckman/PrusaCore)
 
-SlicerKitPrusa starts from the archived PrusaSlicer 2.9.6 iOS recipe (its patch touches four CMake files plus two stub sources and stub headers; extra dependencies heatshrink and libbgcode; CURL, OpenGL, GLEW, NLopt, OpenVDB, and the Z3-based sequential arrange stubbed out) and targets the latest stable 2.9.x (2.9.7, released 2026-11-02). PrusaSlicer 3.0 is in alpha; adopt it after it's stable. Starts after G1 (milestone M2).
+The fork adds a build of the slicing engine without the desktop app and publishes it per platform, as OrcaCore does (SK-21); this repo holds the shim, the profiles and the package. The base is PrusaSlicer's own `master`, at the commit tagged `version_3.0.0-beta1` (Alex, 2026-12-26). Each release is built from one tagged version, so its output can be compared with the desktop app of the same version. The first printers are Prusa's own, whose YAML profiles come with 3.0. The steps: [the plan](https://github.com/h3ckman/forge/blob/main/docs/plans/prusacore.md) and [#132](https://github.com/h3ckman/SlicerKit/issues/132) (milestone M2).
+
+**Changed on 2026-12-26.** The first version of this decision (2026-12-09) started from an archived iOS recipe for 2.9.6 and left 3.0 until it was stable.

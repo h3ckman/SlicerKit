@@ -26,15 +26,24 @@ public struct PrinterProfile: Sendable, Hashable, Identifiable {
     /// The printer model, for matching printers across engines by vendor and model.
     public var model: String?
     public var nozzleDiameter: Double?
+    /// The ``ProcessProfile/id`` of the process the slicer's own profiles start this printer
+    /// with, or `nil` when they name none. ``ProfileLibrary/defaultProcess(for:)`` looks it up.
+    public var defaultProcessID: String?
+    /// The ``FilamentProfile/id`` of the filament the slicer's own profiles start this printer
+    /// with, or `nil` when they name none. ``ProfileLibrary/defaultFilament(for:material:)``
+    /// looks it up.
+    public var defaultFilamentID: String?
     public var source: ProfileSource
 
     public init(id: String, name: String, vendor: String, model: String?, nozzleDiameter: Double?,
-                source: ProfileSource) {
+                defaultProcessID: String? = nil, defaultFilamentID: String? = nil, source: ProfileSource) {
         self.id = id
         self.name = name
         self.vendor = vendor
         self.model = model
         self.nozzleDiameter = nozzleDiameter
+        self.defaultProcessID = defaultProcessID
+        self.defaultFilamentID = defaultFilamentID
         self.source = source
     }
 }
@@ -126,6 +135,32 @@ public final class ProfileLibrary: Sendable {
         filaments.filter { $0.isCompatible(with: printer) }
     }
 
+    /// The process the slicer's own profiles start `printer` with, or `nil` when they name
+    /// none that fits it. Then nothing should be picked: let the person choose from
+    /// ``processes(for:)``.
+    public func defaultProcess(for printer: PrinterProfile) -> ProcessProfile? {
+        printer.defaultProcessID.flatMap { id in processes(for: printer).first { $0.id == id } }
+    }
+
+    /// The filament to start `printer` with: the one the slicer's own profiles name, or, when
+    /// the person prefers a material, a filament of that material.
+    ///
+    /// With a `material`, the printer's own default is still the answer when it's of that
+    /// material. Otherwise it's the plainest filament of that material that's meant for the
+    /// printer, generic ones first. Filled materials are materials of their own: `"PLA"` never
+    /// picks a PLA-CF, which needs a hardened nozzle.
+    ///
+    /// - Parameter material: A material such as `"PETG"`, or `nil` for the slicer's own choice.
+    /// - Returns: `nil` when the profiles name no filament that fits the printer, or have none
+    ///   of that material for it; never a filament of another material.
+    public func defaultFilament(for printer: PrinterProfile, material: String? = nil) -> FilamentProfile? {
+        let candidates = filaments(for: printer)
+        let named = printer.defaultFilamentID.flatMap { id in candidates.first { $0.id == id } }
+        guard let material else { return named }
+        if let named, Self.isMaterial(material, named.name) { return named }
+        return plainestFilament(of: material, among: candidates, for: printer)
+    }
+
     /// The printer with this name (or id).
     public func printer(named name: String) throws(LookupError) -> PrinterProfile {
         guard let printer = printers.first(where: { $0.name == name || $0.id == name }) else {
@@ -174,7 +209,8 @@ extension ProfileLibrary {
             source: source,
             printers: catalog.printers.map {
                 PrinterProfile(id: $0.id, name: $0.name, vendor: $0.vendor, model: $0.model,
-                               nozzleDiameter: $0.nozzleDiameter, source: source)
+                               nozzleDiameter: $0.nozzleDiameter, defaultProcessID: $0.defaultProcess,
+                               defaultFilamentID: $0.defaultFilament, source: source)
             },
             processes: catalog.processes.map {
                 ProcessProfile(id: $0.id, name: $0.name, vendor: $0.vendor,

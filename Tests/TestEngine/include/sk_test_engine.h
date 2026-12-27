@@ -5,7 +5,8 @@
  * SKTestEngine implements the whole SlicerKit engine ABI (abi/sk_engine.h) without any
  * slicer behind it: a settings schema, built-in profiles (or sktest-profiles.json in a
  * folder), resolution and validation, and jobs that write deterministic fake G-code (two
- * square perimeters per layer for each instance), with estimates, progress, and cancel.
+ * square perimeters per layer for each instance, and a brim if asked), with estimates,
+ * progress, and cancel.
  * SlicerKit's own tests and the conformance kit run against it, so they need no real
  * engine and run in seconds on any platform.
  *
@@ -16,8 +17,16 @@
  * Settings a job reads from its "config" (strings or numbers; the schema lists all):
  *   layer_height           layer height in mm (default 0.2)
  *   bed_size, max_height   the square bed's edge and the height limit in mm (220, 250)
+ *   brim_type, brim_width  "outer" prints a brim that wide, in mm; "none" and "auto", the
+ *                          default, print none
  *   sktest_cube_size       edge of the cube every object prints as, in mm (default 20)
  *   sktest_layer_delay_ms  sleep per layer, so tests can cancel mid-job (default 0)
+ *   sktest_fail_layer      fail at this layer, with error detail (default 0, never)
+ *   sktest_brim_width      print a brim this wide whatever the two above say, as a broken
+ *                          engine would (default -1, follow them)
+ * And one that resolve_profiles reads:
+ *   sktest_misread         resolve supports, the layer height or the brim to another value
+ *                          than was set, as a broken engine would (default "nothing")
  * An object's transform moves it (translation only); copies sit 5 mm apart along X.
  */
 #ifndef SK_TEST_ENGINE_H

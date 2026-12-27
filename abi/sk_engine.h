@@ -95,9 +95,10 @@ typedef struct sk_engine_vtable {
      * (simple/advanced/expert), and which SlicerKit common setting it maps to. */
     sk_status (*settings_schema_json)(sk_engine *engine, const char **out_json);
 
-    /* Profiles stay in the engine's own format (Orca JSON, PrusaSlicer INI bundles).
-     * load_profiles indexes a folder and returns a catalog of printers, processes,
-     * and filaments; resolve_profiles flattens a selection plus overrides into one
+    /* Profiles stay in the engine's own format (Orca JSON, PrusaSlicer YAML).
+     * load_profiles indexes a folder and returns a catalog of printers (with the process
+     * and filament each starts with, when the profiles name them), processes, and
+     * filaments; resolve_profiles flattens a selection plus overrides into one
      * config (inheritance applied); validate_config reports issues without failing. */
     sk_status (*load_profiles)(sk_engine *engine, const char *folder_path,
                                const char **out_catalog_json);

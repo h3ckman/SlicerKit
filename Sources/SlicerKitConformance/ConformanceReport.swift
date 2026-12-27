@@ -38,7 +38,8 @@ public struct ConformanceReport: Sendable, Hashable, Codable {
         public var id: String
         public var title: String
         public var outcome: Outcome
-        /// Why it failed or was skipped.
+        /// Why it failed or was skipped. A check that passed can say what it found: the
+        /// profiles that `profiles.bundled` counted.
         public var detail: String?
         public var seconds: Double
 
@@ -53,7 +54,8 @@ public struct ConformanceReport: Sendable, Hashable, Codable {
 
     public enum Outcome: String, Sendable, Hashable, Codable {
         case passed, failed
-        /// Doesn't apply to this engine (a capability it doesn't claim).
+        /// Doesn't apply to this engine (a capability it doesn't claim), or is known to fail in
+        /// this version of it (``ConformanceSuite/Options/skippedChecks``).
         case skipped
     }
 

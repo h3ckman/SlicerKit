@@ -1,14 +1,20 @@
 # Building PrusaSlicer's libslic3r for Apple platforms
 
-What we know before the first build (SlicerKit milestone M2). Keep it current as the build happens. Shared lessons about libslic3r on iOS (toolchain, Boost ABI defines, sandbox paths, memory) are in `docs/engines/orca-build-notes.md`; this page covers what's different for PrusaSlicer.
+SlicerKitPrusa's engine is **PrusaSlicer 3.0**, 3.0.0-beta1 first (tag `version_3.0.0-beta1`, commit `e45e1e9d08`), built the same way as Orca's: the fork [PrusaCore](https://github.com/h3ckman/PrusaCore) builds the slicing engine without the desktop app and publishes it, and this repo adds the shim, the profiles and the package (SK-21, SK-24).
 
-**How it will be built.** The same way as the Orca engine: a fork of PrusaSlicer that adds an iOS mode to its own CMake, a published core, and our shim (SK-21, `orca-build-notes.md`). An earlier open-source iOS port showed PrusaSlicer **2.9.6** runs and slices real prints on an iPhone 14 Pro, so the risk is the build, not the engine.
+**The steps are in [the plan](https://github.com/h3ckman/forge/blob/main/docs/plans/prusacore.md)** ([#132](https://github.com/h3ckman/SlicerKit/issues/132)): part A is the fork, part B is this engine. What the build teaches us goes on this page as it happens. Lessons about libslic3r on iOS that both engines share (toolchain, Boost ABI defines, sandbox paths, memory) are in [`orca-build-notes.md`](orca-build-notes.md).
 
-## Target
-- **PrusaSlicer 2.9.7**, the latest stable (released 2026-11-02; tag `version_2.9.7`, commit `450d70d`). One patch release after the archived recipe, so the port should be small.
-- **3.0** is in alpha (alpha 15 at the time of writing), with a large UI overhaul. Watch its libslic3r changes; adopt it after it's stable.
+## What 3.0 means for the shim
+- **Profiles** are YAML, for Prusa's own printers only. A printer is put together from parts (printer, nozzle, feeder, sheet), and each print setting and filament carries a condition that says which of those it fits. Files for PrusaSlicer 2.x don't load as they are.
+- **What a printer starts with** is its `default_print`, and that print setting's `default_material`. The shim reports both in the catalog ([`../engines.md`](../engines.md) › *Documents at the boundary*).
+- **Supports** are a three-way choice (`none`, `enforcers_only`, `everywhere`) with a style beside it ([`../engines.md`](../engines.md) › *Common settings*).
+- **G-code for Klipper** is plain text, with object labels for exclude-object. Feature comments use `;TYPE:`, which GCodeKit maps onto the same features as Orca's `; FEATURE:` lines.
+- **Prusa's own printer profiles** write an `M862.3 P "…"` model check. The MK2 and MK3 profiles fill in the name from `printer_model`, so that has to be set; the others write it out.
 
-## The archived recipe (2.9.6)
+## History: the 2.9.6 recipe
+Everything from here on describes an older iOS port of PrusaSlicer 2.9.6 and our first plan for 2.9.7. **It isn't how this engine is built.** Its dependency problems are still worth reading; its patches and stubs don't apply to 3.0. That port did show PrusaSlicer slicing real prints on an iPhone 14 Pro.
+
+### The archived recipe (2.9.6)
 22 steps (0–21): toolchain, clone at the tag with submodules + patch, then Clipper2, Eigen, zlib, libpng, Boost (+ nowide), oneTBB, expat, GMP, MPFR, CGAL 5.6.2 headers, cereal, Qhull, **heatshrink**, **LibBGCode**, libslic3r, stub headers, XCFramework, vendor profiles.
 
 **The patch is small:** it touches only four CMake files (`CMakeLists.txt`, `src/CMakeLists.txt`, `src/libslic3r/CMakeLists.txt`, `src/sla-time-estimates/CMakeLists.txt`). It adds a `SLIC3R_IOS` option that skips CURL, OpenGL, GLEW, NLopt, and OpenVDB (a stub `libcurl` and an `NLopt::nlopt` interface target keep link targets resolvable). Two stub sources come with it (`ArrangeHelper_ios_stub.cpp`, `Thumbnails_ios_stub.cpp`), plus stub headers installed into the sysroot: `libseqarrange/seq_interface.hpp` (sequential-printing arrange without Z3), `nlopt.h` (header only), and nanosvg. Compare that with OrcaSlicer's 79-hunk patch.
@@ -17,7 +23,7 @@ What we know before the first build (SlicerKit milestone M2). Keep it current as
 
 **LibBGCode** (Prusa's binary G-code library) has to match the PrusaSlicer tag: take the commit from `deps/+LibBGCode/LibBGCode.cmake` at that tag (2.9.6 → `6f4ad7c`, 2.9.7 → `167c8e1`). Built with its command-line tool, tests, and bundled dependencies off, against our zlib and heatshrink.
 
-## Dependencies
+### Dependencies (2.9.6 and 2.9.7)
 | Library | Archived iOS recipe (2.9.6) | PrusaSlicer 2.9.7's own recipe | `engine.lock.json` |
 |---|---|---|---|
 | Boost | 1.84.0 | 1.83.0 | 1.84.0 (proven on iOS) |
@@ -37,20 +43,6 @@ What we know before the first build (SlicerKit milestone M2). Keep it current as
 
 **Not built for iOS:** CURL, OpenGL/GLEW, OpenVDB (SLA hollowing), OpenEXR, OCCT (STEP import), Z3 (sequential arrange), wxWidgets, OpenCSG. Several of these are SLA or GUI features; an FDM-only engine doesn't miss them.
 
-## Profiles and output
-- **Profiles:** PrusaSlicer's INI vendor bundles, loaded with libslic3r's `PresetBundle`. The archived app shipped them all: 3.2 MB, 32 vendors, about 1,000 printers. SlicerKitPrusa bundles a curated Creality subset, like SlicerKitOrca. SlicerKit's *process* is PrusaSlicer's *print settings*.
-- **G-code for Klipper:** plain text, not binary (`binary_gcode = 0`); object labels for Klipper's exclude-object (verify which `gcode_label_objects` mode produces `EXCLUDE_OBJECT_DEFINE` with the Klipper flavor); thumbnails through the shim's callback.
-- **Feature comments** use `;TYPE:` (`External perimeter`, `Perimeter`, `Internal infill`, …); GCodeKit maps them onto the same features as Orca's `; FEATURE:` lines.
-- **Lesson from the archived app:** Prusa's own printer profiles emit an `M862.3 P "…"` model check that needs `printer_model` set; set it in the shim, as the desktop GUI does.
-
-## M2 plan
-1. Fill `engines/prusa/` from the `engines/orca` layout (`shim/` with its CMake project, `scripts/`, `Sources/`, `Tests/`, a copy of the workflows), keeping `engine.lock.json`'s engine block.
-2. Fork PrusaSlicer; branch `ios/version_2.9.7`; add iOS support to its own `deps/` and CMake as topic commits, the way the Orca fork does (`orca-build-notes.md` › *What the fork changes*), using the archived recipe as a guide.
-3. Handle what differs from Orca: heatshrink, LibBGCode, Clipper2, the stub headers.
-4. First light on the simulator, then the device; record sizes and times in SlicerKit's `docs/benchmarks.md`.
-5. The shim: schema from PrusaSlicer's option registry with the common-setting mapping, INI catalog and resolution, jobs, cancel, statistics. Export only `sk_prusa_engine`; package the dynamic framework.
-6. Conformance kit, then golden tests against the PrusaSlicer CLI of the same version; CI; `engine-prusa-2.9.7-r1`; the SlicerKit release with SlicerKitPrusa (gate G2).
-
-## Sources
+### Sources
 - PrusaSlicer's `deps/+*/*.cmake` recipes at tag `version_2.9.7`
 - [PrusaSlicer on Wikipedia (current stable release)](https://en.wikipedia.org/wiki/PrusaSlicer)

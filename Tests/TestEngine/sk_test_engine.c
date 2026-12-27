@@ -6,7 +6,8 @@
  * Every slot of the table works: a settings schema from the table below, built-in
  * profiles (or a profiles file in a folder), resolution and validation, jobs from model
  * files or in-memory meshes with transforms and copies, estimates, progress, cancel, and
- * results. The "slicing" prints two square perimeters per layer for every instance.
+ * results. The "slicing" prints two square perimeters per layer for every instance, and a
+ * brim of square lines around the first when the settings ask for one.
  */
 #define _POSIX_C_SOURCE 200809L
 
@@ -185,6 +186,18 @@ static const sktest_option sktest_seams[] = {
     { "random", "Random", "random" }, { "back", "Back", "back" }, { NULL, NULL, NULL }
 };
 
+/* Auto has no word in SlicerKit, as in OrcaSlicer. Here it prints no brim. */
+static const sktest_option sktest_brims[] = {
+    { "auto", "Auto", NULL }, { "none", "None", "off" }, { "outer", "Outer", "outer" }, { NULL, NULL, NULL }
+};
+
+/* What the engine reads wrong, as a broken one would. */
+static const sktest_option sktest_misreads[] = {
+    { "nothing", "Nothing", NULL }, { "supports", "Supports are off", NULL },
+    { "layer_height", "The layer height is 0.5 mm", NULL }, { "no_brim", "The brim's width is 0", NULL },
+    { "brim", "The brim is an outer one of 5 mm", NULL }, { NULL, NULL, NULL }
+};
+
 static const char *const sktest_group_ids[] = { "quality", "walls", "infill", "support", "temperature", "machine", "test" };
 static const char *const sktest_group_labels[] = { "Quality", "Walls", "Infill", "Support", "Temperature", "Machine", "Test engine" };
 #define SKTEST_GROUP_COUNT (sizeof sktest_group_ids / sizeof sktest_group_ids[0])
@@ -199,7 +212,8 @@ static const sktest_setting sktest_settings[] = {
     { "infill_density", SKTEST_PERCENT, "%", "15%", 0, 100, "Infill density", NULL, "infill", "simple", "infill_density", NULL },
     { "infill_pattern", SKTEST_ENUM, NULL, "grid", 0, 0, "Infill pattern", NULL, "infill", "advanced", "infill_pattern", sktest_patterns },
     { "support", SKTEST_ENUM, NULL, "none", 0, 0, "Supports", NULL, "support", "simple", "supports", sktest_supports },
-    { "brim_width", SKTEST_FLOAT, "mm", "0", 0, 100, "Brim width", NULL, "support", "simple", "brim_width", NULL },
+    { "brim_type", SKTEST_ENUM, NULL, "auto", 0, 0, "Brim", "Only an outer brim is printed.", "support", "simple", "brim_width", sktest_brims },
+    { "brim_width", SKTEST_FLOAT, "mm", "0", 0, 100, "Brim width", "How wide an outer brim is.", "support", "simple", "brim_width", NULL },
     { "skirt_loops", SKTEST_INT, NULL, "1", 0, 20, "Skirt loops", NULL, "support", "advanced", "skirt_loops", NULL },
     { "nozzle_temperature", SKTEST_INT, "°C", "210", 0, 350, "Nozzle temperature", NULL, "temperature", "simple", "nozzle_temperature", NULL },
     { "bed_temperature", SKTEST_INT, "°C", "60", 0, 150, "Bed temperature", NULL, "temperature", "simple", "bed_temperature", NULL },
@@ -208,6 +222,8 @@ static const sktest_setting sktest_settings[] = {
     { "sktest_cube_size", SKTEST_FLOAT, "mm", "20", 1, 1000, "Cube size", "Edge of the fake cube every object prints as.", "test", "expert", NULL, NULL },
     { "sktest_layer_delay_ms", SKTEST_FLOAT, "ms", "0", 0, 10000, "Delay per layer", "Sleep per layer, so tests can cancel mid-job.", "test", "expert", NULL, NULL },
     { "sktest_fail_layer", SKTEST_INT, NULL, "0", 0, 100000, "Fail at layer", "Fail the job at this layer (1 is the first), with error detail; 0 never fails.", "test", "expert", NULL, NULL },
+    { "sktest_brim_width", SKTEST_FLOAT, "mm", "-1", -1, 100, "Printed brim", "Print a brim this wide whatever the brim's settings say, as a broken engine would; -1 follows them.", "test", "expert", NULL, NULL },
+    { "sktest_misread", SKTEST_ENUM, NULL, "nothing", 0, 0, "Misread", "Resolve this to another value whatever is set, as a broken engine would.", "test", "expert", NULL, sktest_misreads },
 };
 #define SKTEST_SETTING_COUNT (sizeof sktest_settings / sizeof sktest_settings[0])
 
@@ -276,7 +292,8 @@ static int sktest_check_value(const sktest_setting *setting, const char *value, 
 static const char sktest_builtin_profiles[] =
     "{\"printers\":["
     "{\"id\":\"SKTest/Cube Printer 0.4\",\"name\":\"Cube Printer 0.4 nozzle\",\"vendor\":\"SKTest\","
-    "\"model\":\"Cube Printer\",\"nozzle_diameter\":0.4,\"settings\":{\"bed_size\":\"220\",\"max_height\":\"250\"}},"
+    "\"model\":\"Cube Printer\",\"nozzle_diameter\":0.4,\"default_process\":\"SKTest/0.20mm Standard\","
+    "\"default_filament\":\"SKTest/Generic PLA\",\"settings\":{\"bed_size\":\"220\",\"max_height\":\"250\"}},"
     "{\"id\":\"SKTest/Big Cube Printer 0.6\",\"name\":\"Big Cube Printer 0.6 nozzle\",\"vendor\":\"SKTest\","
     "\"model\":\"Big Cube Printer\",\"nozzle_diameter\":0.6,\"settings\":{\"bed_size\":\"300\",\"max_height\":\"300\"}}],"
     "\"processes\":["
@@ -436,6 +453,10 @@ static void sktest_append_catalog_entries(sktest_buffer *json, const tj_value *l
             } else {
                 sktest_appendf(json, ",\"nozzle_diameter\":null");
             }
+            sktest_appendf(json, ",\"default_process\":");
+            sktest_append_string(json, tj_string(tj_get(entry, "default_process")));
+            sktest_appendf(json, ",\"default_filament\":");
+            sktest_append_string(json, tj_string(tj_get(entry, "default_filament")));
         } else {
             const tj_value *compatible = tj_get(entry, "compatible_printers");
             sktest_appendf(json, ",\"compatible_printers\":");
@@ -522,6 +543,21 @@ static sk_status sktest_apply_settings(const tj_value *settings, const char **va
     return SK_OK;
 }
 
+/* Puts a wrong value in place of what sktest_misread names. */
+static void sktest_apply_misread(const char **values) {
+    const char *what = values[sktest_find_setting("sktest_misread") - sktest_settings];
+    if (strcmp(what, "supports") == 0) {
+        values[sktest_find_setting("support") - sktest_settings] = "none";
+    } else if (strcmp(what, "layer_height") == 0) {
+        values[sktest_find_setting("layer_height") - sktest_settings] = "0.5";
+    } else if (strcmp(what, "no_brim") == 0) {
+        values[sktest_find_setting("brim_width") - sktest_settings] = "0";
+    } else if (strcmp(what, "brim") == 0) {
+        values[sktest_find_setting("brim_type") - sktest_settings] = "outer";
+        values[sktest_find_setting("brim_width") - sktest_settings] = "5";
+    }
+}
+
 static sk_status sktest_resolve_profiles(sk_engine *engine, const char *selection_json,
                                          const char **out_config_json) {
     char reason[128];
@@ -563,6 +599,7 @@ static sk_status sktest_resolve_profiles(sk_engine *engine, const char *selectio
     if (status == SK_OK) status = sktest_apply_settings(tj_get(process, "settings"), values, "the process");
     if (status == SK_OK) status = sktest_apply_settings(tj_get(filament, "settings"), values, "the filament");
     if (status == SK_OK) status = sktest_apply_settings(tj_get(&selection, "overrides"), values, "the overrides");
+    if (status == SK_OK) sktest_apply_misread(values);
 
     sktest_buffer json = { 0 };
     if (status == SK_OK) {
@@ -665,6 +702,7 @@ struct sk_job {
     double layer_delay_ms;
     double fail_layer;
     double bed_size;
+    double brim_width; /* of the brim to print, whatever its kind; 0 for none */
     atomic_int cancelled;
     int has_result;
     double duration_s;
@@ -843,6 +881,7 @@ static sk_status sktest_job_create(sk_engine *engine, const char *job_json, sk_j
     tj_value document;
     sk_status status = SK_OK;
     double max_height = 250;
+    double broken_brim_width = -1;
     if (engine == NULL || out_job == NULL) {
         return sktest_fail(SK_ERR_INVALID_ARGUMENT, "job_create: engine or out_job is NULL");
     }
@@ -903,6 +942,14 @@ static sk_status sktest_job_create(sk_engine *engine, const char *job_json, sk_j
     if (status == SK_OK) status = sktest_read_setting(config, "sktest_fail_layer", &job->fail_layer);
     if (status == SK_OK) status = sktest_read_setting(config, "bed_size", &job->bed_size);
     if (status == SK_OK) status = sktest_read_setting(config, "max_height", &max_height);
+    if (status == SK_OK) status = sktest_read_setting(config, "brim_type", NULL);
+    if (status == SK_OK) status = sktest_read_setting(config, "brim_width", &job->brim_width);
+    if (status == SK_OK) status = sktest_read_setting(config, "sktest_brim_width", &broken_brim_width);
+    if (status == SK_OK) {
+        const char *brim = tj_string(tj_get(config, "brim_type"));
+        if (brim == NULL || strcmp(brim, "outer") != 0) job->brim_width = 0;
+        if (broken_brim_width >= 0) job->brim_width = broken_brim_width;
+    }
     if (status == SK_OK && job->cube_size > max_height) {
         status = sktest_fail(SK_ERR_OUTSIDE_BUILD_VOLUME, "job_create: the objects are taller than the printer");
     }
@@ -1040,8 +1087,24 @@ static void sktest_move(sktest_writer *writer, double x, double y, double layer_
     writer->y = y;
 }
 
-/* Two square perimeters per instance and layer, outer then inner. */
+/* A square loop of one line type around (cx, cy), half its edge away on each side. */
+static void sktest_square(sktest_writer *writer, const char *type, double cx, double cy, double half, double layer_height) {
+    double x0 = cx - half, x1 = cx + half;
+    double y0 = cy - half, y1 = cy + half;
+    sktest_move(writer, x0, y0, layer_height, 0);
+    if (writer->file != NULL) {
+        fprintf(writer->file, ";TYPE:%s\nG1 F%.0f\n", type, sktest_print_feed);
+    }
+    sktest_move(writer, x1, y0, layer_height, 1);
+    sktest_move(writer, x1, y1, layer_height, 1);
+    sktest_move(writer, x0, y1, layer_height, 1);
+    sktest_move(writer, x0, y0, layer_height, 1);
+}
+
+/* Two square perimeters per instance and layer, outer then inner; on the first layer, as many
+ * whole lines of brim outside them as fit in its width. */
 static void sktest_layer(sktest_writer *writer, const sk_job *job, int index) {
+    int brim_lines = index == 0 ? (int)floor(job->brim_width / sktest_line_width + 1e-6) : 0;
     double z = (index + 1) * job->layer_height;
     double center = job->bed_size / 2.0;
     if (writer->file != NULL) {
@@ -1052,19 +1115,13 @@ static void sktest_layer(sktest_writer *writer, const sk_job *job, int index) {
         for (int copy = 0; copy < object->copies; copy++) {
             double cx = center + object->x + copy * (job->cube_size + 5.0);
             double cy = center + object->y;
+            double edge = job->cube_size / 2.0;
+            for (int line = 0; line < brim_lines; line++) {
+                sktest_square(writer, "Brim", cx, cy, edge + (line + 0.5) * sktest_line_width, job->layer_height);
+            }
             for (int loop = 0; loop < 2; loop++) {
-                double half = job->cube_size / 2.0 - sktest_line_width / 2.0 - loop * sktest_line_width;
-                double x0 = cx - half, x1 = cx + half;
-                double y0 = cy - half, y1 = cy + half;
-                sktest_move(writer, x0, y0, job->layer_height, 0);
-                if (writer->file != NULL) {
-                    fprintf(writer->file, ";TYPE:%s\nG1 F%.0f\n", loop == 0 ? "External perimeter" : "Perimeter",
-                            sktest_print_feed);
-                }
-                sktest_move(writer, x1, y0, job->layer_height, 1);
-                sktest_move(writer, x1, y1, job->layer_height, 1);
-                sktest_move(writer, x0, y1, job->layer_height, 1);
-                sktest_move(writer, x0, y0, job->layer_height, 1);
+                sktest_square(writer, loop == 0 ? "External perimeter" : "Perimeter", cx, cy,
+                              edge - (loop + 0.5) * sktest_line_width, job->layer_height);
             }
         }
     }

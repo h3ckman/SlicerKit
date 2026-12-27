@@ -3,14 +3,14 @@
 _Status: planned (Alex, 2026-12-10; Forge D-44). Not built yet. Today each engine package reads its own upstream profiles ([`../engines.md`](../engines.md) › Profiles and G-code dialects); this is the library that replaces that for our own engine and feeds the others._
 
 ## The idea
-Thousands of printer, material and quality profiles already exist in the open slicers, tuned by vendors and communities over a decade of real prints. Their **settings mean nearly the same thing** across the Slic3r family (PrusaSlicer, Bambu Studio and OrcaSlicer share libslic3r's ancestry, with keys renamed here and there), and Cura's map onto them too. So we build **one engine-neutral library** from all of them: every value with its sources, merged where sources agree, and exported to whatever engine slices (Orca JSON, PrusaSlicer INI, our own engine's native format).
+Thousands of printer, material and quality profiles already exist in the open slicers, tuned by vendors and communities over a decade of real prints. Their **settings mean nearly the same thing** across the Slic3r family (PrusaSlicer, Bambu Studio and OrcaSlicer share libslic3r's ancestry, with keys renamed here and there), and Cura's map onto them too. So we build **one engine-neutral library** from all of them: every value with its sources, merged where sources agree, and exported to whatever engine slices (Orca JSON, PrusaSlicer YAML, our own engine's native format).
 
 ## The sources (checked 2026-12-10)
 | Source | What's in it | Size | Licence |
 |---|---|---|---|
 | OrcaSlicer `resources/profiles` | Machines, processes, filaments, JSON with `inherits` chains | 72 vendors, ~12,000 files | AGPL-3.0 (the repo's) |
 | Bambu Studio `resources/profiles` | The same format, Bambu and a few vendors | — | AGPL-3.0 |
-| [PrusaSlicer-settings](https://github.com/prusa3d/PrusaSlicer-settings) | INI vendor bundles, versioned | 36 vendors in `live/` | AGPL-3.0 |
+| [PrusaSlicer-settings](https://github.com/prusa3d/PrusaSlicer-settings) | PrusaSlicer 2.x's INI vendor bundles, versioned; 3.0 doesn't load them as they are | 36 vendors in `live/` | AGPL-3.0 |
 | Cura `resources/definitions`, `quality`, `intent`, `variants` | Machine definitions with inheritance; quality and intent profiles; nozzle variants | 706 definitions; 740 settings in `fdmprinter.def.json` | LGPL-3.0 |
 | [Ultimaker/fdm_materials](https://github.com/Ultimaker/fdm_materials) | Material profiles (`.xml.fdm_material`) with GUIDs: temperatures, flow, density, diameter, per-printer overrides | ~280 materials from ~30 brands | **CC0-1.0** (public domain) |
 | Our own print records (Forge D-41, opt-in) | Real outcomes per printer, material and setting | Grows with users | Ours (CC BY 4.0, anonymised) |
@@ -40,7 +40,7 @@ Keys are **SlicerKit's common settings** ([`../engines.md`](../engines.md) › C
 2. **Normalise** to our keys and units (mm, mm/s, °C, %); keep a mapping table per source, versioned.
 3. **Merge with confidence:** where sources agree, high confidence; where they disagree, keep all values and pick by a rule (the vendor's own profile wins for its machine; the majority otherwise), flagged for review.
 4. **Our library** in this repo (`profiles/`, data CC BY 4.0, tools MPL-2.0), one file per machine, material and preset, with provenance.
-5. **Exporters** write Orca JSON and PrusaSlicer INI for the engine packages, and our own engine's format, so every engine slices from the same library.
+5. **Exporters** write Orca JSON and PrusaSlicer YAML for the engine packages, and our own engine's format, so every engine slices from the same library.
 6. **Validation:** schema checks, round-trips (import → export → import), golden slices on the scoreboard, and later the opt-in print records adjusting defaults (Forge D-41).
 
 ## Settings → G-code: learning what profiles actually do

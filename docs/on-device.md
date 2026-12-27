@@ -48,7 +48,7 @@ iOS apps can't move the engine into a helper process, so a crash in libslic3r is
 
 ## Size and startup
 - Each engine binary's size is recorded every release (`docs/benchmarks.md`).
-- Orca's full profile library is about 12,000 small JSON files; PrusaSlicer's vendor bundles are a few MB of INI. Each engine package bundles a curated subset; a larger library would ship packed into one archive or database, because thousands of loose files slow down installs and first loads.
+- Orca's full profile library is about 12,000 small JSON files; PrusaSlicer 3.0's are YAML, for Prusa's own printers only. Each engine package bundles a curated subset; a larger library would ship packed into one archive or database, because thousands of loose files slow down installs and first loads.
 - Profiles load lazily: the library indexes names on first use and resolves `inherits` chains only for the profiles a slice uses.
 
 ## Device floor

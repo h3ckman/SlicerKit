@@ -54,7 +54,7 @@ flowchart LR
 The public surface for 0.1 (`SlicingEngine`, `SlicingSession`, `Plate`, `GCodeFile`, common settings, the schema, `GCodePreview`), its concurrency and its limits: [`api.md`](api.md).
 
 ## Settings and profiles
-- **Profiles stay in each engine's format** (Orca JSON with `inherits`, PrusaSlicer INI bundles). The engine parses and resolves them; `ProfileLibrary` is the uniform catalog; the resolved config is hashed (SHA-256) so a slice records exactly what produced it.
+- **Profiles stay in each engine's format** (Orca JSON with `inherits`, PrusaSlicer YAML). The engine parses and resolves them; `ProfileLibrary` is the uniform catalog; the resolved config is hashed (SHA-256) so a slice records exactly what produced it.
 - **Bundled:** each engine package ships a curated subset (Creality machines, their processes, generic filaments), exported from the engine's own library by a script that follows inheritance so nothing dangles. Apps can load any other folder.
 - **Common settings** (`../engines.md`) are the portable controls; each engine maps them to its keys in its schema.
 - **Settings schema:** generated from the engine's own option registry, so an app (or `SlicerKitUI`'s form) can render every setting with the engine's labels, limits, and modes on any platform.

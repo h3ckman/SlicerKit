@@ -4,7 +4,7 @@ SlicerKit and its engines are independent, but they're shaped so the slicer proj
 
 ## What we know about the other side (2026-12-09)
 - **OrcaSlicer** is run by SoftFever and hundreds of volunteer contributors; no company is named behind it. Its Partner Program is for printer and filament vendors. Releases are desktop only; a SimplyPrint article reports that the maintainers closed mobile-app requests, citing maintenance cost. Its repo is agent-friendly (`AGENTS.md`, with `CLAUDE.md` importing it), runs a nightly G-code parity harness, builds Linux arm64, and asks for one-topic, tested PRs ("AI tools are welcome"; the contributor stays responsible).
-- **PrusaSlicer** is developed by Prusa Research, AGPL-3.0, desktop only. Stable 2.9.7 shipped on 2026-11-02; 3.0 (a big UI overhaul) is in alpha. It takes community pull requests, with Prusa's own team setting the pace; keep anything we offer small and desktop-relevant.
+- **PrusaSlicer** is developed by Prusa Research, AGPL-3.0, desktop only. The base for our engine is 3.0, a rewrite of its architecture and interface, whose first beta (3.0.0-beta1) shipped on 2026-12-16. It takes community pull requests, with Prusa's own team setting the pace; keep anything we offer small and desktop-relevant.
 - **Licenses:** both are AGPL-3.0 with copyright spread across Slic3r, PrusaSlicer, Bambu Studio, and Orca contributors. **Nobody can buy or relicense either engine for proprietary use.** What could change hands is maintainership, repos and names, and our own code.
 - So the realistic pitch to either project is "nothing for you to build or maintain": we keep the iOS ports healthy and send upstream only small changes that also help desktop.
 

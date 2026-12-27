@@ -25,8 +25,10 @@ struct SettingsTests {
         #expect(supports.key == "support")
         #expect(supports.kind == .enumeration)
         #expect(supports.options.map(\.common) == ["off", "normal", "tree"])
+        #expect(schema.settings(for: .brimWidth).map(\.key) == ["brim_type", "brim_width"])
+        #expect(schema["brim_type"]?.options.map(\.common) == [nil, "off", "outer"])
         #expect(schema["no_such_setting"] == nil)
-        #expect(schema.settings.count == 18)
+        #expect(schema.settings.count == 21)
         // Every common setting the engine maps is one SlicerKit knows.
         let mapped = Set(schema.settings.compactMap(\.common))
         #expect(mapped.isSubset(of: Set(CommonSetting.allCases)))
@@ -97,6 +99,34 @@ struct SettingsTests {
         }
         #expect(file.layerCount == 80)
         #expect(file.settingsHash == settings.sha256)
+    }
+
+    @Test("A brim is as wide as it's set, and gone at 0, whatever kind the profile has")
+    func brim() async throws {
+        let fixture = try Fixture()
+        // The outermost line's distance from the 20 mm cube, or nil without a brim.
+        func printed(_ configuration: SlicingSession.Configuration) async throws -> Double? {
+            let url = fixture.folder.appendingPathComponent("brim.gcode")
+            _ = try await SlicingSession.slice(fixture.plate, with: engine, configuration: configuration, to: url)
+            let brim = try await GCodeDocument(contentsOf: url).moves.filter { $0.kind == .extrusion && $0.feature == .brim }
+            guard let low = brim.map(\.end.x).min(), let high = brim.map(\.end.x).max() else { return nil }
+            return (Double(high - low) - 20) / 2
+        }
+        for kind in ["auto", "none", "outer"] {
+            var configuration = SlicingSession.Configuration()
+            configuration.overrides = ["brim_type": kind, "brim_width": "8"]
+            let asItComes: SettingValue? = ["none": .millimeters(0), "outer": .millimeters(8)][kind]
+            #expect(try await engine.commonSettings(for: configuration)[.brimWidth] == asItComes, "\(kind)")
+            let brim = try await printed(configuration)
+            #expect((brim != nil) == (kind == "outer"), "\(kind)")
+        }
+        for width in [5.0, 0] {
+            var configuration = SlicingSession.Configuration()
+            configuration.common[.brimWidth] = .millimeters(width)
+            #expect(try await engine.commonSettings(for: configuration)[.brimWidth] == .millimeters(width))
+            let brim = try await printed(configuration)
+            #expect(width == 0 ? brim == nil : abs((brim ?? 0) - width) < 0.5, "set \(width), printed \(brim ?? 0) in whole lines")
+        }
     }
 
     @Test("Overrides win over common settings")

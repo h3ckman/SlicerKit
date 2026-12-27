@@ -10,7 +10,7 @@ extension ABISchemas {
           "$id": "urn:slicerkit:abi:1:catalog",
           "$comment": "SPDX-License-Identifier: MPL-2.0",
           "title": "Profile catalog (load_profiles)",
-          "description": "The engine indexes a folder in its own profile format and lists what it found.",
+          "description": "The engine indexes a folder in its own profile format and lists what it found. What a profile inherits counts as its own.",
           "type": "object",
           "required": ["printers", "processes", "filaments"],
           "properties": {
@@ -27,7 +27,15 @@ extension ABISchemas {
                 "name": { "type": "string" },
                 "vendor": { "type": "string" },
                 "model": { "type": ["string", "null"], "description": "Printer model, for matching printers across engines by vendor and model." },
-                "nozzle_diameter": { "type": ["number", "null"] }
+                "nozzle_diameter": { "type": ["number", "null"] },
+                "default_process": {
+                  "type": ["string", "null"],
+                  "description": "Id of the process the engine's own profiles start this printer with. It must be in this catalog and apply to this printer. When the profiles still name it as it was called before, that's the one that clearly replaced it. Null or absent when there's none."
+                },
+                "default_filament": {
+                  "type": ["string", "null"],
+                  "description": "Id of the filament the engine's own profiles start this printer with, under the same rules as default_process."
+                }
               }
             },
             "profile": {
@@ -142,7 +150,7 @@ extension ABISchemas {
                 "commit": { "type": ["string", "null"] }
               }
             },
-            "profile_format": { "type": "string", "description": "The engine's profile format, for example \"orca-json\" or \"prusa-ini\"; \"none\" if it has none." },
+            "profile_format": { "type": "string", "description": "The engine's profile format, for example \"orca-json\" or \"prusa-yaml\"; \"none\" if it has none." },
             "capabilities": {
               "type": "array",
               "description": "Names defined by SlicerKit (docs/engines.md, Capabilities); engines never invent their own.",
@@ -348,7 +356,7 @@ extension ABISchemas {
                     "properties": {
                       "value": { "type": "string" },
                       "label": { "type": "string" },
-                      "common": { "type": ["string", "null"], "description": "The SlicerKit common value this choice means, for example \"tree\" for the supports setting." }
+                      "common": { "type": ["string", "null"], "description": "The SlicerKit common value this choice means, for example \"tree\" for the supports setting, or \"outer\" for the kind of brim beside the brim width." }
                     }
                   }
                 },
