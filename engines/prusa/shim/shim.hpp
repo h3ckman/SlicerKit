@@ -20,6 +20,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // The build passes these from engines/prusa/engine.lock.json (shim/CMakeLists.txt).
@@ -62,16 +63,17 @@ struct FailedCheck : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
-// Records the message for last_error() on this thread and returns the status.
-sk_status fail(sk_status status, const std::string &message);
+// Records the message for last_error() on this thread and returns the status. Nothing that reports an
+// error throws: without the memory for a message, last_error() gives a fixed text.
+sk_status fail(sk_status status, std::string_view message) noexcept;
 // Records the message and its detail for last_error() and last_error_json().
-sk_status fail(sk_status status, const ErrorDetail &detail);
+sk_status fail(sk_status status, const ErrorDetail &detail) noexcept;
 // Clears last_error() and last_error_json() at the start of a successful call.
-void clear_error();
+void clear_error() noexcept;
 const char *last_error();
 const char *last_error_json();
 // Turns the exception being handled into a status. Call it only inside a catch block.
-sk_status fail_with_current_exception(const char *call);
+sk_status fail_with_current_exception(const char *call) noexcept;
 
 // Runs one ABI call's work: nothing it throws gets out (abi/sk_engine.h, the first rule).
 template <typename Work>

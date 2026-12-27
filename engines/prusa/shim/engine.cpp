@@ -30,62 +30,77 @@ namespace sk_prusa {
 namespace {
 thread_local std::string t_error;
 thread_local std::string t_error_json;
-thread_local bool t_has_error = false;
+thread_local const char *t_message = nullptr;  // what last_error() gives: t_error's text, or a fixed one
 } // namespace
 
-sk_status fail(sk_status status, const std::string &message) {
-    t_error = message;
+sk_status fail(sk_status status, std::string_view message) noexcept {
     t_error_json.clear();
-    t_has_error = true;
+    try {
+        t_error = message;
+        t_message = t_error.c_str();
+    } catch (...) {
+        t_message = "the memory ran out, also for saying what went wrong";
+    }
     return status;
 }
 
-sk_status fail(sk_status status, const ErrorDetail &detail) {
+sk_status fail(sk_status status, const ErrorDetail &detail) noexcept {
     fail(status, detail.message);
-    json document = {{"code", detail.code}, {"message", detail.message}, {"objects", detail.objects},
-                     {"height_mm", nullptr}, {"setting", nullptr}};
-    if (detail.height_mm >= 0) document["height_mm"] = detail.height_mm;
-    if (!detail.setting.empty()) document["setting"] = detail.setting;
     try {
+        json document = {{"code", detail.code}, {"message", detail.message}, {"objects", detail.objects},
+                         {"height_mm", nullptr}, {"setting", nullptr}};
+        if (detail.height_mm >= 0) document["height_mm"] = detail.height_mm;
+        if (!detail.setting.empty()) document["setting"] = detail.setting;
         t_error_json = document.dump();
-    } catch (const json::exception &) {
-        // Not valid UTF-8 (an object's name): last_error still has the message.
+    } catch (...) {
+        // Not valid UTF-8 (an object's name), or no memory: last_error still has the message.
         t_error_json.clear();
     }
     return status;
 }
 
-void clear_error() {
-    t_has_error = false;
+void clear_error() noexcept {
+    t_message = nullptr;
     t_error.clear();
     t_error_json.clear();
 }
 
 const char *last_error() {
-    return t_has_error ? t_error.c_str() : nullptr;
+    return t_message;
 }
 
 const char *last_error_json() {
-    return t_has_error && !t_error_json.empty() ? t_error_json.c_str() : nullptr;
+    return t_message != nullptr && !t_error_json.empty() ? t_error_json.c_str() : nullptr;
 }
 
-sk_status fail_with_current_exception(const char *call) {
-    const std::string prefix = std::string(call) + ": ";
+sk_status fail_with_current_exception(const char *call) noexcept {
+    // The message with the call's name before it, or alone when there's no memory for both.
+    const auto fail_in_call = [call](sk_status status, const char *message) noexcept {
+        try {
+            return fail(status, std::string(call) + ": " + message);
+        } catch (...) {
+            return fail(status, message);
+        }
+    };
     try {
         throw;
     } catch (const Failure &failure) {
-        return failure.detail.code.empty() ? fail(failure.status, prefix + failure.what())
+        return failure.detail.code.empty() ? fail_in_call(failure.status, failure.what())
                                            : fail(failure.status, failure.detail);
     } catch (const FailedCheck &check) {
-        return fail(SK_ERR_INTERNAL, ErrorDetail{.code = "internal_check", .message = check.what()});
+        try {
+            return fail(SK_ERR_INTERNAL, ErrorDetail{.code = "internal_check", .message = check.what()});
+        } catch (...) {
+            return fail(SK_ERR_INTERNAL, check.what());
+        }
     } catch (const json::exception &error) {
-        return fail(SK_ERR_INVALID_ARGUMENT, prefix + error.what());
+        return fail_in_call(SK_ERR_INVALID_ARGUMENT, error.what());
     } catch (const std::bad_alloc &) {
-        return fail(SK_ERR_OUT_OF_MEMORY, prefix + "out of memory");
+        return fail_in_call(SK_ERR_OUT_OF_MEMORY, "out of memory");
     } catch (const std::exception &error) {
-        return fail(SK_ERR_INTERNAL, prefix + error.what());
+        return fail_in_call(SK_ERR_INTERNAL, error.what());
     } catch (...) {
-        return fail(SK_ERR_INTERNAL, prefix + "unknown error");
+        return fail_in_call(SK_ERR_INTERNAL, "unknown error");
     }
 }
 
