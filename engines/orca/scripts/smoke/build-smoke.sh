@@ -7,7 +7,8 @@
 #   scripts/smoke/build-smoke.sh                 # simulator
 #   scripts/smoke/build-smoke.sh ios             # device (sign it yourself to install)
 #
-# Then install and launch it (simulator):
+# run-smoke.sh builds it, runs it on a simulator of its own and checks the result. By hand
+# (simulator):
 #   xcrun simctl install booted build/smoke/ios-simulator/SKOrcaSmoke.app
 #   xcrun simctl launch --console booted io.github.h3ckman.slicerkit.orcasmoke
 # It prints its checks and writes them to Documents/smoke.txt in its container.
