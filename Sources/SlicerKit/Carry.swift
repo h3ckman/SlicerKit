@@ -77,21 +77,27 @@ extension SlicingSession.Configuration {
 
 extension ProfileLibrary {
     /// This library's printer of the same make and model as `other` (from any library),
-    /// with the same nozzle when both say, or `nil`.
+    /// with the same nozzle when both say, or `nil`. When `other` doesn't say, a 0.4 mm nozzle
+    /// comes first.
     public func matchingPrinter(for other: PrinterProfile) -> PrinterProfile? {
         if other.source == source, let same = printers.first(where: { $0.id == other.id }) {
             return same
         }
         guard let model = other.model else { return nil }
-        let candidates = printers(vendor: other.vendor, model: model, nozzleDiameter: other.nozzleDiameter)
-        return candidates.first { $0.name == other.name } ?? candidates.first
+        let candidates = printers(vendor: other.vendor, model: model).filter { printer in
+            guard let nozzle = other.nozzleDiameter, printer.nozzleDiameter != nil else { return true }
+            return Self.hasNozzle(printer, nozzle)
+        }
+        return candidates.first { $0.name == other.name }
+            ?? candidates.first { Self.hasNozzle($0, other.nozzleDiameter ?? Self.usualNozzle) }
+            ?? candidates.first
     }
 
     /// This library's printer for one an app saved, or `nil` when the slicer doesn't carry it.
     ///
     /// Capitals, spaces, and punctuation don't matter, nor does the make in front of the model:
-    /// `"Ender-3 Pro"` finds the model that OrcaSlicer calls `"Creality Ender-3 Pro"`. The rule
-    /// is the same as ``matchingPrinter(for:)``'s.
+    /// `"Ender-3 Pro"` finds the model that OrcaSlicer calls `"Creality Ender-3 Pro"`. A plus
+    /// does: a "2+" isn't a "2". ``matchingPrinter(for:)`` finds makes and models the same way.
     ///
     /// - Parameters:
     ///   - vendor: The make, or `nil` when the app doesn't know it. Then a model that two makes
@@ -100,13 +106,22 @@ extension ProfileLibrary {
     ///   - nozzleDiameter: The nozzle in millimeters, which the profile has to have too. With
     ///     `nil`, a 0.4 mm nozzle comes first, the size nearly every printer is sold with.
     public func matchingPrinter(vendor: String?, model: String, nozzleDiameter: Double? = nil) -> PrinterProfile? {
-        let candidates = printers(vendor: vendor, model: model, nozzleDiameter: nozzleDiameter)
-        guard Set(candidates.map { Self.normalized($0.vendor) }).count <= 1 else { return nil }
-        return candidates.first
+        let candidates = printers(vendor: vendor, model: model)
+        if let nozzleDiameter { return candidates.first { Self.hasNozzle($0, nozzleDiameter) } }
+        return candidates.first { Self.hasNozzle($0, Self.usualNozzle) } ?? candidates.first
     }
 
-    /// The printers of a make and model that can have the nozzle, the likeliest nozzle first.
-    private func printers(vendor: String?, model: String, nozzleDiameter: Double?) -> [PrinterProfile] {
+    /// The nozzle nearly every printer is sold with, in millimeters.
+    private static let usualNozzle = 0.4
+
+    /// Whether the profile says it's for this nozzle, however either number was rounded.
+    private static func hasNozzle(_ printer: PrinterProfile, _ diameter: Double) -> Bool {
+        printer.nozzleDiameter.map { abs($0 - diameter) < 0.001 } ?? false
+    }
+
+    /// The printers of one make and model, with any nozzle. Empty when several makes have the
+    /// model and `vendor` doesn't settle which: any of them would be a guess.
+    private func printers(vendor: String?, model: String) -> [PrinterProfile] {
         let vendor = vendor.map(Self.normalized)
         let sameModel = printers.filter { printer in
             let make = Self.normalized(printer.vendor)
@@ -116,13 +131,10 @@ extension ProfileLibrary {
             let wanted = Self.normalizedModel(model, withoutMakes: makes)
             return !wanted.isEmpty && wanted == Self.normalizedModel(printerModel, withoutMakes: makes)
         }
-        func hasNozzle(_ printer: PrinterProfile, _ diameter: Double) -> Bool {
-            printer.nozzleDiameter.map { abs($0 - diameter) < 0.001 } ?? false
-        }
-        guard let nozzleDiameter else {
-            return sameModel.filter { hasNozzle($0, 0.4) } + sameModel.filter { !hasNozzle($0, 0.4) }
-        }
-        return sameModel.filter { hasNozzle($0, nozzleDiameter) } + sameModel.filter { $0.nozzleDiameter == nil }
+        // The exact make comes before one that only starts the same.
+        let exact = sameModel.filter { Self.normalized($0.vendor) == vendor }
+        guard exact.isEmpty else { return exact }
+        return Set(sameModel.map { Self.normalized($0.vendor) }).count == 1 ? sameModel : []
     }
 
     /// Whether two normalized makes are one: slicers write "Prusa" and "Prusa Research".
@@ -131,11 +143,12 @@ extension ProfileLibrary {
     }
 
     /// A model without the make in front: "Creality Ender-3 Pro" is Creality's "Ender-3 Pro".
-    /// Empty when the text is only a make.
+    /// A model that's named like its make keeps the name.
     private static func normalizedModel(_ model: String, withoutMakes makes: [String]) -> String {
         let model = normalized(model)
         let make = makes.filter { !$0.isEmpty && model.hasPrefix($0) }.max { $0.count < $1.count }
-        return make.map { String(model.dropFirst($0.count)) } ?? model
+        guard let make, model != make else { return model }
+        return String(model.dropFirst(make.count))
     }
 
     /// The process for `printer` closest to `other`: the same name, else the same layer
@@ -165,13 +178,17 @@ extension ProfileLibrary {
         return best
     }
 
+    /// A make or model as it's compared: small letters and numbers only, with "+" as "plus".
     private static func normalized(_ text: String) -> String {
-        String(text.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) })
+        let text = text.lowercased().replacingOccurrences(of: "+", with: "plus")
+        return String(text.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) })
     }
 
-    private static func words(_ text: String) -> Set<String> {
-        Set(text.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "." }.map(String.init))
+    private static func wordList(_ text: String) -> [String] {
+        text.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "." }.map(String.init)
     }
+
+    private static func words(_ text: String) -> Set<String> { Set(wordList(text)) }
 
     /// The first decimal number in a process name, such as 0.2 in "0.20mm Standard".
     static func layerHeight(in name: String) -> Double? {
@@ -206,10 +223,30 @@ extension ProfileLibrary {
     /// Whether a filament's name says it's of `material`: every word of the material, and no
     /// other material or filler.
     static func isMaterial(_ material: String, _ name: String) -> Bool {
-        let wanted = words(material)
-        let found = words(name)
-        let known = Set(materials.map { $0.lowercased() } + ["cf", "gf"])
+        let wanted = materialWords(material)
+        let found = materialWords(name)
+        let known = Set(materials.map { $0.lowercased() } + ["cf", "gf", "kevlar"])
         return !wanted.isEmpty && wanted.isSubset(of: found) && found.intersection(known).isSubset(of: wanted)
+    }
+
+    /// The words of a filament's name, with one word for each material and filler: "PET-G" is
+    /// "petg"; "CF15", "rCF", and "Carbon Fiber" are "cf"; "GF10" and "Glass Fiber" are "gf".
+    private static func materialWords(_ text: String) -> Set<String> {
+        var words: [String] = []
+        for word in wordList(text) {
+            // The number behind a filler doesn't matter, nor an "r" in front of it.
+            let filler: String? = switch word.trimmingCharacters(in: .decimalDigits) {
+            case "cf", "rcf", "carbon": "cf"
+            case "gf", "rgf", "glass": "gf"
+            default: nil
+            }
+            if word == "g", words.last == "pet" {
+                words[words.count - 1] = "petg"
+            } else if word != "fiber" || !["cf", "gf"].contains(words.last) {
+                words.append(filler ?? word)
+            }
+        }
+        return Set(words)
     }
 
     /// The filament of `material` with the fewest words besides: generic ones first, and the
