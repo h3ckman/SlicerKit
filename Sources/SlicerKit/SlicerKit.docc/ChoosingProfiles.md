@@ -63,7 +63,9 @@ When the profiles name nothing that fits, the answer is `nil`: show the list wit
 picked. For a person who prefers a material, pass it, as in
 `defaultFilament(for: printer, material: "PETG")`; the answer is a filament of that material or
 nothing, never another one. ``FilamentProfile/material`` says what a filament is made of. Read
-that rather than the name: a slicer can call its plain TPU "Generic FLEX".
+that rather than the name: a slicer can call its plain TPU "Generic FLEX". A grade can be added,
+as in `"PLA Silk"`. Ask with the slicer's word for the material: OrcaSlicer lists nylon as "PA",
+so `"Nylon"` finds nothing there.
 
 ### Draw the printer's bed
 

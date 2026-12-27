@@ -188,11 +188,13 @@ public final class ProfileLibrary: Sendable {
     /// material. Otherwise it's the plainest filament of that material that's meant for the
     /// printer, generic ones first. What a filament is made of is its
     /// ``FilamentProfile/material``; only when the slicer's profiles don't say is it read from the
-    /// name. Filled materials are materials of their own: `"PLA"` never picks a PLA-CF, which
+    /// name. A grade may be in the name alone: `"PLA Silk"` finds a silk filament that's listed as
+    /// `"PLA"`. Filled materials are materials of their own: `"PLA"` never picks a PLA-CF, which
     /// needs a hardened nozzle, even when the profile lists a filled filament as `"PLA"`.
     ///
-    /// - Parameter material: A material as the profiles write it, such as `"PETG"`, `"PLA-CF"`, or
-    ///   `"PLA Silk"`, or `nil` for the slicer's own choice. Capitals and punctuation don't matter.
+    /// - Parameter material: A material as the profiles write it, such as `"PETG"` or `"PLA-CF"`,
+    ///   with a grade if one is wanted, such as `"PLA Silk"`, or `nil` for the slicer's own
+    ///   choice. Capitals and punctuation don't matter.
     /// - Returns: `nil` when the profiles name no filament that fits the printer, or have none
     ///   of that material for it; never a filament of another material.
     public func defaultFilament(for printer: PrinterProfile, material: String? = nil) -> FilamentProfile? {

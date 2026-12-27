@@ -259,18 +259,25 @@ extension ProfileLibrary {
     private static let materials: Set<String> = ["pla", "petg", "abs", "asa", "tpu", "pc", "pa", "nylon", "pva", "hips", "pet", "pp"]
     private static let fillers: Set<String> = ["cf", "gf", "kevlar"]
 
-    /// Whether a filament is of `material`. Its profile's word decides, except that a filler in
-    /// the name counts too: some filaments with carbon or glass fiber are listed as the plain
-    /// material. When the profile doesn't say, the name has to have every word of the material,
-    /// and no other material or filler.
+    /// Whether a filament is of `material`. Everything its profile lists has to be asked for, and
+    /// so does a filler in the name: some filaments with carbon or glass fiber are listed as the
+    /// plain material. The name can say the rest, since "PLA Silk" is mostly listed as "PLA". When
+    /// the profile doesn't say, the name has to have every word of the material, and no other
+    /// material or filler.
     static func isMaterial(_ material: String, _ filament: FilamentProfile) -> Bool {
         let wanted = materialWords(material)
         guard !wanted.isEmpty else { return false }
-        let named = materialWords(filament.name)
+        let named = materialWords(nameWithoutPrinters(filament))
         if let listed = filament.material {
-            return materialWords(listed).union(named.intersection(fillers)) == wanted
+            let own = materialWords(listed).union(named.intersection(fillers))
+            return own.isSubset(of: wanted) && wanted.isSubset(of: own.union(named))
         }
         return wanted.isSubset(of: named) && named.intersection(materials.union(fillers)).isSubset(of: wanted)
+    }
+
+    /// A filament's name up to an "@": what follows names printers, not the filament.
+    private static func nameWithoutPrinters(_ filament: FilamentProfile) -> String {
+        filament.name.split(separator: "@").first.map(String.init) ?? ""
     }
 
     /// The words of a material or a filament's name, with one word for each material and filler:
@@ -307,11 +314,11 @@ extension ProfileLibrary {
     }
 
     /// The filament of `material` with the fewest words besides: generic ones first, and the
-    /// printer's own make among equals. What follows an "@" names printers, not the filament.
+    /// printer's own make among equals.
     func plainestFilament(of material: String, among candidates: [FilamentProfile],
                           for printer: PrinterProfile) -> FilamentProfile? {
         func rank(_ filament: FilamentProfile) -> (Int, Int, Int) {
-            let words = Self.words(filament.name.split(separator: "@").first.map(String.init) ?? "")
+            let words = Self.words(Self.nameWithoutPrinters(filament))
             let isGeneric = words.contains("generic") || filament.vendor?.lowercased() == "generic"
             return (isGeneric ? 0 : 1, words.count, filament.vendor == printer.vendor ? 0 : 1)
         }
