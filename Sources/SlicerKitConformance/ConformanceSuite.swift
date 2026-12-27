@@ -45,6 +45,10 @@ public struct ConformanceSuite: Sendable {
         public var checksGeometry = true
         /// A folder to copy each fixture's G-code into, for golden comparisons.
         public var gcodeFolder: URL?
+        /// Checks that this version of the engine is known to fail: each one's id, and the
+        /// reason with a link to its issue. They don't run, and the report has them as skipped,
+        /// with the reason.
+        public var skippedChecks: [String: String] = [:]
 
         public init() {}
     }
@@ -138,6 +142,10 @@ final class Runner: @unchecked Sendable {
     var capabilities: Set<EngineCapability> { engine.descriptor.capabilities }
 
     func check(_ id: String, _ title: String, _ body: () async throws -> Void) async {
+        if let reason = options.skippedChecks[id] {
+            checks.append(.init(id: id, title: title, outcome: .skipped, detail: reason, seconds: 0))
+            return
+        }
         let start = Date()
         let outcome: ConformanceReport.Outcome
         var detail: String?

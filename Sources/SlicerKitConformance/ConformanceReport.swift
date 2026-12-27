@@ -53,7 +53,8 @@ public struct ConformanceReport: Sendable, Hashable, Codable {
 
     public enum Outcome: String, Sendable, Hashable, Codable {
         case passed, failed
-        /// Doesn't apply to this engine (a capability it doesn't claim).
+        /// Doesn't apply to this engine (a capability it doesn't claim), or is known to fail in
+        /// this version of it (``ConformanceSuite/Options/skippedChecks``).
         case skipped
     }
 
