@@ -471,7 +471,8 @@ jobs:
           xcodebuild -version
           swift --version
           read -ra tools <<< "$TOOLS"
-          brew install "${tools[@]}"   # Orca's need more than ninja only if its core builds from source
+          # Orca's need more than ninja only if its core builds from source. brew refuses an empty list.
+          if [ ${#tools[@]} -gt 0 ]; then brew install "${tools[@]}"; fi
           # GMP rebuilds gmp.info when checkout timestamps make it look stale; without
           # makeinfo that step fails (Error 127), so put Homebrew's on PATH.
           if [[ " $TOOLS " == *" texinfo "* ]]; then echo "$(brew --prefix texinfo)/bin" >> "$GITHUB_PATH"; fi
