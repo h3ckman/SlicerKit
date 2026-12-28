@@ -103,13 +103,30 @@ struct CarryToPrinterTests {
         #expect(report.substitutions.map(\.kind) == [.printer] + (hasProcess ? [.process] : []) + (hasFilament ? [.filament] : []))
     }
 
+    @Test("The call that finds the printer itself does the same", arguments: [(true, false), (false, true), (false, false)])
+    func partlyPickedWithoutAName(hasProcess: Bool, hasFilament: Bool) throws {
+        var configuration = try configuration()
+        if !hasProcess { configuration.process = nil }
+        if !hasFilament { configuration.filament = nil }
+        let one = Self.library("one", printers: ["Cube HF"])
+        let (carried, report) = try configuration.carried(to: one)
+        let (named, namedReport) = try configuration.carried(to: one, for: one.printer(named: "Cube HF"))
+        #expect(carried.printer?.name == "Cube HF")
+        #expect(carried == named)
+        #expect(report == namedReport)
+        #expect(throws: ProfileLibrary.LookupError.notFound(kind: .printer, name: "Cube"), "two fit equally") {
+            _ = try configuration.carried(to: new)
+        }
+    }
+
     @Test("Without profiles there's no printer to change")
     func noProfiles() throws {
         var configuration = Configuration()
         configuration.common[.infillDensity] = .percent(30)
-        let (carried, report) = try configuration.carried(to: new, for: new.printer(named: "Cube HF"))
-        #expect(carried == configuration)
-        #expect(report.isLossless)
+        for (carried, report) in [try configuration.carried(to: new, for: new.printer(named: "Cube HF")), try configuration.carried(to: new)] {
+            #expect(carried == configuration)
+            #expect(report.isLossless)
+        }
     }
 }
 
