@@ -85,6 +85,8 @@ struct ModelNameTests {
     @Test("A name with nothing to read becomes the number of the model")
     func blank() async throws {
         #expect(try await namesForTheEngine(["part", "\n\r\n", "", " \u{2028}"]) == ["part", "Object 2", "Object 3", "Object 4"])
+        // Nothing shows: a zero-width space, a byte order mark and a word joiner between spaces.
+        #expect(try await namesForTheEngine(["\u{200B}", "\u{FEFF}", " \u{2060} "]) == ["Object 1", "Object 2", "Object 3"])
     }
 
     @Test("Names that would become the same are told apart, and one that needs no change keeps its own")

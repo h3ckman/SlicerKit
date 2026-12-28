@@ -411,7 +411,7 @@ struct MemoryLimitTests {
 /// it moves to a bigger place. A cancel can't interrupt that, so a slice has to stop before it.
 @Suite("Whether the engine's list will fit in memory")
 struct MemoryOutlookTests {
-    /// A slice that's told what the app may still use, in megabytes, every 10 ms.
+    /// A slice that's told what the app may still use, in megabytes, every 10 ms unless a test says otherwise.
     private struct Slice {
         var outlook = MemoryOutlook()
         private var now = ContinuousClock.now
@@ -426,15 +426,20 @@ struct MemoryOutlookTests {
 
         /// What's left goes evenly to `target`. The engine reports progress all the while, unless
         /// `reports` is false.
-        mutating func go(to target: Int64, in milliseconds: Int64, reports: Bool = true) {
-            let from = available, steps = milliseconds / 10
+        mutating func go(to target: Int64, in milliseconds: Int64, every interval: Int64 = 10, reports: Bool = true) {
+            let from = available, steps = milliseconds / interval
             for step in 1...steps {
-                now += .milliseconds(10)
+                now += .milliseconds(interval)
                 available = from + (target - from) * step / steps
                 outlook.read(available << 20, at: now)
                 if reports { outlook.listProgress() }
                 wasLow = wasLow || outlook.isLow
             }
+        }
+
+        /// The engine takes nothing for a while.
+        mutating func pause(_ milliseconds: Int64) {
+            if milliseconds > 0 { go(to: available, in: milliseconds) }
         }
     }
 
@@ -485,14 +490,49 @@ struct MemoryOutlookTests {
         #expect(slice.wasLow)
     }
 
-    @Test("Steady growth counts at once, however long the list is")
-    func steadyGrowth() {
-        // About as fast as OrcaSlicer on a Mac.
+    @Test("When readings come late, a list that moves isn't counted twice either")
+    func lateReadings() {
+        var slice = Slice(1900)
+        slice.go(to: 1100, in: 2000)
+        slice.go(to: 500, in: 80, every: 80)
+        slice.go(to: 300, in: 30)
+        slice.go(to: 1100, in: 10)
+        #expect(!slice.wasLow, "1600 MB of 1900 are enough")
+    }
+
+    @Test("Steady growth counts at once, however long the list is and the engine did something else before",
+          arguments: [0, 500, 5000])
+    func steadyGrowth(pause: Int64) {
+        // About as fast as OrcaSlicer on a Mac, which places the seams before the first layer.
         var slice = Slice(3200)
+        slice.pause(pause)
         slice.go(to: 1700, in: 3000)
         #expect(!slice.wasLow, "1500 MB more leave 200")
         slice.go(to: 1600, in: 200)
         #expect(slice.wasLow, "1600 MB more leave nothing")
+    }
+
+    @Test("A list that has no room for its next move is noticed before it's full", arguments: [0, 4000])
+    func fullAt768(pause: Int64) {
+        // As the second outside review of https://github.com/h3ckman/SlicerKit/pull/160 has it: OrcaSlicer's
+        // list is full at 768 MB, and as much again doesn't fit in the 682 MB that are left then.
+        var slice = Slice(1450)
+        slice.pause(pause)
+        slice.go(to: 850, in: 1200)
+        #expect(!slice.wasLow, "600 MB more leave 250")
+        slice.go(to: 690, in: 320)
+        #expect(slice.wasLow)
+    }
+
+    @Test("Growth counts at any pace, also after a pause in the middle", arguments: [100, 500, 900])
+    func changingPace(megabytesPerSecond: Int64) {
+        var slice = Slice(1500)
+        slice.go(to: 1300, in: 2000)
+        slice.pause(3000)
+        slice.go(to: 850, in: 450_000 / megabytesPerSecond)
+        #expect(!slice.wasLow, "650 MB more leave 200")
+        slice.go(to: 740, in: 110_000 / megabytesPerSecond)
+        #expect(slice.wasLow, "760 MB more don't fit")
     }
 
     @Test("Memory that's given back first is there to take again")
