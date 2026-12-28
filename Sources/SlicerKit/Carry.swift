@@ -9,12 +9,15 @@ extension SlicingSession.Configuration {
     /// Translating whole profiles between engines is lossy by nature, so apps show the
     /// report rather than pretend otherwise (docs/engines.md › Profiles and G-code dialects).
     ///
+    /// A process or filament that isn't picked yet stays open. A configuration without a printer
+    /// has none to change: only what means the same in every slicer carries.
+    ///
     /// - Throws: ``ProfileLibrary/LookupError/notFound(kind:name:)`` when the library has no match
     ///   for the printer (``ProfileLibrary/matchingPrinter(for:)``), also when several fit
     ///   equally, or no process or filament for it. Let the person choose from
     ///   ``ProfileLibrary/printers(vendor:model:)`` then, and carry with ``carried(to:for:)``.
     public func carried(to library: ProfileLibrary) throws(ProfileLibrary.LookupError) -> (Self, CarryReport) {
-        guard let printer, process != nil, filament != nil else { return carriedWithoutProfiles() }
+        guard let printer else { return carriedWithoutProfiles() }
         guard let newPrinter = library.matchingPrinter(for: printer) else {
             throw .notFound(kind: .printer, name: printer.name)
         }

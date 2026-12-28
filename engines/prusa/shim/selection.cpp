@@ -253,6 +253,16 @@ Failure missing_profiles() {
                    .setting = profiles_key});
 }
 
+void check_together(const ConfigPackFDM &config) {
+    const auto &print = config.print.items;
+    const double distance = print.opt("fuzzy_skin_point_dist").get<double>();
+    // PrusaSlicer walks along the wall in steps of this distance, and with none it never arrives.
+    if (text_of(print.opt("fuzzy_skin").value()) != "none" && distance < 0.01)
+        throw Failure(SK_ERR_INVALID_CONFIG, ErrorDetail{.code = "invalid_setting",
+                      .message = "Fuzzy skin needs a point distance (\"fuzzy_skin_point_dist\") of at least 0.01 mm, not " + write(distance) + ".",
+                      .setting = "fuzzy_skin_point_dist"});
+}
+
 Preset::SelectedPreset selection_from(const FlatSettings &settings) {
     const auto written = settings.find(profiles_key);
     if (written == settings.end()) throw missing_profiles();
@@ -278,6 +288,7 @@ Preset::SelectedPreset selection_from(const FlatSettings &settings) {
     EditableConfig config;
     for (const auto &[key, text] : settings)
         if (key != profiles_key) config.set(key, text);
+    check_together(config.config());
     return Preset::SelectedPreset::make(metadata, config.config());
 }
 
