@@ -56,7 +56,8 @@ let plate = Plate(models: [Plate.Model(url: bracketURL, copies: 6)])
 While a slice or a preview runs, the session watches two things:
 
 - **Your app's own memory limit**, on iOS and iPadOS. The session stops the slice when your app
-  comes close to the limit, or when what the slice may still take wouldn't fit under it.
+  comes close to the limit. It also stops one of OrcaSlicer's slices when what its G-code may still
+  take wouldn't fit under the limit. Other engines have no such forecast.
 - **The device's memory**, which can run out before your app reaches its limit. The session stops
   the slice when the system reports critical memory pressure.
 
