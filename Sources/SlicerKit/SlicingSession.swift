@@ -38,7 +38,8 @@ public final class SlicingSession: Sendable {
     /// The engine this session slices with.
     public let engine: EngineDescriptor
 
-    private let state: State
+    /// Not private, for tests of what happens at the same time.
+    let state: State
 
     /// Creates a session and starts the engine.
     ///

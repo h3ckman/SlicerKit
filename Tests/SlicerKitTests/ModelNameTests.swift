@@ -14,6 +14,8 @@ struct ModelNameTests {
     nonisolated(unsafe) private static var jobs: [String] = []
     /// What `job_result_json` gives, when a test sets it. Never freed.
     nonisolated(unsafe) private static var result: UnsafePointer<CChar>?
+    /// What `job_create` says when a test makes it fail for a damaged file. Never freed.
+    nonisolated(unsafe) private static var damaged: UnsafePointer<CChar>?
 
     /// The test engine, with a `job_create` that writes down its job and a result that a test can
     /// choose. Never changed once made.
@@ -21,7 +23,11 @@ struct ModelNameTests {
         let table = UnsafeMutablePointer<sk_engine_vtable>.allocate(capacity: 1)
         table.initialize(to: sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee)
         table.pointee.job_create = { engine, json, job in
-            ModelNameTests.lock.withLock { ModelNameTests.jobs.append(json.map { String(cString: $0) } ?? "") }
+            let isDamaged = ModelNameTests.lock.withLock {
+                ModelNameTests.jobs.append(json.map { String(cString: $0) } ?? "")
+                return ModelNameTests.damaged != nil
+            }
+            if isDamaged { return SK_ERR_UNREADABLE_MODEL }
             return sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee.job_create(engine, json, job)
         }
         table.pointee.job_result_json = { job, json in
@@ -31,13 +37,17 @@ struct ModelNameTests {
             }
             return sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee.job_result_json(job, json)
         }
+        table.pointee.last_error = {
+            ModelNameTests.lock.withLock { ModelNameTests.damaged }
+                ?? sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee.last_error()
+        }
         return OpaquePointer(table)
     }()
 
     private let engine = NativeEngine(entryPoint: { _ in ModelNameTests.table }, resources: .main)
 
     init() {
-        Self.lock.withLock { (Self.jobs, Self.result) = ([], nil) }
+        Self.lock.withLock { (Self.jobs, Self.result, Self.damaged) = ([], nil, nil) }
     }
 
     private func slice(_ names: [String], _ overrides: [SettingKey: String] = [:],
@@ -77,9 +87,16 @@ struct ModelNameTests {
         #expect(try await namesForTheEngine(["part", "\n\r\n", "", " \u{2028}"]) == ["part", "Object 2", "Object 3", "Object 4"])
     }
 
-    @Test("Names that become the same still slice")
+    @Test("Names that would become the same are told apart, and one that needs no change keeps its own")
     func sameName() async throws {
-        #expect(try await namesForTheEngine(["a\nb", "a b", "a\tb"]) == ["a b", "a b", "a b"])
+        #expect(try await namesForTheEngine(["a\nb", "a b", "a\tb"]) == ["a b (2)", "a b", "a b (3)"])
+        #expect(try await namesForTheEngine(["", "Object 1", "a\nb", "a b", "a b (2)"])
+                == ["Object 1 (2)", "Object 1", "a b (3)", "a b", "a b (2)"])
+    }
+
+    @Test("Models that the app calls the same stay the same")
+    func sameNameInTheApp() async throws {
+        #expect(try await namesForTheEngine(["a", "a"]) == ["a", "a"])
     }
 
     // MARK: What the app gets back
@@ -102,6 +119,41 @@ struct ModelNameTests {
     func outside(name: String) async throws {
         await #expect(throws: SlicingSession.Error.outsideBuildVolume(object: name)) {
             _ = try await slice([name], transform: .init(translation: [500, 0, 0]))
+        }
+    }
+
+    /// Two models side by side, with the one at `index` beside the bed.
+    private func nameOutside(_ names: [String], _ index: Int) async throws -> SlicingSession.Error? {
+        let folder = try Fixture().folder
+        let models = names.enumerated().map {
+            Plate.Model(mesh: .cube(size: 20), name: $1, transform: .init(translation: [$0 == index ? 500 : 0, 0, 0]))
+        }
+        return await #expect(throws: SlicingSession.Error.self) {
+            _ = try await SlicingSession.slice(Plate(models: models), with: engine, configuration: .init(),
+                                               to: folder.appendingPathComponent("names.gcode"))
+        }
+    }
+
+    @Test("Of two names that would become the same, the right one is outside", arguments: [
+        ["a\nb", "a b"], ["a\nb", "a\tb"], ["Object 2", "\n"],
+    ], [0, 1])
+    func outsideOfTwo(names: [String], index: Int) async throws {
+        #expect(try await nameOutside(names, index) == .outsideBuildVolume(object: names[index]))
+    }
+
+    @Test("A damaged file is found by its path, not by a name", arguments: ["bad\npart.stl", "good.stl.stl", "bad.stl"])
+    func damagedFile(name: String) async throws {
+        let fixture = try Fixture()
+        // The first one's name is in the engine's message too.
+        let files = ["good.stl", name].map { fixture.folder.appendingPathComponent($0) }
+        for file in files { try Data("solid".utf8).write(to: file) }
+        let models = zip(files, ["model", "part"]).map { Plate.Model(url: $0, name: $1) }
+        Self.lock.withLock {
+            Self.damaged = UnsafePointer(strdup("job_create: can't read model at \(files[1].path): the file is damaged"))
+        }
+        await #expect(throws: SlicingSession.Error.unreadableModel(files[1])) {
+            _ = try await SlicingSession.slice(Plate(models: models), with: engine, configuration: .init(),
+                                               to: fixture.folder.appendingPathComponent("names.gcode"))
         }
     }
 

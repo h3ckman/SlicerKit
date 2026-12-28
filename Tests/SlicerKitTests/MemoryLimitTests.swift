@@ -35,13 +35,16 @@ struct MemoryLimitTests {
 
     private static let plenty: Int64 = 4 << 30
 
+    /// The test engine, as one that keeps a list from its first layer on.
+    private static let listing = NativeEngine(entryPoint: { OpaquePointer(sk_test_engine($0)) },
+                                              resourcesDirectory: FileManager.default.temporaryDirectory, growsListFrom: 0)
+
     /// A slice of a hundred layers, with a delay in milliseconds for each.
     private func session(_ memory: Memory, layerDelay: Int = 0, engine: NativeEngine? = nil) throws -> SlicingSession {
         let fixture = try Fixture()
         var configuration = SlicingSession.Configuration()
         configuration.overrides["sktest_layer_delay_ms"] = "\(layerDelay)"
-        let engine = engine ?? NativeEngine(entryPoint: { OpaquePointer(sk_test_engine($0)) }, resources: .main)
-        let session = try SlicingSession(engine: engine, plate: fixture.plate, configuration: configuration,
+        let session = try SlicingSession(engine: engine ?? Self.listing, plate: fixture.plate, configuration: configuration,
                                          memoryReading: { memory.read() })
         try session.process(requests: [.gcode(to: fixture.folder.appendingPathComponent("limit.gcode"))])
         return session
@@ -119,13 +122,51 @@ struct MemoryLimitTests {
     func noRoomToDouble() async throws {
         let memory = Memory(Self.plenty)
         let session = try session(memory, layerDelay: Self.slow)
-        // The test engine is in its G-code stage from the first layer on. This is far above the floor.
+        // This is far above the floor.
         let outcome = try await outcome(session) { memory.available = Self.plenty / 2 - 1 }
         guard case .insufficientMemory = outcome.error else {
             Issue.record("expected insufficientMemory, got \(String(describing: outcome.error))")
             return
         }
         #expect(outcome.isCancelled)
+    }
+
+    @Test("An engine that keeps no list only has to stay above the floor")
+    func noList() async throws {
+        let memory = Memory(Self.plenty)
+        let engine = NativeEngine(entryPoint: { OpaquePointer(sk_test_engine($0)) }, resources: .main)
+        let outcome = try await outcome(session(memory, layerDelay: 3, engine: engine)) { memory.available = Self.plenty / 4 }
+        #expect(outcome == (nil, false))
+    }
+
+    /// What the app may still use while `twoWithSupports` runs.
+    private static let whileSupporting = Memory(1500 << 20)
+
+    /// The test engine, reporting as OrcaSlicer does for two objects with tree supports: 70% for each
+    /// before it works out the supports, in the G-code stage, and 80% once it writes. The second
+    /// object's take 700 MB. Never changed once made.
+    nonisolated(unsafe) private static let twoWithSupports: OpaquePointer = {
+        let table = UnsafeMutablePointer<sk_engine_vtable>.allocate(capacity: 1)
+        table.initialize(to: sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee)
+        table.pointee.job_run = { job, progress, log, context in
+            progress?(context, 0.7, "gcode")
+            Thread.sleep(forTimeInterval: 0.1)
+            MemoryLimitTests.whileSupporting.available = 800 << 20
+            Thread.sleep(forTimeInterval: 0.1)
+            for fraction in [0.7, 0.71, 0.75, 0.8, 0.8] {
+                progress?(context, fraction, "gcode")
+                Thread.sleep(forTimeInterval: 0.03)
+            }
+            return sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee.job_run(job, nil, log, nil)
+        }
+        return OpaquePointer(table)
+    }()
+
+    @Test("What supports take before the G-code is written doesn't count for its list")
+    func supportsBeforeTheList() async throws {
+        let engine = NativeEngine(entryPoint: { _ in MemoryLimitTests.twoWithSupports },
+                                  resourcesDirectory: FileManager.default.temporaryDirectory, growsListFrom: 0.8)
+        #expect(try await outcome(session(Self.whileSupporting, engine: engine)) == (nil, false))
     }
 
     // MARK: A slice that finishes anyway
@@ -158,14 +199,94 @@ struct MemoryLimitTests {
         #expect(try await outcome(sliceThatFinishes()) == (nil, false))
     }
 
-    @Test("A person's cancel still counts then")
+    @Test("A person's cancel still counts then, and is no lack of memory")
     func cancelledByThePersonToo() async throws {
         let session = try sliceThatFinishes()
         let outcome = try await outcome(session) {
             Thread.sleep(forTimeInterval: 0.1)      // after the second reading
             session.cancel()
         }
-        #expect(outcome.isCancelled)
+        #expect(outcome == (nil, true))
+    }
+
+    /// The test engine, with a slice that no cancel stops and that fails after a while for a reason of
+    /// its own. Never changed once made.
+    nonisolated(unsafe) private static let failingLate: OpaquePointer = {
+        let table = UnsafeMutablePointer<sk_engine_vtable>.allocate(capacity: 1)
+        table.initialize(to: sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee)
+        table.pointee.job_run = { _, _, _, _ in
+            Thread.sleep(forTimeInterval: 0.2)
+            return SK_ERR_INTERNAL
+        }
+        return OpaquePointer(table)
+    }()
+
+    @Test("A slice that fails for another reason doesn't pass its low memory on to the next request")
+    func failsAnyway() async throws {
+        let fixture = try Fixture()
+        let memory = Memory(Self.plenty)
+        let session = try SlicingSession(
+            engine: NativeEngine(entryPoint: { _ in MemoryLimitTests.failingLate }, resources: .main),
+            plate: fixture.plate, configuration: .init(),
+            memoryReading: { _ = memory.read(); return memory.readCount == 2 ? 1 : Self.plenty })
+        try session.process(requests: [.gcode(to: fixture.folder.appendingPathComponent("limit.gcode")), .resolvedSettings])
+        let outcome = try await outcome(session)
+        guard case .engine = outcome.error else {
+            Issue.record("expected the engine's error, got \(String(describing: outcome.error))")
+            return
+        }
+        #expect(!outcome.isCancelled)
+    }
+
+    /// Says that a slice has begun, and holds it until it's let go.
+    private static let begun = DispatchSemaphore(value: 0), letGo = DispatchSemaphore(value: 0)
+
+    /// The test engine, with a slice that no cancel stops and that waits to be let go. Never changed
+    /// once made.
+    nonisolated(unsafe) private static let held: OpaquePointer = {
+        let table = UnsafeMutablePointer<sk_engine_vtable>.allocate(capacity: 1)
+        table.initialize(to: sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee)
+        table.pointee.job_cancel = { _ in }
+        table.pointee.job_run = { job, progress, log, context in
+            MemoryLimitTests.begun.signal()
+            MemoryLimitTests.letGo.wait()
+            return sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee.job_run(job, progress, log, context)
+        }
+        return OpaquePointer(table)
+    }()
+
+    @Test("A person's cancel isn't lost when memory runs low at that moment")
+    func cancelledAtTheSameTime() async throws {
+        let fixture = try Fixture()
+        let engine = NativeEngine(entryPoint: { _ in MemoryLimitTests.held }, resources: .main)
+        let session = try SlicingSession(engine: engine, plate: fixture.plate, configuration: .init(), memoryReading: { nil })
+        var outputs = session.outputs.makeAsyncIterator()
+        var lost = 0
+        for _ in 0..<2000 {
+            try session.process(requests: [.gcode(to: fixture.folder.appendingPathComponent("limit.gcode")), .resolvedSettings])
+            // Off the cooperative threads, since it blocks.
+            await withCheckedContinuation { continuation in
+                Thread.detachNewThread {
+                    Self.begun.wait()
+                    let sides = [Memory(0), Memory(0)]
+                    DispatchQueue.concurrentPerform(iterations: 2) { side in
+                        sides[side].available = 1
+                        while sides[1 - side].available == 0 {}      // both at once
+                        if side == 0 { session.cancel() } else { session.state.cancelForMemory("Low", isLimit: true) }
+                    }
+                    Self.letGo.signal()
+                    continuation.resume()
+                }
+            }
+            reading: while let output = try await outputs.next() {
+                switch output {
+                case .processingComplete: lost += 1; break reading
+                case .processingCancelled: break reading
+                default: continue
+                }
+            }
+        }
+        #expect(lost == 0, "of 2000")
     }
 
     // MARK: When it's watched
@@ -224,6 +345,44 @@ struct MemoryLimitTests {
         #expect(try await !isWatched(memory))
     }
 
+    /// What the app may still use around `finishing`'s slice.
+    private static let afterTheSlice = Memory(plenty)
+
+    /// The test engine, after whose slice memory is low. Never changed once made.
+    nonisolated(unsafe) private static let finishing: OpaquePointer = {
+        let table = UnsafeMutablePointer<sk_engine_vtable>.allocate(capacity: 1)
+        table.initialize(to: sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee)
+        table.pointee.job_destroy = { job in
+            sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee.job_destroy(job)
+            MemoryLimitTests.afterTheSlice.available = 1
+        }
+        return OpaquePointer(table)
+    }()
+
+    @Test("A preview is watched too")
+    func watchesThePreview() async throws {
+        let fixture = try Fixture()
+        let session = try SlicingSession(engine: NativeEngine(entryPoint: { _ in MemoryLimitTests.finishing }, resources: .main),
+                                         plate: fixture.plate, configuration: .init(),
+                                         memoryReading: { Self.afterTheSlice.read() })
+        try session.process(requests: [.gcode(to: fixture.folder.appendingPathComponent("limit.gcode")), .preview])
+        var hasGCode = false, error: SlicingSession.Error?
+        for try await output in session.outputs {
+            switch output {
+            case .requestComplete(.gcode, _): hasGCode = true
+            case .requestError(.preview, let thrown): error = thrown as? SlicingSession.Error
+            case .processingComplete, .processingCancelled:
+                #expect(hasGCode)
+                guard case .insufficientMemory = error else {
+                    Issue.record("expected insufficientMemory for the preview, got \(String(describing: error))")
+                    return
+                }
+                return
+            default: continue
+            }
+        }
+    }
+
     // MARK: What a person reads
 
     @Test("The reason compares the estimate with what there was, not with what's free after the cancel")
@@ -243,81 +402,106 @@ struct MemoryLimitTests {
     }
 }
 
-/// What the watch makes of a slice's readings. An engine's list of moves doubles in one step while it
-/// writes the G-code, faster than a cancel takes effect, so it has to stop before that step.
-@Suite("Whether the G-code stage will fit in memory")
+/// What the watch makes of a slice's readings. An engine that keeps a list has it in memory twice while
+/// it moves to a bigger place. A cancel can't interrupt that, so a slice has to stop before it.
+@Suite("Whether the engine's list will fit in memory")
 struct MemoryOutlookTests {
-    private static let megabyte: Int64 = 1 << 20
-
-    /// An app that may still use `available` megabytes when the engine begins to write the G-code.
-    private func outlook(_ available: Int64) -> MemoryOutlook {
+    /// A slice that's told what the app may still use, in megabytes, every 10 ms.
+    private struct Slice {
         var outlook = MemoryOutlook()
-        read(available, &outlook)
-        outlook.gcodeProgress()
-        return outlook
+        private var now = ContinuousClock.now
+        private(set) var available: Int64
+        /// Whether it was told to stop at any time.
+        private(set) var wasLow = false
+
+        init(_ available: Int64) {
+            self.available = available
+            outlook.read(available << 20, at: now)
+        }
+
+        /// What's left goes evenly to `target`. The engine reports progress all the while, unless
+        /// `reports` is false.
+        mutating func go(to target: Int64, in milliseconds: Int64, reports: Bool = true) {
+            let from = available, steps = milliseconds / 10
+            for step in 1...steps {
+                now += .milliseconds(10)
+                available = from + (target - from) * step / steps
+                outlook.read(available << 20, at: now)
+                if reports { outlook.gcodeProgress() }
+                wasLow = wasLow || outlook.isLow
+            }
+        }
     }
 
-    /// The same reading for `times` checks.
-    private func read(_ available: Int64, times: Int = 5, _ outlook: inout MemoryOutlook) {
-        for _ in 0..<times { outlook.read(available * Self.megabyte, at: .now) }
-    }
-
-    @Test("It stops when the stage couldn't take as much again")
+    @Test("It stops when the list couldn't move to a place twice as big")
     func noRoomToDouble() {
-        var outlook = outlook(1000)
-        read(600, &outlook)
-        outlook.gcodeProgress()
-        #expect(!outlook.isLow, "400 MB more leave 200")
-        read(550, &outlook)
-        outlook.gcodeProgress()
-        #expect(outlook.isLow, "450 MB more leave 100")
+        var slice = Slice(1000)
+        slice.go(to: 600, in: 1000)
+        #expect(!slice.wasLow, "400 MB more leave 200")
+        slice.go(to: 540, in: 150)
+        #expect(slice.wasLow, "460 MB more leave 80")
     }
 
-    @Test("What the stages before it took doesn't count: they don't double")
+    @Test("What was taken before the list began doesn't count")
     func earlierStages() {
-        var outlook = MemoryOutlook()
-        read(2000, &outlook)
-        read(500, &outlook)
-        #expect(!outlook.isLow)
-        outlook.gcodeProgress()
-        #expect(!outlook.isLow)
+        var slice = Slice(2000)
+        slice.go(to: 500, in: 1000, reports: false)
+        slice.go(to: 500, in: 100)
+        #expect(!slice.wasLow)
     }
 
-    @Test("The step itself doesn't count: the engine reports no progress in it")
-    func theLastStep() {
-        var outlook = outlook(1000)
-        read(600, &outlook)
-        outlook.gcodeProgress()
-        read(200, &outlook)
-        #expect(!outlook.isLow, "it took what was kept for it")
+    @Test("What's taken after the last report doesn't count: the list is done")
+    func theLastSteps() {
+        var slice = Slice(1000)
+        slice.go(to: 600, in: 1000)
+        slice.go(to: 200, in: 200, reports: false)
+        slice.go(to: 200, in: 1000, reports: false)
+        #expect(!slice.wasLow)
     }
 
-    @Test("A list that moves to a bigger place takes twice its size for a moment, and that isn't counted twice")
-    func aShortPeak() {
-        var outlook = outlook(1000)
-        read(700, &outlook)
-        read(400, times: 3, &outlook)
-        outlook.gcodeProgress()
-        #expect(!outlook.isLow)
-        read(400, times: 2, &outlook)
-        outlook.gcodeProgress()
-        #expect(outlook.isLow, "it lasts, so the stage has taken it")
+    @Test("A list that moves isn't counted twice, also when that takes longer than on a Mac", arguments: [60, 120, 300])
+    func theListMoves(milliseconds: Int64) {
+        // As the outside review of https://github.com/h3ckman/SlicerKit/pull/160 has it. A Mac takes about 115 ms.
+        var slice = Slice(1900)
+        slice.go(to: 1100, in: 2000)
+        slice.go(to: 300, in: milliseconds)
+        slice.go(to: 1100, in: 10)
+        #expect(!slice.wasLow, "1600 MB of 1900 are enough")
+        slice.go(to: 1100, in: 500)
+        #expect(!slice.wasLow)
     }
 
-    @Test("Memory that the stage gives back first is there to take again")
+    @Test("What stays after a jump counts")
+    func aJumpThatStays() {
+        var slice = Slice(1000)
+        slice.go(to: 700, in: 1000)
+        slice.go(to: 400, in: 50)
+        slice.go(to: 400, in: 1000)
+        #expect(slice.wasLow)
+    }
+
+    @Test("Steady growth counts at once, however long the list is")
+    func steadyGrowth() {
+        // About as fast as OrcaSlicer on a Mac.
+        var slice = Slice(3200)
+        slice.go(to: 1700, in: 3000)
+        #expect(!slice.wasLow, "1500 MB more leave 200")
+        slice.go(to: 1600, in: 200)
+        #expect(slice.wasLow, "1600 MB more leave nothing")
+    }
+
+    @Test("Memory that's given back first is there to take again")
     func memoryGivenBack() {
-        var outlook = outlook(500)
-        read(1000, &outlook)
-        outlook.gcodeProgress()
-        read(550, &outlook)
-        outlook.gcodeProgress()
-        #expect(outlook.isLow, "it took 450 MB since, and as much again leaves 100")
+        var slice = Slice(500)
+        slice.go(to: 1000, in: 100)
+        slice.go(to: 540, in: 1000)
+        #expect(slice.wasLow, "it took 460 MB since, and as much again leaves 80")
     }
 
     @Test("Nothing is foreseen from readings that say nothing")
     func unknown() {
-        var outlook = outlook(0)
-        outlook.gcodeProgress()
-        #expect(!outlook.isLow)
+        var slice = Slice(0)
+        slice.go(to: 0, in: 500)
+        #expect(!slice.wasLow)
     }
 }
