@@ -83,9 +83,18 @@ arranging isn't in this beta's core.
 ### Plan for memory
 
 The engine estimates a plate's peak memory itself (the `estimate` capability), from the triangles,
-the walls and the layers. It keeps the whole G-code in memory while it slices, so a tall, round
-model with thin layers takes the most: a ball of 100 mm takes about 650 MB, and a cube of that size
-about 160 MB. Call `estimate()` before slicing a big plate, and see *Keeping memory in check* in
+the walls, the layers, the infill and the supports. It keeps the whole G-code in memory while it
+slices, so what makes many moves takes the most. Three things stand out:
+
+- **Gyroid and honeycomb infill in a large part.** At 15%, a cube of 200 mm takes 0.3 GB with grid
+  infill, 3.6 GB with honeycomb and 8.9 GB with gyroid, too much for a phone.
+- **Organic supports under a large area.** They're the largest cost apart from the infill: a top of
+  180 mm on a thin leg, 200 mm high, takes 2.6 GB.
+- **A rough surface,** as on a 3D scan. A rough ball of 100 mm takes two to three times as much as a
+  smooth one.
+
+These were measured on a Mac. The estimate counts all three, and it was never below what a slice
+took. Call `estimate()` before slicing a big plate, and see *Keeping memory in check* in
 SlicerKit's documentation for what to do when it doesn't fit.
 
 ### Know what's left out
