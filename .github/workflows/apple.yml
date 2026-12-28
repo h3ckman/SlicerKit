@@ -5,13 +5,17 @@
 # push: pull requests run ci.yml's Linux checks, and engineers run the Mac checks a change touches
 # on the Mac before "ready" (docs/ci.md). It runs:
 # - on dispatch, on any branch: gh workflow run apple.yml --ref <branch> (inputs below choose the
-#   jobs; -f engine=true builds the Orca engine, up to six hours; -f pages=true on main records the
-#   scoreboard and deploys Pages);
-# - from weekly.yml on main: every test and pages; and the engine build alone, on the branch of
-#   the pull request the Orca core watch opens (ref, record-baselines);
-# - from release.yml twice: before it publishes, every test and the engine build when its inputs
-#   changed (revision); after it published, pages alone.
+#   jobs; -f engines=prusa builds that engine, or several, or all, up to six hours each; -f pages=true
+#   on main records the scoreboard and deploys Pages);
+# - from weekly.yml on main: every test and pages; and one engine's build alone, on the branch of
+#   the pull request the watch for new cores opens (ref, record-baselines);
+# - from release.yml twice: before it publishes, every test and the build of each engine whose
+#   inputs changed (engines, with revisions); after it published, pages alone, at the release's
+#   commit (ref).
+# No job is one engine's. engines/engines.json lists them, and plan (scripts/ci/engines.py) turns the
+# list into the matrices of the jobs below: a new engine is an entry there, not a job here.
 # Jobs:
+# - plan (Linux): the engines to build, and the published ones to test.
 # - core: SlicerKit's swift test on macOS (its conformance report goes to the scoreboard), the
 #   package and the sample built for the iOS Simulator (arm64 only: engine binaries have no Intel
 #   simulator slice).
@@ -19,11 +23,12 @@
 #   names, against the Metal renderer (parity snapshots, benchmarks), and GCodeKit's move buffer
 #   against Sampo3D's spec vectors.
 # - native: our own engine's C ABI smoke test, SlicerKit's Swift API driving its library, benchmarks.
-# - golden-fixtures, golden-desktop (Linux), golden: OrcaSlicer on the iOS Simulator against the
-#   desktop OrcaSlicer of the same release and the recorded baselines. ci.yml runs the same two
-#   Linux jobs on pull requests; keep the copies alike.
-# - engine-slice, engine: SlicerKitOrca's engine binary (OrcaEngineCore.xcframework), built with
-#   engines/orca/scripts/build-engine.sh and tested on the iOS Simulator.
+# - golden-fixtures, golden-desktop (Linux), golden: each published engine on the iOS Simulator, and
+#   on the Mac when it has a Mac slice, against its recorded results; and, for an engine whose entry
+#   says golden_desktop, against the slicer's desktop app of the same release. ci.yml runs the same
+#   two Linux jobs on pull requests; keep the copies alike.
+# - engine-slice, engine: an engine's binary (<binary>.xcframework), built with the engine's
+#   scripts/build-engine.sh and tested on the iOS Simulator, and on the Mac when it has a Mac slice.
 # - docs (macOS), conformance-linux, record, pages, deploy (Linux): the DocC site, the test engine's
 #   Linux report, the scoreboard's data (scoreboard-data branch), the Pages site and its deployment.
 #   record, pages and deploy run on main only; record and deploy are the only jobs that write.
@@ -48,13 +53,13 @@ on:
         type: boolean
         default: true
       golden:
-        description: "The Orca engine against the desktop OrcaSlicer (golden tests)"
+        description: "The published engines against recorded results and the desktop app (golden tests)"
         type: boolean
         default: true
-      engine:
-        description: "Build and test the Orca engine binary (up to six hours)"
-        type: boolean
-        default: false
+      engines:
+        description: "Engines to build and test, by their id in engines/engines.json: prusa, or 'orca prusa', or all"
+        type: string
+        default: ""
       pages:
         description: "Build the DocC site; on main, also record the scoreboard and deploy Pages"
         type: boolean
@@ -73,31 +78,21 @@ on:
       golden:
         type: boolean
         default: true
-      engine:
-        type: boolean
-        default: false
+      engines:
+        description: "Engines to build, each with the binary revision to build into its identity: 'orca=8 prusa=1'; without one, the lock file's"
+        type: string
+        default: ""
       pages:
         type: boolean
         default: false
-      revision:
-        description: "engine: the binary revision to build into the engine's identity (engine.lock.json › binary.revision); 0 keeps the lock file's"
-        type: number
-        default: 0
       ref:
-        description: "engine: the branch or commit to build; empty builds the caller's"
+        description: "engines, pages: the branch or commit to build; empty builds the caller's"
         type: string
         default: ""
       record-baselines:
-        description: "engine: re-record the golden baselines instead of failing when they move (artifact baselines)"
+        description: "engines: record the golden results instead of failing when they move (artifact engine-result-<id>)"
         type: boolean
         default: false
-    outputs:
-      checksum:
-        description: "SHA-256 of OrcaEngineCore.xcframework.zip (artifact OrcaEngineCore.xcframework)"
-        value: ${{ jobs.engine.outputs.checksum }}
-      baselines-moved:
-        description: "'true' when the engine's golden results moved beyond the recorded baselines' tolerances"
-        value: ${{ jobs.engine.outputs.baselines-moved }}
 
 permissions: {}
 
@@ -122,6 +117,28 @@ defaults:
     shell: bash
 
 jobs:
+  # The matrices below. An empty one skips its jobs (their if:), since a matrix can't be empty.
+  plan:
+    name: Decide which engines to build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      engines: ${{ steps.plan.outputs.engines }}
+      slices: ${{ steps.plan.outputs.slices }}
+      golden: ${{ steps.plan.outputs.golden }}
+      desktop: ${{ steps.plan.outputs.desktop }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - id: plan
+        env:
+          ENGINES: ${{ inputs.engines }}
+        run: |
+          python3 scripts/ci/engines.py plan --build "$ENGINES" | tee -a "$GITHUB_OUTPUT"
+
   core:
     name: Core (macOS and iOS Simulator)
     if: inputs.core
@@ -138,8 +155,13 @@ jobs:
           xcodebuild -version
           swift --version
 
-      # The conformance kit's report on the test engine goes to the scoreboard (record).
-      - run: swift test
+      # The conformance kit's report on the test engine goes to the scoreboard (record). An engine that
+      # runs on the Mac has its tests there in its own jobs (engine, golden).
+      - name: SlicerKit's tests
+        run: |
+          arguments="$(python3 scripts/ci/engines.py skip-mac-tests)"
+          read -ra skip <<< "$arguments"
+          swift test "${skip[@]}"
         env:
           SLICERKIT_RESULTS: ${{ runner.temp }}/scoreboard-results
 
@@ -293,14 +315,16 @@ jobs:
           path: ${{ runner.temp }}/bench-results
           if-no-files-found: error
 
-  # The golden tests (docs/ci.md): Linux writes the golden cases as STL files and slices them with
-  # the desktop OrcaSlicer named in engines/orca/scripts/golden/desktop.json; the iOS Simulator slices
-  # them with the engine binary engine.lock.json names, compares the two (OrcaGoldenTests.swift) and
-  # checks the recorded baselines (OrcaBaselineTests.swift). golden-fixtures and golden-desktop are
-  # the same as ci.yml's, which runs them on pull requests; change both together.
+  # The golden tests (docs/ci.md). For an engine whose entry says golden_desktop, Linux writes the
+  # golden cases as STL files and slices them with the slicer's desktop app (the engine's
+  # scripts/golden/desktop-slice.sh). The Mac then runs every published engine's own tests with the
+  # binary its engine.lock.json names: they compare with the desktop's files where there are some, and
+  # with the recorded results. golden-fixtures and golden-desktop are the same as ci.yml's, which runs
+  # them on pull requests; change both together.
   golden-fixtures:
     name: Golden tests, write the fixtures
-    if: inputs.golden
+    needs: plan
+    if: inputs.golden && needs.plan.outputs.desktop != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -317,12 +341,16 @@ jobs:
           retention-days: 7
 
   golden-desktop:
-    name: Golden tests, slice with the desktop app
-    needs: golden-fixtures
+    name: Golden tests, slice with ${{ matrix.engine.name }}'s desktop app
+    needs: [plan, golden-fixtures]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: ${{ fromJSON(needs.plan.outputs.desktop) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -334,21 +362,31 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q xvfb libgl1 libegl1 libglu1-mesa libgtk-3-0t64 libwebkit2gtk-4.1-0
       - name: Slice the fixtures
-        run: bash engines/orca/scripts/golden/desktop-slice.sh fixtures desktop-gcode
+        env:
+          ENGINE: ${{ matrix.engine.id }}
+        run: bash "engines/$ENGINE/scripts/golden/desktop-slice.sh" fixtures desktop-gcode
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: desktop-gcode
+          name: desktop-gcode-${{ matrix.engine.id }}
           path: desktop-gcode
           if-no-files-found: error
           retention-days: 30
 
   golden:
-    name: Golden tests, compare on the iOS Simulator
-    needs: golden-desktop
+    name: Golden tests, ${{ matrix.engine.name }}
+    needs: [plan, golden-desktop]
+    # Also when no engine asks for the desktop app, so that golden-desktop was skipped.
+    if: >-
+      !cancelled() && inputs.golden && needs.plan.result == 'success' && needs.plan.outputs.golden != '[]' &&
+      (needs.golden-desktop.result == 'success' || needs.plan.outputs.desktop == '[]')
     runs-on: ${{ vars.CORE_RUNNER || 'xcode-27' }}
     timeout-minutes: 45
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: ${{ fromJSON(needs.plan.outputs.golden) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -359,109 +397,125 @@ jobs:
           swift --version
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: matrix.engine.desktop
         with:
-          name: desktop-gcode
+          name: desktop-gcode-${{ matrix.engine.id }}
           path: ${{ runner.temp }}/desktop-gcode
 
-      # Package.swift takes the engine binary engine.lock.json names.
+      # Package.swift takes the engine binary engine.lock.json names. Without the desktop's files the
+      # variable is empty, and the engine's tests compare with what's recorded.
       - name: Slice on the iOS Simulator and compare
         env:
-          TEST_RUNNER_SLICERKIT_GOLDEN_DIR: ${{ runner.temp }}/desktop-gcode
+          TEST_RUNNER_SLICERKIT_GOLDEN_DIR: ${{ matrix.engine.desktop && format('{0}/desktop-gcode', runner.temp) || '' }}
           TEST_RUNNER_SLICERKIT_GOLDEN_REPORT: ${{ runner.temp }}/golden-report
+          PRODUCT: ${{ matrix.engine.product }}
         run: |
           xcodebuild test -scheme SlicerKit-Package -destination "$IOS_SIMULATOR" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
-            -only-testing:SlicerKitOrcaTests
+            "-only-testing:${PRODUCT}Tests"
+
+      - name: The same tests on the Mac
+        if: matrix.engine.mac
+        env:
+          PRODUCT: ${{ matrix.engine.product }}
+        run: swift test --filter "${PRODUCT}Tests"
 
       - name: Show the baselines that moved
         if: always()
         env:
           DIFF: ${{ runner.temp }}/golden-report/baselines-diff.md
+          ENGINE: ${{ matrix.engine.id }}
         run: |
           if [ -s "$DIFF" ]; then
-            { echo "### Golden baselines that moved"; echo; cat "$DIFF"; echo
-              echo "The measured file is \`baselines.json\` in the golden-report artifact; re-record with \`engines/orca/scripts/golden/baselines.sh --record\`."
+            { echo "### Golden baselines that moved ($ENGINE)"; echo; cat "$DIFF"; echo
+              echo "The measured file is in the golden-report-$ENGINE artifact; re-record with \`engines/$ENGINE/scripts/golden/baselines.sh --record\`."
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: golden-report
+          name: golden-report-${{ matrix.engine.id }}
           path: ${{ runner.temp }}/golden-report
           if-no-files-found: ignore
           retention-days: 30
 
-  # SlicerKitOrca's engine binary on the Orca core the fork publishes (engine.lock.json › fork.core),
-  # built with the same script used locally (engines/orca/scripts/build-engine.sh). The release calls
-  # it when the engine's inputs changed and attaches the result; the Orca core watch calls it on the
-  # branch of the pull request it opens (docs/ci.md). Standard runners are free for public repositories.
+  # An engine's binary on the core its fork publishes (engine.lock.json › fork.core), built with the
+  # script used locally (the engine's scripts/build-engine.sh). The release calls it for each engine
+  # whose inputs changed and attaches the result; the watch for new cores calls it on the branch of the
+  # pull request it opens (docs/ci.md). Standard runners are free for public repositories.
   engine-slice:
-    name: Engine, build ${{ matrix.slice }}
-    if: inputs.engine
+    name: Engine, build ${{ matrix.target.id }} for ${{ matrix.target.slice }}
+    needs: plan
+    if: needs.plan.outputs.slices != '[]'
     runs-on: ${{ vars.CORE_RUNNER || 'xcode-27' }}
     timeout-minutes: 345
     permissions:
       contents: read
-    defaults:
-      run:
-        working-directory: engines/orca
     strategy:
       fail-fast: false
       matrix:
-        slice: [ios, ios-simulator]
+        target: ${{ fromJSON(needs.plan.outputs.slices) }}
+    env:
+      ENGINE: ${{ matrix.target.id }}
+      SLICE: ${{ matrix.target.slice }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
 
       - name: Select Xcode and install build tools
+        env:
+          TOOLS: ${{ matrix.target.tools }}
         run: |
           if [ -n "$XCODE_VERSION" ]; then sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"; fi
           xcodebuild -version
           swift --version
-          brew install ninja autoconf automake libtool texinfo   # only used if the core builds from source
+          read -ra tools <<< "$TOOLS"
+          brew install "${tools[@]}"   # Orca's need more than ninja only if its core builds from source
           # GMP rebuilds gmp.info when checkout timestamps make it look stale; without
           # makeinfo that step fails (Error 127), so put Homebrew's on PATH.
-          echo "$(brew --prefix texinfo)/bin" >> "$GITHUB_PATH"
+          if [[ " $TOOLS " == *" texinfo "* ]]; then echo "$(brew --prefix texinfo)/bin" >> "$GITHUB_PATH"; fi
 
       # The revision is part of the engine's identity (sk_engine_info), so the shim reads it
       # from the lock file at build time.
       - name: Set the binary revision
-        if: inputs.revision
         env:
-          REVISION: ${{ inputs.revision }}
-        run: |
-          jq --argjson rev "$REVISION" '.binary.revision = $rev' engine.lock.json > "$RUNNER_TEMP/lock.json"
-          mv "$RUNNER_TEMP/lock.json" engine.lock.json
+          REVISION: ${{ matrix.target.revision }}
+        run: python3 scripts/ci/engines.py set-revision "$ENGINE" "$REVISION"
 
-      # Downloads the fork's published Orca core named in engine.lock.json (fork.core); before
-      # one exists, builds it from the locked fork commit.
-      - name: Build the engine for ${{ matrix.slice }}
-        run: bash scripts/build-engine.sh --slice "${{ matrix.slice }}"
+      # Downloads the fork's published core named in engine.lock.json (fork.core).
+      - name: Build the engine
+        run: bash "engines/$ENGINE/scripts/build-engine.sh" --slice "$SLICE"
 
-      - name: Upload the framework
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      # A Mac framework is links into its Versions folder, and upload-artifact keeps neither links nor
+      # executable bits, so the framework travels as a tar file.
+      - name: Pack the framework
+        env:
+          BINARY: ${{ matrix.target.binary }}
+          COPYFILE_DISABLE: "1"   # no AppleDouble ._ files from macOS's tar
+        run: tar -C "engines/$ENGINE/build/$SLICE" -cf "$RUNNER_TEMP/$SLICE.tar" "$BINARY.framework" "$BINARY.framework.dSYM"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: framework-${{ matrix.slice }}
-          path: |
-            engines/orca/build/${{ matrix.slice }}/OrcaEngineCore.framework
-            engines/orca/build/${{ matrix.slice }}/OrcaEngineCore.framework.dSYM
+          name: framework-${{ matrix.target.id }}-${{ matrix.target.slice }}
+          path: ${{ runner.temp }}/${{ matrix.target.slice }}.tar
           if-no-files-found: error
           retention-days: 14
 
   engine:
-    name: Engine, package and test
-    needs: engine-slice
+    name: Engine, package and test ${{ matrix.engine.id }}
+    needs: [plan, engine-slice]
     runs-on: ${{ vars.CORE_RUNNER || 'xcode-27' }}
     timeout-minutes: 60
     permissions:
       contents: read
-    defaults:
-      run:
-        working-directory: engines/orca
-    outputs:
-      checksum: ${{ steps.pack.outputs.checksum }}
-      baselines-moved: ${{ steps.baselines.outputs.moved }}
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: ${{ fromJSON(needs.plan.outputs.engines) }}
+    env:
+      ENGINE: ${{ matrix.engine.id }}
+      PRODUCT: ${{ matrix.engine.product }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -475,62 +529,76 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: framework-ios
-          path: engines/orca/build/ios
+          pattern: framework-${{ matrix.engine.id }}-*
+          path: ${{ runner.temp }}/frameworks
+          merge-multiple: true
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: framework-ios-simulator
-          path: engines/orca/build/ios-simulator
-
+      # Each slice's framework where build-engine.sh leaves it, then the script it ends with.
       - name: Create the XCFramework
-        id: pack
         run: |
-          bash scripts/package-xcframework.sh | tee pack.log
-          echo "checksum=$(cat build/OrcaEngineCore.xcframework.zip.sha256)" >> "$GITHUB_OUTPUT"
+          for archive in "$RUNNER_TEMP"/frameworks/*.tar; do
+            slice="engines/$ENGINE/build/$(basename "$archive" .tar)"
+            mkdir -p "$slice"
+            tar -C "$slice" -xf "$archive"
+          done
+          bash "engines/$ENGINE/scripts/package-xcframework.sh" | tee "$RUNNER_TEMP/pack.log"
           {
-            echo "### Engine binary"
+            echo "### Engine binary ($ENGINE)"
             echo '```'
-            tail -3 pack.log
+            tail -3 "$RUNNER_TEMP/pack.log"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # Package.swift picks up build/OrcaEngineCore.xcframework, so this runs the core tests
-      # and SlicerKitOrcaTests against the binary just built, the recorded golden baselines
-      # included. The conformance kit's report goes to the scoreboard (record).
+      # Package.swift picks up the engine's build/<binary>.xcframework, so this runs the core tests
+      # and the engine's own against the binary just built, the recorded golden results included, and
+      # the tests of several engines in one app when the others are published. The others' own tests
+      # stay out: they'd report into this engine's results. The conformance kit's report goes to the
+      # scoreboard (record).
       # The two tests that time cancel() against the 500 ms contract (docs/engines.md) run on
       # their own afterwards, so the load of every other suite running in parallel doesn't count
       # against them (Swift Testing's .serialized only orders tests within one suite).
       - name: Swift tests on the iOS Simulator
-        working-directory: .
         env:
           TEST_RUNNER_SLICERKIT_RESULTS: ${{ runner.temp }}/scoreboard-results
           TEST_RUNNER_SLICERKIT_GOLDEN_REPORT: ${{ runner.temp }}/baselines
           TEST_RUNNER_SLICERKIT_BASELINES_RECORD: ${{ inputs.record-baselines && '1' || '' }}
+          OTHERS: ${{ matrix.engine.others }}
         run: |
+          read -ra others <<< "$OTHERS"
           timed=(SlicerKitTests/SlicingSessionTests/cancel\(\) SlicerKitConformanceTests/TestEngineConformanceTests/testEnginePasses\(\))
           xcodebuild test -scheme SlicerKit-Package -destination "$IOS_SIMULATOR" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
-            "${timed[@]/#/-skip-testing:}"
+            "${timed[@]/#/-skip-testing:}" "${others[@]/#/-skip-testing:}"
           xcodebuild test-without-building -scheme SlicerKit-Package -destination "$IOS_SIMULATOR" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             "${timed[@]/#/-only-testing:}"
 
-      - name: Report the golden baselines
-        id: baselines
+      # With record-baselines, against the results that the simulator has just recorded.
+      - name: The engine's tests on the Mac
+        if: matrix.engine.mac
+        env:
+          SLICERKIT_RESULTS: ${{ runner.temp }}/scoreboard-results
+        run: swift test --filter "${PRODUCT}Tests"
+
+      # weekly.yml's watch reads result.json: it's there only when the build and the tests passed.
+      - name: Report the golden results
         if: always()
         env:
-          DIFF: ${{ runner.temp }}/baselines/baselines-diff.md
+          PASSED: ${{ job.status == 'success' }}
+          REPORT: ${{ runner.temp }}/baselines
         run: |
-          if [ -s "$DIFF" ]; then
-            echo "moved=true" >> "$GITHUB_OUTPUT"
-            { echo "### Golden baselines that moved"; echo; cat "$DIFF"; } >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "moved=false" >> "$GITHUB_OUTPUT"
+          mkdir -p "$REPORT"
+          moved=false
+          if [ -s "$REPORT/baselines-diff.md" ]; then
+            moved=true
+            { echo "### Golden results that moved ($ENGINE)"; echo; cat "$REPORT/baselines-diff.md"; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$PASSED" = true ]; then
+            printf '{"engine": "%s", "baselines_moved": %s}\n' "$ENGINE" "$moved" > "$REPORT/result.json"
           fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: baselines
+          name: engine-result-${{ matrix.engine.id }}
           path: ${{ runner.temp }}/baselines
           if-no-files-found: ignore
           retention-days: 30
@@ -538,17 +606,18 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: scoreboard-results-orca
+          name: scoreboard-results-${{ matrix.engine.id }}
           path: ${{ runner.temp }}/scoreboard-results/*.json
           if-no-files-found: ignore
           retention-days: 30
 
+      # release.yml takes every xcframework-* artifact.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: OrcaEngineCore.xcframework
+          name: xcframework-${{ matrix.engine.id }}
           path: |
-            engines/orca/build/OrcaEngineCore.xcframework.zip
-            engines/orca/build/OrcaEngineCore.xcframework.zip.sha256
+            engines/${{ matrix.engine.id }}/build/${{ matrix.engine.binary }}.xcframework.zip
+            engines/${{ matrix.engine.id }}/build/${{ matrix.engine.binary }}.xcframework.zip.sha256
           if-no-files-found: error
           retention-days: 30
 
@@ -563,6 +632,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Select Xcode
         run: |
@@ -575,7 +646,8 @@ jobs:
           derived="$RUNNER_TEMP/DerivedData"
           docc="$(xcrun --find docc)"
           mkdir -p site
-          for target in SlicerKit GCodeKit GCodeKitUI SlicerKitConformance SlicerKitOrca; do
+          products="$(python3 scripts/ci/engines.py products)"   # the engines that have been published
+          for target in SlicerKit GCodeKit GCodeKitUI SlicerKitConformance $products; do
             module="$(echo "$target" | tr '[:upper:]' '[:lower:]')"
             xcodebuild docbuild \
               -scheme "$target" \
@@ -633,7 +705,7 @@ jobs:
   # the reports its first call's tests uploaded.
   record:
     name: Record the scoreboard
-    needs: [core, gpu, native, golden-fixtures, golden-desktop, golden, engine-slice, engine, conformance-linux]
+    needs: [plan, core, gpu, native, golden-fixtures, golden-desktop, golden, engine-slice, engine, conformance-linux]
     if: >-
       always() && inputs.pages && github.ref == 'refs/heads/main' &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
@@ -695,6 +767,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -706,7 +780,7 @@ jobs:
         run: |
           mkdir site
           tar -xf "$RUNNER_TEMP/docc-site/docc-site.tar" -C site
-          cp .github/pages/index.html site/index.html
+          python3 scripts/ci/engines.py site-index .github/pages/index.html > site/index.html
 
       # One JSON report per run lives on scoreboard-data (record); none yet is fine.
       - name: Build the scoreboard

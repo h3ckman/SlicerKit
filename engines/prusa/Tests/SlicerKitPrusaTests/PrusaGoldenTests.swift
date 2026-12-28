@@ -89,13 +89,16 @@ private actor GoldenSlices {
 ///
 /// With SLICERKIT_BASELINES_RECORD=1 the engine's results are written into `cases.json` instead,
 /// and with SLICERKIT_GOLDEN_DIR, a folder of the desktop app's files, what those measure goes to
-/// `Tests/Golden/desktop/`.
+/// `Tests/Golden/desktop/`. With SLICERKIT_GOLDEN_REPORT, a folder, the engine's results go there as
+/// `cases.json`, and what moved beyond the tolerances as `baselines-diff.md` (only when something did):
+/// GitHub's jobs read them (`docs/ci.md`).
 @Suite("PrusaSlicer's golden cases", .enabled(if: PrusaSlicerEngine().availability == .available))
 struct PrusaGoldenTests {
     private static func environment(_ name: String) -> String? {
         ProcessInfo.processInfo.environment[name].flatMap { $0.isEmpty ? nil : $0 }
     }
     private static let isRecording = environment("SLICERKIT_BASELINES_RECORD") == "1"
+    private static let report = environment("SLICERKIT_GOLDEN_REPORT").map { URL(fileURLWithPath: $0, isDirectory: true) }
     private static let desktopFiles = environment("SLICERKIT_GOLDEN_DIR").map { URL(fileURLWithPath: $0, isDirectory: true) }
 
     /// Settings the engine sets for itself (`shim/job.cpp`): plain text, and the pictures that the
@@ -135,19 +138,32 @@ struct PrusaGoldenTests {
         tolerances.featureExtrusion = 0.002
         tolerances.footprint = 0.05
         tolerances.estimatedTime = 0.01
+        var moved: [String] = []
         for (index, item) in golden.cases.enumerated() {
             var now = try await GoldenSlices.shared.statistics(item)
             now.settings = [:]
             golden.cases[index].recorded = now
-            guard !Self.isRecording else { continue }
             guard let recorded = item.recorded else {
-                Issue.record("\(item.id) has no recorded result")
+                moved.append("\(item.id): no recorded result")
                 continue
             }
-            for difference in GoldenComparison(engine: now, reference: recorded, tolerances: tolerances).differences {
-                Issue.record("\(item.id): \(difference) (to record it: engines/prusa/scripts/golden/baselines.sh --record)")
+            moved += GoldenComparison(engine: now, reference: recorded, tolerances: tolerances).differences
+                .map { "\(item.id): \($0)" }
+        }
+        if let report = Self.report {
+            try FileManager.default.createDirectory(at: report, withIntermediateDirectories: true)
+            try GoldenCases.write(golden, to: report.appendingPathComponent("cases.json"))
+            if !moved.isEmpty {
+                try Data((moved.map { "- \($0)" }.joined(separator: "\n") + "\n").utf8)
+                    .write(to: report.appendingPathComponent("baselines-diff.md"))
             }
         }
-        if Self.isRecording { try GoldenCases.write(golden, to: GoldenCases.file) }
+        if Self.isRecording {
+            try GoldenCases.write(golden, to: GoldenCases.file)
+        } else {
+            for difference in moved {
+                Issue.record("\(difference) (to record it: engines/prusa/scripts/golden/baselines.sh --record)")
+            }
+        }
     }
 }

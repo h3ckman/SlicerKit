@@ -28,6 +28,8 @@ class GitHub:
         text = " ".join(command)
         if command[:2] == ("gh", "api") and "/releases" in text:
             repository = next(part for part in command if "/releases" in part).split("/releases")[0].removeprefix("repos/")
+            if repository not in self.releases:
+                raise watch.CommandError(f"502: {repository}")
             return "\n".join(json.dumps(r) for r in self.releases[repository])
         if command[:2] == ("gh", "api") and "/commits/" in text:
             return "f" * 40

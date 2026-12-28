@@ -22,7 +22,7 @@ def sha256(data):
 
 
 def lock(name, binary, upstream, prefix, version, core, fork):
-    archive = f"https://github.com/{fork}/releases/download/{core}/{name}-{version}"
+    archive = f"https://github.com/{fork}/releases/download/{core}/{fork.split('/')[1]}-{version}"
     return {
         "schema": 2,
         "engine": {"id": name.lower(), "display_name": name, "binary": binary, "entry_symbol": "sk_engine"},

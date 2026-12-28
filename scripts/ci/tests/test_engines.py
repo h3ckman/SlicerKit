@@ -67,6 +67,10 @@ class PlanTests(RepositoryTest):
         self.assertEqual([(e["id"], e["mac"]) for e in plan["engines"]], [("orca", False), ("prusa", True)])
         self.assertEqual(plan["slices"], self.plan("orca=8 prusa=0")["slices"])
 
+    def test_an_engines_job_leaves_out_the_tests_of_published_ones(self):
+        """One that isn't published has no tests in the package, and Xcode doesn't take a name that isn't there."""
+        self.assertEqual([e["others"] for e in self.plan("all")["engines"]], ["", "SlicerKitOrcaTests"])
+
     def test_nothing_to_build_unless_asked(self):
         self.assertEqual((self.plan()["slices"], self.plan()["engines"]), ([], []))
         self.assertEqual(len(self.plan("all")["engines"]), 2)
@@ -97,6 +101,11 @@ class PlanTests(RepositoryTest):
         plan = self.plan("all")
         self.assertEqual([(e["id"], e["binary"]) for e in plan["engines"]][2], ("cura", "CuraEngineCore"))
         self.assertEqual(engines.release_plan(engines.load(self.root), "")["build"], "prusa=1 cura=1")
+
+
+    def test_the_cores_run_leaves_out_engines_that_run_on_the_mac(self):
+        """Their own jobs test them there, with the binary that belongs to this source."""
+        self.assertEqual(engines.skip_mac_tests(engines.load(self.root)), "--skip SlicerKitPrusaTests")
 
 
 class InputsHashTests(RepositoryTest):
