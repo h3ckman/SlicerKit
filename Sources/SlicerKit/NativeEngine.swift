@@ -539,10 +539,11 @@ extension EngineInstance {
         case SK_ERR_EMPTY_PLATE:
             return .emptyPlate
         case SK_ERR_UNREADABLE_MODEL:
-            let unreadable = named ?? plate.models.first {
-                $0.url.map { !FileManager.default.isReadableFile(atPath: $0.path) } ?? false
-            }
-            guard let url = (unreadable ?? plate.models.first)?.url else {
+            // Engines name the file. If one doesn't, it's a file that can't be opened, or the only one.
+            let files = plate.models.compactMap(\.url)
+            guard let url = message.flatMap(plate.file(in:))
+                    ?? files.first(where: { !FileManager.default.isReadableFile(atPath: $0.path) })
+                    ?? (files.count == 1 ? files.first : nil) else {
                 return .engine(message: message ?? "The engine couldn’t read a model.")
             }
             return .unreadableModel(url)
