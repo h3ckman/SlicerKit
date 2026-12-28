@@ -101,6 +101,14 @@ struct Printer {
 
 // A folder of profiles, read once.
 struct Profiles {
+    Profiles() = default;
+    Profiles(const Profiles &) = delete;
+    // Each evaluator puts back the handler for failed checks that it found when it was made.
+    ~Profiles() {
+        evaluators.clear();
+        catch_failed_checks();
+    }
+
     Preset::Bundle bundle;
     std::vector<std::unique_ptr<PresetEvaluator>> evaluators;
     std::vector<Printer> printers;
@@ -317,6 +325,7 @@ std::shared_ptr<const Profiles> read_profiles(const fs::path &folder, int max_th
     with_threads(max_threads, [&] {
         for (const auto &[id, vendor] : profiles->bundle.vendor_bundles) {
             profiles->evaluators.push_back(std::make_unique<PresetEvaluator>(vendor.presets, vendor.vendor_data.info));
+            catch_failed_checks();          // an evaluator sets PrusaSlicer's own handler as it's made
             for (Printer &printer : printers_of(vendor.vendor_data, *profiles->evaluators.back())) profiles->printers.push_back(std::move(printer));
         }
         all.resize(profiles->printers.size());
