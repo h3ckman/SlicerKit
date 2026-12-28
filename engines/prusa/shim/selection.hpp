@@ -57,8 +57,11 @@ FlatSettings flattened(const Slic3r::Domain::Preset::SelectedPreset &selection);
 // What's wrong with a list that hasn't got profiles_key.
 Failure missing_profiles();
 
+// Throws Failure for values that are fine by themselves and can't be sliced together.
+void check_together(const Slic3r::Domain::ConfigPackFDM &config);
+
 // flattened() turned around. A setting that isn't in the list has PrusaSlicer's own default. Throws
-// Failure for a key or a value that PrusaSlicer doesn't know.
+// Failure for a key or a value that PrusaSlicer doesn't know, and for what check_together() finds.
 Slic3r::Domain::Preset::SelectedPreset selection_from(const FlatSettings &settings);
 
 // PrusaSlicer's settings with their defaults, set one by one from entries of the list.

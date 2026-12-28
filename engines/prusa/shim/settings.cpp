@@ -186,6 +186,11 @@ sk_status validate_config(sk_engine *engine, const char *config_json, const char
                 else config.set(key, one.at(key));
             });
         }
+        try {
+            check_together(config.config());
+        } catch (const Failure &problem) {
+            issues.push_back({{"key", problem.detail.setting}, {"severity", "error"}, {"message", problem.what()}});
+        }
         engine->out_json = json({{"issues", std::move(issues)}}).dump();
         *out_issues_json = engine->out_json.c_str();
     });
