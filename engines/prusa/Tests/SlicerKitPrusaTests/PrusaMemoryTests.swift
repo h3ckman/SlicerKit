@@ -13,6 +13,12 @@ private struct Slice: Sendable, CustomTestStringConvertible {
         case cube
         /// A square top on a thin leg: a small part that needs large supports.
         case table(height: Float)
+        /// A cube that's open at the top, with walls and a floor this thick.
+        case box(walls: Float)
+        /// The ball with 40 rings, and a cavity that leaves a wall this thick.
+        case hollow(wall: Double)
+        /// Two cubes in one mesh, half their size apart. One can be inside out, as in a broken file.
+        case pair(isTurned: Bool)
     }
 
     var shape: Shape
@@ -27,7 +33,7 @@ private struct Slice: Sendable, CustomTestStringConvertible {
     }
 
     var testDescription: String {
-        "\(copies) × \(shape), \(size) mm \(overrides.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: " "))"
+        (["\(copies) × \(shape), \(size) mm"] + overrides.map { "\($0.key)=\($0.value)" }.sorted()).joined(separator: " ")
     }
 }
 
@@ -39,6 +45,9 @@ private let scarf: [SettingKey: String] = [
 ]
 private let ironed: [SettingKey: String] = ["ironing": "1", "ironing_type": "solid"]
 private let hilbert: [SettingKey: String] = ["top_fill_pattern": "hilbertcurve", "bottom_fill_pattern": "hilbertcurve"]
+
+private func solid(_ pattern: String) -> [SettingKey: String] { ["fill_density": "100%", "fill_pattern": pattern] }
+private func dense(_ pattern: String) -> [SettingKey: String] { ["fill_density": "40%", "fill_pattern": pattern] }
 
 private func + (settings: [SettingKey: String], more: [SettingKey: String]) -> [SettingKey: String] {
     settings.merging(more) { $1 }
@@ -126,7 +135,62 @@ private let measured: [Slice] = [
     Slice(.table(height: 60), 100, snug + ["support_material_pattern": "honeycomb", "layer_height": "0.1"], takes: 295),
     Slice(.table(height: 60), 100, snug + ["support_material_pattern": "honeycomb", "support_material_spacing": "1"], takes: 773),
     Slice(.table(height: 200), 180, snug + ["support_material_pattern": "honeycomb"], takes: 2701),
+    // Many short infill lines: in thin walls, in small parts, and in every pattern
+    Slice(.box(walls: 3), 200, takes: 434), Slice(.box(walls: 3), 200, ["fill_density": "100%"], takes: 1690),
+    Slice(.box(walls: 3), 100, ["fill_density": "100%"], takes: 552), Slice(.cube, 20, copies: 64, ["fill_density": "100%"], takes: 868),
+    Slice(.ball(rings: 40), 100, ["fill_density": "100%"], takes: 660), Slice(.cube, 100, ["top_solid_layers": "500"], takes: 373),
+    Slice(.box(walls: 3), 200, ["fill_pattern": "honeycomb"], takes: 678), Slice(.box(walls: 3), 200, ["fill_pattern": "gyroid"], takes: 780),
+    Slice(.box(walls: 3), 100, solid("rectilinear"), takes: 525), Slice(.box(walls: 3), 200, dense("rectilinear"), takes: 861),
+    Slice(.box(walls: 3), 100, solid("alignedrectilinear"), takes: 530), Slice(.box(walls: 3), 200, dense("alignedrectilinear"), takes: 868),
+    Slice(.box(walls: 3), 100, solid("zigzag"), takes: 537), Slice(.box(walls: 3), 200, dense("zigzag"), takes: 859),
+    Slice(.box(walls: 3), 100, solid("line"), takes: 456), Slice(.box(walls: 3), 200, dense("line"), takes: 778),
+    Slice(.box(walls: 3), 100, solid("triangles"), takes: 846), Slice(.box(walls: 3), 200, dense("triangles"), takes: 1401),
+    Slice(.box(walls: 3), 100, solid("stars"), takes: 675), Slice(.box(walls: 3), 200, dense("stars"), takes: 1576),
+    Slice(.box(walls: 3), 100, solid("cubic"), takes: 773),
+    Slice(.box(walls: 3), 100, solid("adaptivecubic"), takes: 572), Slice(.box(walls: 3), 200, dense("adaptivecubic"), takes: 698),
+    Slice(.box(walls: 3), 200, dense("supportcubic"), takes: 329),
+    Slice(.box(walls: 3), 100, solid("lightning"), takes: 277), Slice(.box(walls: 3), 200, dense("lightning"), takes: 356),
+    Slice(.box(walls: 3), 100, solid("honeycomb"), takes: 1567), Slice(.box(walls: 3), 200, dense("honeycomb"), takes: 2333),
+    Slice(.box(walls: 3), 100, solid("3dhoneycomb"), takes: 2189), Slice(.box(walls: 3), 200, dense("3dhoneycomb"), takes: 1927),
+    Slice(.box(walls: 3), 100, solid("gyroid"), takes: 1399), Slice(.box(walls: 3), 200, dense("gyroid"), takes: 2042),
+    Slice(.box(walls: 3), 100, solid("hilbertcurve"), takes: 1656), Slice(.box(walls: 3), 200, dense("hilbertcurve"), takes: 1907),
+    Slice(.box(walls: 3), 100, solid("octagramspiral"), takes: 873), Slice(.box(walls: 3), 200, dense("octagramspiral"), takes: 1205),
+    // The patterns of straight lines in solid parts and round ones
+    Slice(.cube, 200, ["fill_pattern": "line"], takes: 326), Slice(.cube, 200, solid("line"), takes: 942),
+    Slice(.cube, 200, ["fill_pattern": "cubic"], takes: 369), Slice(.cube, 200, solid("cubic"), takes: 2525),
+    Slice(.cube, 200, ["fill_pattern": "triangles"], takes: 385), Slice(.cube, 200, solid("triangles"), takes: 3263),
+    Slice(.cube, 200, ["fill_pattern": "stars"], takes: 388), Slice(.cube, 200, solid("stars"), takes: 1825),
+    Slice(.cube, 200, ["fill_pattern": "adaptivecubic"], takes: 379), Slice(.cube, 200, solid("adaptivecubic"), takes: 2294),
+    Slice(.cube, 200, ["fill_pattern": "lightning"], takes: 429), Slice(.cube, 200, solid("lightning"), takes: 1631),
+    Slice(.cube, 200, solid("supportcubic"), takes: 417),
+    Slice(.ball(rings: 40), 100, dense("line"), takes: 437), Slice(.ball(rings: 40), 100, dense("cubic"), takes: 503),
+    Slice(.ball(rings: 40), 100, dense("triangles"), takes: 540), Slice(.ball(rings: 40), 100, dense("stars"), takes: 473),
+    Slice(.ball(rings: 40), 100, dense("adaptivecubic"), takes: 466), Slice(.ball(rings: 40), 100, dense("supportcubic"), takes: 438),
+    Slice(.ball(rings: 40), 100, dense("lightning"), takes: 496),
+    // Ironing of whole layers
+    Slice(.box(walls: 1.2), 100, ironed, takes: 1626), Slice(.cube, 200, ironed + ["fill_density": "100%"], takes: 4927),
+    Slice(.ball(rings: 40), 100, ironed + ["fill_density": "100%"], takes: 1140),
+    Slice(.cube, 100, ironed + ["solid_infill_every_layers": "1"], takes: 1029), Slice(.cube, 100, ironed + ["top_solid_layers": "500"], takes: 1056),
+    Slice(.cube, 8, copies: 100, ironed + ["solid_infill_below_area": "70"], takes: 852),
+    Slice(.hollow(wall: 3), 100, ironed, takes: 1846), Slice(.hollow(wall: 1.2), 100, ironed, takes: 1581),
+    // A cavity, and a shell that's inside out by mistake
+    Slice(.hollow(wall: 3), 100, takes: 698), Slice(.hollow(wall: 3), 100, ["fill_pattern": "gyroid"], takes: 733),
+    Slice(.pair(isTurned: false), 60, ["fill_pattern": "gyroid"], takes: 732), Slice(.pair(isTurned: true), 60, ["fill_pattern": "gyroid"], takes: 733),
 ]
+
+/// The memory that iOS counts against an app's limit.
+private enum Footprint {
+    /// This process's memory now, and its highest so far, in megabytes.
+    static func read() throws -> (now: Double, highest: Double) {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        try #require(result == KERN_SUCCESS)
+        return (Double(info.phys_footprint) / 1_048_576, Double(info.ledger_phys_footprint_peak) / 1_048_576)
+    }
+}
 
 /// The memory a slice is said to need, against what slices really took: the app's footprint at its
 /// highest, on a Mac with six threads (docs/engines/prusa-build-notes.md has the table). Too low, and iOS
@@ -136,6 +200,10 @@ struct PrusaMemoryTests {
     private func estimate(_ model: Plate.Model, _ overrides: [SettingKey: String] = [:]) async throws -> Double {
         var configuration = try await Prusa.configuration(Prusa.coreOne())
         configuration.overrides = overrides
+        return try await estimate(model, configuration)
+    }
+
+    private func estimate(_ model: Plate.Model, _ configuration: SlicingSession.Configuration) async throws -> Double {
         let session = try SlicingSession(engine: Prusa.engine, plate: Plate(models: [model]), configuration: configuration)
         let estimate = try await session.estimate()
         #expect(estimate.isFromEngine)
@@ -148,7 +216,42 @@ struct PrusaMemoryTests {
         case .scan(let rings): ball(slice.size, rings: rings, noise: 0.2)
         case .cube: Prusa.box([0, 0, 0], SIMD3(repeating: Float(slice.size)))
         case .table(let height): table(width: Float(slice.size), height: height)
+        case .box(let walls): openBox(Float(slice.size), walls: walls)
+        case .hollow(let wall): joined(ball(slice.size, rings: 40), turned(ball(slice.size - 2 * wall, rings: 40)))
+        case .pair(let isTurned): pair(Float(slice.size), isTurned: isTurned)
         }
+    }
+
+    private func joined(_ first: Plate.Mesh, _ second: Plate.Mesh) -> Plate.Mesh {
+        let shift = UInt32(first.vertices.count)
+        return Plate.Mesh(vertices: first.vertices + second.vertices, indices: first.indices + second.indices.map { $0 + shift })
+    }
+
+    /// The same surface, facing the other way.
+    private func turned(_ mesh: Plate.Mesh) -> Plate.Mesh {
+        var indices = mesh.indices
+        for face in stride(from: 0, to: indices.count, by: 3) { indices.swapAt(face, face + 1) }
+        return Plate.Mesh(vertices: mesh.vertices, indices: indices)
+    }
+
+    private func pair(_ size: Float, isTurned: Bool) -> Plate.Mesh {
+        let left = Prusa.box([0, 0, 0], SIMD3(repeating: size))
+        let right = Prusa.box([1.5 * size, 0, 0], [2.5 * size, size, size])
+        return joined(left, isTurned ? turned(right) : right)
+    }
+
+    private func openBox(_ size: Float, walls: Float) -> Plate.Mesh {
+        func corners(_ low: Float, _ high: Float, _ z: Float) -> [SIMD3<Float>] { [[low, low, z], [high, low, z], [high, high, z], [low, high, z]] }
+        // Rings of four corners each: outside from the bed up, then inside from the rim down.
+        let vertices = corners(0, size, 0) + corners(0, size, size) + corners(walls, size - walls, size) + corners(walls, size - walls, walls)
+        var indices: [UInt32] = [0, 2, 1, 0, 3, 2, 12, 13, 14, 12, 14, 15]
+        for ring in UInt32(0)..<3 {
+            for side in UInt32(0)..<4 {
+                let a = 4 * ring + side, b = 4 * ring + (side + 1) % 4
+                indices += [a, b, b + 4, a, b + 4, a + 4]
+            }
+        }
+        return Plate.Mesh(vertices: vertices, indices: indices)
     }
 
     private func ball(_ size: Double, rings: Int, noise: Double = 0) -> Plate.Mesh {
@@ -176,6 +279,34 @@ struct PrusaMemoryTests {
         return Plate.Mesh(vertices: vertices, indices: indices)
     }
 
+    /// What to slice for ``takes(_:)``: the slice with this description, or else each that has it as a part.
+    private static let wanted = ProcessInfo.processInfo.environment["PRUSA_MEMORY"]
+    private static var chosen: [Slice] {
+        guard let wanted else { return [] }
+        let exact = measured.filter { $0.testDescription == wanted }
+        return exact.isEmpty ? measured.filter { $0.testDescription.contains(wanted) } : exact
+    }
+
+    /// Prints what slices take, to fit the estimate to. The highest footprint is of the whole
+    /// process, so it's right for one slice at a time, with nothing else running.
+    /// docs/engines/prusa-build-notes.md says how to run it.
+    @Test("What a slice takes", .enabled(if: wanted != nil), arguments: chosen)
+    fileprivate func takes(_ slice: Slice) async throws {
+        var configuration = try await Prusa.configuration(Prusa.coreOne())
+        configuration.overrides = slice.overrides
+        configuration.maximumThreadCount = 6
+        let model = Plate.Model(mesh: mesh(slice), name: "part", copies: slice.copies)
+        let estimate = try await estimate(model, slice.overrides)
+        let before = try Footprint.read()
+        let output = try Prusa.folder().appendingPathComponent("plate.gcode")
+        defer { try? FileManager.default.removeItem(at: output.deletingLastPathComponent()) }
+        let start = ContinuousClock.now
+        _ = try await SlicingSession.slice(Plate(models: [model]), with: Prusa.engine, configuration: configuration, to: output)
+        let highest = try Footprint.read().highest
+        print("MEMORY \(slice.testDescription): \(Int(highest)) MB, estimate \(Int(estimate)) MB "
+            + "(before: \(Int(before.now)) MB, highest \(Int(before.highest)) MB), \(ContinuousClock.now - start)")
+    }
+
     /// Below 300 MB no phone refuses a plate, so there it may be more than 2.25 times as much.
     @Test("The estimate is the most that a slice took, or up to 2.25 times as much", arguments: measured)
     fileprivate func slices(_ slice: Slice) async throws {
@@ -187,36 +318,50 @@ struct PrusaMemoryTests {
     private func table(width: Float, height: Float) -> Plate.Mesh {
         let half = width / 2
         let leg = Prusa.box([-3, -3, 0], [3, 3, height]), top = Prusa.box([-half, -half, height - 0.5], [half, half, height + 2])
-        let shift = UInt32(leg.vertices.count)
-        return Plate.Mesh(vertices: leg.vertices + top.vertices, indices: leg.indices + top.indices.map { $0 + shift })
+        return joined(leg, top)
     }
 
     @Test("A part, its mirror image and its inside-out copy need the same, with supports too", arguments: ["cube", "table"])
     func mirrored(shape: String) async throws {
         let mesh = shape == "cube" ? Prusa.box([-50, -50, 0], [50, 50, 100]) : table(width: 80, height: 60)
-        var turned = mesh.indices
-        for face in stride(from: 0, to: turned.count, by: 3) { turned.swapAt(face, face + 1) }
+        let turned = turned(mesh)
         let mirror = Plate.Transform(scale: [-1, 1, 1])
         let part = try await estimate(Plate.Model(mesh: mesh, name: shape, transform: .identity), organic)
         for (what, copy) in [("mirrored", Plate.Model(mesh: mesh, name: shape, transform: mirror)),
-                             ("inside out", Plate.Model(mesh: Plate.Mesh(vertices: mesh.vertices, indices: turned), name: shape)),
-                             ("both", Plate.Model(mesh: Plate.Mesh(vertices: mesh.vertices, indices: turned), name: shape, transform: mirror))] {
+                             ("inside out", Plate.Model(mesh: turned, name: shape)),
+                             ("both", Plate.Model(mesh: turned, name: shape, transform: mirror))] {
             let other = try await estimate(copy, organic)
             #expect(abs(other - part) < 1, "\(what): \(other) MB, and \(part) MB as it is")
         }
     }
 
+    /// The XL's print profile says 15%, and its tool profile for a 0.6 mm nozzle 20%.
+    @Test("A tool's own infill density counts, as it does in the slice")
+    func toolSetting() async throws {
+        let printers = try await Prusa.library.printers(vendor: "Prusa", model: "XL")
+        let printer = try #require(printers.first { $0.nozzleDiameter == 0.6 })
+        let configuration = try await Prusa.configuration(printer), settings = try await Prusa.resolved(configuration)
+        try #require(settings["fill_density"] == "15%" && settings["tool.fill_density"] == "20%")
+        // An override replaces the tool's value too.
+        var same = configuration, sparse = configuration
+        same.overrides = ["fill_density": "20%"]
+        sparse.overrides = ["fill_density": "15%"]
+        let part = Prusa.cube(100), small = Prusa.cube(30)
+        let own = try await estimate(part, configuration)
+        #expect(try await own == estimate(part, same))
+        #expect(try await own > estimate(part, sparse))
+
+        func filament(_ configuration: SlicingSession.Configuration) async throws -> Double {
+            try await Prusa.slice([small], configuration).document.moves.reduce(0) { $0 + max(0, Double($1.extrusion)) }
+        }
+        let used = try await filament(configuration), usedWithSame = try await filament(same), usedWithSparse = try await filament(sparse)
+        #expect(abs(used - usedWithSame) < 0.1 && used > usedWithSparse + 1, "\(used) mm, \(usedWithSame) mm with 20%, \(usedWithSparse) mm with 15%")
+    }
+
     @Test("A part with a shell that's inside out needs as much as one that's right")
     func insideOut() async throws {
-        let left = Prusa.box([0, 0, 0], [60, 60, 60]), right = Prusa.box([80, 0, 0], [140, 60, 60])
-        func estimate(turned: Bool) async throws -> Double {
-            let shift = UInt32(left.vertices.count)
-            var second = right.indices.map { $0 + shift }
-            if turned { for face in stride(from: 0, to: second.count, by: 3) { second.swapAt(face, face + 1) } }
-            let mesh = Plate.Mesh(vertices: left.vertices + right.vertices, indices: left.indices + second)
-            return try await self.estimate(Plate.Model(mesh: mesh, name: "pair"))
-        }
-        let whole = try await estimate(turned: false), turned = try await estimate(turned: true)
+        let whole = try await estimate(Plate.Model(mesh: pair(60, isTurned: false), name: "pair"))
+        let turned = try await estimate(Plate.Model(mesh: pair(60, isTurned: true), name: "pair"))
         #expect(abs(turned - whole) < 1, "\(turned) MB, and \(whole) MB when both face out")
     }
 }
