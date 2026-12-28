@@ -103,7 +103,7 @@ public final class SlicingSession: Sendable {
     /// Cancels the running `process(requests:)` call, if any. Returns at once; the outputs
     /// end with ``Output/processingCancelled``.
     public func cancel() {
-        state.cancel()
+        state.cancel(.caller)
     }
 
     /// What slicing this plate will take, before committing to it: triangles, instances,
@@ -119,7 +119,7 @@ public final class SlicingSession: Sendable {
 
     /// Acts as if the system reported critical memory pressure, for tests.
     @_spi(Testing) public func simulateMemoryPressure() {
-        state.cancelForMemory("Simulated memory pressure")
+        state.cancel(.memoryPressure)
     }
 
     /// Slices `plate` into a G-code file at `url`: the common case in one call.
@@ -487,6 +487,17 @@ extension SlicingSession {
     /// Shared between the session, its engine threads, and `cancel()`. The mutable fields are
     /// guarded by `lock`; `engineLock` keeps the engine instance to one thread at a time.
     final class State: @unchecked Sendable {
+        /// Who asked for the cancel. A later case takes the place of an earlier one, never the other way.
+        enum CancelRequest: Int {
+            /// The app comes close to its own memory limit. That's over once the work has ended, since
+            /// it gives its memory back.
+            case memoryLimit
+            /// The device is critically low on memory.
+            case memoryPressure
+            /// A person, or the app: whatever memory does, it's their cancel.
+            case caller
+        }
+
         let instance: EngineInstance
         let plate: Plate
         let configuration: Configuration
@@ -500,11 +511,7 @@ extension SlicingSession {
         private let lock = NSLock()
         private let engineLock = NSLock()
         private var processing = false
-        private var cancelRequested = false
-        private var cancelledForMemory = false
-        /// Whether only the app's own memory limit asked for the cancel. That's over once the work
-        /// has finished anyway, since it gives its memory back.
-        private var cancelledForLimit = false
+        private var cancelRequest: CancelRequest?
         private var currentJob: OpaquePointer?
         private var currentParse: Task<Void, Never>?
         private var resolved: (settings: ResolvedSettings, warnings: [Warning])?
@@ -524,10 +531,10 @@ extension SlicingSession {
             self.continuation = continuation
             self.memoryReading = memoryReading
             pressureMonitor = MemoryPressureMonitor { [weak self] in
-                self?.cancelForMemory("Critical memory pressure")
+                self?.cancel(.memoryPressure)
             }
             limitMonitor = MemoryLimitMonitor(reading: memoryReading) { [weak self] in
-                self?.cancelForMemory("The app has almost used up its memory limit", isLimit: true)
+                self?.cancel(.memoryLimit)
             }
         }
 
@@ -547,9 +554,7 @@ extension SlicingSession {
             try locked {
                 guard !processing else { throw Error.alreadyProcessing }
                 processing = true
-                cancelRequested = false
-                cancelledForMemory = false
-                cancelledForLimit = false
+                cancelRequest = nil
                 figuresAtStart = nil
             }
             progress.totalUnitCount = Int64(max(requestCount, 1)) * 1_000
@@ -557,43 +562,35 @@ extension SlicingSession {
             pressureMonitor?.start()
         }
 
-        func cancel() {
-            locked { cancelledForLimit = false }
-            requestCancel()
-        }
-
-        private func requestCancel() {
-            locked {
-                guard processing else { return }
-                cancelRequested = true
+        /// Cancels what's running. One locked section, so no other request comes between the parts.
+        func cancel(_ request: CancelRequest) {
+            let isFirst: Bool? = locked {
+                guard processing else { return nil }
+                let earlier = cancelRequest
+                guard request.rawValue > earlier?.rawValue ?? -1 else { return nil }
+                cancelRequest = request
                 if let job = currentJob {
                     instance.table.pointee.job_cancel?(job)
                 }
                 currentParse?.cancel()
+                return earlier == nil
+            }
+            guard let isFirst else { return }
+            if isFirst {
+                switch request {
+                case .memoryLimit: Instrumentation.session("The app has almost used up its memory limit: cancelling the slice")
+                case .memoryPressure: Instrumentation.session("Critical memory pressure: cancelling the slice")
+                case .caller: break
+                }
             }
             SliceTurn.shared.wakeWaiting()
         }
 
-        func cancelForMemory(_ reason: String, isLimit: Bool = false) {
-            let cancelled = locked {
-                if !isLimit { cancelledForLimit = false }
-                guard processing, !cancelRequested else { return false }
-                cancelledForMemory = true
-                cancelledForLimit = isLimit
-                return true
-            }
-            if cancelled {
-                Instrumentation.session("\(reason): cancelling the slice")
-                requestCancel()
-            }
-        }
-
-        /// Call it when work has finished: a cancel for the app's memory limit that came too late to
-        /// stop it doesn't count for the next request.
+        /// Call it when work has ended other than by a cancel: one for the app's memory limit that came
+        /// too late to stop it doesn't count for the next request.
         private func withdrawLimitCancel() {
             locked {
-                guard cancelledForLimit else { return }
-                (cancelRequested, cancelledForMemory, cancelledForLimit) = (false, false, false)
+                if cancelRequest == .memoryLimit { cancelRequest = nil }
             }
         }
 
@@ -695,7 +692,7 @@ extension SlicingSession {
             defer { engineLock.unlock() }
             var lastGCode: URL?
             for (index, request) in requests.enumerated() {
-                if locked({ cancelRequested }) {
+                if locked({ cancelRequest != nil }) {
                     return end(cancelled: true, request: request)
                 }
                 let interval = Instrumentation.Interval("Request", "\(request)")
@@ -743,6 +740,7 @@ extension SlicingSession {
                             _ = error
                             return end(cancelled: true, request: request)
                         case .failure(let error):
+                            withdrawLimitCancel()
                             continuation.yield(.requestError(request, error))
                         }
                     }
@@ -755,11 +753,8 @@ extension SlicingSession {
         private func end(cancelled: Bool, request: Request?) {
             pressureMonitor?.stop()
             let forMemory = locked {
-                let forMemory = cancelledForMemory
-                processing = false
-                cancelRequested = false
-                cancelledForMemory = false
-                return forMemory
+                defer { (processing, cancelRequest) = (false, nil) }
+                return cancelRequest == .memoryLimit || cancelRequest == .memoryPressure
             }
             if cancelled, forMemory, let request {
                 let figures = locked { figuresAtStart } ?? memoryFigures
@@ -783,7 +778,7 @@ extension SlicingSession {
             }
             let cancelled = locked {
                 currentParse = task
-                return cancelRequested
+                return cancelRequest != nil
             }
             if cancelled { task.cancel() }
             done.wait()
@@ -809,20 +804,20 @@ extension SlicingSession {
             let base = Int64(index) * 1_000
             let lastStage = LockedValue<String?>(nil)
             let stageInterval = LockedValue<Instrumentation.Interval?>(nil)
-            let observer = JobObserver(engineID: descriptor.id) { [continuation, progress, limitMonitor] fraction, stage in
+            let observer = JobObserver(engineID: descriptor.id) { [continuation, progress, limitMonitor, library = instance.library] fraction, stage in
                 let fraction = min(max(fraction, 0), 1)
                 progress.completedUnitCount = base + Int64(fraction * 1_000)
                 if let stage, lastStage.exchange(stage) != stage {
                     stageInterval.exchange(Instrumentation.Interval("Stage", stage))?.end()
                     continuation.yield(.requestProgressInfo(request, ProgressInfo(stage: Stage(rawValue: stage))))
                 }
-                if stage == Stage.gcode.rawValue { limitMonitor?.gcodeProgress() }
+                if library.growsList(at: fraction) { limitMonitor?.listProgress() }
                 continuation.yield(.requestProgress(request, fractionComplete: fraction))
             }
             // A job holds its models from the start, so it's made, run and destroyed in its turn.
-            let outcome = SliceTurn.shared.run(unless: { locked { cancelRequested } }) { () -> JobOutcome in
+            let outcome = SliceTurn.shared.run(unless: { locked { cancelRequest != nil } }) { () -> JobOutcome in
                 watchingMemoryLimit(estimate: locked { lastEstimate }) { memory in
-                    if locked({ cancelRequested }) { return .cancelled }
+                    if locked({ cancelRequest != nil }) { return .cancelled }
                     let job: OpaquePointer
                     switch instance.createJob(json, plate: plate, memory: memory) {
                     case .success(let created): job = created
@@ -832,7 +827,7 @@ extension SlicingSession {
                     return instance.runJob(job, plate: plate, observer: observer, memory: memory,
                                            register: { job in
                                                locked {
-                                                   if cancelRequested { return false }
+                                                   if cancelRequest != nil { return false }
                                                    currentJob = job
                                                    return true
                                                }
@@ -845,6 +840,7 @@ extension SlicingSession {
             case .cancelled:
                 return .cancelled
             case .failed(let error):
+                withdrawLimitCancel()
                 return .failed(error)
             case .finished(let result):
                 withdrawLimitCancel()

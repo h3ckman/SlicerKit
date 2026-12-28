@@ -114,7 +114,7 @@ package final class NativeLibrary: @unchecked Sendable {
     let availability: EngineAvailability
     package let resourcesDirectory: URL?
     /// How far a slice is when the engine begins a list that grows until the G-code is written.
-    let growsListFrom: Double?
+    private let growsListFrom: Double?
     /// The binary's entry point, for the conformance kit's ABI checks.
     package let entryPoint: NativeEngine.EntryPoint
     /// The raw `info_json`, kept for tests and the conformance kit.
@@ -123,6 +123,11 @@ package final class NativeLibrary: @unchecked Sendable {
     private let schemaLock = NSLock()
     private var schema: SettingsSchema?
     private var schemaUnsupported = false
+
+    /// Whether the engine's list grows when it reports `fraction`. At 1, the list is done.
+    func growsList(at fraction: Double) -> Bool {
+        growsListFrom.map { $0 <= fraction && fraction < 1 } ?? false
+    }
 
     /// The schema, once an instance has read it.
     var cachedSchema: SettingsSchema? {

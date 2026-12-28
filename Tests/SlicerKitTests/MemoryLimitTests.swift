@@ -272,7 +272,7 @@ struct MemoryLimitTests {
                     DispatchQueue.concurrentPerform(iterations: 2) { side in
                         sides[side].available = 1
                         while sides[1 - side].available == 0 {}      // both at once
-                        if side == 0 { session.cancel() } else { session.state.cancelForMemory("Low", isLimit: true) }
+                        if side == 0 { session.cancel() } else { session.state.cancel(.memoryLimit) }
                     }
                     Self.letGo.signal()
                     continuation.resume()
@@ -427,7 +427,7 @@ struct MemoryOutlookTests {
                 now += .milliseconds(10)
                 available = from + (target - from) * step / steps
                 outlook.read(available << 20, at: now)
-                if reports { outlook.gcodeProgress() }
+                if reports { outlook.listProgress() }
                 wasLow = wasLow || outlook.isLow
             }
         }
