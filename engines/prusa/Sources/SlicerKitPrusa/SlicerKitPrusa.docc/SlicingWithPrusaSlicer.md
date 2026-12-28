@@ -92,19 +92,20 @@ keeps the whole G-code in memory while it slices, so what makes many moves takes
   smooth one, and 3.2 GB in layers of 0.1 mm.
 - **Supports under a large area,** organic ones or with the honeycomb pattern: a top of 180 mm on a
   thin leg, 200 mm high, takes 2.6 or 2.7 GB. With the usual lines it takes 0.2 GB.
-- **Fuzzy skin, scarf seams along whole walls, and ironing of all solid surfaces.** On the cube of
-  200 mm, fuzzy skin takes 1.2 GB and such seams 1.4 GB, instead of 0.3 GB.
+- **Fuzzy skin, and scarf seams along whole walls.** On the cube of 200 mm, fuzzy skin takes 1.2 GB
+  and such seams 1.4 GB, instead of 0.3 GB.
+
+- **Thin walls, or many small parts, at high infill.** Each infill line is about two moves, however
+  short it is. At 100%, an open box of 200 mm with 3 mm walls takes 1.7 GB, more than a solid cube of
+  the same size.
+- **Ironing of all solid surfaces where layers have no sparse infill,** in thin walls or with infill
+  over 95%: PrusaSlicer irons those layers whole. An open box of 100 mm with 1.2 mm walls takes 1.6 GB.
 
 These were measured on a Mac. For the slices measured there, the estimate is at least the highest of
-their runs. In two cases a slice can take far more than the estimate says:
-
-- **Thin walls, or many small parts, at high infill.** Many short lines take more than the space that
-  they fill suggests.
-- **Ironing of all solid surfaces where PrusaSlicer irons whole layers:** in walls that leave no room
-  for sparse infill, or with infill over 95%.
-
-For a hollow part, the estimate is too high.
-[SlicerKit's issue 158](https://github.com/h3ckman/SlicerKit/issues/158) is about all three.
+their runs. It's far too high for some plates: walls that leave no room for infill at 100%, and
+Archimedean chords in thin walls. The
+[engine's build notes](https://github.com/h3ckman/SlicerKit/blob/main/docs/engines/prusa-build-notes.md)
+have every slice, and the rarer cases that the estimate gets wrong.
 
 So the estimate tells you which plates clearly won't fit, and it isn't a promise that the others do.
 Call `estimate()` before slicing a big plate, and see *Keeping memory in check* in SlicerKit's
