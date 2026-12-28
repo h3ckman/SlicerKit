@@ -148,21 +148,22 @@ private let measured: [Slice] = [
     Slice(.box(walls: 3), 100, solid("stars"), takes: 675), Slice(.box(walls: 3), 200, dense("stars"), takes: 1576),
     Slice(.box(walls: 3), 100, solid("cubic"), takes: 773),
     Slice(.box(walls: 3), 100, solid("adaptivecubic"), takes: 572), Slice(.box(walls: 3), 200, dense("adaptivecubic"), takes: 698),
-    Slice(.box(walls: 3), 200, dense("supportcubic"), takes: 329),
-    Slice(.box(walls: 3), 100, solid("lightning"), takes: 277), Slice(.box(walls: 3), 200, dense("lightning"), takes: 356),
+    Slice(.box(walls: 3), 100, solid("concentric"), takes: 204), Slice(.box(walls: 3), 200, dense("concentric"), takes: 209),
+    Slice(.box(walls: 3), 100, solid("supportcubic"), takes: 272), Slice(.box(walls: 3), 200, dense("supportcubic"), takes: 350),
+    Slice(.box(walls: 3), 100, solid("lightning"), takes: 275), Slice(.box(walls: 3), 200, dense("lightning"), takes: 356),
     Slice(.box(walls: 3), 100, solid("honeycomb"), takes: 1567), Slice(.box(walls: 3), 200, dense("honeycomb"), takes: 2333),
     Slice(.box(walls: 3), 100, solid("3dhoneycomb"), takes: 2189), Slice(.box(walls: 3), 200, dense("3dhoneycomb"), takes: 1927),
     Slice(.box(walls: 3), 100, solid("gyroid"), takes: 1399), Slice(.box(walls: 3), 200, dense("gyroid"), takes: 2042),
     Slice(.box(walls: 3), 100, solid("hilbertcurve"), takes: 1656), Slice(.box(walls: 3), 200, dense("hilbertcurve"), takes: 1907),
     Slice(.box(walls: 3), 100, solid("octagramspiral"), takes: 873), Slice(.box(walls: 3), 200, dense("octagramspiral"), takes: 1205),
     // The patterns of straight lines in solid parts and round ones
-    Slice(.cube, 200, ["fill_pattern": "line"], takes: 326), Slice(.cube, 200, solid("line"), takes: 942),
+    Slice(.cube, 200, ["fill_pattern": "line"], takes: 334), Slice(.cube, 200, solid("line"), takes: 942),
     Slice(.cube, 200, ["fill_pattern": "cubic"], takes: 369), Slice(.cube, 200, solid("cubic"), takes: 2525),
     Slice(.cube, 200, ["fill_pattern": "triangles"], takes: 385), Slice(.cube, 200, solid("triangles"), takes: 3263),
     Slice(.cube, 200, ["fill_pattern": "stars"], takes: 388), Slice(.cube, 200, solid("stars"), takes: 1825),
     Slice(.cube, 200, ["fill_pattern": "adaptivecubic"], takes: 379), Slice(.cube, 200, solid("adaptivecubic"), takes: 2294),
     Slice(.cube, 200, ["fill_pattern": "lightning"], takes: 429), Slice(.cube, 200, solid("lightning"), takes: 1631),
-    Slice(.cube, 200, solid("supportcubic"), takes: 417),
+    Slice(.cube, 200, ["fill_pattern": "supportcubic"], takes: 254), Slice(.cube, 200, solid("supportcubic"), takes: 417),
     Slice(.ball(rings: 40), 100, dense("line"), takes: 437), Slice(.ball(rings: 40), 100, dense("cubic"), takes: 503),
     Slice(.ball(rings: 40), 100, dense("triangles"), takes: 540), Slice(.ball(rings: 40), 100, dense("stars"), takes: 473),
     Slice(.ball(rings: 40), 100, dense("adaptivecubic"), takes: 466), Slice(.ball(rings: 40), 100, dense("supportcubic"), takes: 438),
@@ -288,7 +289,9 @@ struct PrusaMemoryTests {
     }
 
     /// Prints what slices take, to fit the estimate to. The highest footprint is of the whole
-    /// process, so it's right for one slice at a time, with nothing else running.
+    /// process, so it's right for one slice at a time, with nothing else running. Working out the
+    /// printers takes 200 to 300 MB before the slice starts. For a slice that takes less than that, it
+    /// prints the highest of the readings during the slice instead.
     /// docs/engines/prusa-build-notes.md says how to run it.
     @Test("What a slice takes", .enabled(if: wanted != nil), arguments: chosen)
     fileprivate func takes(_ slice: Slice) async throws {
@@ -300,9 +303,19 @@ struct PrusaMemoryTests {
         let before = try Footprint.read()
         let output = try Prusa.folder().appendingPathComponent("plate.gcode")
         defer { try? FileManager.default.removeItem(at: output.deletingLastPathComponent()) }
+        let readings = Task.detached(priority: .high) {
+            var highest = 0.0
+            while !Task.isCancelled {
+                highest = max(highest, try Footprint.read().now)
+                try? await Task.sleep(for: .milliseconds(1))
+            }
+            return highest
+        }
         let start = ContinuousClock.now
         _ = try await SlicingSession.slice(Plate(models: [model]), with: Prusa.engine, configuration: configuration, to: output)
-        let highest = try Footprint.read().highest
+        let peak = try Footprint.read().highest
+        readings.cancel()
+        let highest = try await peak > before.highest ? peak : readings.value
         print("MEMORY \(slice.testDescription): \(Int(highest)) MB, estimate \(Int(estimate)) MB "
             + "(before: \(Int(before.now)) MB, highest \(Int(before.highest)) MB), \(ContinuousClock.now - start)")
     }
