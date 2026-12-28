@@ -7,8 +7,8 @@ import Foundation
 struct MemoryOutlook {
     /// Below this, a slice stops. It goes on allocating until the next reading (`MemoryLimitMonitor.interval`)
     /// and until the engine notices the cancel. On a Mac, OrcaSlicer took up to 31 MB in that time, on ten
-    /// heavy plates. A phone may take longer to cancel: in a replay of recorded slices with 50 ms for it,
-    /// 96 MB was too little for some and 128 MB was enough (https://github.com/h3ckman/SlicerKit/issues/157).
+    /// heavy plates. A phone may take longer to cancel, so it's four times that
+    /// (https://github.com/h3ckman/SlicerKit/issues/157).
     static let floor: Int64 = 128 << 20
 
     /// Whether a reading was above 0. Before that, 0 says that the process isn't an app; after it,
