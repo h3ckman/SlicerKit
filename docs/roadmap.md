@@ -20,7 +20,7 @@ Two tracks that run in parallel: the engine build takes hours, and the core does
 - [ ] Compare the G-code with desktop OrcaSlicer 2.5.3 using the same profiles; note differences
 - [x] `NOTICE.md` from what's linked (2026-12-10): the framework carries `LICENSE`, `NOTICE.md` and `Licenses/` (every dependency's licence files from the OrcaCore package, plus `engines/orca/licenses/` for libraries that keep their licence in their sources)
 - [ ] Check the binary's symbols for required-reason APIs; `PrivacyInfo.xcprivacy`
-- [ ] Turn on CI: the engine build (`apple.yml`, `-f engine=true`) on a branch, then a release that builds and attaches the engine; enable the release watch (`weekly.yml`) (`docs/ci.md`)
+- [ ] Turn on CI: the engine build (`apple.yml`, `-f engines=orca`) on a branch, then a release that builds and attaches the engine; enable the release watch (`weekly.yml`) (`docs/ci.md`)
 
 **Track B, SlicerKit core (no engine needed):**
 - [ ] Create `~/Development/SlicerKit` from the seed; public repo (license per SK-20), gitleaks, `CONTRIBUTING.md`, `SECURITY.md`, code of conduct
@@ -80,8 +80,12 @@ Alongside M1–M2; never blocks a release.
 
 ## M2: The second engine, and what Forge's slice screen needs → gate G2 (M/L)
 - [ ] **SlicerKitPrusa:** create `engines/prusa` from the `engines/orca` template (`engines.md` › *Adding an engine*); on PrusaSlicer 3.0's core (3.0.0-beta1 first), which the fork [PrusaCore](https://github.com/h3ckman/PrusaCore) builds and publishes the way OrcaCore does Orca's ([the plan](https://github.com/h3ckman/forge/blob/main/docs/plans/prusacore.md), [#132](https://github.com/h3ckman/SlicerKit/issues/132)); first light on device and simulator
-  - [x] On the simulator and the Mac (2026-12-27, [`engines/prusa-build-notes.md`](engines/prusa-build-notes.md)); a device is next
+  - [x] The fork, the core's release and the engine on the simulator and the Mac (2026-12-27, [`engines/prusa-build-notes.md`](engines/prusa-build-notes.md), [#154](https://github.com/h3ckman/SlicerKit/pull/154))
+  - [ ] A slice on a real device, and a print
 - [ ] **SlicerKitPrusa:** shim (schema from PrusaSlicer's option registry, its YAML profiles, plain-text G-code with object labels for Klipper), conformance, golden tests against the PrusaSlicer CLI of the same version, dynamic framework exporting only `sk_prusa_engine`, CI
+  - [x] Shim, conformance, golden tests and framework (2026-12-27, [#154](https://github.com/h3ckman/SlicerKit/pull/154))
+  - [x] GitHub's jobs work from one list of engines ([`ci.md`](ci.md), [#159](https://github.com/h3ckman/SlicerKit/issues/159))
+  - [ ] A first run of those jobs on GitHub, with the Prusa engine built there
 - [ ] **Two engines in one app:** the sample links both; slicing alternately with each works; `nm` shows only the two entry symbols; record the app-size cost
   - [x] The sample's code works with one engine or two; it links the second when that engine is released
 - [ ] Cross-engine report: the fixtures through both engines on the floor device and Alex's iPad (time, filament, layers, peak memory) in `docs/benchmarks.md`

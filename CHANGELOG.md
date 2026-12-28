@@ -3,6 +3,30 @@
 SlicerKit follows [Semantic Versioning](https://semver.org); while it's 0.x, a breaking change
 bumps the minor version. Each engine package notes its engine version and binary revision.
 
+## Next
+
+A second slicer: PrusaSlicer, beside OrcaSlicer and through the same calls. **It's a beta:** the engine is PrusaSlicer 3.0.0-beta1. It has been tested in the iOS Simulator and on the Mac, against PrusaSlicer's own app. Nobody has sliced with it on an iPhone or an iPad yet, and nobody has printed from it. Tell the people who use your app; `descriptor.isPrerelease` is `true` for it.
+
+### Breaking
+No call was removed or renamed. One thing changes for every app, also for one that stays with OrcaSlicer:
+- **Xcode downloads both slicers with the package**, about 30 MB more. Swift packages fetch all of a package's binaries, whichever product an app uses. Your app doesn't grow: it holds only the slicers that you link. ([#159](https://github.com/h3ckman/SlicerKit/issues/159))
+
+### Added
+- **`SlicerKitPrusa`: PrusaSlicer 3.0.0-beta1 on iPhone, iPad, the Simulator and Macs with Apple silicon.** Add the product and use `PrusaSlicerEngine()` where you have `OrcaSlicerEngine()`; an app can have both. It has the profiles for Prusa's printers and the Creality Ender-3 Pro. It takes models from STL files and from memory, and has supports, organic ones too, object labels for Klipper, thumbnails, and an estimate of time and memory. It adds 8 to 20 MB to an app's download, by how well the App Store can compress it. Like `SlicerKitOrca` it's under the AGPL-3.0, which an app that links it takes on. ([#132](https://github.com/h3ckman/SlicerKit/issues/132), [#154](https://github.com/h3ckman/SlicerKit/pull/154))
+- `SlicerKitPrusaLicenses.notices()`: the licenses of PrusaSlicer and of the code its engine carries, with full texts, offline. Show it beside OrcaSlicer's. ([#154](https://github.com/h3ckman/SlicerKit/pull/154))
+- The guide *Slicing with PrusaSlicer*, on the documentation site.
+
+What to know when you offer it:
+- **Some printers start without a print setting,** the MINI with a 0.4 mm nozzle among them: their profile names one that this beta doesn't have. `defaultProcess(for:)` is `nil` then. Show `processes(for:)` and let the person choose.
+- **`estimate()` is a warning, not a verdict.** Gyroid or honeycomb infill in a large part, rough scans, wide supports, fuzzy skin and ironing can take gigabytes, and the estimate counts them. It leaves room, so a plate that's a little over the limit may well fit: warn people and let them go on. ([#158](https://github.com/h3ckman/SlicerKit/issues/158))
+- Fuzzy skin with a point distance under 0.01 mm is refused before the slice starts, because this beta never finishes one at 0. ([#154](https://github.com/h3ckman/SlicerKit/pull/154))
+- Not in it: PrusaSlicer 2's profiles, printers with several tools or a filament changer, 3MF, OBJ and STEP files, binary G-code, and settings for a single object.
+
+### Under the hood
+- GitHub builds, tests, releases and watches every slicer from one list, `engines/engines.json`. A release rebuilds only the slicers that changed. ([#159](https://github.com/h3ckman/SlicerKit/issues/159))
+- The daily watch follows PrusaSlicer's betas until 3.0.0 is out, and opens an issue or a pull request for a person. OrcaSlicer's stays on stable releases. ([#159](https://github.com/h3ckman/SlicerKit/issues/159))
+- `third-party.json` lists what the PrusaSlicer engine is made of. ([#159](https://github.com/h3ckman/SlicerKit/issues/159))
+
 ## 0.7.0 (2026-12-27)
 
 ### Breaking

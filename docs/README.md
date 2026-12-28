@@ -21,7 +21,7 @@ A map of SlicerKit's docs: what each folder holds and where to start. The plan f
 |---|---|
 | `conventions/` | The rulebooks: [`kit.md`](conventions/kit.md) (Apple's Kit pattern, with a checklist for new API), [`swift.md`](conventions/swift.md), [`engines.md`](conventions/engines.md) |
 | `design/` | The design as it stands: [`overview.md`](design/overview.md), [`api.md`](design/api.md), [`upstream.md`](design/upstream.md) (working with the OrcaSlicer and PrusaSlicer projects; licenses) |
-| `engines/` | Building and feeding each engine: [`orca-build-notes.md`](engines/orca-build-notes.md) (how the Orca engine is built, known friction, calling libslic3r); [`orca-fork.md`](engines/orca-fork.md) (the OrcaSlicer fork: branch model, releases, rebasing, the upstream offer); [`prusa-build-notes.md`](engines/prusa-build-notes.md) (the PrusaSlicer build plan, M2); [`profiles.md`](engines/profiles.md) (our own profile library, planned) |
+| `engines/` | Building and feeding each engine: [`orca-build-notes.md`](engines/orca-build-notes.md) (how the Orca engine is built, known friction, calling libslic3r); [`orca-fork.md`](engines/orca-fork.md) (the OrcaSlicer fork: branch model, releases, rebasing, the upstream offer); [`prusa-build-notes.md`](engines/prusa-build-notes.md) (how the PrusaSlicer engine is built, what its shim works around, and what a slice takes in memory); [`profiles.md`](engines/profiles.md) (our own profile library, planned) |
 | `slicers/` | [The slicer family](slicers/README.md): history from Skeinforge to Orca's vendor forks, where the big algorithms came from, closed and cloud slicers, engines compared |
 | `decisions/` | One file per decision, [indexed](decisions/README.md) |
 | `plans/` | Plans for work spanning sessions; finished ones in `plans/done/` |
@@ -36,4 +36,4 @@ These stay directly in `docs/` because code, workflows and the engine folders na
 | [`native-engine.md`](native-engine.md) | Our own engine: AGPL-3.0 or commercial, Rust |
 | [`on-device.md`](on-device.md) | Memory, heat, background work, budgets |
 | [`benchmarks.md`](benchmarks.md) | Measured numbers: the G-code preview so far; engines per device next |
-| [`ci.md`](ci.md) | GitHub Actions: engine builds, releases, the release watch, one-time setup |
+| [`ci.md`](ci.md) | GitHub Actions: the list of engines, engine builds, releases, the release watch, one-time setup |
