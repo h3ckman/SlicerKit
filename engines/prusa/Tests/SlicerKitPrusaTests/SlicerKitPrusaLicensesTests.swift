@@ -59,9 +59,45 @@ struct SlicerKitPrusaLicensesTests {
             "| \(entry.name) | \(entry.version) | \(entry.license) | \(entry.files.map { "`\($0)`" }.joined(separator: ", ")) | \(entry.source) |"
         })
     }
-    #endif
 
-    #if os(macOS)
+    /// The repository's list of what it ships, as far as this test reads it.
+    struct ShippedList: Decodable {
+        struct Row: Decodable {
+            let id, version, license, use: String
+            let `in`: [String]?
+            let source: String
+        }
+        let components: [Row]
+    }
+
+    /// Notices that `third-party.json` has no row for: the kit can't name their licenses yet
+    /// (https://github.com/h3ckman/forge/issues/412), or they aren't one license. PrusaCore's row names them.
+    static let withoutRow: Set = [
+        "cgal", "cppreference", "eigen", "gmp", "libjpeg-turbo", "libpng", "mpfr", "qhull", "web-pages",
+    ]
+    /// The part of a license that the kit can name, where a notice has more. The row's notes name the rest.
+    static let named = [
+        "agg": "BSD-3-Clause", "boost": "BSL-1.0 AND MIT AND Zlib", "nanosvg": "Zlib AND MIT",
+        "onetbb": "Apache-2.0 AND BSD-3-Clause AND MIT",
+    ]
+
+    @Test("third-party.json has a row for each notice, or this test says why not")
+    func shippedList() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("third-party.json")
+        let rows = try JSONDecoder().decode(ShippedList.self, from: Data(contentsOf: file)).components
+            .filter { $0.use == "shipped" && $0.in?.contains("SlicerKitPrusa") == true }
+        let core = try #require(rows.first)
+        #expect(core.id == "prusacore" && core.license == "AGPL-3.0-only")
+        // OrcaSlicer's engine has rows for some of the same libraries, at other versions.
+        let entries = LicenseEntry.all.dropFirst().filter { !Self.withoutRow.contains($0.id) }
+        #expect(rows.dropFirst().map(\.id) == entries.map { "prusa-\($0.id)" })
+        for (row, entry) in zip(rows.dropFirst(), entries) {
+            #expect(row.version == entry.version && row.source == entry.source, "\(row.id)")
+            #expect(row.license == Self.named[entry.id] ?? entry.license, "\(row.id)")
+        }
+    }
+
     @Test("The engine carries every license of the core it's built on",
           .enabled(if: FileManager.default.fileExists(atPath: coreLicenses.path)))
     func everyLicenseOfTheCore() throws {
