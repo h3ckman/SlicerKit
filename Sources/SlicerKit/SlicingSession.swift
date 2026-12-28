@@ -10,7 +10,7 @@ import Foundation
 /// let session = try SlicingSession(engine: engine, plate: Plate(modelsAt: [modelURL]),
 ///                                  configuration: configuration)
 /// let estimate = try await session.estimate()
-/// guard estimate.fitsInMemory else { return }
+/// if !estimate.fitsInMemory { guard await confirmSlicingAnyway() else { return } }
 /// try session.process(requests: [.gcode(to: outputURL)])
 /// for try await output in session.outputs {
 ///     switch output {

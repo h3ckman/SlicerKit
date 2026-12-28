@@ -13,7 +13,8 @@ SlicerKit gives you an estimate before you start and a clean way out when memory
 
 ### Estimate before you slice
 
-Call ``SlicingSession/estimate()`` before a big slice and show the result:
+Call ``SlicingSession/estimate()`` before a big slice. When the plate may not fit, warn the person
+and let them choose:
 
 ```swift
 let session = try SlicingSession(engine: engine, plate: plate, configuration: configuration)
@@ -21,11 +22,16 @@ let estimate = try await session.estimate()
 
 if !estimate.fitsInMemory {
     let needed = ByteCountFormatter.string(fromByteCount: estimate.peakMemory, countStyle: .memory)
-    showWarning("This plate needs about \(needed). Try fewer objects or a simplified model.")
-} else {
-    try session.process(requests: [.gcode(to: outputURL)])
+    guard await confirm("This plate may need about \(needed), more than there is. Slice anyway?") else { return }
+    try saveWork()
 }
+try session.process(requests: [.gcode(to: outputURL)])
 ```
+
+Don't refuse the plate: an estimate can be too high for some plates and too low for others. If the
+person slices anyway, the slice may stop with
+``SlicingSession/Error/insufficientMemory(estimated:available:)``, as described below. That isn't a
+guarantee, and the system can still end your app, so save the person's work first.
 
 An ``SlicingSession/Estimate`` counts the plate's triangles (each model once) and the objects
 to print (copies included), and compares the expected peak memory with what the app can still
