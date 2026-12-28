@@ -566,13 +566,14 @@ extension SlicingSession {
 
         private func jobDocument(config: [SettingKey: String], gcodePath: String) -> JobDocument {
             let threads = configuration.maximumThreadCount ?? ProcessInfo.processInfo.activeProcessorCount
+            let names = plate.engineNames
             let objects = plate.models.enumerated().map { index, model -> JobDocument.Object in
                 let transform = model.transform == .identity ? nil : model.transform.elements.map(Double.init)
                 switch model.source {
                 case .file(let url):
-                    return .init(name: model.name, path: url.path, mesh: nil, transform: transform, copies: model.copies)
+                    return .init(name: names[index], path: url.path, mesh: nil, transform: transform, copies: model.copies)
                 case .mesh:
-                    return .init(name: model.name, path: nil, mesh: EngineInstance.meshName(index), transform: transform,
+                    return .init(name: names[index], path: nil, mesh: EngineInstance.meshName(index), transform: transform,
                                  copies: model.copies)
                 }
             }
@@ -786,7 +787,7 @@ extension SlicingSession {
                 return .failed(error)
             case .finished(let result):
                 let warnings = resolved.warnings + result.warnings.map {
-                    Warning(code: $0.code, message: $0.message, objects: $0.objects ?? [])
+                    Warning(code: $0.code, message: $0.message, objects: ($0.objects ?? []).map(plate.appName))
                 }
                 for warning in warnings {
                     continuation.yield(.warning(warning))

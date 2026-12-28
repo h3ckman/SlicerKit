@@ -523,9 +523,7 @@ extension EngineInstance {
         let message = library.lastError()
 
         // The model a message is about, by name (the ABI's messages name objects, not indices).
-        let named = message.flatMap { message in
-            plate.models.filter { message.contains($0.name) }.max { $0.name.count < $1.name.count }
-        }
+        let named = message.flatMap(plate.model(in:))
         switch status {
         case SK_ERR_EMPTY_PLATE:
             return .emptyPlate
@@ -545,7 +543,7 @@ extension EngineInstance {
         default:
             // ABI 1.1 engines say what went wrong, where, and in which objects.
             if let detail = library.lastErrorDetail() {
-                let problem = SlicingSession.Problem(code: detail.code, message: detail.message, objects: detail.objects ?? [],
+                let problem = SlicingSession.Problem(code: detail.code, message: detail.message, objects: (detail.objects ?? []).map(plate.appName),
                                                      height: detail.heightMillimeters, setting: detail.setting.map { SettingKey(rawValue: $0) })
                 if let setting = problem.setting, problem.objects.isEmpty {
                     return .invalidSetting(setting, reason: problem.message)

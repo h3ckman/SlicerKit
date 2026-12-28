@@ -28,7 +28,8 @@ public struct Plate: Sendable, Hashable {
         }
 
         public var source: Source
-        /// The object's name in the G-code (object labels) and in warnings and errors.
+        /// The object's name in the G-code (object labels) and in warnings and errors. The G-code has
+        /// it on one line, with spaces for line breaks and other control characters.
         public var name: String
         /// How many instances to print. Engines slice copies once and place instances.
         public var copies: Int
@@ -139,6 +140,51 @@ public struct Plate: Sendable, Hashable {
 }
 
 extension Plate {
+    /// The models' names as the engine gets them: each on one line, because engines write them into
+    /// the G-code, where a line break would start a command. A name with nothing left to read
+    /// becomes "Object" and the model's number, since an engine may take a file's name for an empty one.
+    var engineNames: [String] {
+        models.enumerated().map { index, model in
+            let name = Self.oneLine(model.name)
+            return name.allSatisfy(\.isWhitespace) ? "Object \(index + 1)" : name
+        }
+    }
+
+    /// `name` with a space for each control character (the ASCII line breaks and U+0085 are among
+    /// them) and for Unicode's line and paragraph separators.
+    private static func oneLine(_ name: String) -> String {
+        var line = String.UnicodeScalarView()
+        for scalar in name.unicodeScalars {
+            switch scalar.properties.generalCategory {
+            case .control, .lineSeparator, .paragraphSeparator: line.append(" ")
+            default: line.append(scalar)
+            }
+        }
+        return String(line)
+    }
+
+    /// The model that the engine calls `engineName`. When several have that name, it's the one
+    /// that the app calls so too, or the first.
+    private func model(named engineName: String) -> Model? {
+        let named = zip(models, engineNames).filter { $1 == engineName }.map(\.0)
+        return named.first { $0.name == engineName } ?? named.first
+    }
+
+    /// An object's name as the app set it, from the name that the engine gives in a warning or an
+    /// error. An engine may add a number for each object in a model file ("Plate 2"). A name that
+    /// isn't a model's stays as it is.
+    func appName(for engineName: String) -> String {
+        if let model = model(named: engineName) { return model.name }
+        guard let space = engineName.lastIndex(of: " "), Int(engineName[space...].dropFirst()) != nil,
+              let model = model(named: String(engineName[..<space])) else { return engineName }
+        return model.name + engineName[space...]
+    }
+
+    /// The model that an engine's message is about: the one with the longest name in it.
+    func model(in message: String) -> Model? {
+        engineNames.filter { message.contains($0) }.max { $0.count < $1.count }.flatMap(model(named:))
+    }
+
     /// The input capability each model needs from an engine.
     var requiredCapabilities: [EngineCapability] {
         models.map { model in
