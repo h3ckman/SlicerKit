@@ -23,8 +23,11 @@ final class AppModel {
 
     /// What each slicer has loaded, by its id. Loading takes a moment, so a slicer keeps its own.
     private var loaded: [String: LoadedProfiles] = [:]
-    /// The choices on their way to another slicer, until its profiles are there to take them.
+    /// The person's choices as they were when they left a slicer, for the next one to take.
     private var choicesToCarry: SlicingSession.Configuration?
+    /// The printer shown because this slicer has none for the person's own. Their choices wait in
+    /// ``choicesToCarry`` until they're back at a slicer that has it, or pick another.
+    private var standIn: PrinterProfile?
     /// What moving to another slicer changed, for the person to read.
     private(set) var switchNote: String?
 
@@ -83,7 +86,8 @@ final class AppModel {
     /// supports are in SlicerKit's common words, so they stay as they are.
     func use(_ engine: any SlicingEngine) async {
         guard engine.descriptor.id != self.engine.descriptor.id, !isSlicing else { return }
-        if printer != nil { choicesToCarry = choices }
+        if let printer, printer != standIn { choicesToCarry = choices }
+        standIn = nil
         self.engine = engine
         switchNote = nil
         printer = nil
@@ -91,9 +95,7 @@ final class AppModel {
         // The person may have switched again while it loaded, or there and back: then one of the
         // two calls has picked the printer already.
         guard engine.descriptor.id == self.engine.descriptor.id, printer == nil, let library else { return }
-        let previous = choicesToCarry
-        choicesToCarry = nil
-        guard let previous, let old = previous.printer else {
+        guard let previous = choicesToCarry, let old = previous.printer else {
             printer = Self.startingPrinter(in: library)
             return
         }
@@ -105,6 +107,7 @@ final class AppModel {
             ?? library.printers(vendor: old.vendor, model: old.model ?? old.name).first { $0.nozzleDiameter == old.nozzleDiameter }
         guard let same, let (carried, report) = try? previous.carried(to: library, for: same) else {
             printer = Self.startingPrinter(in: library)
+            standIn = printer
             switchNote = String(localized: "\(engine.descriptor.name) has no profile here for \(old.name). Pick a printer.")
             return
         }

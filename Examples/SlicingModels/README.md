@@ -57,7 +57,8 @@ them, and a slicer that's a beta says so (`descriptor.isPrerelease`). Picking th
 `configuration.carried(to:for:)`: the same printer, and the print setting and filament nearest to
 the ones picked. What isn't picked yet stays open, or is what the printer's own profile starts with.
 When several printers there fit equally, such as a plain and a high-flow nozzle of one size, the
-sample takes the first and its note names it. SlicerKit runs one slice at a time, whichever engine it's for.
+sample takes the first and its note names it. When the other slicer lacks the printer, the sample says
+so and shows the one it starts with; switching back brings the person's own printer back. SlicerKit runs one slice at a time, whichever engine it's for.
 
 ## Pick a model
 
