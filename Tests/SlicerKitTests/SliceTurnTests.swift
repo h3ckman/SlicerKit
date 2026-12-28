@@ -13,12 +13,27 @@ import Testing
 struct SliceTurnTests {
     let second = NativeEngine(entryPoint: { OpaquePointer(sk_test_engine($0)) }, resources: .main)
 
-    /// A slice that has begun, and lasts until ``letGo()``.
+    /// A slice that has begun, and lasts until ``letGo()``. Throws when it ends before it begins, or
+    /// the test does, and lets it go then.
     func heldSession(entryPoint: NativeEngine.EntryPoint = { _ in SliceTurnTests.held }) async throws -> SlicingSession {
         Self.lock.withLock { Self.gate = DispatchSemaphore(value: 0) }
         let running = try session(NativeEngine(entryPoint: entryPoint, resources: .main))
-        while running.progress.completedUnitCount == 0 { try await Task.sleep(for: .milliseconds(2)) }
-        return running
+        do {
+            // A job that ended is all done, also when it failed.
+            while running.progress.fractionCompleted == 0 || running.progress.fractionCompleted == 1 {
+                guard running.isProcessing else {
+                    _ = try await isCancelled(running)      // throws what it failed with
+                    throw CancellationError()
+                }
+                try await Task.sleep(for: .milliseconds(2))
+            }
+            try Task.checkCancellation()
+            return running
+        } catch {
+            running.cancel()
+            letGo()
+            throw error
+        }
     }
 
     func letGo() { _ = Self.lock.withLock { Self.gate }.signal() }
