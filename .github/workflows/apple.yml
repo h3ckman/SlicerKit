@@ -533,6 +533,12 @@ jobs:
           path: ${{ runner.temp }}/frameworks
           merge-multiple: true
 
+      # As in engine-slice: the tests compare the engine's own revision with the lock file's.
+      - name: Set the binary revision
+        env:
+          REVISION: ${{ matrix.engine.revision }}
+        run: python3 scripts/ci/engines.py set-revision "$ENGINE" "$REVISION"
+
       # Each slice's framework where build-engine.sh leaves it, then the script it ends with.
       - name: Create the XCFramework
         run: |
