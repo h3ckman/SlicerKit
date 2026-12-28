@@ -67,9 +67,14 @@ enum Instrumentation {
     /// The memory this process can still allocate before the system ends it, where the
     /// platform says (iOS, iPadOS, visionOS); `nil` elsewhere.
     static var availableMemory: Int64? {
+        memoryUntilLimit.flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    /// What `os_proc_available_memory()` says: 0 for a process that isn't an app, and for an app
+    /// that's over its limit (`os/proc.h`). `nil` on platforms without it.
+    static var memoryUntilLimit: Int64? {
         #if canImport(Darwin) && !os(macOS)
-        let available = os_proc_available_memory()
-        return available > 0 ? Int64(available) : nil
+        return Int64(os_proc_available_memory())
         #else
         return nil
         #endif

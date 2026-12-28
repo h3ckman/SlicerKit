@@ -2,7 +2,7 @@
 import Dispatch
 import Foundation
 import SKTestEngine
-import SlicerKit
+@testable import SlicerKit
 import SlicerKitABI
 import Testing
 
@@ -97,6 +97,24 @@ struct SliceTurnTests {
         var progressOfTheFirst = 0.0
         #expect(try await !isCancelled(waiting) { progressOfTheFirst = running.progress.fractionCompleted })
         #expect(progressOfTheFirst == 1, "how far the first was when the second began")
+        #expect(try await !isCancelled(running))
+    }
+
+    @Test("A slice that waits for its turn isn't cancelled for the memory of the one that runs")
+    func waitsWithLittleMemory() async throws {
+        let running = try await heldSession()
+        defer { letGo() }
+        let memory = MemoryLimitTests.Memory(MemoryLimitMonitor.floor - 1)
+        let fixture = try Fixture()
+        let waiting = try SlicingSession(engine: second, plate: fixture.plate, configuration: .init(),
+                                         memoryReading: { memory.read() })
+        try waiting.process(requests: [.gcode(to: fixture.folder.appendingPathComponent("cube.gcode"))])
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(waiting.isProcessing, "it waits")
+        memory.available = 4 << 30      // the first slice's memory is free again
+        letGo()
+        #expect(try await !isCancelled(waiting))
+        #expect(memory.readCount > 0, "it's watched once it runs")
         #expect(try await !isCancelled(running))
     }
 

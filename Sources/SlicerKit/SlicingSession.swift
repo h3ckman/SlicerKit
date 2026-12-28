@@ -45,7 +45,14 @@ public final class SlicingSession: Sendable {
     ///   ``Error/emptyPlate`` for a plate without models, ``Error/unsupported(_:)`` when the
     ///   plate or configuration needs something the engine lacks (a model format, in-memory
     ///   meshes, thumbnails), ``Error/engine(message:)`` when the engine fails to start.
-    public init(engine: some SlicingEngine, plate: Plate, configuration: Configuration) throws {
+    public convenience init(engine: some SlicingEngine, plate: Plate, configuration: Configuration) throws {
+        try self.init(engine: engine, plate: plate, configuration: configuration,
+                      memoryReading: { Instrumentation.memoryUntilLimit })
+    }
+
+    /// `memoryReading` says what the app may still use of its own memory limit, for tests to make up.
+    init(engine: some SlicingEngine, plate: Plate, configuration: Configuration,
+         memoryReading: @escaping MemoryLimitMonitor.Reading) throws {
         if case .unavailable(let reason) = engine.availability {
             throw Error.engineUnavailable(reason)
         }
@@ -68,7 +75,8 @@ public final class SlicingSession: Sendable {
         self.progress = progress
         self.engine = engine.descriptor
         self.state = State(instance: instance, plate: plate, configuration: configuration,
-                           descriptor: engine.descriptor, progress: progress, continuation: continuation)
+                           descriptor: engine.descriptor, progress: progress, continuation: continuation,
+                           memoryReading: memoryReading)
     }
 
     /// Whether a `process(requests:)` call is still running.
@@ -494,7 +502,8 @@ extension SlicingSession {
         private var lastEstimate: Int64?
 
         init(instance: EngineInstance, plate: Plate, configuration: Configuration, descriptor: EngineDescriptor,
-             progress: Progress, continuation: AsyncThrowingStream<Output, any Swift.Error>.Continuation) {
+             progress: Progress, continuation: AsyncThrowingStream<Output, any Swift.Error>.Continuation,
+             memoryReading: @escaping MemoryLimitMonitor.Reading) {
             self.instance = instance
             self.plate = plate
             self.configuration = configuration
