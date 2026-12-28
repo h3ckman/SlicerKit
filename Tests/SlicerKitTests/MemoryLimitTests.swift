@@ -128,6 +128,46 @@ struct MemoryLimitTests {
         #expect(outcome.isCancelled)
     }
 
+    // MARK: A slice that finishes anyway
+
+    /// The test engine, with a `job_cancel` that comes too late to stop anything. Never changed once made.
+    nonisolated(unsafe) private static let unstoppable: OpaquePointer = {
+        let table = UnsafeMutablePointer<sk_engine_vtable>.allocate(capacity: 1)
+        table.initialize(to: sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee)
+        table.pointee.job_cancel = { _ in }
+        return OpaquePointer(table)
+    }()
+
+    /// A slice of about a second and its preview. Memory is low at the second reading only: the
+    /// slice is told to stop then, finishes anyway, and gives its memory back.
+    private func sliceThatFinishes() throws -> SlicingSession {
+        let fixture = try Fixture()
+        var configuration = SlicingSession.Configuration()
+        configuration.overrides["sktest_layer_delay_ms"] = "10"
+        let memory = Memory(Self.plenty)
+        let session = try SlicingSession(
+            engine: NativeEngine(entryPoint: { _ in MemoryLimitTests.unstoppable }, resources: .main),
+            plate: fixture.plate, configuration: configuration,
+            memoryReading: { _ = memory.read(); return memory.readCount == 2 ? 1 : Self.plenty })
+        try session.process(requests: [.gcode(to: fixture.folder.appendingPathComponent("limit.gcode")), .preview])
+        return session
+    }
+
+    @Test("A slice that finishes although memory was low gets its preview")
+    func finishesAnyway() async throws {
+        #expect(try await outcome(sliceThatFinishes()) == (nil, false))
+    }
+
+    @Test("A person's cancel still counts then")
+    func cancelledByThePersonToo() async throws {
+        let session = try sliceThatFinishes()
+        let outcome = try await outcome(session) {
+            Thread.sleep(forTimeInterval: 0.1)      // after the second reading
+            session.cancel()
+        }
+        #expect(outcome.isCancelled)
+    }
+
     // MARK: When it's watched
 
     /// Whether anything still asks for a reading.

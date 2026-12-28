@@ -16,7 +16,9 @@ extension OrcaSlicerEngineTests {
 
     private func expectNoCommand(in lines: [Substring]) {
         #expect(lines.contains { $0.hasPrefix("; printing object ") }, "the G-code names its objects")
-        #expect(!lines.contains { $0.contains("S299") && !$0.hasPrefix(";") }, "a command from the name")
+        // The object's label has the name too, in its own command: "M486 Apart_M104_S299_id_1_copy_0".
+        let commands = lines.filter { $0.contains("S299") && !$0.hasPrefix(";") && !$0.hasPrefix("M486 A") }
+        #expect(commands.isEmpty, "a command from the name")
     }
 
     @Test("A line break in a name starts no command", arguments: ["\n", "\r", "\r\n", "\u{85}", "\u{2028}"])
