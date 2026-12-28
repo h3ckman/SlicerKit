@@ -80,8 +80,10 @@ Alongside M1–M2; never blocks a release.
 
 ## M2: The second engine, and what Forge's slice screen needs → gate G2 (M/L)
 - [ ] **SlicerKitPrusa:** create `engines/prusa` from the `engines/orca` template (`engines.md` › *Adding an engine*); on PrusaSlicer 3.0's core (3.0.0-beta1 first), which the fork [PrusaCore](https://github.com/h3ckman/PrusaCore) builds and publishes the way OrcaCore does Orca's ([the plan](https://github.com/h3ckman/forge/blob/main/docs/plans/prusacore.md), [#132](https://github.com/h3ckman/SlicerKit/issues/132)); first light on device and simulator
+  - [x] On the simulator and the Mac (2026-12-27, [`engines/prusa-build-notes.md`](engines/prusa-build-notes.md)); a device is next
 - [ ] **SlicerKitPrusa:** shim (schema from PrusaSlicer's option registry, its YAML profiles, plain-text G-code with object labels for Klipper), conformance, golden tests against the PrusaSlicer CLI of the same version, dynamic framework exporting only `sk_prusa_engine`, CI
 - [ ] **Two engines in one app:** the sample links both; slicing alternately with each works; `nm` shows only the two entry symbols; record the app-size cost
+  - [x] The sample's code works with one engine or two; it links the second when that engine is released
 - [ ] Cross-engine report: the fixtures through both engines on the floor device and Alex's iPad (time, filament, layers, peak memory) in `docs/benchmarks.md`
 - [ ] Object labels for Klipper's exclude-object verified in both engines' output
 - [ ] 3MF import; per-object overrides; support options as capabilities

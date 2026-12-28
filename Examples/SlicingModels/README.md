@@ -1,14 +1,15 @@
 # Slicing models on iPhone and iPad
 
-Turn a 3D model into G-code on the device with SlicerKit and OrcaSlicer, then preview and share it.
+Turn a 3D model into G-code on the device with SlicerKit, then preview, check and share it.
 
 ## Overview
 
 This sample slices a model the way a slicing app does, in three steps: pick a **model**, pick a
 **printer, process, and filament** with a couple of settings, and **slice**. Before slicing it
 estimates the memory the slice needs; while slicing it shows each stage with a progress bar and
-a Cancel button; afterward it shows the print time, filament, layers, and warnings, which
-engine made the file, and buttons to preview the G-code in 3D and share it.
+a Cancel button; afterward it checks the file for the printer and shows the print time,
+filament, layers, and warnings, which engine made the file, and buttons to preview the G-code
+in 3D and, if it passed the check, share it.
 
 The sample also shows G-code by itself: a file bundled with the sample (a 28 mm mini, sliced
 by OrcaSlicer 2.5.3 at 0.20 mm with tree supports), or any file you open from the Files app,
@@ -39,10 +40,25 @@ team, for example `DEVELOPMENT_TEAM = ABCDE12345`. The simulator needs nothing.
 
 ## Keep the state in one model
 
-`AppModel` is an `@Observable` class the app puts in the environment. It holds the engine
-(`OrcaSlicerEngine()`, typed as `any SlicingEngine`, so nothing else in the sample depends on
-which engine it is), the chosen model file, the profiles and settings, and the latest estimate
-and slice. Each screen is a small view that reads and binds to it.
+`AppModel` is an `@Observable` class the app puts in the environment. It holds the engine in
+use, the chosen model file, the profiles and settings, and the latest estimate and slice. Each
+screen is a small view that reads and binds to it.
+
+## Work with any engine
+
+`SlicingEngines.all` lists the engines the app links, each as `any SlicingEngine`. It's the only
+place that names one. The rest of the sample goes by what an engine says about itself: its
+descriptor, its capabilities, its profiles, and its settings schema.
+
+`SlicingEngines.swift` already has a line for PrusaSlicer (SlicerKitPrusa), which counts when the
+project links that product. With two engines, *Printer and Settings* starts with a choice between
+them, and a slicer that's a beta says so (`descriptor.isPrerelease`). Picking the other one calls
+`AppModel.use(_:)`, which carries the choices along with
+`configuration.carried(to:for:)`: the same printer, and the print setting and filament nearest to
+the ones picked. What isn't picked yet stays open, or is what the printer's own profile starts with.
+When several printers there fit equally, such as a plain and a high-flow nozzle of one size, the
+sample takes the first and its note names it. When the other slicer lacks the printer, the sample says
+so and shows the one it starts with; switching back brings the person's own printer back. SlicerKit runs one slice at a time, whichever engine it's for.
 
 ## Pick a model
 
@@ -65,7 +81,20 @@ license, and capabilities.
 when the app starts. The pickers offer every printer, then only the processes and filaments
 meant for that printer (`library.processes(for:)`, `library.filaments(for:)`). When the
 printer changes, `AppModel` keeps the process and filament if they're still compatible, and
-otherwise picks the first that is.
+otherwise takes the ones that the printer's own profile starts with
+(`library.defaultProcess(for:)`, `library.defaultFilament(for:)`). When the profile
+names none that's there, as for PrusaSlicer's MINI with a 0.4 mm nozzle, the picker says *Choose*
+and the Slice screen says what's still missing: the sample never picks one by itself.
+
+The sample starts with an Ender-3 Pro. It finds the profile the way an app finds the one for a
+printer that a person saved, by make, model and nozzle:
+
+```swift
+library.matchingPrinter(vendor: "Creality", model: "Ender-3 Pro", nozzleDiameter: 0.4)
+```
+
+`nil` means that none fits, or that several fit equally, such as a plain and a high-flow nozzle of
+one size. Ask the person then, with `library.printers(vendor:model:)`.
 
 ## Use common settings
 
@@ -81,12 +110,11 @@ The settings screen shows a common setting only when the engine's settings schem
 (`schema.settings(for:)`), and offers tree supports only when the engine has the
 `.treeSupports` capability.
 
-The sample also sets one engine-native override. OrcaSlicer has a bed temperature for each
-kind of build plate, and `AppModel.configuration` sets `curr_bed_type` to the textured PEI
-plate, only when the engine's schema has that key. SlicerKit 0.6.0's engine needs it: with no
-plate named it takes the Cool Plate, which heats PLA to 35 °C and ABS not at all. Newer
-engines start with the plate OrcaSlicer's desktop app would, so the override goes once a
-release has one ([#144](https://github.com/h3ckman/SlicerKit/issues/144)).
+## Ask for the printer's pictures
+
+Many printers show a picture of the print on their screen, taken from the G-code. A printer's
+profile says which sizes and formats it wants (`printer.thumbnails`), so the sample passes them on
+in `configuration.thumbnails`.
 
 ## Estimate before slicing
 
@@ -137,7 +165,11 @@ the engine's name, version, and binary revision, the SlicerKit version, and the 
 a SHA-256 of the exact settings the engine sliced with.
 
 **Preview** opens the file in `PreviewScreen`, the same screen the G-code files use.
-**Share** is a `ShareLink`: `GCodeFile` is `Transferable`, so it goes to the share sheet as a
+
+**Share** appears only once the file has passed GCodeKit's check. `GCodeFile.check(for:)` in the
+sample gives `GCodeGuard` the printer's own bed and height, from its profile, and runs it on the
+finished file. A file that doesn't pass can't leave the app, and the screen says what's wrong with
+it. Share is a `ShareLink`: `GCodeFile` is `Transferable`, so it goes to the share sheet as a
 `.gcode` file.
 
 ## Read the G-code off the main actor
@@ -167,6 +199,11 @@ iPhone). Run it on a device: the simulator draws with the Mac's GPU.
 The preview draws with Sampo3D's wgpu renderer, GCodeKitUI's default. The benchmark
 measures GCodeKitUI's Metal renderer and then wgpu on the same plate, and the preview screen's
 toolbar has a menu to switch between them.
+
+*Slicing Benchmark* slices the chosen model for an Ender-3 Pro five times with each linked engine,
+in turns. It measures each slice's time and memory, checks every file, and says whether an engine
+gave the same file every time. It also shows how long the app took from its start to its first
+screen.
 
 ## About the bundled files
 

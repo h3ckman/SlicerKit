@@ -174,7 +174,16 @@ carry as they are. Engine-native overrides don't, because they name the old engi
 
 When no one printer fits, carrying throws ``ProfileLibrary/LookupError/notFound(kind:name:)``.
 Offer the other library's ``ProfileLibrary/printers(vendor:model:)`` then, or every printer when
-that's empty, as for a saved printer.
+that's empty, as for a saved printer. Several fit equally when a printer takes a plain and a
+high-flow nozzle of the same size, for one. Carry with the one the person picks, using
+``SlicingSession/Configuration/carried(to:for:)``:
+
+```swift
+let (carried, report) = try configuration.carried(to: otherLibrary, for: picked)
+```
+
+Leave the old printer in `configuration`, so that the report can name it. With either call, a process
+or filament that the person hasn't picked yet stays open.
 
 Translating whole profiles between engines is lossy by nature. Show the report to the person
 rather than switching silently.

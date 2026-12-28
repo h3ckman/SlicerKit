@@ -20,6 +20,7 @@ struct ContentView: View {
     @State private var gcodeSources: [GCodeSource] = [.example]
     @State private var isImportingGCode = false
     @State private var isBenchmarking = false
+    @State private var isBenchmarkingSlices = false
 
     var body: some View {
         NavigationSplitView(preferredCompactColumn: $compactColumn) {
@@ -30,6 +31,9 @@ struct ContentView: View {
                     }
                     ToolbarItem(placement: .secondaryAction) {
                         Button("Preview Benchmark", systemImage: "speedometer") { isBenchmarking = true }
+                    }
+                    ToolbarItem(placement: .secondaryAction) {
+                        Button("Slicing Benchmark", systemImage: "stopwatch") { isBenchmarkingSlices = true }
                     }
                 }
         } detail: {
@@ -50,6 +54,10 @@ struct ContentView: View {
             let source = GCodeSource(name: url.deletingPathExtension().lastPathComponent, url: url, isSecurityScoped: true)
             gcodeSources.append(source)
             selection = .gcode(source)
+        }
+        .onAppear { LaunchTime.firstScreenAppeared() }
+        .sheet(isPresented: $isBenchmarkingSlices) {
+            NavigationStack { SliceBenchmarkView() }
         }
         .sheet(isPresented: $isBenchmarking) {
             NavigationStack { BenchmarkView(sources: gcodeSources) }

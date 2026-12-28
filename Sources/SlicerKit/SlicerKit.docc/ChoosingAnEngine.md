@@ -65,7 +65,7 @@ a model format, in-memory meshes, or thumbnails, with
 
 SlicerKit, GCodeKit, GCodeKitUI, and the conformance kit are MPL-2.0. Each engine product
 carries its engine's license: OrcaSlicer and PrusaSlicer are AGPL-3.0, so an app that links
-`SlicerKitOrca` links AGPL-3.0 code and takes on its terms, including offering the
+`SlicerKitOrca` or `SlicerKitPrusa` links AGPL-3.0 code and takes on its terms, including offering the
 corresponding source to the people who use the app. ``EngineDescriptor/license`` reports each
 engine's SPDX identifier at run time. Decide which engines to ship with that in mind: an app
 that uses only GCodeKit, to read and preview G-code from any slicer, links no engine at all.
@@ -78,7 +78,10 @@ Write your slicing code against ``SlicingEngine``, not a concrete engine type:
   configuration keeps its intent when the person switches engines.
 - Check capabilities rather than engine identifiers before showing a feature.
 - Move a configuration to another engine with
-  ``SlicingSession/Configuration/carried(to:)``, and show its report.
+  ``SlicingSession/Configuration/carried(to:)``, or with
+  ``SlicingSession/Configuration/carried(to:for:)`` for a printer the person picked, and show its
+  report.
+- Say that an engine is a beta where people choose it: ``EngineDescriptor/isPrerelease``.
 - Build settings screens from ``SlicingEngine/settingsSchema``, which comes from the engine's
   own option registry, rather than from a list of keys in your app.
 

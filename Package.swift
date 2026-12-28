@@ -11,9 +11,10 @@ import PackageDescription
 // (engines/<id>/scripts/build-engine.sh), otherwise the published release its
 // engine.lock.json names (binary.url and binary.checksum), so the lock file is the one
 // place that says which binary SlicerKit ships. Without either, the product is left out
-// and the package still resolves. Binaries are Apple-only (Linux skips them), with iOS
-// slices so far: elsewhere the adapter builds and reports the engine unavailable.
-func engine(_ folder: String, binary: String, product: String) -> (products: [Product], targets: [Target]) {
+// and the package still resolves. Binaries are Apple-only (Linux skips them), for the platforms
+// given: elsewhere the adapter builds and reports the engine unavailable.
+func engine(_ folder: String, binary: String, product: String,
+            platforms: [Platform]) -> (products: [Product], targets: [Target]) {
     #if canImport(Darwin)
     let root = Context.packageDirectory + "/" + folder
     let binaryTarget: Target
@@ -27,18 +28,19 @@ func engine(_ folder: String, binary: String, product: String) -> (products: [Pr
     } else {
         return ([], [])
     }
+    var resources: [Resource] = [.process("Resources")]
+    if FileManager.default.fileExists(atPath: "\(root)/Sources/\(product)/Licenses") {
+        resources.append(.copy("Licenses"))  // the license texts the binary's framework lacks
+    }
     return (
         [.library(name: product, targets: [product])],
         [
             binaryTarget,
             .target(
                 name: product,
-                dependencies: ["SlicerKit", .target(name: binary, condition: .when(platforms: [.iOS]))],
+                dependencies: ["SlicerKit", .target(name: binary, condition: .when(platforms: platforms))],
                 path: "\(folder)/Sources/\(product)",
-                resources: [
-                    .copy("Licenses"),  // the license texts the binary's framework lacks
-                    .process("Resources"),
-                ]
+                resources: resources
             ),
             .testTarget(name: "\(product)Tests", dependencies: [.target(name: product), "SlicerKit", "GCodeKit", "SlicerKitConformance"],
                         path: "\(folder)/Tests/\(product)Tests"),
@@ -49,7 +51,13 @@ func engine(_ folder: String, binary: String, product: String) -> (products: [Pr
     #endif
 }
 
-let orca = engine("engines/orca", binary: "OrcaEngineCore", product: "SlicerKitOrca")
+let orca = engine("engines/orca", binary: "OrcaEngineCore", product: "SlicerKitOrca", platforms: [.iOS])
+let prusa = engine("engines/prusa", binary: "PrusaEngineCore", product: "SlicerKitPrusa", platforms: [.iOS, .macOS])
+// What an app with two slicers does, where both are there.
+let together: [Target] = orca.products.isEmpty || prusa.products.isEmpty ? [] : [
+    .testTarget(name: "EnginesTogetherTests", dependencies: ["SlicerKitOrca", "SlicerKitPrusa", "SlicerKit", "GCodeKit"],
+                path: "engines/Tests/EnginesTogetherTests"),
+]
 
 // GCodeKitUI's wgpu renderer: Sampo3D's renderer and its G-code layer (forge D-55, D-56), its
 // Sampo3DRender product, which carries the Sampo3DFFI binary and its C module Sampo3DRenderFFI.
@@ -100,7 +108,7 @@ let package = Package(
         .library(name: "SlicerKitABI", targets: ["SlicerKitABI"]),  // for engine authors
         .library(name: "GCodeKit", targets: ["GCodeKit"]),
         .library(name: "SlicerKitConformance", targets: ["SlicerKitConformance"]),  // for engine test targets
-    ] + ui.products + orca.products,
+    ] + ui.products + orca.products + prusa.products,
     dependencies: packages,
     targets: [
         // The engine ABI. abi/sk_engine.h is the canonical header (engines vendor abi/ as is);
@@ -128,7 +136,7 @@ let package = Package(
         // Writes the fixtures as STL files for tools outside Swift (not a product).
         .executableTarget(name: "conformance-fixtures", dependencies: ["SlicerKitConformance"]),
 
-        // Engine products (SlicerKitOrca now, SlicerKitPrusa in M2) come from engine(_:binary:product:) above.
+        // Engine products (SlicerKitOrca, SlicerKitPrusa) come from engine(_:binary:product:) above.
 
         // A tiny MPL-2.0 C engine with deterministic fake G-code, for tests (not a product).
         .target(
@@ -137,11 +145,11 @@ let package = Package(
             path: "Tests/TestEngine",
             linkerSettings: [.linkedLibrary("m", .when(platforms: [.linux]))]
         ),
-        .testTarget(name: "SlicerKitTests", dependencies: ["SlicerKit", "SKTestEngine"]),
+        .testTarget(name: "SlicerKitTests", dependencies: ["SlicerKit", "SlicerKitABI", "SKTestEngine"]),
         .testTarget(name: "SlicerKitABITests",
                     dependencies: ["SlicerKit", "SlicerKitABI", "SKTestEngine", "SlicerKitConformance"]),
         .testTarget(name: "SlicerKitConformanceTests", dependencies: ["SlicerKitConformance", "SlicerKit", "SKTestEngine"]),
         .testTarget(name: "GCodeKitTests", dependencies: ["GCodeKit"]),
-    ] + ui.targets + orca.targets,
+    ] + ui.targets + orca.targets + prusa.targets + together,
     cLanguageStandard: .c11
 )

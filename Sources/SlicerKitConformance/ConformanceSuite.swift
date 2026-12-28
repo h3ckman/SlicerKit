@@ -453,7 +453,7 @@ final class Runner: @unchecked Sendable {
             // Every shared choice the engine has a value for, off included.
             for (common, choices) in Self.commonChoices where common != .brimWidth {
                 let targets = schema.settings(for: common)
-                let mapped = Set(targets.flatMap(\.options).compactMap(\.common))
+                let mapped = Set(targets.flatMap(\.options).flatMap(\.commons))
                 let switched = common == .supports && targets.contains { $0.kind == .bool }
                 for choice in choices.sorted() where mapped.contains(choice) || (switched && choice == "off") {
                     try await readBack(common, .choice(choice))

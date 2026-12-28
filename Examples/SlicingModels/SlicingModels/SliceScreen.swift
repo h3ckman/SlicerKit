@@ -9,8 +9,8 @@ struct SliceScreen: View {
     var body: some View {
         Group {
             if appModel.input == nil {
-                ContentUnavailableView("Choose a Model and Profiles", systemImage: "square.stack.3d.up",
-                                       description: Text("Pick a model, then a printer, process, and filament."))
+                ContentUnavailableView("Not Ready to Slice", systemImage: "square.stack.3d.up",
+                                       description: Text("Still to choose: \(appModel.missing.formatted(.list(type: .and)))."))
             } else {
                 Form {
                     InputSection()

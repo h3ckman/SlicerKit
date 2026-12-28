@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
+import GCodeKit
 import SlicerKit
 import SwiftUI
 
-/// The sliced file: the engine's estimate of the print, a preview and a share button, the
-/// warnings, and where the file came from.
+/// The sliced file: the engine's estimate of the print, a preview, a share button once the file
+/// has passed its check, the warnings, and where the file came from.
 struct ResultSections: View {
     let result: SliceResult
 
     private var file: GCodeFile { result.file }
+    private var printerName: String { result.printerName }
 
     var body: some View {
         Section("Print") {
@@ -18,8 +20,23 @@ struct ResultSections: View {
             NavigationLink(value: result.preview) {
                 Label("Preview", systemImage: "cube.transparent")
             }
-            // GCodeFile is Transferable, so it goes straight to the share sheet as a .gcode file.
-            ShareLink(item: file, preview: SharePreview(file.url.lastPathComponent, image: Image(systemName: "doc.text")))
+            // A file leaves the app only after the check: it's what a printer will do, as it stands.
+            if result.check.isPassing {
+                Label("Checked for \(printerName)", systemImage: "checkmark.shield.fill").foregroundStyle(.green)
+                // GCodeFile is Transferable, so it goes straight to the share sheet as a .gcode file.
+                ShareLink(item: file, preview: SharePreview(file.url.lastPathComponent, image: Image(systemName: "doc.text")))
+            }
+        }
+        if !result.check.isPassing {
+            Section {
+                ForEach(result.check.failures, id: \.self) { issue in
+                    Label(issue.message, systemImage: "xmark.shield.fill").foregroundStyle(.red)
+                }
+            } header: {
+                Text("Not Safe to Print")
+            } footer: {
+                Text("The file didn't pass the check for \(printerName), so it can't be shared.")
+            }
         }
         if !file.warnings.isEmpty {
             Section("Warnings") {

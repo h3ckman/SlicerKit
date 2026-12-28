@@ -15,12 +15,29 @@ Nothing guarantees that a phone slices every model well. Modern Apple chips are 
 - `os_proc_available_memory()` is iOS-only (not macOS) and returns 0 once the app is over its limit.
 
 **Safeguards in SlicerKit**
-1. **Estimate first.** `session.estimate()` counts triangles and objects, applies a per-feature cost model (tree supports, Arachne walls, painted regions) calibrated from device benchmarks, and compares the expected peak with `os_proc_available_memory()`. Apps show the result before slicing a big plate.
+1. **Estimate first.** `session.estimate()` counts triangles and objects, applies a per-feature cost model (tree supports, Arachne walls, painted regions) calibrated from device benchmarks, and compares the expected peak with `os_proc_available_memory()`. Apps show the result before slicing a big plate. PrusaSlicer's estimate against what slices took is below.
 2. **Triangle budget.** A 0.4 mm nozzle can't print detail finer than roughly its width, so scans get decimated before slicing (target: a few hundred thousand triangles per object; tune in M2). The budget is a setting, not a hard-coded number.
 3. **Instances, not copies.** Identical objects are sliced once and placed as instances.
 4. **Free early.** Release libslic3r's print and model state before parsing the G-code back; GCodeKit streams the file instead of loading it whole.
 5. **Watch pressure.** A memory-pressure source cancels the slice cleanly with `.insufficientMemory` and a suggestion (decimate, fewer objects, supports off) instead of letting the system end the app.
 6. **Bigger jobs elsewhere, optionally.** Apps can send a job that won't fit to desktop OrcaSlicer on a Mac. It's the app's choice; SlicerKit never uploads anything.
+
+**PrusaSlicer's estimate, checked** on a Mac with six threads (2026-12-28), for a CORE One with its default profiles. It's at least the highest of the runs measured here, and it isn't a promise for every plate: thin walls or many small parts at high infill, and ironing whole layers, can take far more, and hollow parts less ([SlicerKit#158](https://github.com/h3ckman/SlicerKit/issues/158)). No phone has confirmed it yet, and [`engines/prusa-build-notes.md`](engines/prusa-build-notes.md) has all the slices that it's fitted to, how far their runs were apart, and what it doesn't count; these are some of them.
+
+| Plate | Takes | Estimate |
+|---|---|---|
+| Small part: a 20 mm ball, 6,240 triangles | 107 MB | 216 MB |
+| Dense model: a 50 mm ball, 998,000 triangles | 714 MB | 1,200 MB |
+| Full plate: nine 60 mm balls | 1,192 MB | 2,023 MB |
+| Full plate with organic supports | 1,358 MB | 2,899 MB |
+| Small part with large supports: an 80 mm top on a thin leg, organic | 617 MB | 925 MB |
+| The same with snug supports | 98 MB | 193 MB |
+| Scan: a 100 mm ball with a rough surface, 638,400 triangles | 1,847 MB | 2,513 MB |
+| Fuzzy skin: a 200 mm cube, 308 MB without it | 1,167 MB | 1,614 MB |
+| Gyroid infill at 15%: a 100 mm cube | 1,698 MB | 2,090 MB |
+| Gyroid infill at 15%: a 200 mm cube, too much for a phone | 11,036 MB | 15,391 MB |
+
+A cancel takes effect within half a second, also late: on the full plate at most 0.45 s, while the G-code is prepared, and mostly under 0.01 s, with or without large pictures.
 
 ## G-code preview
 Parsing and previewing grow with the move count, not the model. GCodeKit keeps about 40 bytes per move. GCodePreview uploads 28 bytes per move to the GPU once, and scrubbing, recoloring and orbiting never add more. A 1.3-million-move plate needs about 90 MB in all, a 4.8-million-move plate about 320 MB. Loading a file can be cancelled. RealityKit's `LowLevelMesh` would need 472 bytes per move, 1.9 GB for the larger plate (SK-31, `benchmarks.md`).
@@ -43,7 +60,7 @@ iOS apps can't move the engine into a helper process, so a crash in libslic3r is
 
 ## Two engines in one app
 - Linking both official engines costs app size (each engine binary is recorded per release) and some clean, file-backed code memory, which the system can drop under pressure. Only the engine that's slicing allocates working memory.
-- Never slice with two engines at once: each has its own oneTBB thread pool, and memory is the limit. A cross-engine comparison slices one after the other.
+- Two engines never slice at once: each has its own oneTBB thread pool, and memory is the limit. SlicerKit sees to it: a job waits until any other is done, whichever engine it's for, and can be cancelled while it waits.
 - Budgets below apply per engine; the cross-engine report shows where they differ.
 
 ## Size and startup

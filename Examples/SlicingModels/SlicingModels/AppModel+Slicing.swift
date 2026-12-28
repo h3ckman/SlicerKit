@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import Foundation
+import GCodeKit
 import SlicerKit
 import UIKit
 
@@ -30,10 +31,13 @@ enum SliceState {
     case failed(Failure)
 }
 
-/// A finished slice: the file with its statistics and provenance, and a source for the
-/// preview screen.
+/// A finished slice: the file with its statistics and provenance, what the check found in it,
+/// and a source for the preview screen.
 struct SliceResult {
     let file: GCodeFile
+    /// Only a file that passes can be shared.
+    let check: GCodeGuard.Report
+    let printerName: String
     let preview: GCodeSource
 }
 
@@ -110,7 +114,7 @@ extension AppModel {
             self.session = session
             try session.process(requests: [.gcode(to: output)])
             if isCancelRequested { session.cancel() }
-            slice = try await follow(session, name: name)
+            slice = try await follow(session, input, name: name)
         } catch {
             slice = .failed(Failure(error))
         }
@@ -118,7 +122,7 @@ extension AppModel {
 
     /// Reads the session's outputs until the request ends, updating `slice` with each stage
     /// and fraction, and returns how it ended.
-    private func follow(_ session: SlicingSession, name: String) async throws -> SliceState {
+    private func follow(_ session: SlicingSession, _ input: SliceInput, name: String) async throws -> SliceState {
         var stage: SlicingSession.Stage?
         var file: GCodeFile?
         var failure: Failure?
@@ -141,7 +145,8 @@ extension AppModel {
                     return .failed(Failure(SlicingSession.Error.engine(message: String(localized: "The engine finished without a G-code file."))))
                 }
                 let preview = GCodeSource(name: name, url: file.url, isSecurityScoped: false)
-                return .finished(SliceResult(file: file, preview: preview))
+                let check = try await file.check(for: input.configuration.printer)
+                return .finished(SliceResult(file: file, check: check, printerName: input.configuration.printer?.name ?? "", preview: preview))
             default:
                 // Warnings arrive here as they happen; the finished file carries them too.
                 continue
@@ -176,5 +181,16 @@ extension AppModel {
         guard backgroundTask != .invalid else { return }
         UIApplication.shared.endBackgroundTask(backgroundTask)
         backgroundTask = .invalid
+    }
+}
+
+extension GCodeFile {
+    /// Checks the file against the printer it was sliced for: the bed and the height come from the
+    /// printer's profile, and the rest (nozzle, filament) from what the slicer wrote in the file.
+    func check(for printer: PrinterProfile?) async throws -> GCodeGuard.Report {
+        var limits = GCodeGuard.Configuration()
+        limits.bedShape = printer?.bedOutline
+        limits.maximumZ = printer?.printableHeight
+        return try await GCodeGuard(configuration: limits).check(contentsOf: url)
     }
 }

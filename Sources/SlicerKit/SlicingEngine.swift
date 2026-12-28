@@ -76,6 +76,13 @@ public struct EngineDescriptor: Sendable, Hashable, Codable {
     public var profileFormat: String?
     public var capabilities: Set<EngineCapability>
 
+    /// Whether this is a beta or another early version: its ``version`` has a part after the
+    /// number, as in `"3.0.0-beta1"`. Tell people before they slice with it.
+    public var isPrerelease: Bool {
+        // What follows a "+" is build metadata (Semantic Versioning, items 9 and 10).
+        version.prefix { $0 != "+" }.contains("-")
+    }
+
     public init(id: String, name: String, version: String, revision: Int, license: String,
                 upstream: Upstream? = nil, profileFormat: String? = nil,
                 capabilities: Set<EngineCapability>) {

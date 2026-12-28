@@ -9,33 +9,53 @@ extension SlicingSession.Configuration {
     /// Translating whole profiles between engines is lossy by nature, so apps show the
     /// report rather than pretend otherwise (docs/engines.md › Profiles and G-code dialects).
     ///
+    /// A process or filament that isn't picked yet stays open. A configuration without a printer
+    /// has none to change: only what means the same in every slicer carries.
+    ///
     /// - Throws: ``ProfileLibrary/LookupError/notFound(kind:name:)`` when the library has no match
     ///   for the printer (``ProfileLibrary/matchingPrinter(for:)``), also when several fit
-    ///   equally, or no process or filament for it.
+    ///   equally, or no process or filament for it. Let the person choose from
+    ///   ``ProfileLibrary/printers(vendor:model:)`` then, and carry with ``carried(to:for:)``.
     public func carried(to library: ProfileLibrary) throws(ProfileLibrary.LookupError) -> (Self, CarryReport) {
-        var carried = Self()
-        carried.common = common
-        carried.labelsObjects = labelsObjects
-        carried.thumbnails = thumbnails
-        carried.maximumThreadCount = maximumThreadCount
-        var report = CarryReport(substitutions: [], droppedOverrides: overrides)
-
-        guard let printer, let process, let filament else {
-            return (carried, report)
-        }
+        guard let printer else { return carriedWithoutProfiles() }
         guard let newPrinter = library.matchingPrinter(for: printer) else {
             throw .notFound(kind: .printer, name: printer.name)
         }
-        let newProcess = try library.nearestProcess(to: process, for: newPrinter)
-        let newFilament = try library.nearestFilament(to: filament, for: newPrinter)
-        let pairs: [(CarryReport.Substitution.Kind, String, String)] = [
-            (.printer, printer.name, newPrinter.name), (.process, process.name, newProcess.name),
-            (.filament, filament.name, newFilament.name),
+        return try carried(to: library, for: newPrinter)
+    }
+
+    /// Moves this configuration to a printer of another library, one that the person chose:
+    /// ``carried(to:)`` without the search for the printer, and with the same report.
+    ///
+    /// Call it on the configuration as it was, with the old slicer's printer still in it. A
+    /// process or filament that isn't picked yet stays open. A configuration without a printer has
+    /// none to change: only what means the same in every slicer carries.
+    ///
+    /// - Throws: ``ProfileLibrary/LookupError/notFound(kind:name:)`` when `newPrinter` isn't one of
+    ///   the library's, or when the library has no process or filament for it.
+    public func carried(to library: ProfileLibrary,
+                        for newPrinter: PrinterProfile) throws(ProfileLibrary.LookupError) -> (Self, CarryReport) {
+        guard library.printers.contains(newPrinter) else {
+            throw .notFound(kind: .printer, name: newPrinter.name)
+        }
+        guard let printer else { return carriedWithoutProfiles() }
+        var (carried, report) = carriedWithoutProfiles()
+        let newProcess = try process.map { (old) throws(ProfileLibrary.LookupError) in try library.nearestProcess(to: old, for: newPrinter) }
+        let newFilament = try filament.map { (old) throws(ProfileLibrary.LookupError) in try library.nearestFilament(to: old, for: newPrinter) }
+        let pairs: [(CarryReport.Substitution.Kind, String?, String?)] = [
+            (.printer, printer.name, newPrinter.name), (.process, process?.name, newProcess?.name),
+            (.filament, filament?.name, newFilament?.name),
         ]
-        report.substitutions = pairs.filter { $0.1 != $0.2 }.map { .init(kind: $0.0, from: $0.1, to: $0.2) }
-        if library.source == printer.source {
-            report.droppedOverrides = [:]
+        report.substitutions = pairs.compactMap { kind, from, to in
+            guard let from, let to, from != to else { return nil }
+            return .init(kind: kind, from: from, to: to)
+        }
+        // The overrides came with the process and the filament. The printer doesn't tell whose
+        // they are: an app may have set the new one already.
+        let sources = [process?.source, filament?.source].compactMap(\.self)
+        if !sources.isEmpty, sources.allSatisfy({ $0 == library.source }) {
             carried.overrides = overrides
+            report.droppedOverrides = [:]
         }
         carried.printer = newPrinter
         carried.process = newProcess
@@ -43,7 +63,17 @@ extension SlicingSession.Configuration {
         return (carried, report)
     }
 
-    /// What ``carried(to:)`` changed.
+    /// What means the same in every slicer, and the rest in the report.
+    private func carriedWithoutProfiles() -> (Self, CarryReport) {
+        var carried = Self()
+        carried.common = common
+        carried.labelsObjects = labelsObjects
+        carried.thumbnails = thumbnails
+        carried.maximumThreadCount = maximumThreadCount
+        return (carried, CarryReport(substitutions: [], droppedOverrides: overrides))
+    }
+
+    /// What ``carried(to:)`` and ``carried(to:for:)`` changed.
     public struct CarryReport: Sendable, Hashable {
         /// A profile that has no same-named counterpart, and the one chosen instead.
         public struct Substitution: Sendable, Hashable {

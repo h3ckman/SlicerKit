@@ -29,7 +29,7 @@ extension SlicingEngine {
         try configuration.checkProfiles(for: descriptor.id)
         let library = nativeEngine.library
         return try await EngineThread.run(named: "SlicerKit settings (\(descriptor.id))") {
-            let instance = try EngineInstance(library: library, maximumThreadCount: 1)
+            let instance = try EngineInstance(library: library)
             let schema = try instance.settingsSchema()
             return schema.commonValues(in: try instance.resolvedSettings(for: configuration).settings.values)
         }

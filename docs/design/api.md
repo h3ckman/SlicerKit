@@ -97,6 +97,8 @@ public final class SlicingSession: Sendable {
         /// Moves the common settings to another engine's library: matching printer,
         /// nearest process and filament; the report lists what didn't carry.
         public func carried(to library: ProfileLibrary) throws -> (Configuration, CarryReport)
+        /// The same, to the printer the person chose when several fit.
+        public func carried(to library: ProfileLibrary, for newPrinter: PrinterProfile) throws -> (Configuration, CarryReport)
     }
 
     public enum Request: Sendable, Hashable {
@@ -221,7 +223,7 @@ SlicerKit is the one layer between an app and a slicer. **An app asks SlicerKit,
 | looks at the settings | `commonSettings(for:)` for the values the choice comes with, where a missing one is the profile's own; `settingsSchema` for every setting's label, limits and choices |
 | changes a setting | `Configuration.common` for the 13 shared settings, `Configuration.overrides` for any other, under its key in the schema |
 | slices, watches or stops | `estimate()` (will it fit in memory?), `process(requests:)`, `outputs`, `progress`, `cancel()` |
-| switches to another slicer | `carried(to:)`, and shows the report of what changed on the way. When it finds no one printer that fits, it throws: offer `printers(vendor:model:)` of the other library |
+| switches to another slicer | `carried(to:)`, and shows the report of what changed on the way. When it finds no one printer that fits, it throws: offer `printers(vendor:model:)` of the other library, then `carried(to:for:)` with the one they pick, on the configuration as it was |
 | previews, exports or prints the result | GCodeKit's `GCodeDocument` and `GCodeGuard` |
 
 **What an app never does itself:**
