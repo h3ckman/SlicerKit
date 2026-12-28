@@ -14,9 +14,9 @@ struct SliceTurnTests {
     let second = NativeEngine(entryPoint: { OpaquePointer(sk_test_engine($0)) }, resources: .main)
 
     /// A slice that has begun, and lasts until ``letGo()``.
-    func heldSession() async throws -> SlicingSession {
+    func heldSession(entryPoint: NativeEngine.EntryPoint = { _ in SliceTurnTests.held }) async throws -> SlicingSession {
         Self.lock.withLock { Self.gate = DispatchSemaphore(value: 0) }
-        let running = try session(NativeEngine(entryPoint: { _ in SliceTurnTests.held }, resources: .main))
+        let running = try session(NativeEngine(entryPoint: entryPoint, resources: .main))
         while running.progress.completedUnitCount == 0 { try await Task.sleep(for: .milliseconds(2)) }
         return running
     }
@@ -45,6 +45,30 @@ struct SliceTurnTests {
             }
         }
         throw CancellationError()
+    }
+
+    /// The test engine, with a `job_run` that fails at once. Never changed once made.
+    nonisolated(unsafe) private static let failing: OpaquePointer = {
+        let table = UnsafeMutablePointer<sk_engine_vtable>.allocate(capacity: 1)
+        table.initialize(to: sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee)
+        table.pointee.job_run = { _, _, _, _ in SK_ERR_INTERNAL }
+        return OpaquePointer(table)
+    }()
+
+    @Test("Waiting for a slice to begin ends when it fails", .timeLimit(.minutes(1)))
+    func heldSessionThatFails() async throws {
+        await #expect(throws: SlicingSession.Error.self) { _ = try await heldSession { _ in SliceTurnTests.failing } }
+        #expect(try await !isCancelled(session(second)))
+    }
+
+    @Test("Waiting for a slice to begin ends with the test, and the slice does too", .timeLimit(.minutes(1)))
+    func heldSessionInACancelledTest() async throws {
+        let test = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            _ = try await heldSession()
+        }
+        await #expect(throws: CancellationError.self) { try await test.value }
+        #expect(try await !isCancelled(session(second)), "the next slice gets its turn")
     }
 
     @Test("A job for one slicer waits while the other works")
