@@ -259,7 +259,7 @@ struct MemoryOutlookTests {
 
     /// The same reading for `times` checks.
     private func read(_ available: Int64, times: Int = 5, _ outlook: inout MemoryOutlook) {
-        for _ in 0..<times { outlook.read(available * Self.megabyte) }
+        for _ in 0..<times { outlook.read(available * Self.megabyte, at: .now) }
     }
 
     @Test("It stops when the stage couldn't take as much again")

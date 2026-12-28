@@ -40,7 +40,15 @@ public struct NativeEngine: SlicingEngine {
     /// Use this when the resources are a folder inside a bundle, as with a SwiftPM resource
     /// copied with `.copy(_:)`.
     public init(entryPoint: EntryPoint, resourcesDirectory: URL?) {
-        library = NativeLibrary(entryPoint: entryPoint, resourcesDirectory: resourcesDirectory)
+        self.init(entryPoint: entryPoint, resourcesDirectory: resourcesDirectory, growsListFrom: nil)
+    }
+
+    /// Creates an engine that keeps what it writes in one list, which grows until the G-code is done.
+    ///
+    /// - Parameter growsListFrom: How far a slice is, from 0 to 1, when the list begins. The
+    ///   engine reports progress while it grows. See `MemoryOutlook`.
+    package init(entryPoint: EntryPoint, resourcesDirectory: URL?, growsListFrom: Double?) {
+        library = NativeLibrary(entryPoint: entryPoint, resourcesDirectory: resourcesDirectory, growsListFrom: growsListFrom)
     }
 
     /// The engine's identity. When the engine is unavailable this is a placeholder whose
@@ -105,6 +113,8 @@ package final class NativeLibrary: @unchecked Sendable {
     let descriptor: EngineDescriptor
     let availability: EngineAvailability
     package let resourcesDirectory: URL?
+    /// How far a slice is when the engine begins a list that grows until the G-code is written.
+    let growsListFrom: Double?
     /// The binary's entry point, for the conformance kit's ABI checks.
     package let entryPoint: NativeEngine.EntryPoint
     /// The raw `info_json`, kept for tests and the conformance kit.
@@ -134,8 +144,9 @@ package final class NativeLibrary: @unchecked Sendable {
         if let schema { self.schema = schema } else { schemaUnsupported = true }
     }
 
-    init(entryPoint: NativeEngine.EntryPoint, resourcesDirectory: URL?) {
+    init(entryPoint: NativeEngine.EntryPoint, resourcesDirectory: URL?, growsListFrom: Double? = nil) {
         self.resourcesDirectory = resourcesDirectory
+        self.growsListFrom = growsListFrom
         self.entryPoint = entryPoint
         let placeholder = EngineDescriptor(id: "", name: "Unavailable engine", version: "", revision: 0,
                                            license: "", capabilities: [])

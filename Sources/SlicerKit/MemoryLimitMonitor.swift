@@ -23,7 +23,7 @@ struct MemoryOutlook {
     private var afterGCode: Int64?
 
     /// Takes what the app may still use, in bytes, at each `MemoryLimitMonitor.interval`.
-    mutating func read(_ available: Int64) {
+    mutating func read(_ available: Int64, at time: ContinuousClock.Instant) {
         if available > 0 { isKnown = true }
         latest.append(available)
         if latest.count > 5 { latest.removeFirst() }
@@ -92,7 +92,7 @@ final class MemoryLimitMonitor: @unchecked Sendable {
         guard timer == nil, let available = read() else { return nil }
         outlook.startOver()
         hasGCodeProgress.exchange(false)
-        outlook.read(available)
+        outlook.read(available, at: .now)
         if outlook.isLow {
             handler()
         } else {
@@ -123,7 +123,7 @@ final class MemoryLimitMonitor: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard let timer, let available = read() else { return }
-        outlook.read(available)
+        outlook.read(available, at: .now)
         if hasGCodeProgress.exchange(false) { outlook.gcodeProgress() }
         guard outlook.isLow else { return }
         timer.cancel()
