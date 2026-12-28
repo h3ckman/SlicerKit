@@ -83,19 +83,23 @@ arranging isn't in this beta's core.
 ### Plan for memory
 
 The engine estimates a plate's peak memory itself (the `estimate` capability), from the triangles,
-the walls, the layers, the infill and the supports. It keeps the whole G-code in memory while it
-slices, so what makes many moves takes the most. Three things stand out:
+the walls, the layers, the infill, the supports and the settings that cut walls into short moves. It
+keeps the whole G-code in memory while it slices, so what makes many moves takes the most:
 
 - **Gyroid and honeycomb infill in a large part.** At 15%, a cube of 200 mm takes 0.3 GB with grid
-  infill, 3.6 GB with honeycomb and 8.9 GB with gyroid, too much for a phone.
-- **Organic supports under a large area.** They're the largest cost apart from the infill: a top of
-  180 mm on a thin leg, 200 mm high, takes 2.6 GB.
+  infill, 3.6 GB with honeycomb and 9 to 11 GB with gyroid, too much for a phone.
 - **A rough surface,** as on a 3D scan. A rough ball of 100 mm takes two to three times as much as a
-  smooth one.
+  smooth one, and 3.2 GB in layers of 0.1 mm.
+- **Supports under a large area,** organic ones or with the honeycomb pattern: a top of 180 mm on a
+  thin leg, 200 mm high, takes 2.6 or 2.7 GB. With the usual lines it takes 0.2 GB.
+- **Fuzzy skin, scarf seams along whole walls, and ironing of all solid surfaces.** On the cube of
+  200 mm, fuzzy skin takes 1.2 GB and such seams 1.4 GB, instead of 0.3 GB.
 
-These were measured on a Mac. The estimate counts all three, and it was never below what a slice
-took. Call `estimate()` before slicing a big plate, and see *Keeping memory in check* in
-SlicerKit's documentation for what to do when it doesn't fit.
+These were measured on a Mac. The estimate counts them all, with room for the difference between
+runs: it's at least the highest of the runs measured here. It tells you which plates clearly won't
+fit, and it isn't a promise that the others do. Call `estimate()` before slicing a big plate, and see
+*Keeping memory in check* in SlicerKit's documentation for what to do when it doesn't fit, and for
+what happens when memory runs low during a slice.
 
 ### Know what's left out
 

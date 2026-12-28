@@ -182,8 +182,8 @@ high-flow nozzle of the same size, for one. Carry with the one the person picks,
 let (carried, report) = try configuration.carried(to: otherLibrary, for: picked)
 ```
 
-Leave the old printer in `configuration`, so that the report can name it. A process or filament that
-the person hasn't picked yet stays open.
+Leave the old printer in `configuration`, so that the report can name it. With either call, a process
+or filament that the person hasn't picked yet stays open.
 
 Translating whole profiles between engines is lossy by nature. Show the report to the person
 rather than switching silently.
