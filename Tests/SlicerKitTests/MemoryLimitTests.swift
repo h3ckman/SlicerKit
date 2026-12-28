@@ -268,12 +268,17 @@ struct MemoryLimitTests {
             await withCheckedContinuation { continuation in
                 Thread.detachNewThread {
                     Self.begun.wait()
-                    let sides = [Memory(0), Memory(0)]
-                    DispatchQueue.concurrentPerform(iterations: 2) { side in
+                    let sides = [Memory(0), Memory(0)], done = DispatchSemaphore(value: 0)
+                    /// Runs `work` once the other side is there too, so both come at once.
+                    @Sendable func meet(_ side: Int, _ work: () -> Void) {
                         sides[side].available = 1
-                        while sides[1 - side].available == 0 {}      // both at once
-                        if side == 0 { session.cancel() } else { session.state.cancel(.memoryLimit) }
+                        while sides[1 - side].available == 0 { sched_yield() }
+                        work()
+                        done.signal()
                     }
+                    Thread.detachNewThread { meet(0) { session.cancel() } }
+                    meet(1) { session.state.cancel(.memoryLimit) }
+                    for _ in 0..<2 { done.wait() }
                     Self.letGo.signal()
                     continuation.resume()
                 }
