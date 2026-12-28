@@ -787,13 +787,14 @@ extension SlicingSession {
             let base = Int64(index) * 1_000
             let lastStage = LockedValue<String?>(nil)
             let stageInterval = LockedValue<Instrumentation.Interval?>(nil)
-            let observer = JobObserver(engineID: descriptor.id) { [continuation, progress] fraction, stage in
+            let observer = JobObserver(engineID: descriptor.id) { [continuation, progress, limitMonitor] fraction, stage in
                 let fraction = min(max(fraction, 0), 1)
                 progress.completedUnitCount = base + Int64(fraction * 1_000)
                 if let stage, lastStage.exchange(stage) != stage {
                     stageInterval.exchange(Instrumentation.Interval("Stage", stage))?.end()
                     continuation.yield(.requestProgressInfo(request, ProgressInfo(stage: Stage(rawValue: stage))))
                 }
+                if stage == Stage.gcode.rawValue { limitMonitor?.gcodeProgress() }
                 continuation.yield(.requestProgress(request, fractionComplete: fraction))
             }
             // A job holds its models from the start, so it's made, run and destroyed in its turn.

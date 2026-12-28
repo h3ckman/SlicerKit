@@ -98,9 +98,8 @@ struct MemoryLimitTests {
 
     @Test("At the floor or above it, a slice goes on", arguments: [MemoryOutlook.floor, plenty])
     func aboveTheFloor(available: Int64) async throws {
-        let memory = Memory(Self.plenty)
-        let outcome = try await outcome(session(memory, layerDelay: 3)) { memory.available = available }
-        #expect(outcome == (nil, false))
+        let memory = Memory(available)
+        #expect(try await outcome(session(memory, layerDelay: 3)) == (nil, false))
         #expect(memory.readCount > 2, "it's asked for again while the slice runs")
     }
 

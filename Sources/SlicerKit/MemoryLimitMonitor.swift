@@ -12,19 +12,40 @@ struct MemoryOutlook {
     /// Whether a reading was above 0. Before that, 0 says that the process isn't an app; after it,
     /// that the app is over its limit (`os/proc.h`).
     private(set) var isKnown = false
-    private var available: Int64 = 0
+    /// The latest readings, newest last. A list that grows is in memory twice while it moves to a
+    /// bigger place. That passes within a few readings, so the highest of them is what stays.
+    private var latest: [Int64] = []
+    /// What was there when the engine began to write the G-code.
+    private var beforeGCode: Int64?
+    /// What will be left when that's done.
+    private var afterGCode: Int64?
 
-    /// Takes what the app may still use, in bytes.
+    /// Takes what the app may still use, in bytes, at each `MemoryLimitMonitor.interval`.
     mutating func read(_ available: Int64) {
         if available > 0 { isKnown = true }
-        self.available = available
+        latest.append(available)
+        if latest.count > 5 { latest.removeFirst() }
     }
 
-    /// The engine reported progress in the stage that writes the G-code.
-    mutating func gcodeProgress() {}
+    /// The engine reported progress in the stage that writes the G-code. OrcaSlicer keeps every move in
+    /// a list until then, and at the end adds about as many again in one step: up to 1.6 GB in 0.2 s,
+    /// which a cancel can't interrupt. So what the stage has taken so far, it has to be able to take once
+    /// more. It reports no progress in that step, so that isn't counted itself.
+    mutating func gcodeProgress() {
+        guard let available = latest.max() else { return }
+        let before = max(beforeGCode ?? available, available)
+        beforeGCode = before
+        afterGCode = available - (before - available)
+    }
 
     var isLow: Bool {
-        isKnown && available < Self.floor
+        guard isKnown, let available = latest.last else { return false }
+        return min(available, afterGCode ?? available) < Self.floor
+    }
+
+    /// Forgets the last slice, but not that the readings mean something.
+    mutating func startOver() {
+        (latest, beforeGCode, afterGCode) = ([], nil, nil)
     }
 }
 
@@ -49,6 +70,9 @@ final class MemoryLimitMonitor: @unchecked Sendable {
     private let lock = NSLock()
     private var timer: (any DispatchSourceTimer)?
     private var outlook = MemoryOutlook()
+    /// Whether the engine reported progress in the G-code stage since the last check. It isn't under
+    /// `lock`: the engine's thread would wait for a `handler` that may wait for the engine.
+    private let hasGCodeProgress = LockedValue(false)
 
     init(reading: @escaping Reading, handler: @escaping @Sendable () -> Void) {
         read = reading
@@ -64,6 +88,8 @@ final class MemoryLimitMonitor: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard timer == nil, let available = read() else { return nil }
+        outlook.startOver()
+        hasGCodeProgress.exchange(false)
         outlook.read(available)
         if outlook.isLow {
             handler()
@@ -78,6 +104,12 @@ final class MemoryLimitMonitor: @unchecked Sendable {
         return outlook.isKnown ? available : nil
     }
 
+    /// Call it when the engine reports progress in the stage that writes the G-code. The next check
+    /// takes it into account.
+    func gcodeProgress() {
+        hasGCodeProgress.exchange(true)
+    }
+
     func stop() {
         lock.lock()
         defer { lock.unlock() }
@@ -90,6 +122,7 @@ final class MemoryLimitMonitor: @unchecked Sendable {
         defer { lock.unlock() }
         guard let timer, let available = read() else { return }
         outlook.read(available)
+        if hasGCodeProgress.exchange(false) { outlook.gcodeProgress() }
         guard outlook.isLow else { return }
         timer.cancel()
         self.timer = nil
