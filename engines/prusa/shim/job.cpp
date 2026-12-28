@@ -683,7 +683,7 @@ struct Corners {
 
 /// What an infill pattern takes beyond its straight lines, in bytes, for a part with this much
 /// space inside in cubic millimeters, and with outlines of this length in all its layers. The
-/// patterns that aren't named here are straight lines.
+/// patterns that aren't named here are straight lines, which job_estimate counts by their length.
 static double pattern_bytes(const std::string &pattern, double inside, double density, double layer, double nozzle,
                             double outline, double corners_per_millimeter) {
     const double area = inside / layer;                 // of all the layers
@@ -728,7 +728,7 @@ struct Surfaces {
     }
 
     /// The space inside. Each surface counts by itself, so that two that face opposite ways don't
-    /// cancel out.
+    /// cancel out. A cavity is added too, so a hollow part comes out too high.
     double inside() const {
         double sum = 0;
         for (const auto &[surface, volume] : volumes) sum += std::abs(volume);
@@ -836,7 +836,8 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
                 added += part.copies * seams / number("scarf_seam_max_segment_length") * 900;
             }
             // Where a surface slopes gently, the solid layers below it are a ring in every layer, with a
-            // short line across it at each step. Ironing's steps are the smallest.
+            // short line across it at each step. Ironing's steps are the smallest. Layers that PrusaSlicer
+            // irons whole, upright walls too, take more than this counts.
             if (is_on("ironing") && choice("ironing_type") == "solid" && number("ironing_spacing") > 0) {
                 const double thickness = std::max({layer * count("top_solid_layers"), layer * count("bottom_solid_layers"),
                                                    number("top_solid_min_thickness"), number("bottom_solid_min_thickness"), layer});
@@ -867,9 +868,11 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
         // PrusaSlicer 3.0 keeps the whole G-code in memory, with a record of every move beside it, so
         // what counts is how many moves the settings make. The numbers are a fit to slices of balls,
         // scans, cubes and tables, with a tenth on top: at least as much as the highest of the runs
-        // measured here, and at most 2.25 times as much. It isn't a promise for every part:
+        // measured here, and at most 2.25 times as much where that's over 300 MB. It isn't a promise
+        // for every part. Too low: many short infill lines, in thin walls or small parts, and ironing
+        // of whole layers. Too high: hollow parts (https://github.com/h3ckman/SlicerKit/issues/158).
         // docs/engines/prusa-build-notes.md has the slices, how far their runs were apart, and what
-        // isn't counted.
+        // else isn't counted.
         const double corner = (2200 + 800 * walls) * (is_smoothed ? 1 : 1.4);
         const double peak = 1.1 * (160.0 * 1024 * 1024 + double(triangles) * 800 + corners * corner
                                    + infill * lines / (layer * nozzle) * 16 + pattern + added);

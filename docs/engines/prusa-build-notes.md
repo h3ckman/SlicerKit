@@ -37,16 +37,16 @@ SlicerKitPrusa's engine is **PrusaSlicer 3.0**, 3.0.0-beta1 first (tag `version_
 ## Memory
 PrusaSlicer 3.0 keeps the whole G-code in memory, with a record of every move beside it. So the number of moves counts more than the number of triangles: round walls, many of them, in thin layers.
 
-**What the estimate is for:** refusing a plate that clearly won't fit. It isn't a promise. While a slice runs, critical memory pressure cancels it with `insufficientMemory`; that's the second line ([`../on-device.md`](../on-device.md)). So `job_estimate` counts what makes far more moves, and has room for the difference between runs:
+**What the estimate is for:** refusing a plate that clearly won't fit. It isn't a promise. While a slice runs, critical memory pressure cancels it with `insufficientMemory`; that's the second line ([`../on-device.md`](../on-device.md)). So `job_estimate` counts most of what makes far more moves, and has room for the difference between runs. What it leaves out or gets wrong is listed below the table. It counts:
 
-- **The infill pattern.** Curves and cells cost the most. At 15%, a 200 mm cube takes 308 MB with grid infill, 3,629 MB with honeycomb and 11,036 MB with gyroid. Honeycomb, 3D honeycomb and the Hilbert curve grow with the square of the density. Gyroid grows a little slower, since its waves have as many points as a tolerance asks for. Archimedean chords take more in many small parts than in one large part. The patterns made of straight lines need nothing of their own. Concentric infill follows the outline, so it's cheap in a box and expensive in a round part.
+- **The infill pattern.** Curves and cells cost the most. At 15%, a 200 mm cube takes 308 MB with grid infill, 3,629 MB with honeycomb and 11,036 MB with gyroid. Honeycomb, 3D honeycomb and the Hilbert curve grow with the square of the density. Gyroid grows more slowly, by the power 4/3, since its waves have as many points as a tolerance asks for: from 5% to 60% the estimate counts about 27 times as much for it, and 144 times for honeycomb. Archimedean chords take more in many small parts than in one large part. The patterns made of straight lines are counted by the space that they fill. Many short lines, in thin walls or small parts, take more than that. Concentric infill follows the outline, so it's cheap in a box and expensive in a round part.
 - **Fuzzy skin,** outside or on all walls: a point at each step along the outside wall. It takes a 200 mm cube from 308 MB to 1,167 MB, and at half the point distance twice as much comes on top.
 - **Scarf seams along whole walls,** which cut them into pieces of 1 mm: 1,409 MB for the same cube.
-- **Ironing all solid surfaces** of a round part: its lines are only 0.1 mm apart. It takes a 100 mm ball from 668 MB to 1,217 MB.
+- **Ironing all solid surfaces,** on slopes only, as on a round part: its lines are only 0.1 mm apart. It takes a 100 mm ball from 668 MB to 1,217 MB.
 - **Hilbert curves on tops and bottoms,** and a solid layer every so many layers.
 - **Organic supports.** Their branches go down through every layer, so they take memory by the area that they hold up, divided by the layer height.
 - **Grid and snug supports,** by the space that they fill. Lines take little. The honeycomb pattern has cells there as in infill: 2,701 MB under a top of 180 mm, 200 mm up, instead of 202 MB.
-- **A rough surface,** as on a 3D scan. PrusaSlicer smooths the outlines of a smooth part, however fine its triangles are, but it keeps the corners of a rough one. The angle between neighboring triangles tells the two apart. With `gcode_resolution` at 0 it smooths nothing, and every part has more corners.
+- **A rough surface,** as on a 3D scan. PrusaSlicer smooths the outlines of a smooth part, however fine its triangles are, but it keeps the corners of a rough one. The angle between neighboring triangles tells the two apart. With `gcode_resolution` at 0 it smooths nothing, so round and rough parts have more corners. A cube has no more than before.
 
 `job_estimate` is fitted to the slices below, and `PrusaMemoryTests` holds it to every one of them: at least the highest of the runs measured here, and at most 2.25 times that where it's over 300 MB. Measured on a Mac with six threads (2026-12-28): the footprint at its highest, for a CORE One with its default profiles (0.2 mm layers, 2 walls, 15% grid infill), by way of the C interface. The balls have wide, flat bumps. The scans are the same balls with noise of up to 0.2 mm on every point. A phone still has to confirm the numbers.
 
@@ -161,12 +161,15 @@ PrusaSlicer 3.0 keeps the whole G-code in memory, with a record of every move be
 
 A table is a square top, 2.5 mm thick, on a leg of 6 × 6 mm: a small part that needs large supports.
 
-**How far runs are apart:** the same slice mostly takes up to about a tenth more or less from one run to the next, and sometimes a good deal more. The widest seen: 8,876 to 11,036 MB for the 200 mm gyroid cube, 749 to 845 MB for the 100 mm ball with organic supports, and 113 to 161 MB for the 100 mm cube. Every slice whose estimate is less than a quarter above its highest run was measured at least three more times.
+**How far runs are apart:** the same slice mostly takes up to about a tenth more or less from one run to the next, and sometimes a good deal more. The widest seen: 83 to 121 MB for the 50 mm cube, 113 to 161 MB for the 100 mm cube, 1,327 to 1,662 MB for the six tables with organic supports, 8,876 to 11,036 MB for the 200 mm gyroid cube, 1,039 to 1,180 MB for the 120 mm table with organic supports, and 749 to 845 MB for the 100 mm ball with organic supports. Every slice whose estimate is less than a quarter above its highest run was measured at least three more times.
 
 Twelve more slices that an earlier fit wasn't made from, with other textures, nozzles of 0.25 and 0.8 mm and mixed settings, took between a half and nine tenths of its estimate.
 
-**What the estimate doesn't count:**
+**What the estimate doesn't count, or gets wrong.** [SlicerKit#158](https://github.com/h3ckman/SlicerKit/issues/158) is about the first three:
 
+- **Many short infill lines: too low.** Thin walls, and many small parts, can take far more than the estimate at high infill. It counts straight lines by the space that they fill, but each one is about two moves, however short it is.
+- **Ironing all solid surfaces where whole layers are ironed: too low.** PrusaSlicer irons a layer's whole area when the layer has no sparse infill, as in walls that leave no room for it, or when infill is over 95%. The estimate counts this ironing on slopes only, so such a part can take far more.
+- **Hollow parts: too high.** The space of a closed cavity is added to the infill instead of taken away, so a plate that fits can look too big.
 - **Settings that add few moves.** One slice of a 100 mm cube and of a 100 mm ball (159,200 triangles) for each, which take 113 MB and 651 MB without it. The estimate for the two is 223 MB and 1,019 MB:
 
   | Setting | Cube | Ball |
@@ -196,7 +199,7 @@ Twelve more slices that an earlier fit wasn't made from, with other textures, no
   | Spiral vase | 65 MB | 436 MB |
 
 - **What grid and snug supports have beside their pattern.** Under a 100 mm top, 60 mm up, they take 86 to 98 MB with a sheath, contact loops, a concentric interface or 10 interface layers, against 96 MB without.
-- **Two or more organic branch settings at once.** Under a 100 mm top, 60 mm up, one alone takes up to a quarter more (1,203 MB with branches of at most 20°, instead of 941 MB), and the estimate has room for that.
+- **Two or more organic branch settings at once.** Under a 100 mm top, 60 mm up, one alone takes up to 28% more (1,203 MB with branches of at most 20°, instead of 941 MB), and the estimate has room for that.
 - **A mesh with parts of a surface turned the wrong way.** The infill is counted from the space inside, which comes out too small. It's rare: a mesh that's wholly inside out or mirrored is counted right, and so is a shell turned by itself.
 - **Scarf seams that aren't along whole walls,** when a layer has many holes or islands: one seam for each layer is counted. Their seams are 20 mm long, so it takes a lot of them.
 

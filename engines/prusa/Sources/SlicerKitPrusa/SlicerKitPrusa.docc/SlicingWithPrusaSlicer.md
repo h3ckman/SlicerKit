@@ -95,11 +95,21 @@ keeps the whole G-code in memory while it slices, so what makes many moves takes
 - **Fuzzy skin, scarf seams along whole walls, and ironing of all solid surfaces.** On the cube of
   200 mm, fuzzy skin takes 1.2 GB and such seams 1.4 GB, instead of 0.3 GB.
 
-These were measured on a Mac. The estimate counts them all, with room for the difference between
-runs: it's at least the highest of the runs measured here. It tells you which plates clearly won't
-fit, and it isn't a promise that the others do. Call `estimate()` before slicing a big plate, and see
-*Keeping memory in check* in SlicerKit's documentation for what to do when it doesn't fit, and for
-what happens when memory runs low during a slice.
+These were measured on a Mac. For the slices measured there, the estimate is at least the highest of
+their runs. In two cases a slice can take far more than the estimate says:
+
+- **Thin walls, or many small parts, at high infill.** Many short lines take more than the space that
+  they fill suggests.
+- **Ironing of all solid surfaces where PrusaSlicer irons whole layers:** in walls that leave no room
+  for sparse infill, or with infill over 95%.
+
+For a hollow part, the estimate is too high.
+[SlicerKit's issue 158](https://github.com/h3ckman/SlicerKit/issues/158) is about all three.
+
+So the estimate tells you which plates clearly won't fit, and it isn't a promise that the others do.
+Call `estimate()` before slicing a big plate, and see *Keeping memory in check* in SlicerKit's
+documentation for what to do when it doesn't fit, and for what happens under critical memory pressure
+on the device during a slice.
 
 ### Know what's left out
 

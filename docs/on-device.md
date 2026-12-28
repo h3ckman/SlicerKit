@@ -22,7 +22,7 @@ Nothing guarantees that a phone slices every model well. Modern Apple chips are 
 5. **Watch pressure.** A memory-pressure source cancels the slice cleanly with `.insufficientMemory` and a suggestion (decimate, fewer objects, supports off) instead of letting the system end the app.
 6. **Bigger jobs elsewhere, optionally.** Apps can send a job that won't fit to desktop OrcaSlicer on a Mac. It's the app's choice; SlicerKit never uploads anything.
 
-**PrusaSlicer's estimate, checked** on a Mac with six threads (2026-12-28), for a CORE One with its default profiles. It's at least the highest of the runs measured here, and it isn't a promise for every plate. No phone has confirmed it yet, and [`engines/prusa-build-notes.md`](engines/prusa-build-notes.md) has all the slices that it's fitted to, how far their runs were apart, and what it doesn't count; these are some of them.
+**PrusaSlicer's estimate, checked** on a Mac with six threads (2026-12-28), for a CORE One with its default profiles. It's at least the highest of the runs measured here, and it isn't a promise for every plate: thin walls or many small parts at high infill, and ironing whole layers, can take far more, and hollow parts less ([SlicerKit#158](https://github.com/h3ckman/SlicerKit/issues/158)). No phone has confirmed it yet, and [`engines/prusa-build-notes.md`](engines/prusa-build-notes.md) has all the slices that it's fitted to, how far their runs were apart, and what it doesn't count; these are some of them.
 
 | Plate | Takes | Estimate |
 |---|---|---|
