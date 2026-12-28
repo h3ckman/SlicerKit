@@ -501,6 +501,9 @@ extension SlicingSession {
         private var processing = false
         private var cancelRequested = false
         private var cancelledForMemory = false
+        /// Whether only the app's own memory limit asked for the cancel. That's over once the work
+        /// has finished anyway, since it gives its memory back.
+        private var cancelledForLimit = false
         private var currentJob: OpaquePointer?
         private var currentParse: Task<Void, Never>?
         private var resolved: (settings: ResolvedSettings, warnings: [Warning])?
@@ -523,7 +526,7 @@ extension SlicingSession {
                 self?.cancelForMemory("Critical memory pressure")
             }
             limitMonitor = MemoryLimitMonitor(reading: memoryReading) { [weak self] in
-                self?.cancelForMemory("The app has almost used up its memory limit")
+                self?.cancelForMemory("The app has almost used up its memory limit", isLimit: true)
             }
         }
 
@@ -545,6 +548,7 @@ extension SlicingSession {
                 processing = true
                 cancelRequested = false
                 cancelledForMemory = false
+                cancelledForLimit = false
                 figuresAtStart = nil
             }
             progress.totalUnitCount = Int64(max(requestCount, 1)) * 1_000
@@ -553,6 +557,11 @@ extension SlicingSession {
         }
 
         func cancel() {
+            locked { cancelledForLimit = false }
+            requestCancel()
+        }
+
+        private func requestCancel() {
             locked {
                 guard processing else { return }
                 cancelRequested = true
@@ -564,15 +573,26 @@ extension SlicingSession {
             SliceTurn.shared.wakeWaiting()
         }
 
-        func cancelForMemory(_ reason: String) {
+        func cancelForMemory(_ reason: String, isLimit: Bool = false) {
             let cancelled = locked {
+                if !isLimit { cancelledForLimit = false }
                 guard processing, !cancelRequested else { return false }
                 cancelledForMemory = true
+                cancelledForLimit = isLimit
                 return true
             }
             if cancelled {
                 Instrumentation.session("\(reason): cancelling the slice")
-                cancel()
+                requestCancel()
+            }
+        }
+
+        /// Call it when work has finished: a cancel for the app's memory limit that came too late to
+        /// stop it doesn't count for the next request.
+        private func withdrawLimitCancel() {
+            locked {
+                guard cancelledForLimit else { return }
+                (cancelRequested, cancelledForMemory, cancelledForLimit) = (false, false, false)
             }
         }
 
@@ -716,6 +736,7 @@ extension SlicingSession {
                         if let temporary { try? FileManager.default.removeItem(at: temporary) }
                         switch parsed {
                         case .success(let document):
+                            withdrawLimitCancel()
                             continuation.yield(.requestComplete(request, .preview(document)))
                         case .failure(let error as CancellationError):
                             _ = error
@@ -825,6 +846,7 @@ extension SlicingSession {
             case .failed(let error):
                 return .failed(error)
             case .finished(let result):
+                withdrawLimitCancel()
                 let warnings = resolved.warnings + result.warnings.map {
                     Warning(code: $0.code, message: $0.message, objects: ($0.objects ?? []).map(plate.appName))
                 }
