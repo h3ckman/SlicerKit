@@ -64,22 +64,22 @@ private func + (settings: [SettingKey: String], more: [SettingKey: String]) -> [
     settings.merging(more) { $1 }
 }
 
-/// The slices of the table in docs/engines/prusa-build-notes.md, with its numbers: the highest of
+/// The slices of the tables in docs/engines/prusa-build-notes.md, with their numbers: the highest of
 /// each slice's runs.
 private let measured: [Slice] = [
-    Slice(.ball(rings: 40), 20, takes: 107), Slice(.ball(rings: 40), 50, takes: 219), Slice(.ball(rings: 200), 50, takes: 331),
-    Slice(.ball(rings: 500), 50, takes: 714), Slice(.ball(rings: 12), 100, takes: 260), Slice(.ball(rings: 40), 100, takes: 435),
-    Slice(.ball(rings: 40), 100, ["perimeters": "6"], takes: 624), Slice(.ball(rings: 200), 100, takes: 668),
-    Slice(.ball(rings: 200), 100, ["perimeters": "10"], takes: 1336),
-    Slice(.ball(rings: 200), 100, ["layer_height": "0.1"], takes: 1089),
-    Slice(.ball(rings: 200), 100, ["layer_height": "0.07", "first_layer_height": "0.2"], takes: 1506),
-    Slice(.ball(rings: 200), 150, takes: 1151), Slice(.ball(rings: 40), 60, copies: 9, takes: 1192),
+    Slice(.ball(rings: 40), 20, takes: 107), Slice(.ball(rings: 40), 50, takes: 219), Slice(.ball(rings: 200), 50, takes: 439),
+    Slice(.ball(rings: 500), 50, takes: 817), Slice(.ball(rings: 12), 100, takes: 260), Slice(.ball(rings: 40), 100, takes: 435),
+    Slice(.ball(rings: 40), 100, ["perimeters": "6"], takes: 624), Slice(.ball(rings: 200), 100, takes: 756),
+    Slice(.ball(rings: 200), 100, ["perimeters": "10"], takes: 1434),
+    Slice(.ball(rings: 200), 100, ["layer_height": "0.1"], takes: 1185),
+    Slice(.ball(rings: 200), 100, ["layer_height": "0.07", "first_layer_height": "0.2"], takes: 1649),
+    Slice(.ball(rings: 200), 150, takes: 1223), Slice(.ball(rings: 40), 60, copies: 9, takes: 1192),
     Slice(.cube, 50, takes: 121), Slice(.cube, 100, takes: 161), Slice(.cube, 200, takes: 308),
     // Infill patterns
     Slice(.cube, 100, ["fill_pattern": "line"], takes: 124), Slice(.cube, 100, ["fill_pattern": "cubic"], takes: 133),
     Slice(.cube, 100, ["fill_pattern": "triangles"], takes: 132), Slice(.cube, 100, ["fill_pattern": "concentric"], takes: 127),
-    Slice(.ball(rings: 200), 100, ["fill_pattern": "concentric"], takes: 911),
-    Slice(.ball(rings: 200), 100, ["fill_pattern": "concentric", "fill_density": "60%"], takes: 2270),
+    Slice(.ball(rings: 200), 100, ["fill_pattern": "concentric"], takes: 1029),
+    Slice(.ball(rings: 200), 100, ["fill_pattern": "concentric", "fill_density": "60%"], takes: 2307),
     Slice(.cube, 60, ["fill_pattern": "honeycomb", "fill_density": "5%"], takes: 99),
     Slice(.cube, 60, ["fill_pattern": "honeycomb", "fill_density": "60%"], takes: 1710),
     Slice(.cube, 100, ["fill_pattern": "honeycomb"], takes: 537), Slice(.cube, 150, ["fill_pattern": "honeycomb"], takes: 1769),
@@ -101,51 +101,51 @@ private let measured: [Slice] = [
     // Solid layers, their patterns, and ironing
     Slice(.cube, 200, ["fill_pattern": "rectilinear", "fill_density": "100%"], takes: 969),
     Slice(.cube, 200, ["solid_infill_every_layers": "2"], takes: 552),
-    Slice(.ball(rings: 200), 100, ["top_solid_layers": "12", "bottom_solid_layers": "12"], takes: 855),
+    Slice(.ball(rings: 200), 100, ["top_solid_layers": "12", "bottom_solid_layers": "12"], takes: 922),
     Slice(.ball(rings: 200), 150, ["top_solid_layers": "12", "bottom_solid_layers": "12"], takes: 1654),
     Slice(.cube, 100, hilbert, takes: 219), Slice(.cube, 200, hilbert, takes: 575), Slice(.cube, 50, copies: 9, hilbert, takes: 335),
-    Slice(.ball(rings: 200), 100, ironed, takes: 1217), Slice(.ball(rings: 200), 150, ironed, takes: 2164),
+    Slice(.ball(rings: 200), 100, ironed, takes: 1278), Slice(.ball(rings: 200), 150, ironed, takes: 2380),
     Slice(.ball(rings: 40), 60, copies: 9, ironed, takes: 2788),
-    Slice(.ball(rings: 200), 100, ironed + ["layer_height": "0.1"], takes: 1881),
-    Slice(.ball(rings: 200), 100, ironed + ["ironing_spacing": "0.2"], takes: 887),
+    Slice(.ball(rings: 200), 100, ironed + ["layer_height": "0.1"], takes: 2077),
+    Slice(.ball(rings: 200), 100, ironed + ["ironing_spacing": "0.2"], takes: 994),
     // Fuzzy skin and scarf seams
     Slice(.cube, 100, ["fuzzy_skin": "external"], takes: 354),
     Slice(.cube, 100, ["fuzzy_skin": "external", "fuzzy_skin_point_dist": "0.4"], takes: 588),
     Slice(.cube, 100, ["fuzzy_skin": "external", "fuzzy_skin_point_dist": "0.2"], takes: 1034),
     Slice(.cube, 200, ["fuzzy_skin": "external"], takes: 1167),
     Slice(.cube, 60, copies: 4, ["fuzzy_skin": "external", "layer_height": "0.1"], takes: 892),
-    Slice(.ball(rings: 200), 100, ["fuzzy_skin": "external", "fuzzy_skin_point_dist": "0.3"], takes: 936),
-    Slice(.scan(rings: 200), 60, ["fuzzy_skin": "external"], takes: 564),
+    Slice(.ball(rings: 200), 100, ["fuzzy_skin": "external", "fuzzy_skin_point_dist": "0.3"], takes: 1023),
+    Slice(.scan(rings: 200), 60, ["fuzzy_skin": "external"], takes: 713),
     Slice(.cube, 100, scarf, takes: 348), Slice(.cube, 100, scarf + ["scarf_seam_on_inner_perimeters": "0"], takes: 234),
     Slice(.cube, 100, scarf + ["scarf_seam_max_segment_length": "0.5"], takes: 631), Slice(.cube, 200, scarf, takes: 1409),
     Slice(.cube, 40, copies: 16, scarf + ["scarf_seam_entire_loop": "0"], takes: 256), Slice(.ball(rings: 40), 100, scarf, takes: 600),
     // Fine texture, and outlines that aren't smoothed
-    Slice(.scan(rings: 300), 40, takes: 612), Slice(.scan(rings: 200), 60, takes: 613), Slice(.scan(rings: 400), 60, takes: 1093),
-    Slice(.scan(rings: 200), 60, ["perimeters": "6"], takes: 851), Slice(.scan(rings: 200), 60, ["fill_pattern": "gyroid"], takes: 751),
-    Slice(.scan(rings: 260), 100, takes: 1539), Slice(.scan(rings: 400), 100, takes: 1847),
-    Slice(.scan(rings: 400), 100, ["layer_height": "0.1"], takes: 3186),
-    Slice(.ball(rings: 40), 100, ["gcode_resolution": "0"], takes: 520), Slice(.ball(rings: 500), 100, ["gcode_resolution": "0"], takes: 1355),
-    Slice(.ball(rings: 200), 150, ["gcode_resolution": "0"], takes: 1473), Slice(.scan(rings: 200), 60, ["gcode_resolution": "0"], takes: 909),
-    Slice(.scan(rings: 400), 100, ["gcode_resolution": "0"], takes: 3023),
+    Slice(.scan(rings: 300), 40, takes: 704), Slice(.scan(rings: 200), 60, takes: 690), Slice(.scan(rings: 400), 60, takes: 1211),
+    Slice(.scan(rings: 200), 60, ["perimeters": "6"], takes: 926), Slice(.scan(rings: 200), 60, ["fill_pattern": "gyroid"], takes: 830),
+    Slice(.scan(rings: 260), 100, takes: 1642), Slice(.scan(rings: 400), 100, takes: 1930),
+    Slice(.scan(rings: 400), 100, ["layer_height": "0.1"], takes: 3412),
+    Slice(.ball(rings: 40), 100, ["gcode_resolution": "0"], takes: 520), Slice(.ball(rings: 500), 100, ["gcode_resolution": "0"], takes: 1520),
+    Slice(.ball(rings: 200), 150, ["gcode_resolution": "0"], takes: 1692), Slice(.scan(rings: 200), 60, ["gcode_resolution": "0"], takes: 1063),
+    Slice(.scan(rings: 400), 100, ["gcode_resolution": "0"], takes: 3390),
     // Supports
-    Slice(.ball(rings: 200), 100, organic, takes: 845), Slice(.ball(rings: 100), 150, organic, takes: 1264),
+    Slice(.ball(rings: 200), 100, organic, takes: 907), Slice(.ball(rings: 100), 150, organic, takes: 1384),
     Slice(.ball(rings: 40), 60, copies: 9, organic, takes: 1358),
-    Slice(.table(height: 30), 40, organic, takes: 211), Slice(.table(height: 120), 40, organic, takes: 255),
-    Slice(.table(height: 60), 80, organic, takes: 617), Slice(.table(height: 120), 80, organic, takes: 640),
-    Slice(.table(height: 60), 120, organic, takes: 1180), Slice(.table(height: 200), 180, organic, takes: 2629),
-    Slice(.table(height: 60), 60, copies: 6, organic, takes: 1662),
-    Slice(.table(height: 60), 80, organic + ["layer_height": "0.1"], takes: 1168),
-    Slice(.table(height: 60), 80, organic + ["layer_height": "0.3"], takes: 416),
-    Slice(.table(height: 60), 100, organic + ["support_tree_angle": "20", "support_tree_angle_slow": "15"], takes: 1203),
-    Slice(.table(height: 60), 100, organic + ["support_tree_branch_diameter_double_wall": "1"], takes: 1116),
-    Slice(.table(height: 60), 100, organic + ["support_tree_branch_distance": "0.5", "support_tree_top_rate": "60%"], takes: 1085),
-    Slice(.table(height: 60), 80, snug, takes: 98), Slice(.table(height: 200), 180, snug, takes: 202),
-    Slice(.table(height: 200), 180, snug + ["support_material_style": "grid", "support_material_spacing": "0.5"], takes: 273),
-    Slice(.ball(rings: 100), 100, snug, takes: 568), Slice(.ball(rings: 200), 150, snug, takes: 1116),
-    Slice(.table(height: 60), 100, snug + ["support_material_pattern": "honeycomb"], takes: 280),
-    Slice(.table(height: 60), 100, snug + ["support_material_pattern": "honeycomb", "layer_height": "0.1"], takes: 295),
-    Slice(.table(height: 60), 100, snug + ["support_material_pattern": "honeycomb", "support_material_spacing": "1"], takes: 773),
-    Slice(.table(height: 200), 180, snug + ["support_material_pattern": "honeycomb"], takes: 2701),
+    Slice(.table(height: 30), 40, organic, takes: 260), Slice(.table(height: 120), 40, organic, takes: 298),
+    Slice(.table(height: 60), 80, organic, takes: 689), Slice(.table(height: 120), 80, organic, takes: 725),
+    Slice(.table(height: 60), 120, organic, takes: 1242), Slice(.table(height: 200), 180, organic, takes: 2666),
+    Slice(.table(height: 60), 60, copies: 6, organic, takes: 1778),
+    Slice(.table(height: 60), 80, organic + ["layer_height": "0.1"], takes: 1267),
+    Slice(.table(height: 60), 80, organic + ["layer_height": "0.3"], takes: 480),
+    Slice(.table(height: 60), 100, organic + ["support_tree_angle": "20", "support_tree_angle_slow": "15"], takes: 1330),
+    Slice(.table(height: 60), 100, organic + ["support_tree_branch_diameter_double_wall": "1"], takes: 1208),
+    Slice(.table(height: 60), 100, organic + ["support_tree_branch_distance": "0.5", "support_tree_top_rate": "60%"], takes: 1228),
+    Slice(.table(height: 60), 80, snug, takes: 129), Slice(.table(height: 200), 180, snug, takes: 283),
+    Slice(.table(height: 200), 180, snug + ["support_material_style": "grid", "support_material_spacing": "0.5"], takes: 372),
+    Slice(.ball(rings: 100), 100, snug, takes: 656), Slice(.ball(rings: 200), 150, snug, takes: 1303),
+    Slice(.table(height: 60), 100, snug + ["support_material_pattern": "honeycomb"], takes: 335),
+    Slice(.table(height: 60), 100, snug + ["support_material_pattern": "honeycomb", "layer_height": "0.1"], takes: 379),
+    Slice(.table(height: 60), 100, snug + ["support_material_pattern": "honeycomb", "support_material_spacing": "1"], takes: 831),
+    Slice(.table(height: 200), 180, snug + ["support_material_pattern": "honeycomb"], takes: 2867),
     // Many short infill lines: in thin walls, in small parts, and in every pattern
     Slice(.box(walls: 3), 200, takes: 434), Slice(.box(walls: 3), 200, ["fill_density": "100%"], takes: 1690),
     Slice(.box(walls: 3), 100, ["fill_density": "100%"], takes: 552), Slice(.cube, 20, copies: 64, ["fill_density": "100%"], takes: 868),
@@ -201,9 +201,15 @@ private let measured: [Slice] = [
     // Lines that are narrower or wider than the profile's
     Slice(.cube, 200, ["fill_pattern": "honeycomb"] + narrow, takes: 7767), Slice(.cube, 100, ["fill_pattern": "gyroid"] + narrow, takes: 3575),
     Slice(.box(walls: 3), 200, ["fill_density": "100%"] + narrow, takes: 3085), Slice(.cube, 100, hilbert + narrow, takes: 362),
-    Slice(.cube, 100, ["top_solid_layers": "500"] + narrow, takes: 490), Slice(.table(height: 60), 100, snug + ["support_material_pattern": "honeycomb"] + narrow, takes: 367),
+    Slice(.cube, 100, ["top_solid_layers": "500"] + narrow, takes: 490), Slice(.table(height: 60), 100, snug + ["support_material_pattern": "honeycomb"] + narrow, takes: 396),
     Slice(.cube, 200, ["fill_pattern": "honeycomb", "infill_extrusion_width": "0.7"], takes: 1786),
     Slice(.cube, 100, ["fill_pattern": "gyroid", "infill_extrusion_width": "0.7"], takes: 934),
+    // Places too narrow for infill, supports close to the bed, and gentle slopes with another nozzle
+    Slice(.box(walls: 1.2), 100, ["fill_density": "100%"], takes: 190), Slice(.box(walls: 2), 150, ["fill_density": "100%"], takes: 209),
+    Slice(.lens(height: 10), 200, organic, takes: 720), Slice(.lens(height: 15), 120, nozzle: 0.25, takes: 489),
+    Slice(.lens(height: 15), 120, nozzle: 0.25, ironed, takes: 1019), Slice(.lens(height: 60), 200, thick, takes: 889),
+    Slice(.ball(rings: 40), 120, ["solid_infill_every_layers": "3"], takes: 594), Slice(.hollow(wall: 2), 90, ironed + closed, takes: 961),
+    Slice(.box(walls: 3), 200, dense("cubic"), takes: 1409),
     // Many lines that cross each other, in one part and in copies of it
     Slice(.box(walls: 3), 200, solid("triangles"), takes: 5459), Slice(.box(walls: 3), 200, solid("stars"), takes: 3376),
     Slice(.box(walls: 3), 200, solid("cubic"), takes: 4142), Slice(.box(walls: 3), 200, solid("adaptivecubic"), takes: 2114),
@@ -228,6 +234,12 @@ private let measured: [Slice] = [
     Slice(.box(walls: 6), 200, nozzle: 0.8, dense("octagramspiral"), takes: 588), Slice(.box(walls: 2.4), 150, nozzle: 0.8, ironed, takes: 1749),
     Slice(.cube, 200, nozzle: 0.8, ["fill_density": "100%"], takes: 445), Slice(.cube, 200, nozzle: 0.8, ["fill_pattern": "gyroid"], takes: 1956),
     Slice(.ball(rings: 200), 150, nozzle: 0.8, takes: 573),
+]
+
+/// The slices whose estimate is more than 2.25 times too high: a long spiral in thin walls. The notes
+/// name them, and the estimate still has to be enough.
+private let tooHigh: [Slice] = [
+    Slice(.box(walls: 3), 100, solid("archimedeanchords"), takes: 596), Slice(.box(walls: 3), 200, dense("archimedeanchords"), takes: 1141),
 ]
 
 /// The memory that iOS counts against an app's limit.
@@ -346,21 +358,19 @@ struct PrusaMemoryTests {
         return Plate.Mesh(vertices: vertices, indices: indices)
     }
 
-    /// What to slice for ``takes(_:)``: the slice with this description, or else each that has it as a part.
+    /// The description of the slice for ``takes()``.
     private static let wanted = ProcessInfo.processInfo.environment["PRUSA_MEMORY"]
-    private static var chosen: [Slice] {
-        guard let wanted else { return [] }
-        let exact = measured.filter { $0.testDescription == wanted }
-        return exact.isEmpty ? measured.filter { $0.testDescription.contains(wanted) } : exact
-    }
 
-    /// Prints what slices take, to fit the estimate to. The highest footprint is of the whole
-    /// process, so it's right for one slice at a time, with nothing else running. Working out the
-    /// printers takes 200 to 300 MB before the slice starts. For a slice that takes less than that, it
-    /// prints the highest of the readings during the slice instead.
+    /// Prints what one slice takes, to fit the estimate to. The highest footprint is of the whole
+    /// process, so there's one slice for each process, with nothing else running. Working out the
+    /// printers takes 200 to 300 MB here before the slice starts. For a slice that takes less than
+    /// that, it prints the highest of the readings during the slice instead.
     /// docs/engines/prusa-build-notes.md says how to run it.
-    @Test("What a slice takes", .enabled(if: wanted != nil), arguments: chosen)
-    fileprivate func takes(_ slice: Slice) async throws {
+    @Test("What a slice takes", .enabled(if: wanted != nil))
+    func takes() async throws {
+        let wanted = try #require(Self.wanted), all = measured + tooHigh
+        let alike = all.map(\.testDescription).filter { $0.contains(wanted) }.joined(separator: "\n")
+        let slice = try #require(all.first { $0.testDescription == wanted }, "No slice is called \"\(wanted)\". Those that have it in their name:\n\(alike)")
         var configuration = try await configuration(slice)
         configuration.maximumThreadCount = 6
         let model = Plate.Model(mesh: mesh(slice), name: "part", copies: slice.copies)
@@ -390,6 +400,12 @@ struct PrusaMemoryTests {
     fileprivate func slices(_ slice: Slice) async throws {
         let estimate = try await estimate(Plate.Model(mesh: mesh(slice), name: "part", copies: slice.copies), configuration(slice))
         #expect(estimate >= slice.takes && estimate <= max(300, 2.25 * slice.takes), "\(Int(estimate)) MB for a slice that takes \(Int(slice.takes))")
+    }
+
+    @Test("Where the estimate is known to be too high, it's still enough", arguments: tooHigh)
+    fileprivate func enough(_ slice: Slice) async throws {
+        let estimate = try await estimate(Plate.Model(mesh: mesh(slice), name: "part", copies: slice.copies), configuration(slice))
+        #expect(estimate >= slice.takes, "\(Int(estimate)) MB for a slice that takes \(Int(slice.takes))")
     }
 
     /// A square top, 2.5 mm thick, on a leg that ends 2 mm below its upper side.
@@ -444,6 +460,21 @@ struct PrusaMemoryTests {
         let cube = try await estimate(Prusa.cube(size), gyroid)
         let filled = try await estimate(Plate.Model(mesh: shape == "box" ? box : chest, name: shape), gyroid)
         #expect(abs(filled - cube) < 0.02 * cube, "\(filled) MB, and \(cube) MB for the cube")
+    }
+
+    /// PrusaSlicer's coordinates have 32 bits of a millionth of a millimeter, which end at 2,147 mm.
+    /// These boxes lie across an end.
+    @Test("A mesh far from the middle needs as much as the same one there", arguments: [2_100, -2_200, 6_400] as [Float])
+    func farAway(distance: Float) async throws {
+        let far = Prusa.box(SIMD3(repeating: distance), SIMD3(repeating: distance + 100))
+        let near = try await estimate(Prusa.cube(100)), away = try await estimate(Plate.Model(mesh: far, name: "far"))
+        #expect(abs(away - near) < 0.02 * near, "\(away) MB, and \(near) MB in the middle")
+    }
+
+    @Test("A part that's larger than any printer needs more than one that fits")
+    func tooLarge() async throws {
+        let fits = try await estimate(Prusa.cube(200)), tooLarge = try await estimate(Prusa.cube(10_000))
+        #expect(tooLarge > 10 * fits, "\(tooLarge) MB, and \(fits) MB for the cube that fits")
     }
 
     @Test("A part with a shell that's inside out needs as much as one that's right")
