@@ -606,12 +606,46 @@ static std::vector<Vec3d> placed(const TriangleMesh &mesh, const std::optional<T
     return points;
 }
 
+/// How much of a part's surface is upright, and how much of it is level.
+struct Slopes {
+    struct Face {
+        double upright, level;              // its area seen from the side, and from above
+    };
+    std::vector<Face> faces;
+    double height = 0;
+
+    Slopes(const TriangleMesh &mesh, const std::vector<Vec3d> &points) {
+        for (const auto &face : mesh.its.indices) {
+            const Vec3d normal = (points[face[1]] - points[face[0]]).cross(points[face[2]] - points[face[0]]) / 2;
+            faces.push_back({std::hypot(normal.x(), normal.y()), std::abs(normal.z())});
+        }
+        const auto [low, high] = std::minmax_element(points.begin(), points.end(), [](const Vec3d &a, const Vec3d &b) { return a.z() < b.z(); });
+        if (low != points.end()) height = high->z() - low->z();
+    }
+
+    /// The area seen from the side, which is the length of all the layers' outlines times the layer
+    /// height. With an `inset`, only of the faces that go in by at least that much for each
+    /// millimeter up.
+    double upright(double inset = 0) const {
+        double sum = 0;
+        for (const Face &face : faces)
+            if (face.level >= inset * face.upright) sum += face.upright;
+        return sum;
+    }
+    /// What faces up, which is as much as what faces down.
+    double top() const {
+        double sum = 0;
+        for (const Face &face : faces) sum += face.level / 2;
+        return sum;
+    }
+};
+
 /// How many corners the outlines of all the layers have.
 struct Corners {
     double count = 0;
     double per_millimeter = 0;              // of outline
 
-    Corners(const TriangleMesh &mesh, const std::vector<Vec3d> &points, double layer) {
+    Corners(const TriangleMesh &mesh, const std::vector<Vec3d> &points, double layer, bool is_smoothed) {
         const auto &faces = mesh.its.indices;
         double edges = 0, area = 0;
         std::vector<Vec3d> normals;
@@ -642,24 +676,27 @@ struct Corners {
             turned += std::acos(std::clamp(normals[face].dot(normals[other_face]), -1.0, 1.0)) * (points[from] - points[to]).norm();
         }
         const double outline = area / layer;
-        count = std::min(edges, outline * std::min(2.2, 1 + 0.4 * turned / area));
+        count = std::min(edges, outline * std::min(2.2, 1 + 0.4 * turned / area) * (is_smoothed ? 1 : 1.3));
         per_millimeter = count / outline;
     }
 };
 
 /// What an infill pattern takes beyond its straight lines, in bytes, for a part with this much
-/// space inside in cubic millimeters. The patterns that aren't named here are straight lines.
-static double pattern_bytes(const std::string &pattern, double inside, double density, double layer, double nozzle, double corners_per_millimeter) {
+/// space inside in cubic millimeters, and with outlines of this length in all its layers. The
+/// patterns that aren't named here are straight lines.
+static double pattern_bytes(const std::string &pattern, double inside, double density, double layer, double nozzle,
+                            double outline, double corners_per_millimeter) {
     const double area = inside / layer;                 // of all the layers
     const double lines = area * density / nozzle;       // their length
     // Cells and curves get smaller as they get denser, so their corners grow with the square.
     const double cells = lines * density / nozzle;
-    if (pattern == "honeycomb") return cells * 720;
-    if (pattern == "3dhoneycomb") return cells * 1150;
+    if (pattern == "honeycomb") return cells * 780;
+    if (pattern == "3dhoneycomb") return cells * 1250;
     if (pattern == "hilbertcurve") return cells * 620;
     // A wave is as many points as keep it within a tolerance.
     if (pattern == "gyroid") return area * std::pow(density / nozzle, 4.0 / 3) / std::pow(std::min(nozzle / 2, 0.2), 2.0 / 3) * 450;
-    if (pattern == "archimedeanchords") return lines * 280;
+    // A long spiral that a small part cuts into many pieces.
+    if (pattern == "archimedeanchords") return lines * 200 + outline * density / nozzle * 1600;
     // Eight corners a turn, whatever the turn's size.
     if (pattern == "octagramspiral") return std::pow(inside, 2.0 / 3) * density / nozzle / layer * 3000;
     // Its lines follow the outline.
@@ -704,16 +741,25 @@ struct Surfaces {
     }
 };
 
-/// The area that supports hold up, in square millimeters seen from above: the faces that slope less
-/// than `degrees` from flat and look down, without those that lie on the bed.
-static double hanging(const TriangleMesh &mesh, const Surfaces &surfaces, const std::vector<Vec3d> &points, bool is_mirrored, double degrees) {
+/// What supports hold up: the faces that slope less than `degrees` from flat and look down, without
+/// those that lie on the bed.
+struct Held {
+    double area = 0;                        // square millimeters, seen from above
+    double below = 0;                       // cubic millimeters from there down to the bed
+    Held &operator+=(const Held &other) {
+        area += other.area;
+        below += other.below;
+        return *this;
+    }
+};
+static Held hanging(const TriangleMesh &mesh, const Surfaces &surfaces, const std::vector<Vec3d> &points, bool is_mirrored, double degrees) {
     double bottom = std::numeric_limits<double>::infinity();
     for (const Vec3d &point : points) bottom = std::min(bottom, point.z());
     // A mirror turns every face around, and so does a file with its triangles the wrong way.
     const double whole = surfaces.whole();
     const bool is_turned = (whole < 0) != is_mirrored;
     const double flat = std::cos(degrees * M_PI / 180);
-    std::map<int, std::pair<double, double>> areas;         // that look down, and up, by surface
+    std::map<int, std::pair<Held, Held>> areas;             // that look down, and up, by surface
     for (size_t index = 0; index < mesh.its.indices.size(); ++index) {
         const auto &face = mesh.its.indices[index];
         const Vec3d &a = points[face[0]], &b = points[face[1]], &c = points[face[2]];
@@ -721,13 +767,14 @@ static double hanging(const TriangleMesh &mesh, const Surfaces &surfaces, const 
         const bool is_on_bed = std::max({a.z(), b.z(), c.z()}) < bottom + 0.01;
         if (is_on_bed || std::abs(normal.z()) < flat * normal.norm()) continue;
         auto &[down, up] = areas[surfaces.of_face[index]];
-        ((normal.z() < 0) != is_turned ? down : up) += std::abs(normal.z()) / 2;
+        const double area = std::abs(normal.z()) / 2;
+        ((normal.z() < 0) != is_turned ? down : up) += {area, area * ((a.z() + b.z() + c.z()) / 3 - bottom)};
     }
-    double sum = 0;
+    Held sum;
     for (const auto &[surface, area] : areas) {
         // One that faces against the rest is a hollow, or a shell that's inside out by mistake.
         const bool is_against = (surfaces.volumes.at(surface) < 0) != (whole < 0);
-        sum += is_against ? std::max(area.first, area.second) : area.first;
+        sum += is_against && area.second.area > area.first.area ? area.second : area.first;
     }
     return sum;
 }
@@ -743,7 +790,8 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
         double infill = 0;                  // cubic millimeters inside the parts
         double pattern = 0;                 // bytes that the infill takes beyond its straight lines
         double corners = 0;                 // where the outlines of all the layers turn
-        double held = 0;                    // square millimeters that need supports
+        double added = 0;                   // bytes that settings add beside the walls and the infill
+        Held held;
         const double layer = std::max(0.01, config.print.items.opt("layer_height").get<double>());
         // The other choice, "enforcers_only", prints supports where someone painted them, and a job
         // has no painting. A threshold of 0 leaves it to PrusaSlicer.
@@ -752,6 +800,13 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
         const double nozzle = nozzle_diameter(job->selection->hw_config);
         const double density = config.print.items.opt("fill_density").get<Percentage>().value / 100;
         const std::string pattern_name = text_of(config.print.items.opt("fill_pattern").value());
+        const auto &print = config.print.items;
+        const auto number = [&](const char *key) { return print.opt(key).get<double>(); };
+        const auto count = [&](const char *key) { return print.opt(key).get<int>(); };
+        const auto choice = [&](const char *key) { return text_of(print.opt(key).value()); };
+        const auto is_on = [&](const char *key) { return print.opt(key).get<bool>(); };
+        const double walls = std::max(1, count("perimeters"));
+        const bool is_smoothed = number("gcode_resolution") >= 0.004;
         json notes = json::array();
         for (const Part &part : job->parts) {
             copies += part.copies;
@@ -765,30 +820,59 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
             const double scale = part.transform ? part.transform->linear().determinant() : 1;
             const std::vector<Vec3d> points = placed(mesh, part.transform);
             const Surfaces surfaces(mesh);
-            const Corners outlines(mesh, points, layer);
+            const Corners outlines(mesh, points, layer, is_smoothed);
+            const Slopes slopes(mesh, points);
             const double inside = std::abs(scale) * surfaces.inside();
             infill += part.copies * inside;
-            pattern += part.copies * pattern_bytes(pattern_name, inside, density, layer, nozzle, outlines.per_millimeter);
+            pattern += part.copies * pattern_bytes(pattern_name, inside, density, layer, nozzle, slopes.upright() / layer, outlines.per_millimeter);
             corners += part.copies * outlines.count;
-            if (has_supports) held += part.copies * hanging(mesh, surfaces, points, scale < 0, threshold > 0 ? threshold + 1 : 45);
+            // Fuzzy skin puts a point at each step along the outside wall. On all walls it takes no more.
+            if (choice("fuzzy_skin") != "none") added += part.copies * slopes.upright() / layer / number("fuzzy_skin_point_dist") * 1100;
+            // A scarf seam cuts a wall into short pieces, over its length or all around.
+            if (choice("scarf_seam_placement") != "nowhere") {
+                double seams = slopes.upright() / layer;
+                if (!is_on("scarf_seam_entire_loop")) seams = std::min(seams, number("scarf_seam_length") * slopes.height / layer);
+                if (is_on("scarf_seam_on_inner_perimeters")) seams *= walls;
+                added += part.copies * seams / number("scarf_seam_max_segment_length") * 900;
+            }
+            // Where a surface slopes gently, the solid layers below it are a ring in every layer, with a
+            // short line across it at each step. Ironing's steps are the smallest.
+            if (is_on("ironing") && choice("ironing_type") == "solid" && number("ironing_spacing") > 0) {
+                const double thickness = std::max({layer * count("top_solid_layers"), layer * count("bottom_solid_layers"),
+                                                   number("top_solid_min_thickness"), number("bottom_solid_min_thickness"), layer});
+                added += part.copies * slopes.upright(walls * 1.1 * nozzle / thickness) / layer / number("ironing_spacing") * 2400;
+            }
+            // The only pattern for tops and bottoms with many corners.
+            for (const char *side : {"top_fill_pattern", "bottom_fill_pattern"})
+                if (choice(side) == "hilbertcurve") added += part.copies * slopes.top() / (nozzle * nozzle) * 720;
+            if (has_supports) {
+                const Held needs = hanging(mesh, surfaces, points, scale < 0, threshold > 0 ? threshold + 1 : 45);
+                held += {part.copies * needs.area, part.copies * needs.below};
+            }
         }
-        // PrusaSlicer 3.0 keeps the whole G-code in memory, with a record of every move beside it, so
-        // what counts is how many moves the walls and the infill make. The numbers are a fit to
-        // slices of balls, scans, cubes and tables, never under and at most about twice as much
-        // (docs/engines/prusa-build-notes.md).
-        const double walls = std::max(1, config.print.items.opt("perimeters").get<int>());
-        double peak = 1.1 * (160.0 * 1024 * 1024 + double(triangles) * 800 + corners * (2000 + 700 * walls)
-                             + infill * density / (layer * nozzle) * 16);
-        // Organic supports are branches in every layer, as many as the area above them needs. The
-        // other styles are lines, which take little.
-        if (has_supports && text_of(config.print.items.opt("support_material_style").value()) == "organic") {
-            peak += 1.1 * held / layer * 16800;
+        if (has_supports && choice("support_material_style") == "organic") {
+            // Branches in every layer, as many as the area above them needs.
+            added += held.area / layer * 22000;
             notes.push_back("Organic supports are in the estimate by the area that they hold up.");
         } else if (has_supports) {
-            peak *= 1.5;
-            notes.push_back("Supports raise the estimate by half.");
+            // Lines in layers of their own height, or cells between them.
+            const double area = held.below / std::max(layer, nozzle / 2), step = nozzle + number("support_material_spacing");
+            added += area / step * 8;
+            if (choice("support_material_pattern") == "honeycomb") added += area / (step * step) * 550;
+            notes.push_back("Supports are in the estimate by the space that they fill.");
         }
-        peak += 1.1 * pattern;
+        // Every so many layers are solid.
+        const int solid_every = count("solid_infill_every_layers");
+        const double lines = solid_every > 0 ? density + (1 - density) / solid_every : density;
+        // PrusaSlicer 3.0 keeps the whole G-code in memory, with a record of every move beside it, so
+        // what counts is how many moves the settings make. The numbers are a fit to slices of balls,
+        // scans, cubes and tables, with a tenth on top: at least as much as the highest of the runs
+        // measured here, and at most 2.25 times as much. It isn't a promise for every part:
+        // docs/engines/prusa-build-notes.md has the slices, how far their runs were apart, and what
+        // isn't counted.
+        const double corner = (2200 + 800 * walls) * (is_smoothed ? 1 : 1.4);
+        const double peak = 1.1 * (160.0 * 1024 * 1024 + double(triangles) * 800 + corners * corner
+                                   + infill * lines / (layer * nozzle) * 16 + pattern + added);
         // An extreme scale gives more than an integer holds, or no number at all.
         const int64_t most = int64_t(1) << 62;
         const int64_t bytes = peak < double(most) ? int64_t(peak) : most;
