@@ -425,7 +425,7 @@ struct MemoryFigures: Sendable {
 
 extension EngineInstance {
     /// Creates a job and hands it the plate's in-memory meshes. The caller destroys it.
-    func createJob(_ json: String, plate: Plate, memory: MemoryFigures?) -> Result<OpaquePointer, SlicingSession.Error> {
+    func createJob(_ json: String, plate: Plate, memory: MemoryFigures) -> Result<OpaquePointer, SlicingSession.Error> {
         let functions = table.pointee
         guard let jobCreate = functions.job_create, let jobDestroy = functions.job_destroy else {
             return .failure(.engine(message: "The engine’s ABI table is missing job functions."))
@@ -480,7 +480,7 @@ extension EngineInstance {
     /// Runs a created job and fetches its result. Blocks: call it on the session's engine
     /// thread. `register` hands the live job to the session so `cancel()` can reach it; it
     /// returns false if a cancel arrived first. `unregister` runs when the job is done.
-    func runJob(_ job: OpaquePointer, plate: Plate, observer: JobObserver, memory: MemoryFigures?,
+    func runJob(_ job: OpaquePointer, plate: Plate, observer: JobObserver, memory: MemoryFigures,
                 register: (OpaquePointer) -> Bool, unregister: () -> Void) -> JobOutcome {
         let functions = table.pointee
         guard let jobRun = functions.job_run, let jobResult = functions.job_result_json else {
@@ -519,7 +519,7 @@ extension EngineInstance {
 
     /// Maps an engine status to SlicerKit's error, with the engine's message where the
     /// error has room for one. Call on the thread that made the failing call.
-    func mapFailure(_ status: sk_status, plate: Plate, memory: MemoryFigures?) -> SlicingSession.Error {
+    func mapFailure(_ status: sk_status, plate: Plate, memory: MemoryFigures) -> SlicingSession.Error {
         let message = library.lastError()
 
         // The model a message is about, by name (the ABI's messages name objects, not indices).
@@ -538,12 +538,12 @@ extension EngineInstance {
         case SK_ERR_OUTSIDE_BUILD_VOLUME:
             return .outsideBuildVolume(object: named?.name ?? message ?? "")
         case SK_ERR_OUT_OF_MEMORY:
-            return .insufficientMemory(estimated: memory?.estimated ?? 0,
-                                       available: memory?.available ?? Instrumentation.availableMemory ?? 0)
+            return .insufficientMemory(estimated: memory.estimated, available: memory.available)
         default:
             // ABI 1.1 engines say what went wrong, where, and in which objects.
             if let detail = library.lastErrorDetail() {
-                let problem = SlicingSession.Problem(code: detail.code, message: detail.message, objects: (detail.objects ?? []).map(plate.appName),
+                let problem = SlicingSession.Problem(code: detail.code, message: detail.message,
+                                                     objects: (detail.objects ?? []).map(plate.appName),
                                                      height: detail.heightMillimeters, setting: detail.setting.map { SettingKey(rawValue: $0) })
                 if let setting = problem.setting, problem.objects.isEmpty {
                     return .invalidSetting(setting, reason: problem.message)

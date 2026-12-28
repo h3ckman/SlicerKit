@@ -104,7 +104,7 @@ struct SliceTurnTests {
     func waitsWithLittleMemory() async throws {
         let running = try await heldSession()
         defer { letGo() }
-        let memory = MemoryLimitTests.Memory(MemoryLimitMonitor.floor - 1)
+        let memory = MemoryLimitTests.Memory(MemoryOutlook.floor - 1)
         let fixture = try Fixture()
         let waiting = try SlicingSession(engine: second, plate: fixture.plate, configuration: .init(),
                                          memoryReading: { memory.read() })

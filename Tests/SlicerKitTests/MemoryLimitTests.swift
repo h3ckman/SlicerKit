@@ -70,7 +70,7 @@ struct MemoryLimitTests {
     private static let slow = 100
 
     @Test("A slice is cancelled when the app has almost used up its limit, or is over it", arguments: [
-        MemoryLimitMonitor.floor - 1, 1, 0,
+        MemoryOutlook.floor - 1, 1, 0,
     ])
     func belowTheFloor(available: Int64) async throws {
         let memory = Memory(Self.plenty)
@@ -86,7 +86,7 @@ struct MemoryLimitTests {
 
     @Test("A slice that has no room from the start doesn't begin")
     func belowTheFloorFromTheStart() async throws {
-        let session = try session(Memory(MemoryLimitMonitor.floor - 1), layerDelay: Self.slow)
+        let session = try session(Memory(MemoryOutlook.floor - 1), layerDelay: Self.slow)
         var hasStarted = false
         let outcome = try await outcome(session) { hasStarted = true }
         guard case .insufficientMemory = outcome.error else {
@@ -96,7 +96,7 @@ struct MemoryLimitTests {
         #expect(!hasStarted)
     }
 
-    @Test("At the floor or above it, a slice goes on", arguments: [MemoryLimitMonitor.floor, plenty])
+    @Test("At the floor or above it, a slice goes on", arguments: [MemoryOutlook.floor, plenty])
     func aboveTheFloor(available: Int64) async throws {
         let memory = Memory(Self.plenty)
         let outcome = try await outcome(session(memory, layerDelay: 3)) { memory.available = available }
