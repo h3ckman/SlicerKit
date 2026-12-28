@@ -24,16 +24,18 @@ private struct Slice: Sendable, CustomTestStringConvertible {
     var shape: Shape
     var size: Double
     var copies = 1
+    /// The CORE One's, in millimeters.
+    var nozzle = 0.4
     var overrides: [SettingKey: String] = [:]
     /// Megabytes that the slice took.
     var takes: Double
 
-    init(_ shape: Shape, _ size: Double, copies: Int = 1, _ overrides: [SettingKey: String] = [:], takes: Double) {
-        (self.shape, self.size, self.copies, self.overrides, self.takes) = (shape, size, copies, overrides, takes)
+    init(_ shape: Shape, _ size: Double, copies: Int = 1, nozzle: Double = 0.4, _ overrides: [SettingKey: String] = [:], takes: Double) {
+        (self.shape, self.size, self.copies, self.nozzle, self.overrides, self.takes) = (shape, size, copies, nozzle, overrides, takes)
     }
 
     var testDescription: String {
-        (["\(copies) × \(shape), \(size) mm"] + overrides.map { "\($0.key)=\($0.value)" }.sorted()).joined(separator: " ")
+        (["\(copies) × \(shape), \(size) mm"] + (nozzle == 0.4 ? [] : ["nozzle \(nozzle) mm"]) + overrides.map { "\($0.key)=\($0.value)" }.sorted()).joined(separator: " ")
     }
 }
 
@@ -177,6 +179,33 @@ private let measured: [Slice] = [
     // A cavity, and a shell that's inside out by mistake
     Slice(.hollow(wall: 3), 100, takes: 698), Slice(.hollow(wall: 3), 100, ["fill_pattern": "gyroid"], takes: 733),
     Slice(.pair(isTurned: false), 60, ["fill_pattern": "gyroid"], takes: 732), Slice(.pair(isTurned: true), 60, ["fill_pattern": "gyroid"], takes: 733),
+    // Small areas made solid
+    Slice(.cube, 20, copies: 64, ["solid_infill_below_area": "500"], takes: 826),
+    Slice(.cube, 8, copies: 100, ["solid_infill_below_area": "70"], takes: 358),
+    // Many lines that cross each other, in one part and in copies of it
+    Slice(.box(walls: 3), 200, solid("triangles"), takes: 5459), Slice(.box(walls: 3), 200, solid("stars"), takes: 3376),
+    Slice(.box(walls: 3), 200, solid("cubic"), takes: 4142), Slice(.box(walls: 3), 200, solid("adaptivecubic"), takes: 2114),
+    Slice(.box(walls: 3), 200, ["fill_density": "70%", "fill_pattern": "triangles"], takes: 2981),
+    Slice(.box(walls: 3), 150, solid("triangles"), takes: 2103), Slice(.box(walls: 3), 100, copies: 4, solid("triangles"), takes: 2283),
+    Slice(.cube, 20, copies: 64, solid("triangles"), takes: 969), Slice(.cube, 100, nozzle: 0.25, solid("triangles"), takes: 2062),
+    Slice(.cube, 100, copies: 2, nozzle: 0.25, solid("triangles"), takes: 2873), Slice(.cube, 100, copies: 4, nozzle: 0.25, solid("triangles"), takes: 4347),
+    Slice(.box(walls: 3), 100, nozzle: 0.25, solid("triangles"), takes: 4108),
+    Slice(.box(walls: 3), 100, nozzle: 0.25, ["fill_density": "70%", "fill_pattern": "triangles"], takes: 1895),
+    Slice(.box(walls: 6), 200, nozzle: 0.8, solid("triangles"), takes: 1084),
+    // Other nozzles
+    Slice(.box(walls: 3), 100, nozzle: 0.25, takes: 405), Slice(.box(walls: 3), 100, nozzle: 0.25, ["fill_density": "100%"], takes: 1220),
+    Slice(.box(walls: 3), 100, nozzle: 0.25, ["fill_pattern": "gyroid"], takes: 721),
+    Slice(.box(walls: 3), 100, nozzle: 0.25, dense("honeycomb"), takes: 2172), Slice(.box(walls: 3), 100, nozzle: 0.25, dense("3dhoneycomb"), takes: 1982),
+    Slice(.box(walls: 3), 100, nozzle: 0.25, dense("hilbertcurve"), takes: 2030),
+    Slice(.box(walls: 3), 100, nozzle: 0.25, dense("octagramspiral"), takes: 1034), Slice(.box(walls: 0.75), 100, nozzle: 0.25, ironed, takes: 2645),
+    Slice(.cube, 100, nozzle: 0.25, ["fill_density": "100%"], takes: 925), Slice(.cube, 100, nozzle: 0.25, ["fill_pattern": "gyroid"], takes: 4608),
+    Slice(.cube, 60, nozzle: 0.25, dense("honeycomb"), takes: 3303), Slice(.ball(rings: 200), 60, nozzle: 0.25, takes: 679),
+    Slice(.box(walls: 6), 200, nozzle: 0.8, ["fill_density": "100%"], takes: 586),
+    Slice(.box(walls: 6), 200, nozzle: 0.8, ["fill_pattern": "gyroid"], takes: 363),
+    Slice(.box(walls: 6), 200, nozzle: 0.8, dense("honeycomb"), takes: 832), Slice(.box(walls: 6), 200, nozzle: 0.8, dense("hilbertcurve"), takes: 854),
+    Slice(.box(walls: 6), 200, nozzle: 0.8, dense("octagramspiral"), takes: 588), Slice(.box(walls: 2.4), 150, nozzle: 0.8, ironed, takes: 1749),
+    Slice(.cube, 200, nozzle: 0.8, ["fill_density": "100%"], takes: 445), Slice(.cube, 200, nozzle: 0.8, ["fill_pattern": "gyroid"], takes: 1956),
+    Slice(.ball(rings: 200), 150, nozzle: 0.8, takes: 573),
 ]
 
 /// The memory that iOS counts against an app's limit.
@@ -209,6 +238,13 @@ struct PrusaMemoryTests {
         let estimate = try await session.estimate()
         #expect(estimate.isFromEngine)
         return Double(estimate.peakMemory) / 1_048_576
+    }
+
+    private func configuration(_ slice: Slice) async throws -> SlicingSession.Configuration {
+        let printers = try await Prusa.library.printers(vendor: "Prusa", model: "CORE One")
+        var configuration = try await Prusa.configuration(#require(printers.first { $0.nozzleDiameter == slice.nozzle }))
+        configuration.overrides = slice.overrides
+        return configuration
     }
 
     private func mesh(_ slice: Slice) -> Plate.Mesh {
@@ -295,11 +331,10 @@ struct PrusaMemoryTests {
     /// docs/engines/prusa-build-notes.md says how to run it.
     @Test("What a slice takes", .enabled(if: wanted != nil), arguments: chosen)
     fileprivate func takes(_ slice: Slice) async throws {
-        var configuration = try await Prusa.configuration(Prusa.coreOne())
-        configuration.overrides = slice.overrides
+        var configuration = try await configuration(slice)
         configuration.maximumThreadCount = 6
         let model = Plate.Model(mesh: mesh(slice), name: "part", copies: slice.copies)
-        let estimate = try await estimate(model, slice.overrides)
+        let estimate = try await estimate(model, configuration)
         let before = try Footprint.read()
         let output = try Prusa.folder().appendingPathComponent("plate.gcode")
         defer { try? FileManager.default.removeItem(at: output.deletingLastPathComponent()) }
@@ -323,7 +358,7 @@ struct PrusaMemoryTests {
     /// Below 300 MB no phone refuses a plate, so there it may be more than 2.25 times as much.
     @Test("The estimate is the most that a slice took, or up to 2.25 times as much", arguments: measured)
     fileprivate func slices(_ slice: Slice) async throws {
-        let estimate = try await estimate(Plate.Model(mesh: mesh(slice), name: "part", copies: slice.copies), slice.overrides)
+        let estimate = try await estimate(Plate.Model(mesh: mesh(slice), name: "part", copies: slice.copies), configuration(slice))
         #expect(estimate >= slice.takes && estimate <= max(300, 2.25 * slice.takes), "\(Int(estimate)) MB for a slice that takes \(Int(slice.takes))")
     }
 
@@ -376,5 +411,9 @@ struct PrusaMemoryTests {
         let whole = try await estimate(Plate.Model(mesh: pair(60, isTurned: false), name: "pair"))
         let turned = try await estimate(Plate.Model(mesh: pair(60, isTurned: true), name: "pair"))
         #expect(abs(turned - whole) < 1, "\(turned) MB, and \(whole) MB when both face out")
+        // Seen as a whole, the two would have no area, like a part that's ironed whole.
+        let wholeIroned = try await estimate(Plate.Model(mesh: pair(60, isTurned: false), name: "pair"), ironed)
+        let turnedIroned = try await estimate(Plate.Model(mesh: pair(60, isTurned: true), name: "pair"), ironed)
+        #expect(abs(turnedIroned - wholeIroned) < 1, "ironed: \(turnedIroned) MB, and \(wholeIroned) MB when both face out")
     }
 }
