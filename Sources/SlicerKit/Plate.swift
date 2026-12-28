@@ -147,11 +147,15 @@ extension Plate {
     /// becomes "Object" and the model's number, since an engine may take a file's name for an empty one.
     ///
     /// A name that needs no change stays as it is. A changed one is unlike all the others, so what
-    /// the engine says about it leads back to its model.
+    /// the engine says about it leads back to its model. Except that an engine numbers the objects of a
+    /// file itself: the second one in "part" is "part 2", which another model may be called too.
     var engineNames: [String] {
         let readable = models.enumerated().map { index, model in
             let name = Self.oneLine(model.name)
-            return name.allSatisfy(\.isWhitespace) ? "Object \(index + 1)" : name
+            let isBlank = name.unicodeScalars.allSatisfy {
+                $0.properties.isWhitespace || $0.properties.isDefaultIgnorableCodePoint      // zero-width characters
+            }
+            return isBlank ? "Object \(index + 1)" : name
         }
         var taken = Set(zip(models, readable).filter { $0.name == $1 }.map(\.1))
         return zip(models, readable).map { model, name in
