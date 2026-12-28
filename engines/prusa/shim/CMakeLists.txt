@@ -80,6 +80,7 @@ if (SK_PRUSA_TESTS)
                             check-in-slice side-by-side profiles-on-one-thread unreadable-profiles
                             settings-round-trip out-of-memory check-finds-missing-profiles
                             cancelled-while-waiting estimate-in-any-locale estimate-of-an-extreme-scale
+                            estimate-of-many-holes estimate-of-a-million-triangles
                             check-while-listing check-after-listing fuzzy-skin-without-a-step)
         add_test(NAME ${_case} COMMAND shim_tests ${_case} "${PrusaCore_DATA_DIR}")
         set_tests_properties(${_case} PROPERTIES TIMEOUT 300)

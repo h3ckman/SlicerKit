@@ -23,13 +23,17 @@
 #include <tbb/task_group.h>
 #include <tbb/task_scheduler_observer.h>
 
+#include <array>
 #include <atomic>
+#include <chrono>
 #include <clocale>
+#include <cmath>
 #include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <mach/mach.h>
 #include <map>
 #include <mutex>
 #include <new>
@@ -541,6 +545,109 @@ void estimate_of_an_extreme_scale() {
     }
 }
 
+struct Mesh {
+    std::vector<float> corners;
+    std::vector<uint32_t> faces;
+};
+
+// A block of 200 x 200 x 100 mm with 1,600 round holes from top to bottom.
+Mesh pegboard() {
+    Mesh mesh;
+    std::map<std::array<int, 3>, uint32_t> known;           // neighbors share the points between them
+    const auto point = [&](double x, double y, double z) {
+        const std::array<int, 3> key = {int(std::lround(x * 1000)), int(std::lround(y * 1000)), int(std::lround(z * 1000))};
+        const auto [found, is_new] = known.try_emplace(key, uint32_t(known.size()));
+        if (is_new) for (const int each : key) mesh.corners.push_back(float(each) / 1000);
+        return found->second;
+    };
+    const auto square = [&](uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
+        for (const uint32_t corner : {a, b, c, a, c, d}) mesh.faces.push_back(corner);
+    };
+    for (int cell = 0; cell < 1600; ++cell) {
+        const double x = 5 * (cell % 40) + 2.5, y = 5 * (cell / 40) + 2.5;
+        for (int side = 0; side < 24; ++side) {
+            const auto at = [&](int step, bool is_rim, double z) {
+                const double angle = M_PI / 12 * ((side + step) % 24), along = std::cos(angle), across = std::sin(angle);
+                const double radius = is_rim ? 1 : 2.5 / std::max(std::abs(along), std::abs(across));
+                return point(x + radius * along, y + radius * across, z);
+            };
+            square(at(0, true, 100), at(0, false, 100), at(1, false, 100), at(1, true, 100));
+            square(at(0, true, 0), at(1, true, 0), at(1, false, 0), at(0, false, 0));
+            square(at(0, true, 0), at(0, true, 100), at(1, true, 100), at(1, true, 0));
+            const uint32_t from = at(0, false, 0), to = at(1, false, 0);
+            for (const int axis : {0, 1}) {
+                const float place = mesh.corners[3 * from + axis];
+                if (place == mesh.corners[3 * to + axis] && (place == 0 || place == 200)) square(from, to, at(1, false, 100), at(0, false, 100));
+            }
+        }
+    }
+    return mesh;
+}
+
+// A ball of 100 mm with 998,000 triangles.
+Mesh fine_ball() {
+    const uint32_t rings = 500, columns = 1000;
+    Mesh mesh;
+    const auto add = [&](double x, double y, double z) { for (const double each : {x, y, z}) mesh.corners.push_back(float(50 * each)); };
+    add(0, 0, -1);
+    for (uint32_t ring = 1; ring < rings; ++ring)
+        for (uint32_t column = 0; column < columns; ++column) {
+            const double down = M_PI * ring / rings, around = 2 * M_PI * column / columns;
+            add(std::sin(down) * std::cos(around), std::sin(down) * std::sin(around), -std::cos(down));
+        }
+    add(0, 0, 1);
+    const uint32_t top = uint32_t(mesh.corners.size() / 3 - 1);
+    const auto at = [&](uint32_t ring, uint32_t column) { return ring == 0 ? 0 : ring == rings ? top : 1 + (ring - 1) * columns + column % columns; };
+    for (uint32_t ring = 0; ring < rings; ++ring)
+        for (uint32_t column = 0; column < columns; ++column) {
+            const uint32_t a = at(ring, column), b = at(ring, column + 1), c = at(ring + 1, column + 1), d = at(ring + 1, column);
+            if (ring > 0) for (const uint32_t corner : {a, b, c}) mesh.faces.push_back(corner);
+            if (ring < rings - 1) for (const uint32_t corner : {a, c, d}) mesh.faces.push_back(corner);
+        }
+    return mesh;
+}
+
+// What iOS counts against an app's limit, in megabytes: now, and at its highest.
+std::pair<double, double> footprint() {
+    task_vm_info_data_t info;
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    expect(task_info(mach_task_self(), TASK_VM_INFO, task_info_t(&info), &count) == KERN_SUCCESS, "task_info");
+    return {double(info.phys_footprint) / 1048576, double(info.ledger_phys_footprint_peak) / 1048576};
+}
+
+// An estimate that takes as much as a slice would end the app that asks.
+void estimates_within(const Mesh &mesh, double megabytes) {
+    const Engine engine;
+    const json job_json = {{"config", engine.configuration("Creality Ender-3 Pro 0.4")},
+                           {"objects", json::array({{{"name", "part"}, {"mesh", "part"}}})},
+                           {"outputs", {{"gcode_path", (engine.folder / "part.gcode").string()}}}};
+    sk_job *job = nullptr;
+    engine.ok(engine.api->job_create(engine.engine, job_json.dump().c_str(), &job), "job_create");
+    engine.ok(engine.api->job_add_mesh(job, "part", mesh.corners.data(), mesh.corners.size() / 3, mesh.faces.data(), mesh.faces.size()), "job_add_mesh");
+    const auto [before, highest_before] = footprint();
+    const auto start = std::chrono::steady_clock::now();
+    const char *out = nullptr;
+    engine.ok(engine.api->job_estimate(job, &out), "job_estimate");
+    const std::chrono::duration<double> seconds = std::chrono::steady_clock::now() - start;
+    const std::string answer = text(out);
+    engine.api->job_destroy(job);
+    const double highest = footprint().second, more = highest - before;
+    // The profiles may have taken more before it.
+    std::printf("%zu triangles: %s%.0f MB more, %.1f s, %s\n", mesh.faces.size() / 3, highest > highest_before ? "" : "at most ", more, seconds.count(), answer.c_str());
+#if __has_feature(address_sanitizer)
+    megabytes *= 5;                         // it keeps what's freed for a while
+#endif
+    expect(more < megabytes, "the estimate took " + std::to_string(int(more)) + " MB");
+}
+
+void estimate_of_many_holes() {
+    estimates_within(pegboard(), 250);
+}
+
+void estimate_of_a_million_triangles() {
+    estimates_within(fine_ball(), 250);
+}
+
 // A job cancelled while another one runs has no message, whatever failed before it.
 void cancelled_while_waiting() {
     const Engine engine;
@@ -597,6 +704,8 @@ const std::map<std::string, void (*)()> cases = {
     {"cancelled-while-waiting", cancelled_while_waiting},
     {"estimate-in-any-locale", estimate_in_any_locale},
     {"estimate-of-an-extreme-scale", estimate_of_an_extreme_scale},
+    {"estimate-of-many-holes", estimate_of_many_holes},
+    {"estimate-of-a-million-triangles", estimate_of_a_million_triangles},
     {"check-in-calling-thread", check_in_calling_thread},
     {"check-in-parallel-for", check_in_parallel_for},
     {"check-in-task-group", check_in_task_group},

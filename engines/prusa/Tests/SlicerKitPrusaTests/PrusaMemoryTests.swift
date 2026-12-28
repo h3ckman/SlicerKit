@@ -23,6 +23,20 @@ private struct Slice: Sendable, CustomTestStringConvertible {
         case hollow(wall: Double)
         /// Two cubes in one mesh, half their size apart. One can be inside out, as in a broken file.
         case pair(isTurned: Bool)
+        /// A square panel, this high, with as many small features along each side.
+        case panel(Feature, across: Int, height: Float)
+    }
+
+    /// Each has 24 corners.
+    enum Feature: String, CustomStringConvertible {
+        /// 2 mm wide, all the way through.
+        case holes
+        /// 2 mm wide, on the lower half of the panel.
+        case pins
+        /// As wide as there's room for, with six arms, on the lower half of the panel.
+        case letters
+
+        var description: String { rawValue }
     }
 
     var shape: Shape
@@ -67,6 +81,13 @@ private func + (settings: [SettingKey: String], more: [SettingKey: String]) -> [
 /// The slices of the tables in docs/engines/prusa-build-notes.md, with their numbers: the highest of
 /// each slice's runs.
 private let measured: [Slice] = [
+    // Small holes, pins and letters
+    Slice(.panel(.holes, across: 40, height: 4), 200, takes: 3408), Slice(.panel(.holes, across: 20, height: 4), 200, takes: 742),
+    Slice(.panel(.pins, across: 40, height: 8), 200, takes: 1369), Slice(.panel(.letters, across: 20, height: 4), 200, takes: 752),
+    Slice(.panel(.letters, across: 40, height: 4), 200, takes: 2693), Slice(.panel(.holes, across: 4, height: 4), 20, copies: 64, takes: 1100),
+    Slice(.panel(.holes, across: 40, height: 4), 200, solid("rectilinear"), takes: 3366),
+    Slice(.panel(.holes, across: 40, height: 4), 200, ["perimeters": "4"], takes: 3851),
+    Slice(.panel(.holes, across: 40, height: 20), 200, takes: 12803),
     Slice(.ball(rings: 40), 20, takes: 107), Slice(.ball(rings: 40), 50, takes: 219), Slice(.ball(rings: 200), 50, takes: 439),
     Slice(.ball(rings: 500), 50, takes: 817), Slice(.ball(rings: 12), 100, takes: 260), Slice(.ball(rings: 40), 100, takes: 435),
     Slice(.ball(rings: 40), 100, ["perimeters": "6"], takes: 624), Slice(.ball(rings: 200), 100, takes: 756),
@@ -294,6 +315,7 @@ struct PrusaMemoryTests {
         case .lens(let height): flat(ball(slice.size, rings: 40), height: height / Float(slice.size))
         case .hollow(let wall): joined(ball(slice.size, rings: 40), turned(ball(slice.size - 2 * wall, rings: 40)))
         case .pair(let isTurned): pair(Float(slice.size), isTurned: isTurned)
+        case .panel(let feature, let across, let height): panel(Float(slice.size), feature, across: across, height: height)
         }
     }
 
@@ -317,6 +339,48 @@ struct PrusaMemoryTests {
         let left = Prusa.box([0, 0, 0], SIMD3(repeating: size))
         let right = Prusa.box([1.5 * size, 0, 0], [2.5 * size, size, size])
         return joined(left, isTurned ? turned(right) : right)
+    }
+
+    private func panel(_ size: Float, _ feature: Slice.Feature, across: Int, height: Float) -> Plate.Mesh {
+        let corners = 24, pitch = size / Float(across), floor = feature == .holes ? 0 : height / 2
+        var vertices: [SIMD3<Float>] = [], indices: [UInt32] = [], known: [SIMD3<Int32>: UInt32] = [:]
+        // Neighbors share the points between them.
+        func point(_ x: Float, _ y: Float, _ z: Float) -> UInt32 {
+            let key = SIMD3<Int32>(Int32((x * 1000).rounded()), Int32((y * 1000).rounded()), Int32((z * 1000).rounded()))
+            if let index = known[key] { return index }
+            vertices.append(SIMD3(Float(key.x), Float(key.y), Float(key.z)) / 1000)
+            known[key] = UInt32(vertices.count - 1)
+            return UInt32(vertices.count - 1)
+        }
+        func square(_ a: UInt32, _ b: UInt32, _ c: UInt32, _ d: UInt32) { indices += [a, b, c, a, c, d] }
+        for cell in 0..<(across * across) {
+            let middle = (x: (Float(cell % across) + 0.5) * pitch, y: (Float(cell / across) + 0.5) * pitch)
+            func around(_ corner: Int, _ radius: (Float, Float) -> Float, _ z: Float) -> UInt32 {
+                let angle = 2 * Float.pi * Float(corner % corners) / Float(corners), across = radius(cos(angle), sin(angle))
+                return point(middle.x + across * cos(angle), middle.y + across * sin(angle), z)
+            }
+            for corner in 0..<corners {
+                func edge(_ next: Int, _ z: Float) -> UInt32 { around(corner + next, { pitch / 2 / max(abs($0), abs($1)) }, z) }
+                func rim(_ next: Int, _ z: Float) -> UInt32 {
+                    let isArm = (corner + next) % 4 < 2
+                    return around(corner + next, { _, _ in feature == .letters ? pitch * (isArm ? 0.42 : 0.18) : 1 }, z)
+                }
+                let base = feature == .holes ? height : floor
+                square(rim(0, base), edge(0, base), edge(1, base), rim(1, base))
+                square(rim(0, 0), rim(1, 0), edge(1, 0), edge(0, 0))
+                if feature == .holes {
+                    square(rim(0, 0), rim(0, height), rim(1, height), rim(1, 0))
+                } else {
+                    square(rim(0, floor), rim(1, floor), rim(1, height), rim(0, height))
+                    indices += [point(middle.x, middle.y, height), rim(0, height), rim(1, height)]
+                    indices += [point(middle.x, middle.y, 0), rim(1, 0), rim(0, 0)]
+                }
+                let ends = (vertices[Int(edge(0, 0))], vertices[Int(edge(1, 0))])
+                let isOutside = [(ends.0.x, ends.1.x), (ends.0.y, ends.1.y)].contains { $0 == $1 && ($0 < 0.001 || $0 > size - 0.001) }
+                if isOutside { square(edge(0, 0), edge(1, 0), edge(1, base), edge(0, base)) }
+            }
+        }
+        return Plate.Mesh(vertices: vertices, indices: indices)
     }
 
     private func openBox(_ size: Float, walls: Float) -> Plate.Mesh {
