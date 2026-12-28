@@ -116,6 +116,19 @@ struct MemoryLimitTests {
         #expect(memory.readCount == 1)
     }
 
+    @Test("A slice is cancelled while it writes G-code when that couldn't take as much again")
+    func noRoomToDouble() async throws {
+        let memory = Memory(Self.plenty)
+        let session = try session(memory, layerDelay: Self.slow)
+        // The test engine is in its G-code stage from the first layer on. This is far above the floor.
+        let outcome = try await outcome(session) { memory.available = Self.plenty / 2 - 1 }
+        guard case .insufficientMemory = outcome.error else {
+            Issue.record("expected insufficientMemory, got \(String(describing: outcome.error))")
+            return
+        }
+        #expect(outcome.isCancelled)
+    }
+
     // MARK: When it's watched
 
     /// Whether anything still asks for a reading.
@@ -188,5 +201,84 @@ struct MemoryLimitTests {
         #expect(SlicingSession.Error.insufficientMemory(estimated: 1 << 30, available: 2 << 30).failureReason == nil)
         #expect(SlicingSession.Error.insufficientMemory(estimated: 1 << 30, available: 1 << 30).failureReason == nil)
         #expect(SlicingSession.Error.insufficientMemory(estimated: 2 << 30, available: 1 << 30).failureReason != nil)
+    }
+}
+
+/// What the watch makes of a slice's readings. An engine's list of moves doubles in one step while it
+/// writes the G-code, faster than a cancel takes effect, so it has to stop before that step.
+@Suite("Whether the G-code stage will fit in memory")
+struct MemoryOutlookTests {
+    private static let megabyte: Int64 = 1 << 20
+
+    /// An app that may still use `available` megabytes when the engine begins to write the G-code.
+    private func outlook(_ available: Int64) -> MemoryOutlook {
+        var outlook = MemoryOutlook()
+        read(available, &outlook)
+        outlook.gcodeProgress()
+        return outlook
+    }
+
+    /// The same reading for `times` checks.
+    private func read(_ available: Int64, times: Int = 5, _ outlook: inout MemoryOutlook) {
+        for _ in 0..<times { outlook.read(available * Self.megabyte) }
+    }
+
+    @Test("It stops when the stage couldn't take as much again")
+    func noRoomToDouble() {
+        var outlook = outlook(1000)
+        read(600, &outlook)
+        outlook.gcodeProgress()
+        #expect(!outlook.isLow, "400 MB more leave 200")
+        read(550, &outlook)
+        outlook.gcodeProgress()
+        #expect(outlook.isLow, "450 MB more leave 100")
+    }
+
+    @Test("What the stages before it took doesn't count: they don't double")
+    func earlierStages() {
+        var outlook = MemoryOutlook()
+        read(2000, &outlook)
+        read(500, &outlook)
+        #expect(!outlook.isLow)
+        outlook.gcodeProgress()
+        #expect(!outlook.isLow)
+    }
+
+    @Test("The step itself doesn't count: the engine reports no progress in it")
+    func theLastStep() {
+        var outlook = outlook(1000)
+        read(600, &outlook)
+        outlook.gcodeProgress()
+        read(200, &outlook)
+        #expect(!outlook.isLow, "it took what was kept for it")
+    }
+
+    @Test("A list that moves to a bigger place takes twice its size for a moment, and that isn't counted twice")
+    func aShortPeak() {
+        var outlook = outlook(1000)
+        read(700, &outlook)
+        read(400, times: 3, &outlook)
+        outlook.gcodeProgress()
+        #expect(!outlook.isLow)
+        read(400, times: 2, &outlook)
+        outlook.gcodeProgress()
+        #expect(outlook.isLow, "it lasts, so the stage has taken it")
+    }
+
+    @Test("Memory that the stage gives back first is there to take again")
+    func memoryGivenBack() {
+        var outlook = outlook(500)
+        read(1000, &outlook)
+        outlook.gcodeProgress()
+        read(550, &outlook)
+        outlook.gcodeProgress()
+        #expect(outlook.isLow, "it took 450 MB since, and as much again leaves 100")
+    }
+
+    @Test("Nothing is foreseen from readings that say nothing")
+    func unknown() {
+        var outlook = outlook(0)
+        outlook.gcodeProgress()
+        #expect(!outlook.isLow)
     }
 }

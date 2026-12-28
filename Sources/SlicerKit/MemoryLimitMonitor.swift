@@ -20,6 +20,9 @@ struct MemoryOutlook {
         self.available = available
     }
 
+    /// The engine reported progress in the stage that writes the G-code.
+    mutating func gcodeProgress() {}
+
     var isLow: Bool {
         isKnown && available < Self.floor
     }
