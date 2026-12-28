@@ -48,6 +48,10 @@ Boxes boxes(Slic3r::Domain::ConfigPackFDM &config);
 // The settings of a JSON object that has a text for each key. Throws Failure for anything else.
 FlatSettings flat_settings(const json &document);
 
+// The value of a print setting that a slice goes by: the filament's exception to it, or else the
+// printer's or the tool's, or else the print setting's own.
+Slic3r::Domain::ConfigValue value_in_slice(const Slic3r::Domain::ConfigPackFDM &config, const std::string &key);
+
 // The first tool's nozzle, in millimeters.
 double nozzle_diameter(const Slic3r::Domain::Preset::HwPrinterConfig &hardware);
 
