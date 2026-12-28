@@ -15,8 +15,11 @@
 
 #include <Slic3r/App/DisplayStrings.hpp>
 #include <Slic3r/Biz/Algorithms/Bed.hpp>
+#include <Slic3r/Biz/Algorithms/ClipperUtils.hpp>
+#include <Slic3r/Biz/Algorithms/ExPolygon.hpp>
 #include <Slic3r/Biz/Algorithms/Model.hpp>
 #include <Slic3r/Biz/Algorithms/ModelObject.hpp>
+#include <Slic3r/Biz/Algorithms/Scaling.hpp>
 #include <Slic3r/Biz/Algorithms/TriangleMesh.hpp>
 #include <Slic3r/Biz/Config/ConfigLegacy.hpp>
 #include <Slic3r/Biz/Config/ConfigSerialize.hpp>
@@ -32,6 +35,7 @@
 #include <jthread/JThread.hpp>
 #include <libslic3r/CanceledException.hpp>
 #include <libslic3r/InitPrint.hpp>
+#include <libslic3r/TriangleMeshSlicer.hpp>
 
 #include <tbb/global_control.h>
 #include <tbb/task_arena.h>
@@ -606,22 +610,24 @@ static std::vector<Vec3d> placed(const TriangleMesh &mesh, const std::optional<T
     return points;
 }
 
-/// How much of a part's surface is upright, and how much of it is level.
-struct Slopes {
-    double upright = 0;                     // seen from the side: all the layers' outlines times the layer height
+/// Where a part stands, how large it is, and how much of its surface is level.
+struct Levels {
     double top = 0;                         // what faces up, which is as much as what faces down
-    double low = 0, height = 0;
+    Vec3d foot = Vec3d::Zero();             // below its middle, at its lowest point
+    double width = 0, height = 0;           // the longer side, and up
 
-    Slopes(const TriangleMesh &mesh, const std::vector<Vec3d> &points) {
-        for (const auto &face : mesh.its.indices) {
-            const Vec3d normal = (points[face[1]] - points[face[0]]).cross(points[face[2]] - points[face[0]]) / 2;
-            upright += std::hypot(normal.x(), normal.y());
-            top += std::abs(normal.z()) / 2;
+    Levels(const TriangleMesh &mesh, const std::vector<Vec3d> &points) {
+        for (const auto &face : mesh.its.indices)
+            top += std::abs((points[face[1]] - points[face[0]]).cross(points[face[2]] - points[face[0]]).z()) / 4;
+        if (points.empty()) return;
+        Vec3d low = points.front(), high = low;
+        for (const Vec3d &point : points) {
+            low = low.cwiseMin(point);
+            high = high.cwiseMax(point);
         }
-        const auto [lowest, highest] = std::minmax_element(points.begin(), points.end(), [](const Vec3d &a, const Vec3d &b) { return a.z() < b.z(); });
-        if (lowest == points.end()) return;
-        low = lowest->z();
-        height = highest->z() - low;
+        foot = Vec3d((low.x() + high.x()) / 2, (low.y() + high.y()) / 2, low.z());
+        width = std::max(high.x() - low.x(), high.y() - low.y());
+        height = high.z() - low.z();
     }
 };
 
@@ -668,8 +674,9 @@ struct Corners {
 
 /// What straight infill lines take, in bytes, in layers with outlines of this length together. A
 /// line is about two moves however long it is, and it ends at the outline. So thin walls and small
-/// parts take as much as thick ones with the same outline.
-static double line_bytes(double outline, double density, double nozzle) { return outline * density / nozzle * 700; }
+/// parts take as much as thick ones with the same outline. `spacing` is from the middle of one line
+/// to the next at 100%.
+static double line_bytes(double outline, double density, double spacing) { return outline * density / spacing * 700; }
 
 /// Lines in three directions that cross each other. Stars has them too, but doesn't grow like these.
 static bool is_crossing(const std::string &pattern) { return pattern == "triangles" || pattern == "cubic"; }
@@ -677,40 +684,36 @@ static bool is_crossing(const std::string &pattern) { return pattern == "triangl
 /// What crossing lines take beyond their share for each line, in bytes, for a part with outlines of
 /// this length in all its layers. It's more for a large part, up to a limit, and most of it comes at
 /// high densities. Copies of the part don't add to it.
-static double crossing_bytes(double outline, double density, double nozzle) {
-    const double lines = outline * density / nozzle;
+static double crossing_bytes(double outline, double density, double spacing) {
+    const double lines = outline * density / spacing;
     return lines * std::min(850.0, lines * 500e-6) * density * density;
 }
 
-/// What infill takes, in bytes, for a part with this much space inside in cubic millimeters, `walls`
-/// lines of wall, and outlines of this length in all its layers.
-static double infill_bytes(const std::string &pattern, double inside, double density, double layer, double nozzle, double walls,
-                           double outline, double corners_per_millimeter) {
-    const double area = inside / layer;                 // of all the layers
-    const double lines = area * density / nozzle;       // their length
-    // What the walls leave of the area. Walls that are thinner than their lines would take away too
-    // much, from a thick place beside them.
-    const double sparse = std::max(area - outline * walls * 1.125 * nozzle, area / 2);
+/// What infill takes, in bytes, for a part whose layers have outlines of this length and this area
+/// together, `sparse` of it with infill at this density.
+static double infill_bytes(const std::string &pattern, double area, double sparse, double outline, double density, double layer,
+                           double spacing, double corners_per_millimeter) {
+    const double lines = area * density / spacing;      // their length
     // Cells, curves and crossings get closer as they get denser, so they grow with the square.
-    const double cells = sparse * std::pow(density / nozzle, 2);
-    const double straight = line_bytes(outline, density, nozzle);
-    if (is_crossing(pattern)) return outline * density / nozzle * 800;
-    if (pattern == "stars") return outline * density / nozzle * 900;
+    const double cells = sparse * std::pow(density / spacing, 2);
+    const double straight = line_bytes(outline, density, spacing);
+    if (is_crossing(pattern)) return outline * density / spacing * 800;
+    if (pattern == "stars") return outline * density / spacing * 900;
     if (pattern == "adaptivecubic") return straight + cells * 6;
     // Where the outline cuts cells and corners, there are more moves than at a straight line's end.
-    const double cut_cells = outline * density / nozzle * 1250;
+    const double cut_cells = outline * density / spacing * 1250;
     if (pattern == "honeycomb") return cut_cells + cells * 780;
     if (pattern == "3dhoneycomb") return straight + cells * 1250;
     if (pattern == "hilbertcurve") return cut_cells + cells * 620;
     // A wave is as many points as keep it within a tolerance.
-    if (pattern == "gyroid") return straight + sparse * std::pow(density / nozzle, 4.0 / 3) / std::pow(std::min(nozzle / 2, 0.2), 2.0 / 3) * 450;
+    if (pattern == "gyroid") return straight + sparse * std::pow(density / spacing, 4.0 / 3) / std::pow(std::min(spacing / 2, 0.2), 2.0 / 3) * 450;
     // Only where something above needs holding up.
-    if (pattern == "supportcubic") return outline * density / nozzle * 250;
-    if (pattern == "lightning") return outline * density / nozzle * 100 + sparse * density / nozzle * 20;
+    if (pattern == "supportcubic") return outline * density / spacing * 250;
+    if (pattern == "lightning") return outline * density / spacing * 100 + sparse * density / spacing * 20;
     // A long spiral that a small part cuts into many pieces.
-    if (pattern == "archimedeanchords") return lines * 200 + outline * density / nozzle * 1600;
+    if (pattern == "archimedeanchords") return lines * 200 + outline * density / spacing * 1600;
     // Eight corners a turn, whatever the turn's size.
-    if (pattern == "octagramspiral") return cut_cells + std::pow(inside, 2.0 / 3) * density / nozzle / layer * 3000;
+    if (pattern == "octagramspiral") return cut_cells + std::pow(area * layer, 2.0 / 3) * density / spacing / layer * 3000;
     // Its lines follow the outline.
     if (pattern == "concentric") return lines * 430 * std::min(1.0, corners_per_millimeter);
     return straight;
@@ -720,7 +723,6 @@ static double infill_bytes(const std::string &pattern, double inside, double den
 struct Surfaces {
     std::vector<int> of_face;               // the surface that each triangle is of
     std::map<int, double> volumes;          // cubic millimeters, below zero when a surface faces inward
-    std::set<int> cavities;                 // the surfaces that are the inside of a hollow part
 
     explicit Surfaces(const TriangleMesh &mesh) {
         const auto &faces = mesh.its.indices;
@@ -738,92 +740,103 @@ struct Surfaces {
             of_face.push_back(root(face[0]));
             volumes[of_face.back()] += corner(0).dot(corner(1).cross(corner(2))) / 6;
         }
-        const bool is_inward = whole() < 0;
-        std::vector<std::pair<double, int>> against;        // the surfaces that face the other way than the whole
-        for (const auto &[surface, volume] : volumes)
-            if ((volume < 0) != is_inward) against.emplace_back(std::abs(volume), surface);
-        // Looking is slow, so only the largest: a scan can have thousands of tiny bubbles.
-        std::sort(against.rbegin(), against.rend());
-        for (size_t index = 0; index < std::min<size_t>(against.size(), 8); ++index)
-            if (is_cavity(mesh, against[index].second)) cavities.insert(against[index].second);
     }
 
-    /// What to multiply a surface's volume or area with, so that solid ones add and cavities take
-    /// away. PrusaSlicer leaves a place empty where a surface around it and another one inside that
-    /// face opposite ways. A shell beside the others that faces the wrong way by mistake is solid.
-    double side(int surface) const { return (volumes.at(surface) < 0) != cavities.contains(surface) ? -1 : 1; }
-    double inside() const {
-        double sum = 0;
-        for (const auto &[surface, volume] : volumes) sum += side(surface) * volume;
-        return std::max(0.0, sum);
-    }
     double whole() const {
         double sum = 0;
         for (const auto &[surface, volume] : volumes) sum += volume;
         return sum;
     }
+};
+
+/// What a layer is made of, which decides what's inside its walls.
+struct Shell {
+    double walls = 0;                       // millimeters that the walls take from each side
+    double top = 0, bottom = 0;             // millimeters below and above a surface that are solid
+    double next = 0;                        // millimeters to the layer above, when its tops are ironed
+    double small_area = 0;                  // square millimeters: a place this small is solid too
+    double narrow = 0;                      // millimeters: a place no wider than this gets no infill lines
+};
+
+/// What the layers of a part have together, by cuts spread evenly over its height.
+struct Layers {
+    double area = 0;                        // square millimeters
+    double outline = 0;                     // millimeters, with the holes'
+    double filled = 0;                      // of that, where the walls leave room for infill
+    double sparse = 0;                      // square millimeters of sparse infill
+    double solid = 0;                       // millimeters around the solid places in layers that have sparse infill too
+    double strips = 0;                      // the same with those too narrow for an infill line, which ironing's lines fit
+    double whole = 0;                       // millimeters of outline of the layers that have none
+    double tops = 0;                        // millimeters around the places with nothing above them, if they're ironed
+
+    Layers(const TriangleMesh &mesh, const std::optional<Transform3d> &transform, const std::string &slicing_mode, const Levels &levels, double layer, const Shell &shell) {
+        using Slic3r::MeshSlicingParams;
+        if (levels.height <= 0) return;
+        const size_t count = size_t(std::clamp(levels.height / layer, 1.0, 200.0));
+        const double step = levels.height / double(count);
+        // Each layer, those that the solid ones above and below it end at, and the next one up. The
+        // same height twice is cut once.
+        std::vector<float> heights;
+        for (size_t index = 0; index < count; ++index)
+            for (const double shift : {0.0, shell.top, -shell.bottom, shell.next}) heights.push_back(float((double(index) + 0.5) * step + shift));
+        std::vector<float> sorted = heights;
+        std::sort(sorted.begin(), sorted.end());
+        sorted.erase(std::unique(sorted.begin(), sorted.end()), sorted.end());
+        // PrusaSlicer's own way from a mesh to a layer, so a cavity is empty here when it is in the slice.
+        Slic3r::MeshSlicingParamsEx cutting;
+        if (slicing_mode == "even_odd") cutting.mode = MeshSlicingParams::SlicingMode::EvenOdd;
+        if (slicing_mode == "close_holes") cutting.mode = MeshSlicingParams::SlicingMode::Positive;
+        // Its coordinates have 32 bits, which reach 2 m from the middle, so the part goes there.
+        if (transform) cutting.trafo = *transform;
+        cutting.trafo.pretranslate(-levels.foot);
+        const std::vector<ExPolygons> cuts = Slic3r::slice_mesh_ex(mesh.its, sorted, cutting);
+        const auto at = [&](size_t index) -> const ExPolygons & {
+            return cuts[size_t(std::lower_bound(sorted.begin(), sorted.end(), heights[index]) - sorted.begin())];
+        };
+        for (size_t index = 0; index < count; ++index) {
+            using namespace Slic3r::Biz::Algorithms::ClipperUtils;
+            const ExPolygons &cut = at(4 * index);
+            const double around = length(cut);
+            area += square(cut);
+            outline += around;
+            const ExPolygons inside = offset_ex(cut, -scaled(shell.walls));
+            ExPolygons deep = intersection_ex(intersection_ex(inside, at(4 * index + 1)), at(4 * index + 2));
+            std::erase_if(deep, [&](const ExPolygon &place) { return square({place}) <= std::max(shell.small_area, 0.01); });
+            if (!offset_ex(inside, -scaled(shell.narrow / 2)).empty()) filled += around;
+            if (deep.empty()) whole += around;
+            else {
+                const ExPolygons places = diff_ex(inside, deep);
+                solid += length(offset_ex(places, -scaled(shell.narrow / 2)));
+                strips += length(places);
+            }
+            sparse += square(deep);
+            tops += length(diff_ex(inside, at(4 * index + 3)));
+        }
+        const double layers = levels.height / layer / double(count);        // for each cut
+        for (double *sum : {&area, &outline, &filled, &sparse, &solid, &strips, &whole, &tops}) *sum *= layers;
+    }
 
 private:
-    /// Whether the others surround this surface once, the other way around: at four of its points.
-    bool is_cavity(const TriangleMesh &mesh, int surface) const {
-        const auto &faces = mesh.its.indices;
-        std::vector<size_t> own;
-        for (size_t index = 0; index < faces.size(); ++index)
-            if (of_face[index] == surface) own.push_back(index);
-        for (size_t sample = 0; sample < 4; ++sample) {
-            const Vec3d point = mesh.its.vertices[faces[own[sample * own.size() / 4]][0]].cast<double>();
-            double angle = 0;               // that the others fill, seen from the point
-            for (size_t index = 0; index < faces.size(); ++index) {
-                if (of_face[index] == surface) continue;
-                const auto to = [&](int i) -> Vec3d { return mesh.its.vertices[faces[index][i]].cast<double>() - point; };
-                const Vec3d a = to(0), b = to(1), c = to(2);
-                const double x = a.norm(), y = b.norm(), z = c.norm();
-                angle += 2 * std::atan2(a.dot(b.cross(c)), x * y * z + a.dot(b) * z + b.dot(c) * x + c.dot(a) * y);
-            }
-            const long around = std::lround(angle / (4 * M_PI));
-            if (around != (volumes.at(surface) < 0 ? 1 : -1)) return false;
+    static constexpr double SCALING_FACTOR = Slic3r::Biz::Algorithms::Scaling::SCALING_FACTOR;
+    static float scaled(double millimeters) { return float(millimeters / SCALING_FACTOR); }
+    static double square(const ExPolygons &places) {
+        double sum = 0;
+        for (const ExPolygon &place : places) sum += place.area() * SCALING_FACTOR * SCALING_FACTOR;
+        return sum;
+    }
+    static double length(const ExPolygons &places) {
+        double sum = 0;
+        const auto add = [&](const Polygon &loop) {
+            for (size_t index = 0; index < loop.points.size(); ++index)
+                sum += (loop.points[index] - loop.points[(index + 1) % loop.points.size()]).cast<double>().norm();
+        };
+        for (const ExPolygon &place : places) {
+            add(place.contour);
+            for (const Polygon &hole : place.holes) add(hole);
         }
-        return true;
+        return sum * SCALING_FACTOR;
     }
 };
-
-/// Cuts through a part, spread evenly over its height.
-struct Cut {
-    double area = 0;
-    double outline = 0;                     // its length
-    double sloped = 0;                      // of that, where the surface goes in by at least `inset` for each millimeter up
-};
-static std::vector<Cut> cuts_through(const TriangleMesh &mesh, const Surfaces &surfaces, const std::vector<Vec3d> &points, const Slopes &slopes,
-                                     double layer, double inset) {
-    std::vector<Cut> cuts(size_t(std::clamp(slopes.height / layer, 1.0, 200.0)));
-    const double step = slopes.height / double(cuts.size());
-    if (step <= 0) return cuts;
-    for (size_t number = 0; number < mesh.its.indices.size(); ++number) {
-        const auto &face = mesh.its.indices[number];
-        const double side = surfaces.side(surfaces.of_face[number]);
-        std::array<Vec3d, 3> corner = {points[face[0]], points[face[1]], points[face[2]]};
-        const Vec3d normal = (corner[1] - corner[0]).cross(corner[2] - corner[0]);
-        std::sort(corner.begin(), corner.end(), [](const Vec3d &a, const Vec3d &b) { return a.z() < b.z(); });
-        const auto &[low, middle, high] = corner;
-        const bool is_sloped = std::abs(normal.z()) >= inset * std::hypot(normal.x(), normal.y());
-        // The first cut is half a step up.
-        const auto cut_above = [&](double z) { return size_t(std::clamp(std::ceil((z - slopes.low) / step - 0.5), 0.0, double(cuts.size()))); };
-        for (size_t index = cut_above(low.z()), end = cut_above(high.z()); index < end; ++index) {
-            const double z = slopes.low + (double(index) + 0.5) * step;
-            const auto at = [z](const Vec3d &a, const Vec3d &b) -> Vec3d { return a + (b - a) * ((z - a.z()) / (b.z() - a.z())); };
-            const Vec3d from = at(low, high), to = z < middle.z() ? at(low, middle) : at(middle, high);
-            const double length = std::hypot(to.x() - from.x(), to.y() - from.y());
-            const double around = (from.x() * to.y() - from.y() * to.x()) / 2;
-            // Which way around it goes, by the side that the triangle faces.
-            const bool is_ahead = normal.x() * (to.y() - from.y()) - normal.y() * (to.x() - from.x()) > 0;
-            cuts[index].area += side * (is_ahead ? around : -around);
-            cuts[index].outline += length;
-            if (is_sloped) cuts[index].sloped += length;
-        }
-    }
-    for (Cut &cut : cuts) cut.area = std::abs(cut.area);        // a mirror turns them all around
-    return cuts;
-}
 
 /// What supports hold up: the faces that slope less than `degrees` from flat and look down, without
 /// those that lie on the bed.
@@ -867,7 +880,7 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
     if (job == nullptr || out_estimate_json == nullptr)
         return fail(SK_ERR_INVALID_ARGUMENT, "job_estimate: job or out_estimate_json is NULL");
     *out_estimate_json = nullptr;
-    return guarded("job_estimate", [&] {
+    return guarded("job_estimate", [&] { with_threads(job->max_threads, [&] {
         const auto config = std::get<ConfigPackFDM>(job->selection->config());
         size_t triangles = 0;
         int64_t copies = 0;
@@ -889,18 +902,29 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
         const double density = value("fill_density").get<Percentage>().value / 100;
         const std::string pattern_name = choice("fill_pattern");
         const double walls = std::max(1, count("perimeters"));
+        // From the middle of one line to the next, side by side: PrusaSlicer's lines have round
+        // edges that overlap. A width of 0 stands for the general one, and that at 0 for the nozzle's.
+        const auto spacing = [&](const char *key, double automatic) {
+            const auto width = [&](const char *name) { return value(name).get<FloatOrPercentage>().get_abs_value(nozzle); };
+            double line = width(key);
+            if (line <= 0) line = width("extrusion_width");
+            if (line <= 0) line = automatic * nozzle;
+            return std::max(0.05, line - layer * (1 - M_PI / 4));
+        };
+        const double sparse_line = spacing("infill_extrusion_width", 1.125), solid_line = spacing("solid_infill_extrusion_width", 1.125);
         const bool is_smoothed = number("gcode_resolution") >= 0.004;
-        // From the top and from the bottom, in millimeters.
-        const double top_solid = std::max(layer * count("top_solid_layers"), number("top_solid_min_thickness"));
-        const double bottom_solid = std::max(layer * count("bottom_solid_layers"), number("bottom_solid_min_thickness"));
         const int solid_every = count("solid_infill_every_layers");
         // PrusaSlicer irons the whole of a layer that has no sparse infill, walls too.
-        const bool has_ironing = is_on("ironing") && choice("ironing_type") == "solid" && number("ironing_spacing") > 0;
+        const bool has_ironing = is_on("ironing") && number("ironing_spacing") > 0;
         const bool is_solid = density > 0.95 || solid_every == 1;
-        const double small_area = number("solid_infill_below_area");
-        const bool has_small_areas = small_area > 0 && density > 0;
-        // PrusaSlicer's own width when none is set.
-        const double wall_width = std::max(1.125 * nozzle, value("perimeter_extrusion_width").get<FloatOrPercentage>().get_abs_value(nozzle));
+        const Shell shell = {
+            .walls = walls * spacing("perimeter_extrusion_width", 1.125),
+            .top = std::max(layer * count("top_solid_layers"), number("top_solid_min_thickness")),
+            .bottom = std::max(layer * count("bottom_solid_layers"), number("bottom_solid_min_thickness")),
+            .next = has_ironing && choice("ironing_type") != "solid" ? layer : 0,
+            .small_area = density > 0 ? number("solid_infill_below_area") : 0,
+            .narrow = solid_line,
+        };
         json notes = json::array();
         for (const Part &part : job->parts) {
             copies += part.copies;
@@ -913,91 +937,75 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
             triangles += mesh.facets_count();
             const double scale = part.transform ? part.transform->linear().determinant() : 1;
             const std::vector<Vec3d> points = placed(mesh, part.transform);
-            const Surfaces surfaces(mesh);
-            const Corners outlines(mesh, points, layer, is_smoothed);
-            const Slopes slopes(mesh, points);
-            const double inside = std::abs(scale) * surfaces.inside();
-            const double outline = slopes.upright / layer;
-            // Where a surface slopes gently, the solid layers below it are a ring in every layer.
-            const double inset = walls * 1.1 * nozzle / std::max({top_solid, bottom_solid, layer});
-            std::vector<Cut> cuts;
-            if (has_ironing || has_small_areas) cuts = cuts_through(mesh, surfaces, points, slopes, layer, inset);
-            // Where a part is at most twice this thick, its walls leave no room for sparse infill, or
-            // so little that it's a small area, which is solid too. A layer's area is never more than
-            // its outline times half the thickness of its thickest place. So a layer with more than
-            // that has sparse infill somewhere, and the others might not.
-            const double thin = 1.1 * walls * wall_width + std::sqrt(small_area / M_PI);
-            const auto may_be_solid = [&](const Cut &cut) { return cut.area <= thin * cut.outline; };
-            // The part of the layers that is solid, whatever the density: near the top and the bottom,
-            // and every so many layers.
-            const double solid = std::min(1.0, (slopes.height > 0 ? (top_solid + bottom_solid) / slopes.height : 0) + (solid_every > 0 ? 1.0 / solid_every : 0));
-            double filled = solid;          // the same with small areas
-            if (has_small_areas) {
-                double all = 0, small = 0;
-                for (const Cut &cut : cuts) {
-                    all += cut.outline;
-                    if (may_be_solid(cut)) small += cut.outline;
-                }
-                if (all > 0) filled = std::max(solid, small / all);
+            const Levels levels(mesh, points);
+            // Larger than anything that a printer prints, and than PrusaSlicer's coordinates.
+            if (!(std::max(levels.width, levels.height) < 2000)) {
+                added = std::numeric_limits<double>::infinity();
+                continue;
             }
-            infill += part.copies * (infill_bytes(pattern_name, inside, density, layer, nozzle, walls, outline, outlines.per_millimeter)
-                                     + line_bytes(outline, filled * std::max(0.0, 1 - density), nozzle));
-            if (is_crossing(pattern_name)) infill += crossing_bytes(outline, density, nozzle);
-            corners += part.copies * outlines.count;
+            const Corners outlines(mesh, points, layer, is_smoothed);
+            const Layers layers(mesh, part.transform, choice("slicing_mode"), levels, layer, shell);
+            const double outline = layers.outline;
+            // Solid layers: near the top and the bottom, small places, and every so many layers.
+            const double sparse_part = outline > 0 ? 1 - layers.whole / outline : 0;
+            const double solid = std::min(layers.whole, layers.filled) + layers.solid * 2.3
+                                 + (solid_every > 0 ? layers.filled * sparse_part / solid_every : 0);
+            infill += part.copies * (infill_bytes(pattern_name, layers.area, layers.sparse, layers.filled, density, layer, sparse_line, outlines.per_millimeter)
+                                     + line_bytes(solid, std::max(0.0, 1 - density), solid_line));
+            if (is_crossing(pattern_name)) infill += crossing_bytes(layers.filled, density, sparse_line);
+            // Outlines that the slicing mode fills up have no corners.
+            corners += part.copies * outlines.per_millimeter * outline;
             // Fuzzy skin puts a point at each step along the outside wall. On all walls it takes no more.
             if (choice("fuzzy_skin") != "none") added += part.copies * outline / number("fuzzy_skin_point_dist") * 1100;
             // A scarf seam cuts a wall into short pieces, over its length or all around.
             if (choice("scarf_seam_placement") != "nowhere") {
                 double seams = outline;
-                if (!is_on("scarf_seam_entire_loop")) seams = std::min(seams, number("scarf_seam_length") * slopes.height / layer);
+                if (!is_on("scarf_seam_entire_loop")) seams = std::min(seams, number("scarf_seam_length") * levels.height / layer);
                 if (is_on("scarf_seam_on_inner_perimeters")) seams *= walls;
                 added += part.copies * seams / number("scarf_seam_max_segment_length") * 900;
             }
-            if (has_ironing) {
-                // Whole layers, or else the rings, with a short line across them at each step.
-                double whole = 0, rings = 0;    // millimeters of outline in all the cuts
-                for (const Cut &cut : cuts) {
-                    const bool is_whole = is_solid || may_be_solid(cut);
-                    whole += cut.outline * (is_whole ? 1 : solid);
-                    if (!is_whole) rings += cut.sloped;
-                }
-                const double layers = slopes.height / layer / double(cuts.size());      // for each cut
-                added += part.copies * layers / number("ironing_spacing") * (whole * 550 + rings * 2400);
+            if (has_ironing && choice("ironing_type") == "solid") {
+                // Whole layers, or else the solid places, with a short line across them at each step.
+                const double whole = is_solid ? outline : layers.whole + (solid_every > 0 ? outline * sparse_part / solid_every : 0);
+                added += part.copies / number("ironing_spacing") * (whole * 550 + (is_solid ? 0 : layers.strips) * 1200);
+            } else if (has_ironing) {
+                added += part.copies / number("ironing_spacing") * layers.tops * 1200;
             }
             // The only pattern for tops and bottoms with many corners.
-            for (const char *side : {"top_fill_pattern", "bottom_fill_pattern"})
-                if (choice(side) == "hilbertcurve") added += part.copies * slopes.top / (nozzle * nozzle) * 720;
+            for (const auto &[side, line] : {std::pair{"top_fill_pattern", spacing("top_infill_extrusion_width", 1)}, std::pair{"bottom_fill_pattern", solid_line}})
+                if (choice(side) == "hilbertcurve") added += part.copies * levels.top / (line * line) * 720;
             if (has_supports) {
-                const Held needs = hanging(mesh, surfaces, points, scale < 0, threshold > 0 ? threshold + 1 : 45);
+                const Held needs = hanging(mesh, Surfaces(mesh), points, scale < 0, threshold > 0 ? threshold + 1 : 45);
                 held += {part.copies * needs.area, part.copies * needs.below};
             }
         }
         if (has_supports && choice("support_material_style") == "organic") {
-            // Branches in every layer, as many as the area above them needs.
-            added += held.area / layer * 22000;
+            // Branches in every layer, as many as the area above them needs. Close to the bed they're short.
+            added += std::min(held.area, held.below / 12) / layer * 23500;
             notes.push_back("Organic supports are in the estimate by the area that they hold up.");
         } else if (has_supports) {
             // Lines in layers of their own height, or cells between them.
-            const double area = held.below / std::max(layer, nozzle / 2), step = nozzle + number("support_material_spacing");
+            const double area = held.below / std::max(layer, nozzle / 2), step = spacing("support_material_extrusion_width", 1) + number("support_material_spacing");
             added += area / step * 8;
             if (choice("support_material_pattern") == "honeycomb") added += area / (step * step) * 550;
             notes.push_back("Supports are in the estimate by the space that they fill.");
         }
         // PrusaSlicer 3.0 keeps the whole G-code in memory, with a record of every move beside it, so
         // what counts is how many moves the settings make. The numbers are a fit to slices of balls,
-        // scans, cubes, thin boxes, hollow balls and tables, with a tenth on top: at least as much as
-        // the highest of the runs measured here, and at most 2.25 times as much where that's over
-        // 300 MB. It isn't a promise for every part. docs/engines/prusa-build-notes.md has the slices,
-        // how far their runs were apart, and what isn't counted.
+        // scans, cubes, domes, thin boxes, hollow parts and tables, with 15% on top: at least as much
+        // as the highest of the runs measured here, and at most 2.25 times as much where that's over
+        // 300 MB. Archimedean chords in thin walls are the exception, with up to 4 times. It isn't a
+        // promise for every part. docs/engines/prusa-build-notes.md has the slices, how far their
+        // runs were apart, and what isn't counted.
         const double corner = (2200 + 800 * walls) * (is_smoothed ? 1 : 1.4);
-        const double peak = 1.1 * (160.0 * 1024 * 1024 + double(triangles) * 800 + corners * corner
+        const double peak = 1.15 * (168.0 * 1024 * 1024 + double(triangles) * 800 + corners * corner
                                    + infill + added);
         // An extreme scale gives more than an integer holds, or no number at all.
         const int64_t most = int64_t(1) << 62;
         const int64_t bytes = peak < double(most) ? int64_t(peak) : most;
         job->out_json = json({{"triangles", triangles}, {"objects", copies}, {"peak_bytes_estimate", bytes}, {"notes", notes}}).dump();
         *out_estimate_json = job->out_json.c_str();
-    });
+    }); });
 }
 
 sk_status job_run(sk_job *job, sk_progress_fn progress, sk_log_fn log, void *context) {
