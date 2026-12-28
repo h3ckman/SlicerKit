@@ -15,6 +15,10 @@ private struct Slice: Sendable, CustomTestStringConvertible {
         case table(height: Float)
         /// A cube that's open at the top, with walls and a floor this thick.
         case box(walls: Float)
+        /// A cube with a closed, cube-shaped cavity that leaves walls this thick.
+        case chest(walls: Float)
+        /// A ball with 40 rings, pressed flat to this height: gentle slopes everywhere.
+        case lens(height: Float)
         /// The ball with 40 rings, and a cavity that leaves a wall this thick.
         case hollow(wall: Double)
         /// Two cubes in one mesh, half their size apart. One can be inside out, as in a broken file.
@@ -47,6 +51,11 @@ private let scarf: [SettingKey: String] = [
 ]
 private let ironed: [SettingKey: String] = ["ironing": "1", "ironing_type": "solid"]
 private let hilbert: [SettingKey: String] = ["top_fill_pattern": "hilbertcurve", "bottom_fill_pattern": "hilbertcurve"]
+
+/// PrusaSlicer turns every outline outward, so holes and cavities are solid in the slice.
+private let closed: [SettingKey: String] = ["slicing_mode": "close_holes"]
+private let thick: [SettingKey: String] = ["top_solid_layers": "12", "bottom_solid_layers": "12"]
+private let narrow = Dictionary(uniqueKeysWithValues: ["infill", "solid_infill", "top_infill", "support_material"].map { (SettingKey(rawValue: "\($0)_extrusion_width"), "0.3") })
 
 private func solid(_ pattern: String) -> [SettingKey: String] { ["fill_density": "100%", "fill_pattern": pattern] }
 private func dense(_ pattern: String) -> [SettingKey: String] { ["fill_density": "40%", "fill_pattern": pattern] }
@@ -182,6 +191,19 @@ private let measured: [Slice] = [
     // Small areas made solid
     Slice(.cube, 20, copies: 64, ["solid_infill_below_area": "500"], takes: 826),
     Slice(.cube, 8, copies: 100, ["solid_infill_below_area": "70"], takes: 358),
+    // Holes and cavities that the slicing mode fills up
+    Slice(.chest(walls: 3), 100, ["fill_pattern": "gyroid"], takes: 312), Slice(.chest(walls: 3), 100, ["fill_pattern": "gyroid"] + closed, takes: 1759),
+    Slice(.box(walls: 3), 100, ["fill_pattern": "gyroid"] + closed, takes: 1748), Slice(.hollow(wall: 3), 100, ["fill_pattern": "gyroid"] + closed, takes: 1212),
+    // Solid layers under slopes
+    Slice(.ball(rings: 12), 100, thick, takes: 444), Slice(.ball(rings: 12), 150, thick, takes: 734), Slice(.ball(rings: 12), 150, takes: 466),
+    Slice(.ball(rings: 40), 100, thick, takes: 575), Slice(.lens(height: 30), 150, takes: 466), Slice(.lens(height: 30), 150, thick, takes: 523),
+    Slice(.lens(height: 30), 150, ["ironing": "1", "ironing_type": "top"], takes: 605), Slice(.lens(height: 30), 150, ironed, takes: 1056),
+    // Lines that are narrower or wider than the profile's
+    Slice(.cube, 200, ["fill_pattern": "honeycomb"] + narrow, takes: 7767), Slice(.cube, 100, ["fill_pattern": "gyroid"] + narrow, takes: 3575),
+    Slice(.box(walls: 3), 200, ["fill_density": "100%"] + narrow, takes: 3085), Slice(.cube, 100, hilbert + narrow, takes: 362),
+    Slice(.cube, 100, ["top_solid_layers": "500"] + narrow, takes: 490), Slice(.table(height: 60), 100, snug + ["support_material_pattern": "honeycomb"] + narrow, takes: 367),
+    Slice(.cube, 200, ["fill_pattern": "honeycomb", "infill_extrusion_width": "0.7"], takes: 1786),
+    Slice(.cube, 100, ["fill_pattern": "gyroid", "infill_extrusion_width": "0.7"], takes: 934),
     // Many lines that cross each other, in one part and in copies of it
     Slice(.box(walls: 3), 200, solid("triangles"), takes: 5459), Slice(.box(walls: 3), 200, solid("stars"), takes: 3376),
     Slice(.box(walls: 3), 200, solid("cubic"), takes: 4142), Slice(.box(walls: 3), 200, solid("adaptivecubic"), takes: 2114),
@@ -254,6 +276,10 @@ struct PrusaMemoryTests {
         case .cube: Prusa.box([0, 0, 0], SIMD3(repeating: Float(slice.size)))
         case .table(let height): table(width: Float(slice.size), height: height)
         case .box(let walls): openBox(Float(slice.size), walls: walls)
+        case .chest(let walls):
+            joined(Prusa.box([0, 0, 0], SIMD3(repeating: Float(slice.size))),
+                   turned(Prusa.box(SIMD3(repeating: walls), SIMD3(repeating: Float(slice.size) - walls))))
+        case .lens(let height): flat(ball(slice.size, rings: 40), height: height / Float(slice.size))
         case .hollow(let wall): joined(ball(slice.size, rings: 40), turned(ball(slice.size - 2 * wall, rings: 40)))
         case .pair(let isTurned): pair(Float(slice.size), isTurned: isTurned)
         }
@@ -262,6 +288,10 @@ struct PrusaMemoryTests {
     private func joined(_ first: Plate.Mesh, _ second: Plate.Mesh) -> Plate.Mesh {
         let shift = UInt32(first.vertices.count)
         return Plate.Mesh(vertices: first.vertices + second.vertices, indices: first.indices + second.indices.map { $0 + shift })
+    }
+
+    private func flat(_ mesh: Plate.Mesh, height: Float) -> Plate.Mesh {
+        Plate.Mesh(vertices: mesh.vertices.map { [$0.x, $0.y, $0.z * height] }, indices: mesh.indices)
     }
 
     /// The same surface, facing the other way.
@@ -404,6 +434,16 @@ struct PrusaMemoryTests {
         }
         let used = try await filament(configuration), usedWithSame = try await filament(same), usedWithSparse = try await filament(sparse)
         #expect(abs(used - usedWithSame) < 0.1 && used > usedWithSparse + 1, "\(used) mm, \(usedWithSame) mm with 20%, \(usedWithSparse) mm with 15%")
+    }
+
+    @Test("With holes closed, a box needs as much as the solid cube it becomes", arguments: ["box", "chest"])
+    func closedHoles(shape: String) async throws {
+        let gyroid = ["fill_pattern": "gyroid"] + closed
+        let size: Float = 100, box = openBox(size, walls: 3)
+        let chest = joined(Prusa.box([0, 0, 0], SIMD3(repeating: size)), turned(Prusa.box([3, 3, 3], SIMD3(repeating: size - 3))))
+        let cube = try await estimate(Prusa.cube(size), gyroid)
+        let filled = try await estimate(Plate.Model(mesh: shape == "box" ? box : chest, name: shape), gyroid)
+        #expect(abs(filled - cube) < 0.02 * cube, "\(filled) MB, and \(cube) MB for the cube")
     }
 
     @Test("A part with a shell that's inside out needs as much as one that's right")
