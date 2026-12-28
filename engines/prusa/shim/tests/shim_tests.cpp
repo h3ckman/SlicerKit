@@ -260,6 +260,80 @@ void unreadable_profiles() {
     refused(engine.folder / "presets", "a file that isn't YAML");
 }
 
+// A printer whose maker has no tool profile fails one of PrusaSlicer's own checks while it's listed.
+void check_while_listing() {
+    const Engine engine;
+    const auto vendor = engine.folder / "presets" / "repo" / "Acme";
+    std::filesystem::create_directories(vendor);
+    std::ofstream(vendor / "vendor.yaml") << R"(kind: vendor
+id: Acme
+name: Acme
+version: 1.0.0
+features:
+  tool:
+    nozzle_high_flow: {default: false, user_editable: false}
+    nozzle_diameter: {default: 0.4, user_editable: false}
+printer_families:
+  - {label: Cube, base_model: CUBE, printer_configs_order: [cube]}
+---
+kind: printer
+technology: FFF
+name: Acme Cube
+id: CUBE
+model: {base_model: CUBE, model: CUBE}
+tool_count: 1
+---
+kind: tool
+technology: FFF
+id: '0.4'
+name: '0.4'
+features:
+  nozzle_diameter: {default: 0.4}
+---
+kind: sheet
+id: standard
+name: Standard
+type: standard
+---
+kind: printer_config
+id: cube
+name: Acme Cube
+printer: CUBE
+legacy_printer_model: [CUBE]
+tool_count: 1
+tools:
+- tool: '0.4'
+sheet: standard
+)";
+    for (const char *kind : {"printer", "print", "filament"})
+        std::ofstream(vendor / (std::string(kind) + ".yaml")) << "kind: " << kind << "\nid: " << kind
+            << "\nvariants:\n  - condition: printer.model == \"CUBE\"\n    id: values\n    name: " << kind << "\n";
+    const char *out = nullptr;
+    const sk_status status = engine.api->load_profiles(engine.engine, (engine.folder / "presets").c_str(), &out);
+    expect(status == SK_ERR_INTERNAL && text(engine.api->last_error_json()).find("\"internal_check\"") != std::string::npos,
+           "status " + std::to_string(status) + ": " + text(engine.api->last_error_json()));
+}
+
+// The profiles stay in memory, and what PrusaSlicer has beside them. Its checks still fail the
+// engine's way then, and once the engine is gone.
+void check_after_listing() {
+    const auto fails = [](const char *when) {
+        const sk_status status = guarded("a call", [] { check(7); });
+        expect(status == SK_ERR_INTERNAL && text(last_error_json()).find("\"internal_check\"") != std::string::npos,
+               std::string(when) + ": " + text(last_error_json()));
+    };
+    {
+        const Engine engine;
+        const char *out = nullptr;
+        engine.ok(engine.api->load_profiles(engine.engine, nullptr, &out), "load_profiles");
+        fails("after the list was made");
+        const auto own = std::filesystem::path(g_resources) / "presets";
+        engine.ok(engine.api->load_profiles(engine.engine, own.c_str(), &out), "load_profiles");
+        fails("after another folder was listed");
+    }
+    fails("after the engine was destroyed");
+}
+
 // ---------------------------------------------------------------- settings
 
 struct Printer {
@@ -398,6 +472,39 @@ void check_finds_missing_profiles() {
     expect(engine.api->job_create(engine.engine, job_json.dump().c_str(), &job) == SK_ERR_INVALID_CONFIG, "the job took it");
 }
 
+// Fuzzy skin puts a point on the wall at each step, and with steps of nothing it never gets to the
+// wall's end. The job refuses that before it starts, and the check finds it.
+void fuzzy_skin_without_a_step() {
+    const Engine engine;
+    json config = engine.configuration("Creality Ender-3 Pro 0.4");
+    const auto issues = [&] {
+        const char *out = nullptr;
+        engine.ok(engine.api->validate_config(engine.engine, config.dump().c_str(), &out), "validate_config");
+        return json::parse(out).at("issues");
+    };
+    const auto create = [&] {
+        const json job_json = {{"config", config}, {"objects", json::array({{{"name", "part"}, {"mesh", "part"}}})},
+                               {"outputs", {{"gcode_path", (engine.folder / "part.gcode").string()}}}};
+        sk_job *job = nullptr;
+        const sk_status status = engine.api->job_create(engine.engine, job_json.dump().c_str(), &job);
+        engine.api->job_destroy(job);
+        return status;
+    };
+    config["fuzzy_skin_point_dist"] = "0";
+    expect(issues().empty() && create() == SK_OK, "without fuzzy skin the distance doesn't matter: " + issues().dump());
+    config["fuzzy_skin"] = "external";
+    for (const char *distance : {"0", "0.009"}) {
+        config["fuzzy_skin_point_dist"] = distance;
+        const json found = issues();
+        expect(found.size() == 1 && found[0].at("key") == "fuzzy_skin_point_dist" && found[0].at("severity") == "error", distance + (": " + found.dump()));
+        const sk_status status = create();
+        expect(status == SK_ERR_INVALID_CONFIG && text(engine.api->last_error_json()).find("fuzzy_skin_point_dist") != std::string::npos,
+               std::string(distance) + ": status " + std::to_string(status) + ", " + text(engine.api->last_error()));
+    }
+    config["fuzzy_skin_point_dist"] = "0.01";
+    expect(issues().empty() && create() == SK_OK, "0.01: " + issues().dump());
+}
+
 // The estimate for the tetrahedron, 10% wider than it is, with 37.5% infill.
 int64_t estimate(const Engine &engine, double scale = 1) {
     json config = engine.configuration("Creality Ender-3 Pro 0.4");
@@ -498,6 +605,9 @@ const std::map<std::string, void (*)()> cases = {
     {"side-by-side", side_by_side},
     {"profiles-on-one-thread", profiles_on_one_thread},
     {"unreadable-profiles", unreadable_profiles},
+    {"check-while-listing", check_while_listing},
+    {"check-after-listing", check_after_listing},
+    {"fuzzy-skin-without-a-step", fuzzy_skin_without_a_step},
     {"settings-round-trip", settings_round_trip},
 };
 
