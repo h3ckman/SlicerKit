@@ -14,7 +14,7 @@ struct MemoryOutlook {
     /// Whether a reading was above 0. Before that, 0 says that the process isn't an app; after it,
     /// that the app is over its limit (`os/proc.h`).
     private(set) var isKnown = false
-    /// The latest readings, oldest first, as far back as `span`.
+    /// The latest readings, oldest first: at least `span` of them, also when one comes late.
     private var latest: [(available: Int64, time: ContinuousClock.Instant)] = []
     private static let span = Duration.milliseconds(50)
     private var list: List?
@@ -25,7 +25,10 @@ struct MemoryOutlook {
     /// in 0.2 s on a Mac. A cancel can't interrupt it. So what the list has taken, it has to be able to
     /// take once more, or the slice stops before.
     private struct List {
-        let began: ContinuousClock.Instant
+        /// Bytes in a second that tell a list that grows from one that moves. On a Mac, OrcaSlicer fills
+        /// its list with about 0.5 GB in a second and moves it with 7. A phone is slower at both.
+        private static let fastestGrowth = 1e9, slowestMove = 2e9
+
         /// What was there before the list, and what's left now.
         var before, available: Int64
         /// When `available` was last brought up to date.
@@ -33,20 +36,15 @@ struct MemoryOutlook {
         /// What's left while the list moves, as of the last progress.
         var whileMoving: Int64
 
-        /// Takes a reading, unless it's a jump: a list that moves. That passes, and what it takes for
-        /// the moment doesn't count.
+        /// Takes a reading, unless the list is moving. That passes, and what it takes for the moment
+        /// doesn't count, for as long as the slowest move of such a list.
         mutating func read(_ latest: [(available: Int64, time: ContinuousClock.Instant)]) {
             guard let oldest = latest.first, let newest = latest.last,
                   let highest = latest.map(\.available).max() else { return }
             before = max(before, highest)
-            let taken = Double(before - available)
-            // The list grows evenly. Twice as fast as so far, and 8 MB for the engine's other work, is a
-            // jump: a Mac moves a list more than ten times as fast as OrcaSlicer fills it.
-            let pace = updated > began ? taken / ((updated - began) / .seconds(1)) : 0
-            let expected = 2 * pace * ((newest.time - oldest.time) / .seconds(1)) + Double(8 << 20)
-            // A Mac moves 7 GB in a second. What stays for longer than at 2 GB in a second isn't a move.
-            let longestMove = Duration.seconds(taken / 2e9)
-            guard Double(highest - newest.available) <= expected || newest.time - updated > longestMove else { return }
+            let growth = Self.fastestGrowth * ((newest.time - oldest.time) / .seconds(1))
+            let longestMove = Duration.seconds(Double(before - available) / Self.slowestMove)
+            guard Double(highest - newest.available) <= growth || newest.time - updated > longestMove else { return }
             (available, updated) = (highest, newest.time)
         }
     }
@@ -55,16 +53,17 @@ struct MemoryOutlook {
     mutating func read(_ available: Int64, at time: ContinuousClock.Instant) {
         if available > 0 { isKnown = true }
         latest.append((available, time))
-        while let oldest = latest.first, time - oldest.time > Self.span { latest.removeFirst() }
+        while latest.count > 1, time - latest[1].time >= Self.span { latest.removeFirst() }
         list?.read(latest)
     }
 
-    /// The engine reported progress while its list grows. What's taken after the last report isn't the
-    /// list's, so it isn't expected to be taken again.
+    /// The engine reported progress while its list grows. What's taken after the last report isn't
+    /// expected to be taken again: most of it isn't the list's, though the last few layers may still be
+    /// on their way into it.
     mutating func listProgress() {
         guard let now = latest.last else { return }
-        var list = self.list ?? List(began: now.time, before: now.available, available: now.available,
-                                     updated: now.time, whileMoving: now.available)
+        var list = self.list ?? List(before: now.available, available: now.available, updated: now.time,
+                                     whileMoving: now.available)
         list.whileMoving = list.available - (list.before - list.available)
         self.list = list
     }
