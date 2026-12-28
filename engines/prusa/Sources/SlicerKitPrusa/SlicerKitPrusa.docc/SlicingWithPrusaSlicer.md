@@ -89,28 +89,31 @@ keeps the whole G-code in memory while it slices, so what makes many moves takes
 - **Gyroid and honeycomb infill in a large part.** At 15%, a cube of 200 mm takes 0.3 GB with grid
   infill, 3.6 GB with honeycomb and 9 to 11 GB with gyroid, too much for a phone.
 - **A rough surface,** as on a 3D scan. A rough ball of 100 mm takes two to three times as much as a
-  smooth one, and 3.2 GB in layers of 0.1 mm.
+  smooth one, and 3.4 GB in layers of 0.1 mm.
 - **Supports under a large area,** organic ones or with the honeycomb pattern: a top of 180 mm on a
-  thin leg, 200 mm high, takes 2.6 or 2.7 GB. With the usual lines it takes 0.2 GB.
+  thin leg, 200 mm high, takes 2.6 or 2.8 GB. With the usual lines it takes 0.3 GB.
 - **Fuzzy skin, and scarf seams along whole walls.** On the cube of 200 mm, fuzzy skin takes 1.2 GB
   and such seams 1.4 GB, instead of 0.3 GB.
-
 - **Thin walls, or many small parts, at high infill.** Each infill line is about two moves, however
   short it is. At 100%, an open box of 200 mm with 3 mm walls takes 1.7 GB, more than a solid cube of
   the same size.
 - **Ironing of all solid surfaces where layers have no sparse infill,** in thin walls or with infill
   over 95%: PrusaSlicer irons those layers whole. An open box of 100 mm with 1.2 mm walls takes 1.6 GB.
+- **A broad, gentle slope,** where every layer has solid places, and more so with many solid layers
+  or ironing. A dome of 150 mm, 30 mm high, takes 0.5 GB, and 1.1 GB with all solid surfaces ironed.
 
 These were measured on a Mac. For the slices measured there, the estimate is at least the highest of
-their runs. It's far too high for some plates: walls that leave no room for infill at 100%, and
-Archimedean chords in thin walls. The
+their runs and mostly at most twice that, with room for the difference between runs. An ordinary full
+plate of round parts with organic supports takes 1.4 GB, for instance, and its estimate is 2.4 GB. For
+Archimedean chords in thin walls it's up to four times too high. The
 [engine's build notes](https://github.com/h3ckman/SlicerKit/blob/main/docs/engines/prusa-build-notes.md)
 have every slice, and the rarer cases that the estimate gets wrong.
 
-So the estimate tells you which plates clearly won't fit, and it isn't a promise that the others do.
-Call `estimate()` before slicing a big plate, and see *Keeping memory in check* in SlicerKit's
-documentation for what to do when it doesn't fit, and for what happens under critical memory pressure
-on the device during a slice.
+So neither answer is certain. A plate that's far over the limit most likely won't fit, and one that's
+a little over may well fit: show a warning that people can pass, rather than refusing the plate. One
+that's under the limit most likely fits, and that isn't a promise either. Call `estimate()` before
+slicing a big plate, and see *Keeping memory in check* in SlicerKit's documentation for what to do
+when it doesn't fit, and for what happens under critical memory pressure on the device during a slice.
 
 ### Know what's left out
 

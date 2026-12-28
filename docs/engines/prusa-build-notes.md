@@ -37,131 +37,134 @@ SlicerKitPrusa's engine is **PrusaSlicer 3.0**, 3.0.0-beta1 first (tag `version_
 ## Memory
 PrusaSlicer 3.0 keeps the whole G-code in memory, with a record of every move beside it. So the number of moves counts more than the number of triangles: round walls, many of them, in thin layers.
 
-**What the estimate is for:** refusing a plate that clearly won't fit. It isn't a promise. While a slice runs, critical memory pressure cancels it with `insufficientMemory`; that's the second line ([`../on-device.md`](../on-device.md)). So `job_estimate` counts most of what makes far more moves, and has room for the difference between runs. What it leaves out or gets wrong is listed below the tables. It counts:
+**What the estimate is for:** refusing a plate that most likely won't fit. It isn't a promise, in either direction. While a slice runs, critical memory pressure cancels it with `insufficientMemory`; that's the second line ([`../on-device.md`](../on-device.md)). So `job_estimate` counts most of what makes far more moves, and has room for the difference between runs. What it leaves out or gets wrong is listed below the tables.
+
+It cuts the part at up to 200 heights with the function that PrusaSlicer's own slice uses (`slice_mesh_ex`, called there from `PrintObjectSlice.cpp`), in the part's own slicing mode. So holes and cavities are empty or solid as in the slice. From each cut it takes the area and the outline, takes off what the walls need, and finds out which places are solid. For a million triangles that takes about two seconds. It counts:
 
 - **Straight infill lines, by the outline that they end at.** A line is about two moves, however long it is. So thin walls and many small parts take as much as a large part with the same outline: at 100% infill, an open box of 200 mm with 3 mm walls takes 1,690 MB, and a solid cube of 200 mm 969 MB. Triangles, stars and cubic have lines in three directions that cross each other, and take more: 3,263 MB for the solid cube with triangles. For triangles and cubic it grows faster than the number of lines, up to a limit: the same box takes 5,459 MB with triangles at 100%. Copies of a part add only their own lines, so four boxes of 100 mm take 2,283 MB.
-- **Solid layers,** near the top and the bottom and every so many layers, and small areas that `solid_infill_below_area` makes solid, as straight lines at 100%.
-- **Infill in curves and cells.** It costs the most. At 15%, a 200 mm cube takes 308 MB with grid infill, 3,629 MB with honeycomb and 11,036 MB with gyroid. The cells of honeycomb, 3D honeycomb and the Hilbert curve grow with the square of the density. Gyroid grows more slowly, by the power 4/3, since its waves have as many points as a tolerance asks for. From 5% to 60%, that's 144 times as much for honeycomb's cells and about 27 times for gyroid's waves, without the lines beside them. Both count only where the walls leave room. Archimedean chords take more in many small parts than in one large part. Concentric infill follows the outline, so it's cheap in a box and expensive in a round part.
-- **Cavities.** The space inside a closed cavity is empty, so it's taken away. A shell beside the others that's turned the wrong way by mistake is solid in the slice, and counts like any other.
+- **Solid layers,** as straight lines at 100%: near the top and the bottom, every so many layers, and small areas that `solid_infill_below_area` makes solid. Under a slope every layer has a solid ring, so on round parts they count much more than on a box: 12 solid layers take a 150 mm ball of 528 triangles from 466 MB to 734 MB.
+- **The width of the lines.** Lines lie side by side at their width less about a fifth of the layer height (`Flow.cpp`), so narrower lines are more lines. At 0.3 mm instead of the profile's 0.45 mm, a 200 mm cube with honeycomb takes 7,767 MB instead of 3,629. Infill, solid layers, tops and supports each have a width of their own.
+- **Infill in curves and cells.** It costs the most. At 15%, a 200 mm cube takes 308 MB with grid infill, 3,629 MB with honeycomb and 11,036 MB with gyroid. The cells of honeycomb, 3D honeycomb and the Hilbert curve grow with the square of the density. Gyroid grows more slowly, by the power 4/3, since its waves have as many points as a tolerance asks for. From 5% to 60%, that's 144 times as much for honeycomb's cells and about 27 times for gyroid's waves, without the lines beside them. All of them count only where the walls leave room for a line. Archimedean chords take more in many small parts than in one large part. Concentric infill follows the outline, so it's cheap in a box and expensive in a round part.
+- **Holes and cavities, as the slicing mode has them** (`slicing_mode`, `TriangleMeshSlicer.cpp`). Normally the space inside a closed cavity is empty, and a shell beside the others that's turned the wrong way by mistake is solid. With `close_holes` every outline is filled, so an open box and a hollow cube of 100 mm slice like the solid cube: with gyroid the hollow one takes 1,759 MB instead of 312.
 - **What a filament, the printer or a tool sets for itself.** The core goes through a print's values, then the tool's, the printer's and the filament's, and the last one wins. The estimate reads them in the same way. In the bundled profiles it matters for the XL: with a 0.6 mm nozzle its print profile says 15% infill, and its tool profile 20%.
 - **Fuzzy skin,** outside or on all walls: a point at each step along the outside wall. It takes a 200 mm cube from 308 MB to 1,167 MB, and at half the point distance twice as much comes on top.
 - **Scarf seams along whole walls,** which cut them into pieces of 1 mm: 1,409 MB for the same cube.
-- **Ironing all solid surfaces,** with lines that are only 0.1 mm apart. On slopes it takes a 100 mm ball from 668 MB to 1,217 MB. PrusaSlicer irons a layer whole, walls too, when the layer has no sparse infill: where walls leave no room for it, where a small area is made solid, or with infill over 95%. An open box of 100 mm with 1.2 mm walls takes 1,626 MB that way, and a solid cube of 200 mm 4,927 MB.
+- **Ironing,** with lines that are only 0.1 mm apart (`Fill.cpp`). Of all solid surfaces, it takes a 100 mm ball from 756 MB to 1,278 MB, because of the solid rings under its slopes. PrusaSlicer irons a layer whole, walls too, when the layer has no sparse infill: where walls leave no room for it, where a small area is made solid, or with infill over 95%. An open box of 100 mm with 1.2 mm walls takes 1,626 MB that way, and a solid cube of 200 mm 4,927 MB. Ironing only the top surfaces costs little on most parts, but on a broad, gentle slope every layer has a ring of top surface: a dome of 150 mm, 30 mm high, takes 605 MB instead of 466.
 - **Hilbert curves on tops and bottoms.**
-- **Organic supports.** Their branches go down through every layer, so they take memory by the area that they hold up, divided by the layer height.
-- **Grid and snug supports,** by the space that they fill. Lines take little. The honeycomb pattern has cells there as in infill: 2,701 MB under a top of 180 mm, 200 mm up, instead of 202 MB.
+- **Organic supports.** Their branches go down through every layer, so they take memory by the area that they hold up, divided by the layer height. Less than 12 mm above the bed they count for less.
+- **Grid and snug supports,** by the space that they fill. Lines take little. The honeycomb pattern has cells there as in infill: 2,867 MB under a top of 180 mm, 200 mm up, instead of 283 MB.
 - **A rough surface,** as on a 3D scan. PrusaSlicer smooths the outlines of a smooth part, however fine its triangles are, but it keeps the corners of a rough one. The angle between neighboring triangles tells the two apart. With `gcode_resolution` at 0 it smooths nothing, so round and rough parts have more corners. A cube has no more than before.
 
-`job_estimate` is fitted to the slices in the tables below, and `PrusaMemoryTests` holds it to every one of them: at least the highest of the runs measured here, and at most 2.25 times that where it's over 300 MB. Measured on a Mac with six threads (2026-12-28): the footprint at its highest, for a CORE One with its default profiles (0.2 mm layers, 2 walls, 15% grid infill), by way of the C interface for the first table and in the Swift tests for the others. A known plate of 969 MB came to 989 MB there. The balls have wide, flat bumps. The scans are the same balls with noise of up to 0.2 mm on every point. A phone still has to confirm the numbers.
+`job_estimate` is fitted to the slices in the tables below, and `PrusaMemoryTests` holds it to every one of them: at least the highest of the runs measured here, and at most 2.25 times that where it's over 300 MB. The two with Archimedean chords in thin walls are the exception: there the test only asks that the estimate is enough. Measured on a Mac with six threads (2026-12-28): the footprint at its highest, for a CORE One with its default profiles (0.2 mm layers, 2 walls, 15% grid infill), by way of the C interface for the first table and in the Swift tests for the others. A known plate of 969 MB came to 989 MB there. A megabyte is 1,048,576 bytes throughout. The balls have wide, flat bumps. The scans are the same balls with noise of up to 0.2 mm on every point. A phone still has to confirm the numbers.
 
 | Model | Triangles | Settings | Takes | Estimate |
 |---|---|---|---|---|
-| Ball, 20 mm | 6,240 | | 107 MB | 217 MB |
-| Ball, 50 mm | 6,240 | | 219 MB | 359 MB |
-| Ball, 50 mm | 159,200 | | 331 MB | 504 MB |
-| Ball, 50 mm | 998,000 | | 714 MB | 1,208 MB |
-| Ball, 100 mm | 528 | | 260 MB | 312 MB |
-| Ball, 100 mm | 6,240 | | 435 MB | 555 MB |
-| Ball, 100 mm | 6,240 | 6 walls | 624 MB | 837 MB |
-| Ball, 100 mm | 159,200 | | 668 MB | 1,041 MB |
-| Ball, 100 mm | 159,200 | 10 walls | 1,336 MB | 2,207 MB |
-| Ball, 100 mm | 159,200 | 0.1 mm layers | 1,089 MB | 1,771 MB |
-| Ball, 100 mm | 159,200 | 0.07 mm layers | 1,506 MB | 2,397 MB |
-| Ball, 150 mm | 159,200 | | 1,151 MB | 1,919 MB |
-| Nine balls, 60 mm | 56,160 | | 1,192 MB | 2,124 MB |
-| Cube, 50 mm | 12 | | 121 MB | 200 MB |
-| Cube, 100 mm | 12 | | 161 MB | 252 MB |
-| Cube, 200 mm | 12 | | 308 MB | 438 MB |
-| Cube, 100 mm | 12 | line | 124 MB | 252 MB |
-| Cube, 100 mm | 12 | cubic | 133 MB | 259 MB |
-| Cube, 100 mm | 12 | triangles | 132 MB | 259 MB |
-| Cube, 100 mm | 12 | concentric | 127 MB | 208 MB |
-| Ball, 100 mm | 159,200 | concentric | 911 MB | 1,448 MB |
-| Ball, 100 mm | 159,200 | concentric, 60% | 2,270 MB | 2,776 MB |
-| Cube, 60 mm | 12 | honeycomb, 5% | 99 MB | 213 MB |
-| Cube, 60 mm | 12 | honeycomb, 60% | 1,710 MB | 2,197 MB |
-| Cube, 100 mm | 12 | honeycomb | 537 MB | 849 MB |
-| Cube, 150 mm | 12 | honeycomb | 1,769 MB | 2,323 MB |
-| Cube, 200 mm | 12 | honeycomb | 3,629 MB | 5,131 MB |
-| Cube, 60 mm | 12 | gyroid, 5% | 142 MB | 283 MB |
-| Cube, 60 mm | 12 | gyroid, 60% | 1,703 MB | 2,672 MB |
-| Cube, 60 mm | 12 | gyroid, 0.1 mm layers | 655 MB | 997 MB |
-| Cube, 100 mm | 12 | gyroid | 1,698 MB | 2,051 MB |
-| Cube, 150 mm | 12 | gyroid | 4,687 MB | 6,479 MB |
-| Cube, 200 mm | 12 | gyroid | 11,036 MB | 15,100 MB |
-| Nine balls, 60 mm | 56,160 | gyroid | 2,066 MB | 3,879 MB |
-| Cube, 100 mm | 12 | 3D honeycomb | 897 MB | 1,140 MB |
-| Cube, 100 mm | 12 | Hilbert curve | 505 MB | 736 MB |
-| Cube, 100 mm | 12 | Archimedean chords | 600 MB | 716 MB |
-| 40 cubes, 20 mm | 480 | Archimedean chords | 493 MB | 670 MB |
-| 100 cubes, 10 mm | 1,200 | Archimedean chords, 30% | 349 MB | 707 MB |
-| Cube, 100 mm | 12 | octagram spiral | 197 MB | 354 MB |
-| Cube, 200 mm | 12 | 3D honeycomb | 5,323 MB | 7,681 MB |
-| Cube, 200 mm | 12 | Hilbert curve | 3,186 MB | 4,203 MB |
-| Cube, 200 mm | 12 | Archimedean chords | 2,873 MB | 3,868 MB |
-| Cube, 200 mm | 12 | octagram spiral | 534 MB | 847 MB |
-| Cube, 200 mm | 12 | rectilinear, 100% | 969 MB | 1,676 MB |
-| Cube, 200 mm | 12 | every second layer solid | 552 MB | 1,062 MB |
-| Ball, 100 mm | 159,200 | 12 solid layers | 855 MB | 1,047 MB |
-| Ball, 150 mm | 159,200 | 12 solid layers | 1,654 MB | 1,929 MB |
-| Cube, 100 mm | 12 | Hilbert curve on top and bottom | 219 MB | 346 MB |
-| Cube, 200 mm | 12 | Hilbert curve on top and bottom | 575 MB | 815 MB |
-| Nine cubes, 50 mm | 108 | Hilbert curve on top and bottom | 335 MB | 606 MB |
-| Ball, 100 mm | 159,200 | ironing all solid surfaces | 1,217 MB | 1,777 MB |
-| Ball, 150 mm | 159,200 | ironing all solid surfaces | 2,164 MB | 3,566 MB |
-| Nine balls, 60 mm | 56,160 | ironing all solid surfaces | 2,788 MB | 4,538 MB |
-| Ball, 100 mm | 159,200 | ironing all solid surfaces, 0.1 mm layers | 1,881 MB | 2,568 MB |
-| Ball, 100 mm | 159,200 | ironing all solid surfaces, 0.2 mm apart | 887 MB | 1,409 MB |
-| Cube, 100 mm | 12 | fuzzy skin | 354 MB | 540 MB |
-| Cube, 100 mm | 12 | fuzzy skin, points 0.4 mm apart | 588 MB | 828 MB |
-| Cube, 100 mm | 12 | fuzzy skin, points 0.2 mm apart | 1,034 MB | 1,405 MB |
-| Cube, 200 mm | 12 | fuzzy skin | 1,167 MB | 1,592 MB |
-| Four cubes, 60 mm | 48 | fuzzy skin, 0.1 mm layers | 892 MB | 1,259 MB |
-| Ball, 100 mm | 159,200 | fuzzy skin, points 0.3 mm apart | 936 MB | 1,542 MB |
-| Scan, 60 mm | 159,200 | fuzzy skin | 564 MB | 1,018 MB |
-| Cube, 100 mm | 12 | scarf seams along whole walls | 348 MB | 629 MB |
-| Cube, 100 mm | 12 | scarf seams along whole walls, outside only | 234 MB | 440 MB |
-| Cube, 100 mm | 12 | scarf seams along whole walls, pieces of 0.5 mm | 631 MB | 1,007 MB |
-| Cube, 200 mm | 12 | scarf seams along whole walls | 1,409 MB | 1,948 MB |
-| 16 cubes, 40 mm | 192 | scarf seams | 256 MB | 571 MB |
-| Ball, 100 mm | 6,240 | scarf seams along whole walls | 600 MB | 800 MB |
-| Scan, 40 mm | 358,800 | | 612 MB | 872 MB |
-| Scan, 60 mm | 159,200 | | 613 MB | 935 MB |
-| Scan, 60 mm | 638,400 | | 1,093 MB | 1,541 MB |
-| Scan, 60 mm | 159,200 | 6 walls | 851 MB | 1,447 MB |
-| Scan, 60 mm | 159,200 | gyroid | 751 MB | 1,127 MB |
-| Scan, 100 mm | 269,360 | | 1,539 MB | 2,043 MB |
-| Scan, 100 mm | 638,400 | | 1,847 MB | 2,547 MB |
-| Scan, 100 mm | 638,400 | 0.1 mm layers | 3,186 MB | 4,381 MB |
-| Ball, 100 mm | 6,240 | `gcode_resolution` 0 | 520 MB | 689 MB |
-| Ball, 100 mm | 998,000 | `gcode_resolution` 0 | 1,355 MB | 2,313 MB |
-| Ball, 150 mm | 159,200 | `gcode_resolution` 0 | 1,473 MB | 3,170 MB |
-| Scan, 60 mm | 159,200 | `gcode_resolution` 0 | 909 MB | 1,434 MB |
-| Scan, 100 mm | 638,400 | `gcode_resolution` 0 | 3,023 MB | 4,011 MB |
-| Ball, 100 mm | 159,200 | organic supports | 845 MB | 1,306 MB |
-| Ball, 150 mm | 39,600 | organic supports | 1,264 MB | 2,161 MB |
-| Nine balls, 60 mm | 56,160 | organic supports | 1,358 MB | 3,000 MB |
-| Table, 40 mm wide, 30 mm high | 24 | organic supports | 211 MB | 367 MB |
-| Table, 40 mm wide, 120 mm high | 24 | organic supports | 255 MB | 385 MB |
-| Table, 80 mm wide, 60 mm high | 24 | organic supports | 617 MB | 928 MB |
-| Table, 80 mm wide, 120 mm high | 24 | organic supports | 640 MB | 939 MB |
-| Table, 120 mm wide, 60 mm high | 24 | organic supports | 1,180 MB | 1,851 MB |
-| Table, 180 mm wide, 200 mm high | 24 | organic supports | 2,629 MB | 3,956 MB |
-| Six tables, 60 mm wide, 60 mm high | 144 | organic supports | 1,662 MB | 2,747 MB |
-| Table, 80 mm wide, 60 mm high | 24 | organic supports, 0.1 mm layers | 1,168 MB | 1,679 MB |
-| Table, 80 mm wide, 60 mm high | 24 | organic supports, 0.3 mm layers | 416 MB | 677 MB |
-| Table, 100 mm wide, 60 mm high | 24 | organic supports, branches of at most 20° | 1,203 MB | 1,343 MB |
-| Table, 100 mm wide, 60 mm high | 24 | organic supports, branches with double walls | 1,116 MB | 1,343 MB |
-| Table, 100 mm wide, 60 mm high | 24 | organic supports, dense branches (0.5 mm apart, top rate 60%) | 1,085 MB | 1,343 MB |
-| Table, 80 mm wide, 60 mm high | 24 | snug supports | 98 MB | 196 MB |
-| Table, 180 mm wide, 200 mm high | 24 | snug supports | 202 MB | 330 MB |
-| Table, 180 mm wide, 200 mm high | 24 | grid supports, 0.5 mm apart | 273 MB | 519 MB |
-| Ball, 100 mm | 39,600 | snug supports | 568 MB | 940 MB |
-| Ball, 150 mm | 159,200 | snug supports | 1,116 MB | 1,920 MB |
-| Table, 100 mm wide, 60 mm high | 24 | snug supports, honeycomb pattern | 280 MB | 498 MB |
-| Table, 100 mm wide, 60 mm high | 24 | snug supports, honeycomb pattern, 0.1 mm layers | 295 MB | 511 MB |
-| Table, 100 mm wide, 60 mm high | 24 | snug supports, honeycomb pattern, 1 mm apart | 773 MB | 1,083 MB |
-| Table, 180 mm wide, 200 mm high | 24 | snug supports, honeycomb pattern | 2,701 MB | 3,568 MB |
+| Ball, 20 mm | 6,240 | | 107 MB | 231 MB |
+| Ball, 50 mm | 6,240 | | 219 MB | 367 MB |
+| Ball, 50 mm | 159,200 | | 439 MB | 515 MB |
+| Ball, 50 mm | 998,000 | | 817 MB | 1,251 MB |
+| Ball, 100 mm | 528 | | 260 MB | 378 MB |
+| Ball, 100 mm | 6,240 | | 435 MB | 587 MB |
+| Ball, 100 mm | 6,240 | 6 walls | 624 MB | 762 MB |
+| Ball, 100 mm | 159,200 | | 756 MB | 1,022 MB |
+| Ball, 100 mm | 159,200 | 10 walls | 1,434 MB | 1,936 MB |
+| Ball, 100 mm | 159,200 | 0.1 mm layers | 1,185 MB | 1,604 MB |
+| Ball, 100 mm | 159,200 | 0.07 mm layers | 1,649 MB | 2,144 MB |
+| Ball, 150 mm | 159,200 | | 1,223 MB | 1,855 MB |
+| Nine balls, 60 mm | 56,160 | | 1,192 MB | 2,076 MB |
+| Cube, 50 mm | 12 | | 121 MB | 215 MB |
+| Cube, 100 mm | 12 | | 161 MB | 265 MB |
+| Cube, 200 mm | 12 | | 308 MB | 454 MB |
+| Cube, 100 mm | 12 | line | 124 MB | 265 MB |
+| Cube, 100 mm | 12 | cubic | 133 MB | 273 MB |
+| Cube, 100 mm | 12 | triangles | 132 MB | 273 MB |
+| Cube, 100 mm | 12 | concentric | 127 MB | 220 MB |
+| Ball, 100 mm | 159,200 | concentric | 1,029 MB | 1,441 MB |
+| Ball, 100 mm | 159,200 | concentric, 60% | 2,307 MB | 2,768 MB |
+| Cube, 60 mm | 12 | honeycomb, 5% | 99 MB | 228 MB |
+| Cube, 60 mm | 12 | honeycomb, 60% | 1,710 MB | 2,198 MB |
+| Cube, 100 mm | 12 | honeycomb | 537 MB | 863 MB |
+| Cube, 150 mm | 12 | honeycomb | 1,769 MB | 2,342 MB |
+| Cube, 200 mm | 12 | honeycomb | 3,629 MB | 5,157 MB |
+| Cube, 60 mm | 12 | gyroid, 5% | 142 MB | 297 MB |
+| Cube, 60 mm | 12 | gyroid, 60% | 1,703 MB | 2,695 MB |
+| Cube, 60 mm | 12 | gyroid, 0.1 mm layers | 655 MB | 960 MB |
+| Cube, 100 mm | 12 | gyroid | 1,698 MB | 2,082 MB |
+| Cube, 150 mm | 12 | gyroid | 4,687 MB | 6,575 MB |
+| Cube, 200 mm | 12 | gyroid | 11,036 MB | 15,305 MB |
+| Nine balls, 60 mm | 56,160 | gyroid | 2,066 MB | 3,871 MB |
+| Cube, 100 mm | 12 | 3D honeycomb | 897 MB | 1,152 MB |
+| Cube, 100 mm | 12 | Hilbert curve | 505 MB | 750 MB |
+| Cube, 100 mm | 12 | Archimedean chords | 600 MB | 742 MB |
+| 40 cubes, 20 mm | 480 | Archimedean chords | 493 MB | 659 MB |
+| 100 cubes, 10 mm | 1,200 | Archimedean chords, 30% | 349 MB | 686 MB |
+| Cube, 100 mm | 12 | octagram spiral | 197 MB | 370 MB |
+| Cube, 200 mm | 12 | 3D honeycomb | 5,323 MB | 7,706 MB |
+| Cube, 200 mm | 12 | Hilbert curve | 3,186 MB | 4,229 MB |
+| Cube, 200 mm | 12 | Archimedean chords | 2,873 MB | 3,978 MB |
+| Cube, 200 mm | 12 | octagram spiral | 534 MB | 874 MB |
+| Cube, 200 mm | 12 | rectilinear, 100% | 969 MB | 1,724 MB |
+| Cube, 200 mm | 12 | every second layer solid | 552 MB | 1,089 MB |
+| Ball, 100 mm | 159,200 | 12 solid layers | 922 MB | 1,359 MB |
+| Ball, 150 mm | 159,200 | 12 solid layers | 1,654 MB | 2,629 MB |
+| Cube, 100 mm | 12 | Hilbert curve on top and bottom | 219 MB | 368 MB |
+| Cube, 200 mm | 12 | Hilbert curve on top and bottom | 575 MB | 867 MB |
+| Nine cubes, 50 mm | 108 | Hilbert curve on top and bottom | 335 MB | 624 MB |
+| Ball, 100 mm | 159,200 | ironing all solid surfaces | 1,278 MB | 1,632 MB |
+| Ball, 150 mm | 159,200 | ironing all solid surfaces | 2,380 MB | 3,241 MB |
+| Nine balls, 60 mm | 56,160 | ironing all solid surfaces | 2,788 MB | 4,183 MB |
+| Ball, 100 mm | 159,200 | ironing all solid surfaces, 0.1 mm layers | 2,077 MB | 2,191 MB |
+| Ball, 100 mm | 159,200 | ironing all solid surfaces, 0.2 mm apart | 994 MB | 1,327 MB |
+| Cube, 100 mm | 12 | fuzzy skin | 354 MB | 567 MB |
+| Cube, 100 mm | 12 | fuzzy skin, points 0.4 mm apart | 588 MB | 868 MB |
+| Cube, 100 mm | 12 | fuzzy skin, points 0.2 mm apart | 1,034 MB | 1,472 MB |
+| Cube, 200 mm | 12 | fuzzy skin | 1,167 MB | 1,660 MB |
+| Four cubes, 60 mm | 48 | fuzzy skin, 0.1 mm layers | 892 MB | 1,287 MB |
+| Ball, 100 mm | 159,200 | fuzzy skin, points 0.3 mm apart | 1,023 MB | 1,547 MB |
+| Scan, 60 mm | 159,200 | fuzzy skin | 713 MB | 980 MB |
+| Cube, 100 mm | 12 | scarf seams along whole walls | 348 MB | 660 MB |
+| Cube, 100 mm | 12 | scarf seams along whole walls, outside only | 234 MB | 463 MB |
+| Cube, 100 mm | 12 | scarf seams along whole walls, pieces of 0.5 mm | 631 MB | 1,055 MB |
+| Cube, 200 mm | 12 | scarf seams along whole walls | 1,409 MB | 2,033 MB |
+| 16 cubes, 40 mm | 192 | scarf seams | 256 MB | 568 MB |
+| Ball, 100 mm | 6,240 | scarf seams along whole walls | 600 MB | 844 MB |
+| Scan, 40 mm | 358,800 | | 704 MB | 863 MB |
+| Scan, 60 mm | 159,200 | | 690 MB | 893 MB |
+| Scan, 60 mm | 638,400 | | 1,211 MB | 1,496 MB |
+| Scan, 60 mm | 159,200 | 6 walls | 926 MB | 1,327 MB |
+| Scan, 60 mm | 159,200 | gyroid | 830 MB | 1,092 MB |
+| Scan, 100 mm | 269,360 | | 1,642 MB | 1,897 MB |
+| Scan, 100 mm | 638,400 | | 1,930 MB | 2,392 MB |
+| Scan, 100 mm | 638,400 | 0.1 mm layers | 3,412 MB | 3,974 MB |
+| Ball, 100 mm | 6,240 | `gcode_resolution` 0 | 520 MB | 700 MB |
+| Ball, 100 mm | 998,000 | `gcode_resolution` 0 | 1,520 MB | 2,235 MB |
+| Ball, 150 mm | 159,200 | `gcode_resolution` 0 | 1,692 MB | 2,904 MB |
+| Scan, 60 mm | 159,200 | `gcode_resolution` 0 | 1,063 MB | 1,326 MB |
+| Scan, 100 mm | 638,400 | `gcode_resolution` 0 | 3,390 MB | 3,666 MB |
+| Ball, 100 mm | 159,200 | organic supports | 907 MB | 1,197 MB |
+| Ball, 150 mm | 39,600 | organic supports | 1,384 MB | 2,125 MB |
+| Nine balls, 60 mm | 56,160 | organic supports | 1,358 MB | 2,422 MB |
+| Table, 40 mm wide, 30 mm high | 24 | organic supports | 260 MB | 405 MB |
+| Table, 40 mm wide, 120 mm high | 24 | organic supports | 298 MB | 417 MB |
+| Table, 80 mm wide, 60 mm high | 24 | organic supports | 689 MB | 1,028 MB |
+| Table, 80 mm wide, 120 mm high | 24 | organic supports | 725 MB | 1,034 MB |
+| Table, 120 mm wide, 60 mm high | 24 | organic supports | 1,242 MB | 2,062 MB |
+| Table, 180 mm wide, 200 mm high | 24 | organic supports | 2,666 MB | 4,386 MB |
+| Six tables, 60 mm wide, 60 mm high | 144 | organic supports | 1,778 MB | 3,036 MB |
+| Table, 80 mm wide, 60 mm high | 24 | organic supports, 0.1 mm layers | 1,267 MB | 1,862 MB |
+| Table, 80 mm wide, 60 mm high | 24 | organic supports, 0.3 mm layers | 480 MB | 753 MB |
+| Table, 100 mm wide, 60 mm high | 24 | organic supports, branches of at most 20° | 1,330 MB | 1,494 MB |
+| Table, 100 mm wide, 60 mm high | 24 | organic supports, branches with double walls | 1,208 MB | 1,494 MB |
+| Table, 100 mm wide, 60 mm high | 24 | organic supports, dense branches (0.5 mm apart, top rate 60%) | 1,228 MB | 1,494 MB |
+| Table, 80 mm wide, 60 mm high | 24 | snug supports | 129 MB | 211 MB |
+| Table, 180 mm wide, 200 mm high | 24 | snug supports | 283 MB | 331 MB |
+| Table, 180 mm wide, 200 mm high | 24 | grid supports, 0.5 mm apart | 372 MB | 541 MB |
+| Ball, 100 mm | 39,600 | snug supports | 656 MB | 917 MB |
+| Ball, 150 mm | 159,200 | snug supports | 1,303 MB | 1,857 MB |
+| Table, 100 mm wide, 60 mm high | 24 | snug supports, honeycomb pattern | 335 MB | 539 MB |
+| Table, 100 mm wide, 60 mm high | 24 | snug supports, honeycomb pattern, 0.1 mm layers | 379 MB | 543 MB |
+| Table, 100 mm wide, 60 mm high | 24 | snug supports, honeycomb pattern, 1 mm apart | 831 MB | 1,199 MB |
+| Table, 180 mm wide, 200 mm high | 24 | snug supports, honeycomb pattern | 2,867 MB | 3,840 MB |
 
 A table is a square top, 2.5 mm thick, on a leg of 6 × 6 mm: a small part that needs large supports.
 
@@ -169,109 +172,140 @@ A table is a square top, 2.5 mm thick, on a leg of 6 × 6 mm: a small part that 
 
 | Model | Settings | Takes | Estimate |
 |---|---|---|---|
-| Open box, 200 mm, 3 mm walls |  | 434 MB | 689 MB |
-| Open box, 200 mm, 3 mm walls | 100% | 1,690 MB | 3,111 MB |
-| Open box, 100 mm, 3 mm walls | 100% | 552 MB | 909 MB |
-| Open box, 200 mm, 3 mm walls | honeycomb | 678 MB | 1,203 MB |
-| Open box, 200 mm, 3 mm walls | gyroid | 780 MB | 1,257 MB |
-| 64 cubes, 20 mm | 100% | 868 MB | 1,320 MB |
-| Ball, 100 mm, 6,240 triangles | 100% | 660 MB | 754 MB |
-| Cube, 100 mm | 500 solid layers at the top | 373 MB | 559 MB |
-| 64 cubes, 20 mm | areas under 500 mm² solid | 826 MB | 1,320 MB |
-| 100 cubes, 8 mm | areas under 70 mm² solid | 358 MB | 538 MB |
-| Open box, 100 mm, 1.2 mm walls | ironing all solid surfaces | 1,626 MB | 2,583 MB |
-| Cube, 200 mm | ironing all solid surfaces, 100% | 4,927 MB | 6,292 MB |
-| Ball, 100 mm, 6,240 triangles | ironing all solid surfaces, 100% | 1,140 MB | 1,504 MB |
-| Cube, 100 mm | ironing all solid surfaces, every layer solid | 1,029 MB | 1,713 MB |
-| Cube, 100 mm | ironing all solid surfaces, 500 solid layers at the top | 1,056 MB | 1,713 MB |
-| 100 cubes, 8 mm | ironing all solid surfaces, areas under 70 mm² solid | 852 MB | 1,277 MB |
-| Hollow ball, 100 mm, 3 mm wall |  | 698 MB | 910 MB |
-| Hollow ball, 100 mm, 3 mm wall | gyroid | 733 MB | 993 MB |
-| Hollow ball, 100 mm, 3 mm wall | ironing all solid surfaces | 1,846 MB | 2,309 MB |
-| Hollow ball, 100 mm, 1.2 mm wall | ironing all solid surfaces | 1,581 MB | 2,709 MB |
-| Two cubes in one mesh, 60 mm | gyroid | 732 MB | 998 MB |
-| The same, one of them inside out | gyroid | 733 MB | 998 MB |
+| Open box, 200 mm, 3 mm walls |  | 434 MB | 721 MB |
+| Open box, 200 mm, 3 mm walls | 100% | 1,690 MB | 3,196 MB |
+| Open box, 100 mm, 3 mm walls | 100% | 552 MB | 940 MB |
+| Open box, 200 mm, 3 mm walls | honeycomb | 678 MB | 1,216 MB |
+| Open box, 200 mm, 3 mm walls | gyroid | 780 MB | 1,203 MB |
+| Open box, 100 mm, 1.2 mm walls, no room for infill | 100% | 190 MB | 223 MB |
+| Open box, 150 mm, 2 mm walls, no room for infill | 100% | 209 MB | 245 MB |
+| 64 cubes, 20 mm | 100% | 868 MB | 1,301 MB |
+| Ball, 100 mm, 6,240 triangles | 100% | 660 MB | 723 MB |
+| Cube, 100 mm | 500 solid layers at the top | 373 MB | 581 MB |
+| 64 cubes, 20 mm | areas under 500 mm² solid | 826 MB | 1,301 MB |
+| 100 cubes, 8 mm | areas under 70 mm² solid | 358 MB | 523 MB |
+| Open box, 100 mm, 1.2 mm walls | ironing all solid surfaces | 1,626 MB | 2,605 MB |
+| Cube, 200 mm | ironing all solid surfaces, 100% | 4,927 MB | 6,549 MB |
+| Ball, 100 mm, 6,240 triangles | ironing all solid surfaces, 100% | 1,140 MB | 1,507 MB |
+| Cube, 100 mm | ironing all solid surfaces, every layer solid | 1,029 MB | 1,787 MB |
+| Cube, 100 mm | ironing all solid surfaces, 500 solid layers at the top | 1,056 MB | 1,787 MB |
+| 100 cubes, 8 mm | ironing all solid surfaces, areas under 70 mm² solid | 852 MB | 1,295 MB |
+| Hollow ball, 100 mm, 3 mm wall |  | 698 MB | 956 MB |
+| Hollow ball, 100 mm, 3 mm wall | gyroid | 733 MB | 1,040 MB |
+| Hollow ball, 100 mm, 3 mm wall | ironing all solid surfaces | 1,846 MB | 2,192 MB |
+| Hollow ball, 100 mm, 1.2 mm wall | ironing all solid surfaces | 1,581 MB | 2,387 MB |
+| Hollow cube, 100 mm, 3 mm walls | gyroid | 312 MB | 489 MB |
+| Two cubes in one mesh, 60 mm | gyroid | 732 MB | 1,012 MB |
+| The same, one of them inside out | gyroid | 733 MB | 1,012 MB |
+
+**Closed holes, gentle slopes, and other line widths.** A dome is the ball with 6,240 triangles, pressed flat. "Narrow lines" are 0.3 mm wide in infill, solid layers and supports, where the profile has 0.45 mm for infill.
+
+| Model | Settings | Takes | Estimate |
+|---|---|---|---|
+| Hollow cube, 100 mm, 3 mm walls | gyroid, holes closed | 1,759 MB | 2,082 MB |
+| Open box, 100 mm, 3 mm walls | gyroid, holes closed | 1,748 MB | 2,085 MB |
+| Hollow ball, 100 mm, 3 mm wall | gyroid, holes closed | 1,212 MB | 1,553 MB |
+| Hollow ball, 90 mm, 2 mm wall | ironing all solid surfaces, holes closed | 961 MB | 1,072 MB |
+| Ball, 100 mm, 528 triangles | 12 solid layers | 444 MB | 690 MB |
+| Ball, 150 mm, 528 triangles |  | 466 MB | 546 MB |
+| Ball, 150 mm, 528 triangles | 12 solid layers | 734 MB | 1,252 MB |
+| Ball, 100 mm, 6,240 triangles | 12 solid layers | 575 MB | 924 MB |
+| Ball, 120 mm, 6,240 triangles | every third layer solid | 594 MB | 789 MB |
+| Dome, 150 mm, 30 mm high |  | 466 MB | 512 MB |
+| Dome, 150 mm, 30 mm high | 12 solid layers | 523 MB | 585 MB |
+| Dome, 150 mm, 30 mm high | ironing the top surfaces | 605 MB | 710 MB |
+| Dome, 150 mm, 30 mm high | ironing all solid surfaces | 1,056 MB | 1,666 MB |
+| Dome, 200 mm, 60 mm high | 12 solid layers | 889 MB | 1,232 MB |
+| Dome, 200 mm, 10 mm high | organic supports | 720 MB | 965 MB |
+| Dome, 120 mm, 15 mm high | 0.25 mm nozzle | 489 MB | 612 MB |
+| Dome, 120 mm, 15 mm high | 0.25 mm nozzle, ironing all solid surfaces | 1,019 MB | 1,441 MB |
+| Cube, 200 mm | honeycomb, narrow lines | 7,767 MB | 12,221 MB |
+| Cube, 200 mm | honeycomb, lines 0.7 mm wide | 1,786 MB | 2,215 MB |
+| Cube, 100 mm | gyroid, narrow lines | 3,575 MB | 4,804 MB |
+| Cube, 100 mm | gyroid, lines 0.7 mm wide | 934 MB | 1,203 MB |
+| Open box, 200 mm, 3 mm walls | 100%, narrow lines | 3,085 MB | 4,917 MB |
+| Cube, 100 mm | 500 solid layers at the top, narrow lines | 490 MB | 801 MB |
+| Cube, 100 mm | Hilbert curve on top and bottom, narrow lines | 362 MB | 540 MB |
+| Table, 100 mm wide, 60 mm high | snug supports, honeycomb pattern, narrow lines | 396 MB | 576 MB |
 
 Every pattern in thin walls, and the straight ones in solid and round parts: what it takes, and the estimate in brackets. The solid cube with rectilinear infill is in the first table.
 
 | Pattern | Open box, 100 mm, 3 mm walls, 100% | Open box, 200 mm, 3 mm walls, 40% | Cube, 200 mm, 15% | Cube, 200 mm, 100% | Ball, 100 mm, 40% |
 |---|---|---|---|---|---|
-| Rectilinear | 525 MB (909 MB) | 861 MB (1,401 MB) |  |  |  |
-| Aligned rectilinear | 530 MB (909 MB) | 868 MB (1,401 MB) |  |  |  |
-| Zigzag | 537 MB (909 MB) | 859 MB (1,401 MB) |  |  |  |
-| Line | 456 MB (909 MB) | 778 MB (1,401 MB) | 334 MB (438 MB) | 942 MB (1,676 MB) | 437 MB (614 MB) |
-| Triangles | 846 MB (1,488 MB) | 1,401 MB (1,771 MB) | 385 MB (470 MB) | 3,263 MB (3,669 MB) | 540 MB (629 MB) |
-| Stars | 675 MB (1,109 MB) | 1,576 MB (1,730 MB) | 388 MB (501 MB) | 1,825 MB (2,096 MB) | 473 MB (641 MB) |
-| Cubic | 773 MB (1,488 MB) |  | 369 MB (470 MB) | 2,525 MB (3,669 MB) | 503 MB (629 MB) |
-| Adaptive cubic | 572 MB (923 MB) | 698 MB (1,411 MB) | 379 MB (472 MB) | 2,294 MB (3,221 MB) | 466 MB (629 MB) |
-| Support cubic | 272 MB (458 MB) | 350 MB (663 MB) | 254 MB (296 MB) | 417 MB (732 MB) | 438 MB (552 MB) |
-| Lightning | 275 MB (327 MB) | 356 MB (449 MB) | 429 MB (558 MB) | 1,631 MB (2,478 MB) | 496 MB (584 MB) |
-| Concentric | 204 MB (220 MB) | 209 MB (263 MB) |  |  |  |
-| Honeycomb | 1,567 MB (3,355 MB) | 2,333 MB (3,548 MB) |  |  |  |
-| 3D honeycomb | 2,189 MB (3,945 MB) | 1,927 MB (3,395 MB) |  |  |  |
-| Gyroid | 1,399 MB (2,644 MB) | 2,042 MB (3,500 MB) |  |  |  |
-| Hilbert curve | 1,656 MB (2,966 MB) | 1,907 MB (3,293 MB) |  |  |  |
-| Octagram spiral | 873 MB (1,568 MB) | 1,205 MB (2,414 MB) |  |  |  |
-| Archimedean chords | 596 MB (2,186 MB) | 1,141 MB (3,493 MB) |  |  |  |
+| Rectilinear | 525 MB (940 MB) | 861 MB (1,449 MB) |  |  |  |
+| Aligned rectilinear | 530 MB (940 MB) | 868 MB (1,449 MB) |  |  |  |
+| Zigzag | 537 MB (940 MB) | 859 MB (1,449 MB) |  |  |  |
+| Line | 456 MB (940 MB) | 778 MB (1,449 MB) | 334 MB (454 MB) | 942 MB (1,724 MB) | 437 MB (627 MB) |
+| Triangles | 846 MB (1,527 MB) | 1,401 MB (1,825 MB) | 385 MB (487 MB) | 3,263 MB (3,771 MB) | 540 MB (643 MB) |
+| Stars | 675 MB (1,146 MB) | 1,576 MB (1,786 MB) | 388 MB (519 MB) | 1,825 MB (2,155 MB) | 473 MB (655 MB) |
+| Cubic | 773 MB (1,527 MB) | 1,409 MB (1,825 MB) | 369 MB (487 MB) | 2,525 MB (3,771 MB) | 503 MB (643 MB) |
+| Adaptive cubic | 572 MB (953 MB) | 698 MB (1,457 MB) | 379 MB (489 MB) | 2,294 MB (3,271 MB) | 466 MB (643 MB) |
+| Support cubic | 272 MB (476 MB) | 350 MB (690 MB) | 254 MB (309 MB) | 417 MB (754 MB) | 438 MB (565 MB) |
+| Lightning | 275 MB (340 MB) | 356 MB (465 MB) | 429 MB (575 MB) | 1,631 MB (2,530 MB) | 496 MB (598 MB) |
+| Concentric | 204 MB (232 MB) | 209 MB (280 MB) |  |  |  |
+| Honeycomb | 1,567 MB (3,222 MB) | 2,333 MB (3,421 MB) |  |  |  |
+| 3D honeycomb | 2,189 MB (3,688 MB) | 1,927 MB (3,123 MB) |  |  |  |
+| Gyroid | 1,399 MB (2,529 MB) | 2,042 MB (3,232 MB) |  |  |  |
+| Hilbert curve | 1,656 MB (2,870 MB) | 1,907 MB (3,206 MB) |  |  |  |
+| Octagram spiral | 873 MB (1,617 MB) | 1,205 MB (2,489 MB) |  |  |  |
+| Archimedean chords | 596 MB (2,252 MB) | 1,141 MB (3,597 MB) |  |  |  |
 
 **Large parts with crossing lines, copies, and other nozzles.** The CORE One's profiles have layers of 0.12 mm and 3 walls for the 0.25 mm nozzle, and layers of 0.4 mm for the 0.8 mm one.
 
 | Model | Nozzle | Settings | Takes | Estimate |
 |---|---|---|---|---|
-| Open box, 150 mm, 3 mm walls | 0.4 mm | triangles, 100% | 2,103 MB | 4,002 MB |
-| Open box, 200 mm, 3 mm walls | 0.4 mm | adaptive cubic, 100% | 2,114 MB | 3,171 MB |
-| Open box, 200 mm, 3 mm walls | 0.4 mm | cubic, 100% | 4,142 MB | 7,008 MB |
-| Open box, 200 mm, 3 mm walls | 0.4 mm | stars, 100% | 3,376 MB | 3,931 MB |
-| Open box, 200 mm, 3 mm walls | 0.4 mm | triangles, 100% | 5,459 MB | 7,008 MB |
-| Open box, 200 mm, 3 mm walls | 0.4 mm | triangles, 70% | 2,981 MB | 3,739 MB |
-| Four open boxes, 100 mm, 3 mm walls | 0.4 mm | triangles, 100% | 2,283 MB | 3,989 MB |
-| 64 cubes, 20 mm | 0.4 mm | triangles, 100% | 969 MB | 1,454 MB |
-| Ball, 60 mm | 0.25 mm |  | 679 MB | 874 MB |
-| Open box, 100 mm, 0.75 mm walls | 0.25 mm | ironing all solid surfaces | 2,645 MB | 4,358 MB |
-| Open box, 100 mm, 3 mm walls | 0.25 mm |  | 405 MB | 548 MB |
-| Open box, 100 mm, 3 mm walls | 0.25 mm | 100% | 1,220 MB | 2,111 MB |
-| Open box, 100 mm, 3 mm walls | 0.25 mm | 3D honeycomb, 40% | 1,982 MB | 3,201 MB |
-| Open box, 100 mm, 3 mm walls | 0.25 mm | Hilbert curve, 40% | 2,030 MB | 2,684 MB |
-| Open box, 100 mm, 3 mm walls | 0.25 mm | gyroid | 721 MB | 1,173 MB |
-| Open box, 100 mm, 3 mm walls | 0.25 mm | honeycomb, 40% | 2,172 MB | 2,964 MB |
-| Open box, 100 mm, 3 mm walls | 0.25 mm | octagram spiral, 40% | 1,034 MB | 1,711 MB |
-| Open box, 100 mm, 3 mm walls | 0.25 mm | triangles, 100% | 4,108 MB | 4,651 MB |
-| Open box, 100 mm, 3 mm walls | 0.25 mm | triangles, 70% | 1,895 MB | 2,526 MB |
-| Cube, 100 mm | 0.25 mm | 100% | 925 MB | 1,187 MB |
-| Cube, 100 mm | 0.25 mm | gyroid | 4,608 MB | 8,064 MB |
-| Cube, 100 mm | 0.25 mm | triangles, 100% | 2,062 MB | 2,259 MB |
-| Cube, 60 mm | 0.25 mm | honeycomb, 40% | 3,303 MB | 4,011 MB |
-| Four cubes, 100 mm | 0.25 mm | triangles, 100% | 4,347 MB | 5,713 MB |
-| Two cubes, 100 mm | 0.25 mm | triangles, 100% | 2,873 MB | 3,410 MB |
-| Ball, 150 mm | 0.8 mm |  | 573 MB | 1,094 MB |
-| Open box, 150 mm, 2.4 mm walls | 0.8 mm | ironing all solid surfaces | 1,749 MB | 2,783 MB |
-| Open box, 200 mm, 6 mm walls | 0.8 mm | 100% | 586 MB | 909 MB |
-| Open box, 200 mm, 6 mm walls | 0.8 mm | Hilbert curve, 40% | 854 MB | 955 MB |
-| Open box, 200 mm, 6 mm walls | 0.8 mm | gyroid | 363 MB | 540 MB |
-| Open box, 200 mm, 6 mm walls | 0.8 mm | honeycomb, 40% | 832 MB | 1,017 MB |
-| Open box, 200 mm, 6 mm walls | 0.8 mm | octagram spiral, 40% | 588 MB | 757 MB |
-| Open box, 200 mm, 6 mm walls | 0.8 mm | triangles, 100% | 1,084 MB | 1,488 MB |
-| Cube, 200 mm | 0.8 mm | 100% | 445 MB | 559 MB |
-| Cube, 200 mm | 0.8 mm | gyroid | 1,956 MB | 3,107 MB |
+| Open box, 150 mm, 3 mm walls | 0.4 mm | triangles, 100% | 2,103 MB | 4,114 MB |
+| Open box, 200 mm, 3 mm walls | 0.4 mm | adaptive cubic, 100% | 2,114 MB | 3,246 MB |
+| Open box, 200 mm, 3 mm walls | 0.4 mm | cubic, 100% | 4,142 MB | 7,200 MB |
+| Open box, 200 mm, 3 mm walls | 0.4 mm | stars, 100% | 3,376 MB | 4,039 MB |
+| Open box, 200 mm, 3 mm walls | 0.4 mm | triangles, 100% | 5,459 MB | 7,200 MB |
+| Open box, 200 mm, 3 mm walls | 0.4 mm | triangles, 70% | 2,981 MB | 3,846 MB |
+| Four open boxes, 100 mm, 3 mm walls | 0.4 mm | triangles, 100% | 2,283 MB | 4,077 MB |
+| 64 cubes, 20 mm | 0.4 mm | triangles, 100% | 969 MB | 1,439 MB |
+| Ball, 60 mm | 0.25 mm |  | 679 MB | 958 MB |
+| Open box, 100 mm, 0.75 mm walls | 0.25 mm | ironing all solid surfaces | 2,645 MB | 4,250 MB |
+| Open box, 100 mm, 3 mm walls | 0.25 mm |  | 405 MB | 587 MB |
+| Open box, 100 mm, 3 mm walls | 0.25 mm | 100% | 1,220 MB | 2,248 MB |
+| Open box, 100 mm, 3 mm walls | 0.25 mm | 3D honeycomb, 40% | 1,982 MB | 3,300 MB |
+| Open box, 100 mm, 3 mm walls | 0.25 mm | Hilbert curve, 40% | 2,030 MB | 2,808 MB |
+| Open box, 100 mm, 3 mm walls | 0.25 mm | gyroid | 721 MB | 1,220 MB |
+| Open box, 100 mm, 3 mm walls | 0.25 mm | honeycomb, 40% | 2,172 MB | 3,093 MB |
+| Open box, 100 mm, 3 mm walls | 0.25 mm | octagram spiral, 40% | 1,034 MB | 1,828 MB |
+| Open box, 100 mm, 3 mm walls | 0.25 mm | triangles, 100% | 4,108 MB | 4,967 MB |
+| Open box, 100 mm, 3 mm walls | 0.25 mm | triangles, 70% | 1,895 MB | 2,696 MB |
+| Cube, 100 mm | 0.25 mm | 100% | 925 MB | 1,263 MB |
+| Cube, 100 mm | 0.25 mm | gyroid | 4,608 MB | 8,727 MB |
+| Cube, 100 mm | 0.25 mm | triangles, 100% | 2,062 MB | 2,434 MB |
+| Cube, 60 mm | 0.25 mm | honeycomb, 40% | 3,303 MB | 4,295 MB |
+| Four cubes, 100 mm | 0.25 mm | triangles, 100% | 4,347 MB | 6,093 MB |
+| Two cubes, 100 mm | 0.25 mm | triangles, 100% | 2,873 MB | 3,654 MB |
+| Ball, 150 mm | 0.8 mm |  | 573 MB | 1,017 MB |
+| Open box, 150 mm, 2.4 mm walls | 0.8 mm | ironing all solid surfaces | 1,749 MB | 2,876 MB |
+| Open box, 200 mm, 6 mm walls | 0.8 mm | 100% | 586 MB | 940 MB |
+| Open box, 200 mm, 6 mm walls | 0.8 mm | Hilbert curve, 40% | 854 MB | 962 MB |
+| Open box, 200 mm, 6 mm walls | 0.8 mm | gyroid | 363 MB | 543 MB |
+| Open box, 200 mm, 6 mm walls | 0.8 mm | honeycomb, 40% | 832 MB | 1,019 MB |
+| Open box, 200 mm, 6 mm walls | 0.8 mm | octagram spiral, 40% | 588 MB | 788 MB |
+| Open box, 200 mm, 6 mm walls | 0.8 mm | triangles, 100% | 1,084 MB | 1,527 MB |
+| Cube, 200 mm | 0.8 mm | 100% | 445 MB | 581 MB |
+| Cube, 200 mm | 0.8 mm | gyroid | 1,956 MB | 3,149 MB |
 
-**To measure a slice again,** build the tests (`swift build --build-tests`) and run "What a slice takes" with the slice's description in `PRUSA_MEMORY`, or a part of it for each slice that has it. It prints what the slice takes and the estimate, and is skipped otherwise. Measure one slice at a time, each in a process of its own, with nothing else running: the footprint is the whole process's. The largest, the solid cube of 200 mm with ironing, takes about 5 GB and 3 minutes.
+**To measure a slice again,** build the engine (`engines/prusa/scripts/build-engine.sh`) and the tests (`swift build --build-tests`), and run "What a slice takes" with the slice's whole description in `PRUSA_MEMORY`. With only a part of one it fails, and lists the slices that have it. It prints what the slice takes and the estimate, and is skipped otherwise. Measure one slice at a time, each in a process of its own, with nothing else running: the footprint is the whole process's. The largest, the 200 mm cube with gyroid infill, takes 11 GB. Ironing the solid cube of 200 mm takes about 5 GB and 3 minutes.
 
 ```bash
 PRUSA_MEMORY="1 × box(walls: 1.2), 100.0 mm ironing=1 ironing_type=solid" swift test --skip-build --filter PrusaMemoryTests.takes
 ```
 
-**How far runs are apart:** the same slice mostly takes up to about a tenth more or less from one run to the next, and sometimes a good deal more. The widest seen: 83 to 121 MB for the 50 mm cube, 113 to 161 MB for the 100 mm cube, 1,327 to 1,662 MB for the six tables with organic supports, 8,876 to 11,036 MB for the 200 mm gyroid cube, 1,039 to 1,180 MB for the 120 mm table with organic supports, and 749 to 845 MB for the 100 mm ball with organic supports. In the first table, every slice whose estimate was less than a quarter above its highest run when it was fitted was measured at least three more times. In the others, every slice was measured at least three times.
+**How far runs are apart:** the same slice mostly takes up to about a tenth more or less from one run to the next, and sometimes a good deal more. The widest seen: 83 to 121 MB for the 50 mm cube, 113 to 161 MB for the 100 mm cube, 1,327 to 1,778 MB for the six tables with organic supports, 8,876 to 11,036 MB for the 200 mm gyroid cube, 1,039 to 1,242 MB for the 120 mm table with organic supports, and 749 to 907 MB for the 100 mm ball with organic supports. In the first table, every slice whose estimate was less than a quarter above its highest run when it was fitted was measured at least three more times. In the others, every slice was measured at least three times. The first table's round balls, scans and tables were measured twice more in the Swift tests, and the table has the highest of all.
 
-Twelve more slices that an earlier fit wasn't made from, with other textures, nozzles of 0.25 and 0.8 mm and mixed settings, took between a half and nine tenths of its estimate. Thirteen that this fit wasn't made from, measured once each with nozzles from 0.25 to 0.8 mm, took between two fifths and nine tenths of it.
+Fourteen slices that this fit wasn't made from, with domes, closed holes, narrow lines and nozzles of 0.25 and 0.8 mm, were measured once each. None took more than its estimate, and twelve took between two fifths and all of it. The other two were far below theirs: walls that leave a strip narrower than a line, and organic supports close to the bed. The fit was changed for those, and seven of the fourteen are in the tables now, with the highest of four runs.
 
 **What the estimate doesn't count, or gets wrong:**
 
-- **Too high: walls that leave no room for infill, at a high density.** The estimate counts lines along the whole outline, and there are none: an open box of 100 mm with 1.2 mm walls takes 249 MB at 100% (one run), and its estimate is 928 MB.
-- **Too high: Archimedean chords in thin walls,** by 3.1 and 3.7 times in the two boxes above.
-- **Too high: thin walls beside small areas made solid.** With `solid_infill_below_area` set, layers of thin walls count as solid too. The bundled profiles set it to 0.
-- **Too high: a mesh whose cavities are many.** Only the eight largest are taken away.
-- **Too high or too low: ironing where only a part of a layer has room for sparse infill.** The estimate takes a layer for whole or not by its area and its outline together.
-- **Settings that add few moves.** One slice of a 100 mm cube and of a 100 mm ball (159,200 triangles) for each, which take 113 MB and 651 MB without it. The estimate for the two is 252 MB and 1,041 MB without it:
+- **Too high: Archimedean chords in thin walls,** by 3.2 and 3.8 times in the two boxes above.
+- **Too high, by up to about twice: much infill in thin walls,** and many round parts with organic supports. So an estimate over an app's limit doesn't say for certain that the plate won't fit.
+- **Too high: supports inside holes that the slicing mode closes.** They're counted, though nothing is there to hold up.
+- **Settings that add few moves.** One slice of a 100 mm cube and of a 100 mm ball (159,200 triangles) for each, which take 113 MB and 651 MB without it. The estimate for the two is 265 MB and 1,022 MB without it:
 
   | Setting | Cube | Ball |
   |---|---|---|
@@ -283,13 +317,10 @@ Twelve more slices that an earlier fit wasn't made from, with other textures, no
   | Classic walls with thin walls | 115 MB | 701 MB |
   | Extra perimeters | 113 MB | 637 MB |
   | Staggered inner seams at random places | 116 MB | 644 MB |
-  | All widths at 0.3 mm | 136 MB | 753 MB |
-  | 12 solid layers at top and bottom | 120 MB | 855 MB |
   | Interface shells | 116 MB | 597 MB |
   | Tops and bottoms: concentric | 112 MB | 708 MB |
   | Tops and bottoms: Archimedean chords | 133 MB | 638 MB |
   | Tops and bottoms: octagram spiral | 118 MB | 656 MB |
-  | Ironing the top surfaces | 117 MB | 668 MB |
   | No infill anchors | 151 MB | 631 MB |
   | Infill every 2 layers | 91 MB | 642 MB |
   | No arcs | 116 MB | 642 MB |
@@ -301,12 +332,13 @@ Twelve more slices that an earlier fit wasn't made from, with other textures, no
 
 - **What grid and snug supports have beside their pattern.** Under a 100 mm top, 60 mm up, they take 86 to 98 MB with a sheath, contact loops, a concentric interface or 10 interface layers, against 96 MB without.
 - **Two or more organic branch settings at once.** Under a 100 mm top, 60 mm up, one alone takes up to 28% more (1,203 MB with branches of at most 20°, instead of 941 MB), and the estimate has room for that.
-- **A mesh with parts of a surface turned the wrong way.** The infill is counted from the space inside, which comes out too small. It's rare: a mesh that's wholly inside out or mirrored is counted right, and so is a shell turned by itself.
+- **Supports for a mesh with parts of a surface turned the wrong way.** Those parts count as facing the other way, so what they need is missing or counted for nothing. It's rare: a mesh that's wholly inside out or mirrored is counted right, and so is a shell turned by itself.
+- **A part more than 2 m long, wide or high** gets the largest number there is. PrusaSlicer's coordinates end there, and no printer in its profiles is that large.
 - **Scarf seams that aren't along whole walls,** when a layer has many holes or islands: one seam for each layer is counted. Their seams are 20 mm long, so it takes a lot of them.
 
 [`../on-device.md`](../on-device.md) has some of these slices as kinds of plate.
 
-Working out the list of printers takes 60 MB on 6 threads and 98 MB on 14, once per app.
+Working out the list of printers adds 60 MB on 6 threads and 98 MB on 14 to an app, once. In the Swift tests, which hold every printer and their settings too, the process peaks at 200 to 300 MB while it does.
 
 ## History: the 2.9.6 recipe
 Everything from here on describes an older iOS port of PrusaSlicer 2.9.6 and our first plan for 2.9.7. **It isn't how this engine is built.** Its dependency problems are still worth reading; its patches and stubs don't apply to 3.0. That port did show PrusaSlicer slicing real prints on an iPhone 14 Pro.
