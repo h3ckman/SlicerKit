@@ -14,7 +14,7 @@ extension OrcaSlicerEngineTests {
         return try String(contentsOf: url, encoding: .utf8).split(whereSeparator: \.isNewline)
     }
 
-    private func expectNoCommand(from name: String, in lines: [Substring]) {
+    private func expectNoCommand(in lines: [Substring]) {
         #expect(lines.contains { $0.hasPrefix("; printing object ") }, "the G-code names its objects")
         #expect(!lines.contains { $0.contains("S299") && !$0.hasPrefix(";") }, "a command from the name")
     }
@@ -23,7 +23,7 @@ extension OrcaSlicerEngineTests {
     func nameWithALineBreak(lineBreak: String) async throws {
         let name = "part\(lineBreak)M104 S299 ;"
         let lines = try await lines(Plate.Model(mesh: .cube(size: 20), name: name))
-        expectNoCommand(from: name, in: lines)
+        expectNoCommand(in: lines)
         #expect(lines.contains { $0.hasPrefix("; printing object part M104 S299 ; id:") || $0.hasPrefix("; printing object part  M104 S299 ; id:") })
     }
 
@@ -33,7 +33,7 @@ extension OrcaSlicerEngineTests {
         let file = folder.appendingPathComponent("part\nM104 S299 ;.stl")
         try FileManager.default.moveItem(at: writeCube(size: 20, in: folder), to: file)
         for model in [Plate.Model(url: file), Plate.Model(url: file, name: ""), Plate.Model(url: file, name: "\n")] {
-            expectNoCommand(from: file.lastPathComponent, in: try await lines(model))
+            expectNoCommand(in: try await lines(model))
         }
     }
 
@@ -41,6 +41,6 @@ extension OrcaSlicerEngineTests {
     func objectNameInA3MF() async throws {
         let file = try folder().appendingPathComponent("plate.3mf")
         try ThreeMF.archive(.cube(size: 20), name: "part&#10;M104 S299 ;").write(to: file)
-        expectNoCommand(from: "part", in: try await lines(Plate.Model(url: file)))
+        expectNoCommand(in: try await lines(Plate.Model(url: file)))
     }
 }

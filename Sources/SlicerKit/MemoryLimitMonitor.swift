@@ -6,7 +6,9 @@ import Foundation
 /// of what the app may still use.
 struct MemoryOutlook {
     /// Below this, a slice stops. It goes on allocating until the next reading (`MemoryLimitMonitor.interval`)
-    /// and until the engine notices the cancel (https://github.com/h3ckman/SlicerKit/issues/157).
+    /// and until the engine notices the cancel. On a Mac, OrcaSlicer took up to 31 MB in that time, on ten
+    /// heavy plates. A phone may take longer to cancel: with 50 ms for it, 96 MB was too little for some
+    /// of the recorded slices and 128 MB was enough (https://github.com/h3ckman/SlicerKit/issues/157).
     static let floor: Int64 = 128 << 20
 
     /// Whether a reading was above 0. Before that, 0 says that the process isn't an app; after it,
@@ -28,7 +30,7 @@ struct MemoryOutlook {
     }
 
     /// The engine reported progress in the stage that writes the G-code. OrcaSlicer keeps every move in
-    /// a list until then, and at the end adds about as many again in one step: up to 1.6 GB in 0.2 s,
+    /// a list until then, and at the end adds about as many again in one step: up to 1.4 GB in 0.2 s,
     /// which a cancel can't interrupt. So what the stage has taken so far, it has to be able to take once
     /// more. It reports no progress in that step, so that isn't counted itself.
     mutating func gcodeProgress() {
