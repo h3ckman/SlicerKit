@@ -6,10 +6,14 @@ and the features it leaves out.
 ## Overview
 
 ``PrusaSlicerEngine`` runs PrusaSlicer's own slicing code, the same code the desktop app uses.
-It is built from a fork of PrusaSlicer that builds the slicing code without the desktop app, so a
-plate sliced on an iPhone gives the same print as the same plate sliced in the desktop app with the
-same settings. The engine's tests compare the two. Its `descriptor` says which PrusaSlicer release it
-carries (`version`) and which build of SlicerKit's engine binary (`revision`).
+It is built from a fork of PrusaSlicer that builds the slicing code without the desktop app. The
+engine's tests slice the same models with the same settings as the desktop app, on a Mac and in the
+iOS Simulator, and compare the results: the layers are the same, the filament is within 1% and the
+time within 3%. No test has run on a real device yet. Several models on one plate stand in other
+places than the desktop app puts them (<doc:#Place-models>).
+
+The engine's `descriptor` says which PrusaSlicer release it carries (`version`) and which build of
+SlicerKit's engine binary (`revision`).
 
 ### Check where the engine runs
 
@@ -21,7 +25,8 @@ product still builds, and the engine reports `.unavailable`.
 
 The engine ships with PrusaSlicer's own profiles for Prusa's printers, and profiles for the
 Creality Ender-3 Pro. Read them with `bundledProfiles`. The first call in an app works the list out,
-on every processor, in about a second. After that it's there at once.
+on every processor. In the iOS Simulator on a Mac with an M3 Max, that takes 0.7 seconds on all 14
+cores and 1.2 seconds on 6. After that it's there at once.
 
 A printer that comes with a choice of nozzles is one profile for each. The list has the nozzle that
 the printer is sold with first:
@@ -30,6 +35,10 @@ the printer is sold with first:
 let nozzles = library.printers(vendor: "Prusa", model: "CORE One")
 let printer = nozzles.first      // 0.4 mm, high flow
 ```
+
+Some printers start without a print setting: their own profile names one that PrusaSlicer 3.0.0-beta1
+doesn't have, as for the MINI with a 0.4 mm nozzle. `defaultProcess(for:)` is `nil` then. Don't pick
+one for the person: show `processes(for:)`, and let them slice once they've chosen.
 
 A CORE One has two nozzles of 0.4 mm, a plain and a high-flow one. So
 `matchingPrinter(vendor:model:nozzleDiameter:)` gives `nil` for that size: ask the person which one
@@ -74,9 +83,18 @@ arranging isn't in this beta's core.
 ### Plan for memory
 
 The engine estimates a plate's peak memory itself (the `estimate` capability), from the triangles,
-the walls and the layers. It keeps the whole G-code in memory while it slices, so a tall, round
-model with thin layers takes the most: a ball of 100 mm takes about 650 MB, and a cube of that size
-about 160 MB. Call `estimate()` before slicing a big plate, and see *Keeping memory in check* in
+the walls, the layers, the infill and the supports. It keeps the whole G-code in memory while it
+slices, so what makes many moves takes the most. Three things stand out:
+
+- **Gyroid and honeycomb infill in a large part.** At 15%, a cube of 200 mm takes 0.3 GB with grid
+  infill, 3.6 GB with honeycomb and 8.9 GB with gyroid, too much for a phone.
+- **Organic supports under a large area.** They're the largest cost apart from the infill: a top of
+  180 mm on a thin leg, 200 mm high, takes 2.6 GB.
+- **A rough surface,** as on a 3D scan. A rough ball of 100 mm takes two to three times as much as a
+  smooth one.
+
+These were measured on a Mac. The estimate counts all three, and it was never below what a slice
+took. Call `estimate()` before slicing a big plate, and see *Keeping memory in check* in
 SlicerKit's documentation for what to do when it doesn't fit.
 
 ### Know what's left out

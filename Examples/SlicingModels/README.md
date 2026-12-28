@@ -55,7 +55,10 @@ project links that product. With two engines, *Printer and Settings* starts with
 them, and a slicer that's a beta says so (`descriptor.isPrerelease`). Picking the other one calls
 `AppModel.use(_:)`, which carries the choices along with
 `configuration.carried(to:for:)`: the same printer, and the print setting and filament nearest to
-the ones picked. SlicerKit runs one slice at a time, whichever engine it's for.
+the ones picked. What isn't picked yet stays open, or is what the printer's own profile starts with.
+When several printers there fit equally, such as a plain and a high-flow nozzle of one size, the
+sample takes the first and its note names it. When the other slicer lacks the printer, the sample says
+so and shows the one it starts with; switching back brings the person's own printer back. SlicerKit runs one slice at a time, whichever engine it's for.
 
 ## Pick a model
 
@@ -79,7 +82,7 @@ when the app starts. The pickers offer every printer, then only the processes an
 meant for that printer (`library.processes(for:)`, `library.filaments(for:)`). When the
 printer changes, `AppModel` keeps the process and filament if they're still compatible, and
 otherwise takes the ones that the printer's own profile starts with
-(`library.defaultProcess(for:)`, `library.defaultFilament(for:material:)`). When the profile
+(`library.defaultProcess(for:)`, `library.defaultFilament(for:)`). When the profile
 names none that's there, as for PrusaSlicer's MINI with a 0.4 mm nozzle, the picker says *Choose*
 and the Slice screen says what's still missing: the sample never picks one by itself.
 

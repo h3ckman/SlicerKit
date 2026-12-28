@@ -51,6 +51,7 @@
 #include <numeric>
 #include <optional>
 #include <set>
+#include <tuple>
 #include <unordered_map>
 
 namespace sk_prusa {
@@ -594,65 +595,141 @@ sk_status job_add_mesh(sk_job *job, const char *mesh_name, const float *vertices
     });
 }
 
-/// How many corners the outlines of a mesh's layers have, about. A triangle makes one edge in each
-/// layer that it spans, but PrusaSlicer joins edges shorter than about a millimeter.
-static double outline_corners(const TriangleMesh &mesh, const std::optional<Transform3d> &transform, double layer) {
-    double edges = 0, outline = 0;
-    for (const auto &face : mesh.its.indices) {
-        Vec3d corner[3];
-        for (int i = 0; i < 3; ++i) {
-            corner[i] = mesh.its.vertices[face[i]].cast<double>();
-            if (transform) corner[i] = *transform * corner[i];
-        }
-        const auto [low, high] = std::minmax({corner[0].z(), corner[1].z(), corner[2].z()});
-        edges += (high - low) / layer;
-        outline += (corner[1] - corner[0]).cross(corner[2] - corner[0]).norm() / 2 / layer;
-    }
-    return std::min(edges, outline);
-}
-
-/// The space inside a mesh, in cubic millimeters. Each of its closed surfaces counts by itself, so
-/// that two that face opposite ways don't cancel out.
-static double inside(const TriangleMesh &mesh) {
-    const auto &faces = mesh.its.indices;
-    std::vector<int> parent(mesh.its.vertices.size());
-    std::iota(parent.begin(), parent.end(), 0);
-    const auto root = [&](int vertex) {
-        while (parent[vertex] != vertex) vertex = parent[vertex] = parent[parent[vertex]];
-        return vertex;
-    };
-    for (const auto &face : faces)
-        for (const int i : {1, 2}) parent[root(face[i])] = root(face[0]);
-    std::map<int, double> surfaces;
-    for (const auto &face : faces) {
-        const auto corner = [&](int i) -> Vec3d { return (mesh.its.vertices[face[i]] - mesh.its.vertices[0]).cast<double>(); };
-        surfaces[root(face[0])] += corner(0).dot(corner(1).cross(corner(2))) / 6;
-    }
-    double sum = 0;
-    for (const auto &[surface, volume] : surfaces) sum += std::abs(volume);
-    return sum;
-}
-
-/// The area that supports hold up, in square millimeters seen from above: the faces that slope less
-/// than `degrees` from flat and look down, without those that lie on the bed.
-static double hanging(const TriangleMesh &mesh, const std::optional<Transform3d> &transform, double degrees) {
+/// The mesh's points where the part stands.
+static std::vector<Vec3d> placed(const TriangleMesh &mesh, const std::optional<Transform3d> &transform) {
     std::vector<Vec3d> points;
     points.reserve(mesh.its.vertices.size());
-    double bottom = std::numeric_limits<double>::infinity();
     for (const auto &vertex : mesh.its.vertices) {
         points.push_back(vertex.cast<double>());
         if (transform) points.back() = *transform * points.back();
-        bottom = std::min(bottom, points.back().z());
     }
+    return points;
+}
+
+/// How many corners the outlines of all the layers have.
+struct Corners {
+    double count = 0;
+    double per_millimeter = 0;              // of outline
+
+    Corners(const TriangleMesh &mesh, const std::vector<Vec3d> &points, double layer) {
+        const auto &faces = mesh.its.indices;
+        double edges = 0, area = 0;
+        std::vector<Vec3d> normals;
+        std::vector<std::tuple<int, int, int>> sides;       // the two points of a triangle's side, and the triangle
+        normals.reserve(faces.size());
+        sides.reserve(3 * faces.size());
+        for (const auto &face : faces) {
+            const Vec3d &a = points[face[0]], &b = points[face[1]], &c = points[face[2]];
+            const auto [low, high] = std::minmax({a.z(), b.z(), c.z()});
+            edges += (high - low) / layer;
+            normals.push_back((b - a).cross(c - a));
+            const double length = normals.back().norm();
+            area += length / 2;
+            if (length > 0) normals.back() /= length;
+            for (int i = 0; i < 3; ++i)
+                sides.emplace_back(std::min(face[i], face[(i + 1) % 3]), std::max(face[i], face[(i + 1) % 3]), int(normals.size()) - 1);
+        }
+        if (area <= 0) return;
+        // PrusaSlicer smooths an outline, so a smooth part's has about one corner per millimeter,
+        // however fine its triangles are. On a rough surface the corners stay: up to about twice as
+        // many, by the angle that its triangles make with each other.
+        std::sort(sides.begin(), sides.end());
+        double turned = 0;                  // radians, times the length of the side
+        for (size_t i = 1; i < sides.size(); ++i) {
+            const auto &[from, to, face] = sides[i];
+            const auto &[other_from, other_to, other_face] = sides[i - 1];
+            if (from != other_from || to != other_to) continue;
+            turned += std::acos(std::clamp(normals[face].dot(normals[other_face]), -1.0, 1.0)) * (points[from] - points[to]).norm();
+        }
+        const double outline = area / layer;
+        count = std::min(edges, outline * std::min(2.2, 1 + 0.4 * turned / area));
+        per_millimeter = count / outline;
+    }
+};
+
+/// What an infill pattern takes beyond its straight lines, in bytes, for a part with this much
+/// space inside in cubic millimeters. The patterns that aren't named here are straight lines.
+static double pattern_bytes(const std::string &pattern, double inside, double density, double layer, double nozzle, double corners_per_millimeter) {
+    const double area = inside / layer;                 // of all the layers
+    const double lines = area * density / nozzle;       // their length
+    // Cells and curves get smaller as they get denser, so their corners grow with the square.
+    const double cells = lines * density / nozzle;
+    if (pattern == "honeycomb") return cells * 720;
+    if (pattern == "3dhoneycomb") return cells * 1150;
+    if (pattern == "hilbertcurve") return cells * 620;
+    // A wave is as many points as keep it within a tolerance.
+    if (pattern == "gyroid") return area * std::pow(density / nozzle, 4.0 / 3) / std::pow(std::min(nozzle / 2, 0.2), 2.0 / 3) * 450;
+    if (pattern == "archimedeanchords") return lines * 280;
+    // Eight corners a turn, whatever the turn's size.
+    if (pattern == "octagramspiral") return std::pow(inside, 2.0 / 3) * density / nozzle / layer * 3000;
+    // Its lines follow the outline.
+    if (pattern == "concentric") return lines * 430 * std::min(1.0, corners_per_millimeter);
+    return 0;
+}
+
+/// The closed surfaces of a mesh. A solid part is one, and a hollow one has another inside.
+struct Surfaces {
+    std::vector<int> of_face;               // the surface that each triangle is of
+    std::map<int, double> volumes;          // cubic millimeters, below zero when a surface faces inward
+
+    explicit Surfaces(const TriangleMesh &mesh) {
+        const auto &faces = mesh.its.indices;
+        std::vector<int> parent(mesh.its.vertices.size());
+        std::iota(parent.begin(), parent.end(), 0);
+        const auto root = [&](int vertex) {
+            while (parent[vertex] != vertex) vertex = parent[vertex] = parent[parent[vertex]];
+            return vertex;
+        };
+        for (const auto &face : faces)
+            for (const int i : {1, 2}) parent[root(face[i])] = root(face[0]);
+        of_face.reserve(faces.size());
+        for (const auto &face : faces) {
+            const auto corner = [&](int i) -> Vec3d { return (mesh.its.vertices[face[i]] - mesh.its.vertices[0]).cast<double>(); };
+            of_face.push_back(root(face[0]));
+            volumes[of_face.back()] += corner(0).dot(corner(1).cross(corner(2))) / 6;
+        }
+    }
+
+    /// The space inside. Each surface counts by itself, so that two that face opposite ways don't
+    /// cancel out.
+    double inside() const {
+        double sum = 0;
+        for (const auto &[surface, volume] : volumes) sum += std::abs(volume);
+        return sum;
+    }
+    double whole() const {
+        double sum = 0;
+        for (const auto &[surface, volume] : volumes) sum += volume;
+        return sum;
+    }
+};
+
+/// The area that supports hold up, in square millimeters seen from above: the faces that slope less
+/// than `degrees` from flat and look down, without those that lie on the bed.
+static double hanging(const TriangleMesh &mesh, const Surfaces &surfaces, const std::vector<Vec3d> &points, bool is_mirrored, double degrees) {
+    double bottom = std::numeric_limits<double>::infinity();
+    for (const Vec3d &point : points) bottom = std::min(bottom, point.z());
+    // A mirror turns every face around, and so does a file with its triangles the wrong way.
+    const double whole = surfaces.whole();
+    const bool is_turned = (whole < 0) != is_mirrored;
     const double flat = std::cos(degrees * M_PI / 180);
-    double area = 0;
-    for (const auto &face : mesh.its.indices) {
+    std::map<int, std::pair<double, double>> areas;         // that look down, and up, by surface
+    for (size_t index = 0; index < mesh.its.indices.size(); ++index) {
+        const auto &face = mesh.its.indices[index];
         const Vec3d &a = points[face[0]], &b = points[face[1]], &c = points[face[2]];
-        const Vec3d normal = (b - a).cross(c - a);      // as long as twice the face's area
+        const Vec3d normal = (b - a).cross(c - a);          // as long as twice the face's area
         const bool is_on_bed = std::max({a.z(), b.z(), c.z()}) < bottom + 0.01;
-        if (!is_on_bed && -normal.z() >= flat * normal.norm()) area -= normal.z() / 2;
+        if (is_on_bed || std::abs(normal.z()) < flat * normal.norm()) continue;
+        auto &[down, up] = areas[surfaces.of_face[index]];
+        ((normal.z() < 0) != is_turned ? down : up) += std::abs(normal.z()) / 2;
     }
-    return area;
+    double sum = 0;
+    for (const auto &[surface, area] : areas) {
+        // One that faces against the rest is a hollow, or a shell that's inside out by mistake.
+        const bool is_against = (surfaces.volumes.at(surface) < 0) != (whole < 0);
+        sum += is_against ? std::max(area.first, area.second) : area.first;
+    }
+    return sum;
 }
 
 sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
@@ -664,6 +741,7 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
         size_t triangles = 0;
         int64_t copies = 0;
         double infill = 0;                  // cubic millimeters inside the parts
+        double pattern = 0;                 // bytes that the infill takes beyond its straight lines
         double corners = 0;                 // where the outlines of all the layers turn
         double held = 0;                    // square millimeters that need supports
         const double layer = std::max(0.01, config.print.items.opt("layer_height").get<double>());
@@ -671,6 +749,9 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
         // has no painting. A threshold of 0 leaves it to PrusaSlicer.
         const bool has_supports = text_of(config.print.items.opt("support_material").value()) == "everywhere";
         const int threshold = config.print.items.opt("support_material_threshold").get<int>();
+        const double nozzle = nozzle_diameter(job->selection->hw_config);
+        const double density = config.print.items.opt("fill_density").get<Percentage>().value / 100;
+        const std::string pattern_name = text_of(config.print.items.opt("fill_pattern").value());
         json notes = json::array();
         for (const Part &part : job->parts) {
             copies += part.copies;
@@ -681,30 +762,37 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
             }
             const TriangleMesh &mesh = found->second;
             triangles += mesh.facets_count();
-            const double scale = part.transform ? std::abs(part.transform->linear().determinant()) : 1;
-            infill += double(part.copies) * scale * inside(mesh);
-            corners += double(part.copies) * outline_corners(mesh, part.transform, layer);
-            if (has_supports) held += double(part.copies) * hanging(mesh, part.transform, threshold > 0 ? threshold + 1 : 45);
+            const double scale = part.transform ? part.transform->linear().determinant() : 1;
+            const std::vector<Vec3d> points = placed(mesh, part.transform);
+            const Surfaces surfaces(mesh);
+            const Corners outlines(mesh, points, layer);
+            const double inside = std::abs(scale) * surfaces.inside();
+            infill += part.copies * inside;
+            pattern += part.copies * pattern_bytes(pattern_name, inside, density, layer, nozzle, outlines.per_millimeter);
+            corners += part.copies * outlines.count;
+            if (has_supports) held += part.copies * hanging(mesh, surfaces, points, scale < 0, threshold > 0 ? threshold + 1 : 45);
         }
         // PrusaSlicer 3.0 keeps the whole G-code in memory, with a record of every move beside it, so
         // what counts is how many moves the walls and the infill make. The numbers are a fit to
-        // slices of balls, cubes and tables, never under and at most twice as much
+        // slices of balls, scans, cubes and tables, never under and at most about twice as much
         // (docs/engines/prusa-build-notes.md).
-        const double nozzle = nozzle_diameter(job->selection->hw_config);
         const double walls = std::max(1, config.print.items.opt("perimeters").get<int>());
-        const double density = std::stod(text_of(config.print.items.opt("fill_density").value())) / 100;
         double peak = 1.1 * (160.0 * 1024 * 1024 + double(triangles) * 800 + corners * (2000 + 700 * walls)
                              + infill * density / (layer * nozzle) * 16);
         // Organic supports are branches in every layer, as many as the area above them needs. The
         // other styles are lines, which take little.
         if (has_supports && text_of(config.print.items.opt("support_material_style").value()) == "organic") {
-            peak += 1.1 * held / layer * 17800;
+            peak += 1.1 * held / layer * 16800;
             notes.push_back("Organic supports are in the estimate by the area that they hold up.");
         } else if (has_supports) {
             peak *= 1.5;
             notes.push_back("Supports raise the estimate by half.");
         }
-        job->out_json = json({{"triangles", triangles}, {"objects", copies}, {"peak_bytes_estimate", int64_t(peak)}, {"notes", notes}}).dump();
+        peak += 1.1 * pattern;
+        // An extreme scale gives more than an integer holds, or no number at all.
+        const int64_t most = int64_t(1) << 62;
+        const int64_t bytes = peak < double(most) ? int64_t(peak) : most;
+        job->out_json = json({{"triangles", triangles}, {"objects", copies}, {"peak_bytes_estimate", bytes}, {"notes", notes}}).dump();
         *out_estimate_json = job->out_json.c_str();
     });
 }

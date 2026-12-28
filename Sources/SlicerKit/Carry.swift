@@ -24,7 +24,9 @@ extension SlicingSession.Configuration {
     /// Moves this configuration to a printer of another library, one that the person chose:
     /// ``carried(to:)`` without the search for the printer, and with the same report.
     ///
-    /// Call it on the configuration as it was, with the old slicer's printer still in it.
+    /// Call it on the configuration as it was, with the old slicer's printer still in it. A
+    /// process or filament that isn't picked yet stays open. A configuration without a printer has
+    /// none to change: only what means the same in every slicer carries.
     ///
     /// - Throws: ``ProfileLibrary/LookupError/notFound(kind:name:)`` when `newPrinter` isn't one of
     ///   the library's, or when the library has no process or filament for it.
@@ -33,18 +35,22 @@ extension SlicingSession.Configuration {
         guard library.printers.contains(newPrinter) else {
             throw .notFound(kind: .printer, name: newPrinter.name)
         }
-        guard let printer, let process, let filament else { return carriedWithoutProfiles() }
+        guard let printer else { return carriedWithoutProfiles() }
         var (carried, report) = carriedWithoutProfiles()
-        let newProcess = try library.nearestProcess(to: process, for: newPrinter)
-        let newFilament = try library.nearestFilament(to: filament, for: newPrinter)
-        let pairs: [(CarryReport.Substitution.Kind, String, String)] = [
-            (.printer, printer.name, newPrinter.name), (.process, process.name, newProcess.name),
-            (.filament, filament.name, newFilament.name),
+        let newProcess = try process.map { (old) throws(ProfileLibrary.LookupError) in try library.nearestProcess(to: old, for: newPrinter) }
+        let newFilament = try filament.map { (old) throws(ProfileLibrary.LookupError) in try library.nearestFilament(to: old, for: newPrinter) }
+        let pairs: [(CarryReport.Substitution.Kind, String?, String?)] = [
+            (.printer, printer.name, newPrinter.name), (.process, process?.name, newProcess?.name),
+            (.filament, filament?.name, newFilament?.name),
         ]
-        report.substitutions = pairs.filter { $0.1 != $0.2 }.map { .init(kind: $0.0, from: $0.1, to: $0.2) }
+        report.substitutions = pairs.compactMap { kind, from, to in
+            guard let from, let to, from != to else { return nil }
+            return .init(kind: kind, from: from, to: to)
+        }
         // The overrides came with the process and the filament. The printer doesn't tell whose
         // they are: an app may have set the new one already.
-        if process.source == library.source, filament.source == library.source {
+        let sources = [process?.source, filament?.source].compactMap(\.self)
+        if !sources.isEmpty, sources.allSatisfy({ $0 == library.source }) {
             carried.overrides = overrides
             report.droppedOverrides = [:]
         }

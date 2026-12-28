@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import Dispatch
 import Foundation
 import SKTestEngine
 import SlicerKit
@@ -7,25 +8,26 @@ import Testing
 
 /// A phone hasn't the memory for two slices at once, whichever slicers they're for: one engine's
 /// job waits until the other's is done. Two engines here are two of the test engine, which has no
-/// lock of its own.
-@Suite("One slice at a time, whichever slicer")
+/// lock of its own. One test at a time, because C functions can't hold a list or a gate of their own.
+@Suite("One slice at a time, whichever slicer", .serialized)
 struct SliceTurnTests {
-    let first = NativeEngine(entryPoint: { OpaquePointer(sk_test_engine($0)) }, resources: .main)
     let second = NativeEngine(entryPoint: { OpaquePointer(sk_test_engine($0)) }, resources: .main)
 
-    /// A slice of 100 layers, each this many milliseconds long.
-    func session(_ engine: NativeEngine, layerMilliseconds: Int) throws -> SlicingSession {
-        let fixture = try Fixture()
-        var configuration = SlicingSession.Configuration()
-        configuration.overrides["sktest_layer_delay_ms"] = "\(layerMilliseconds)"
-        let session = try SlicingSession(engine: engine, plate: fixture.plate, configuration: configuration)
-        try session.process(requests: [.gcode(to: fixture.folder.appendingPathComponent("cube.gcode"))])
-        return session
+    /// A slice that has begun, and lasts until ``letGo()``.
+    func heldSession() async throws -> SlicingSession {
+        Self.lock.withLock { Self.gate = DispatchSemaphore(value: 0) }
+        let running = try session(NativeEngine(entryPoint: { _ in SliceTurnTests.held }, resources: .main))
+        while running.progress.completedUnitCount == 0 { try await Task.sleep(for: .milliseconds(2)) }
+        return running
     }
 
-    /// Waits until the session's job reports its first layers.
-    func started(_ session: SlicingSession) async throws {
-        while session.progress.completedUnitCount == 0 { try await Task.sleep(for: .milliseconds(2)) }
+    func letGo() { _ = Self.lock.withLock { Self.gate }.signal() }
+
+    func session(_ engine: NativeEngine) throws -> SlicingSession {
+        let fixture = try Fixture()
+        let session = try SlicingSession(engine: engine, plate: fixture.plate, configuration: .init())
+        try session.process(requests: [.gcode(to: fixture.folder.appendingPathComponent("cube.gcode"))])
+        return session
     }
 
     /// Whether the session's work ended by a cancel. `onStart` runs at its job's first layers.
@@ -47,17 +49,35 @@ struct SliceTurnTests {
 
     @Test("A job for one slicer waits while the other works")
     func waits() async throws {
-        let running = try session(first, layerMilliseconds: 5)
-        try await started(running)
-        let waiting = try session(second, layerMilliseconds: 0)
+        let running = try await heldSession()
+        defer { letGo() }
+        let waiting = try session(second)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(waiting.progress.completedUnitCount == 0, "it began beside the first")
+        letGo()
         var progressOfTheFirst = 0.0
         #expect(try await !isCancelled(waiting) { progressOfTheFirst = running.progress.fractionCompleted })
         #expect(progressOfTheFirst == 1, "how far the first was when the second began")
         #expect(try await !isCancelled(running))
     }
 
-    /// The jobs that ``watched`` made and destroyed, in order. A C function can't hold a list of its own.
     private static let lock = NSLock()
+    /// What the job of ``held`` waits for.
+    nonisolated(unsafe) private static var gate = DispatchSemaphore(value: 0)
+
+    /// The test engine, with a `job_run` that reports a first step and then waits for ``gate``. Never changed once made.
+    nonisolated(unsafe) private static let held: OpaquePointer = {
+        let table = UnsafeMutablePointer<sk_engine_vtable>.allocate(capacity: 1)
+        table.initialize(to: sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee)
+        table.pointee.job_run = { job, progress, log, context in
+            progress?(context, 0.01, "held")
+            SliceTurnTests.lock.withLock { SliceTurnTests.gate }.wait()
+            return sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee.job_run(job, progress, log, context)
+        }
+        return OpaquePointer(table)
+    }()
+
+    /// The jobs that ``watched`` made and destroyed, in order.
     nonisolated(unsafe) private static var events: [String] = []
 
     /// The test engine, with a `job_create` and a `job_destroy` that write down each call. Never changed once made.
@@ -78,33 +98,35 @@ struct SliceTurnTests {
     @Test("A waiting job holds no memory: it's made once the one before it is gone")
     func madeInItsTurn() async throws {
         let engines = (0..<3).map { _ in NativeEngine(entryPoint: { _ in SliceTurnTests.watched }, resources: .main) }
-        let sessions = try engines.map { try session($0, layerMilliseconds: 1) }
+        let sessions = try engines.map { try session($0) }
         for session in sessions { #expect(try await !isCancelled(session)) }
         #expect(Self.lock.withLock { Self.events } == ["create", "destroy", "create", "destroy", "create", "destroy"])
     }
 
     @Test("A waiting job can be cancelled, and the running one goes on")
     func cancelWhileWaiting() async throws {
-        let running = try session(first, layerMilliseconds: 20)
-        try await started(running)
-        let waiting = try session(second, layerMilliseconds: 0)
+        let running = try await heldSession()
+        defer { letGo() }
+        let waiting = try session(second)
         try await Task.sleep(for: .milliseconds(100))
         #expect(waiting.isProcessing, "it's waiting")
         waiting.cancel()
         #expect(try await isCancelled(waiting))
         #expect(running.isProcessing, "it ended without waiting for the running one")
         running.cancel()
+        letGo()
         #expect(try await isCancelled(running))
     }
 
     @Test("An estimate doesn't wait for another slicer's job")
     func estimate() async throws {
-        let running = try session(first, layerMilliseconds: 20)
-        try await started(running)
+        let running = try await heldSession()
+        defer { letGo() }
         let other = try SlicingSession(engine: second, plate: Fixture(triangles: 12).plate, configuration: .init())
         #expect(try await other.estimate().triangleCount == 12)
         #expect(running.isProcessing)
         running.cancel()
+        letGo()
         #expect(try await isCancelled(running))
     }
 }

@@ -22,16 +22,19 @@ Nothing guarantees that a phone slices every model well. Modern Apple chips are 
 5. **Watch pressure.** A memory-pressure source cancels the slice cleanly with `.insufficientMemory` and a suggestion (decimate, fewer objects, supports off) instead of letting the system end the app.
 6. **Bigger jobs elsewhere, optionally.** Apps can send a job that won't fit to desktop OrcaSlicer on a Mac. It's the app's choice; SlicerKit never uploads anything.
 
-**PrusaSlicer's estimate, checked** on a Mac with six threads (2026-12-27), for a CORE One with its default profiles. It's never below what the slice took. No phone has confirmed it yet, and [`engines/prusa-build-notes.md`](engines/prusa-build-notes.md) has the slices that it's fitted to.
+**PrusaSlicer's estimate, checked** on a Mac with six threads (2026-12-28), for a CORE One with its default profiles. It's never below what the slice took. No phone has confirmed it yet, and [`engines/prusa-build-notes.md`](engines/prusa-build-notes.md) has all the slices that it's fitted to; these are some of them.
 
 | Plate | Takes | Estimate |
 |---|---|---|
-| Small part: a 20 mm ball, 6,240 triangles | 103 MB | 204 MB |
-| Dense model: a 50 mm ball, 998,000 triangles | 686 MB | 1161 MB |
-| Full plate: nine 60 mm balls | 1192 MB | 2119 MB |
-| Full plate with organic supports | 1358 MB | 2818 MB |
-| Small part with large supports: an 80 mm top on a thin leg, organic | 617 MB | 783 MB |
-| The same with snug supports | 98 MB | 278 MB |
+| Small part: a 20 mm ball, 6,240 triangles | 107 MB | 212 MB |
+| Dense model: a 50 mm ball, 998,000 triangles | 714 MB | 1,181 MB |
+| Full plate: nine 60 mm balls | 1,150 MB | 1,833 MB |
+| Full plate with organic supports | 1,255 MB | 2,502 MB |
+| Small part with large supports: an 80 mm top on a thin leg, organic | 602 MB | 749 MB |
+| The same with snug supports | 93 MB | 278 MB |
+| Scan: a 100 mm ball with a rough surface, 638,400 triangles | 1,847 MB | 2,325 MB |
+| Gyroid infill at 15%: a 100 mm cube | 1,652 MB | 2,088 MB |
+| Gyroid infill at 15%: a 200 mm cube, too much for a phone | 8,906 MB | 15,387 MB |
 
 A cancel takes effect within half a second, also late: on the full plate at most 0.45 s, while the G-code is prepared, and mostly under 0.01 s, with or without large pictures.
 
