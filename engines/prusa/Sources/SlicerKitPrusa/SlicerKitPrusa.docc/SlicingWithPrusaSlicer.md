@@ -125,8 +125,9 @@ and some thin panels with many holes up to 2.8 times. The
 have every slice, and the rarer cases that the estimate gets wrong.
 
 So neither answer is certain. A plate under the limit most likely fits, though a big one can be stopped
-all the same. One far over the limit most likely doesn't fit, and one a little over may well. Call `estimate()` before you slice a big plate. When it's
-over the app's limit, warn people and let them slice anyway, and tell them what can happen:
+all the same. One far over the limit most likely doesn't fit, and one a little over may well. Call
+`estimate()` before you slice a big plate. When it's over the app's limit, warn people and let them
+slice anyway, and tell them what can happen:
 
 - **The slice may stop** with `insufficientMemory`, when SlicerKit sees the app come close to its limit,
   or when the G-code may not fit. The second can happen to a plate whose estimate is under the limit too,

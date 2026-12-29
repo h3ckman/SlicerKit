@@ -68,8 +68,8 @@ While a slice or a preview runs, the session watches two things:
 Either way it reports ``SlicingSession/Error/insufficientMemory(estimated:available:)``. A slice
 can't be stopped at every moment, though. On a heavy plate your app can still reach its limit before
 the slice stops, and the system then ends your app. A plate that would have fitted can be stopped
-too, even with a third of the memory to spare, since nobody knows beforehand how much its G-code
-takes.
+too, since nobody knows beforehand how much its G-code takes: with up to about half of the memory to
+spare with OrcaSlicer, and up to about a third with PrusaSlicer.
 
 The error's `recoverySuggestion` suggests what to try: fewer objects, a simplified model, or supports
 off. Its `failureReason` compares the estimate with the memory there was when the slice began, and is

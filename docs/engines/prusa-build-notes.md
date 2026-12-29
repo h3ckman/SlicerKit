@@ -466,7 +466,7 @@ PRUSA_MEMORY="1 × box(walls: 1.2), 100.0 mm ironing=1 ironing_type=solid" swift
   - **Overhanging walls** (`PrintObject::calculate_overhanging_perimeters`), before the G-code: at 666 MB in 4 of 5 runs, by up to 321 MB and for up to 0.57 s.
   - **Seams** (`Seams::Placer::init`), at the start of the G-code: at 1,333 MB in 5 of 5 runs, by up to 105 MB and for up to 0.33 s. They take 200 to 400 MB within about 50 ms.
 
-- **Straight lines and arcs don't go over either.** Three more plates ran under 44 limits, some of them right where a jump would have gone over, and none did. A solid cube of 200 mm (triangles, 2,805 MB) is stopped at 1.05 and 1.15 times what it takes, and goes through from 1.3 times. A smooth cylinder of 150 mm with 99 walls (3,090 to 3,224 MB, 360 sides, made only for these runs) is stopped at 4,650 MB and goes through at 5,115 MB. The solid cube, ironed, ran only under five limits that it doesn't fit.
+- **Straight lines and arcs didn't go over.** Three more plates ran under 44 limits, some of them right where a jump would have gone over, and none did. A solid cube of 200 mm (triangles, 2,805 MB) is stopped at 1.05 and 1.15 times what it takes, and goes through from 1.3 times. A smooth cylinder of 150 mm with 99 walls (3,090 to 3,224 MB, 360 sides, made only for these runs) is stopped at 4,650 MB and goes through at 5,115 MB. The solid cube, ironed, ran only under five limits that it doesn't fit.
 
 **Where the 0.6 and the 2 GB in a second come from.** The process's whole footprint, at each of the watch's readings (every 10 ms) from the report of 90% on, for 23 plates in 31 runs (2026-12-29, on a Mac). A jump is a rise faster than 2.5 GB in a second, by more than 60 MB. Its share is what it adds, divided by what the G-code had taken by then, counted from the lowest reading since 90%, as the watch counts:
 
@@ -484,8 +484,9 @@ PRUSA_MEMORY="1 × box(walls: 1.2), 100.0 mm ironing=1 ironing_type=solid" swift
 - **Between two readings** a jump can be a little higher. By the process's own highest, the largest was 0.58, for 90 MB after the first 156 MB. The 0.6 covers that too.
 - **The level at 90% isn't the right start.** In one of two runs of the 150 mm cylinder with 99 walls, 370 MB from before the G-code went back to the system shortly after 90%. Counted from the level at 90%, the next jump would be 0.76.
 - **The fastest steady growth** was the 200 mm panel's with 1,600 holes: 1.1 to 1.8 GB in a second, over 50 ms each, for a fifth of the time.
+- **These runs can't be repeated from the repository.** Neither the code that took the readings nor the cylinder with 360 sides is in it.
 
-To repeat a run, add the limit in megabytes to a slice's description, again one slice at a time. It prints how the slice ended, the most that it took, and when and for how long it was over. The limits were 0.25, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1.05, 1.15, 1.3, 1.5, 1.65, 1.8, 2 and 2.3 times what the plate takes; the cubes are `1 × cube, 150.0 mm fill_pattern=gyroid` and `1 × cube, 200.0 mm fill_pattern=3dhoneycomb`.
+To repeat a run, add the limit in megabytes to a slice's description, again one slice at a time. It prints how the slice ended, the most that it took, and when and for how long it was over. The limits of the first three plates were 0.25, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1.05, 1.15, 1.3, 1.5, 1.65, 1.8, 2 and 2.3 times what the plate takes; the cubes are `1 × cube, 150.0 mm fill_pattern=gyroid` and `1 × cube, 200.0 mm fill_pattern=3dhoneycomb`.
 
 ```bash
 PRUSA_LIMIT=666 PRUSA_MEMORY="1 × scan(rings: 400), 100.0 mm layer_height=0.1" swift test --skip-build --filter PrusaMemoryTests.limited
