@@ -178,8 +178,9 @@ def job(engine, revision=None):
 def plan(engines, build):
     building = chosen(engines, build)
     # Results that only the engine recorded belong to the binary that this source builds. Until a release publishes
-    # that one, the engine's own build tests it. The desktop app's are compared with whatever is published.
-    golden = [e for e in engines if e.is_published and (e.golden_desktop or not e.has_changed)]
+    # that one, the engine's own build tests it. The desktop app's are compared with whatever is published, except in a
+    # run that builds the engine: there the old binary could meet results recorded for the new one, and stop a release.
+    golden = [e for e in engines if e.is_published and e.id not in building and (e.golden_desktop or not e.has_changed)]
     def others(engine):
         """The test targets of the engines that Package.swift has beside this one, where only this one was built."""
         return " ".join(f"{e.product}Tests" for e in engines if e.is_published and e.id != engine.id)

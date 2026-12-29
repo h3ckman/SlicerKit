@@ -70,8 +70,9 @@ struct SlicerKitPrusaLicensesTests {
         let components: [Row]
     }
 
-    /// Notices that `third-party.json` has no row for: the kit can't name their licenses yet
-    /// (https://github.com/h3ckman/forge/issues/412), or they aren't one license. PrusaCore's row names them.
+    /// Notices that `third-party.json` has no row for. The kit can't name the licenses of seven libraries yet
+    /// (https://github.com/h3ckman/forge/issues/412), and the code from web pages isn't under one license: PrusaCore's
+    /// row names those. cppreference.com's code is in PrusaSlicer's sources and not in the engine.
     static let withoutRow: Set = [
         "cgal", "cppreference", "eigen", "gmp", "libjpeg-turbo", "libpng", "mpfr", "qhull", "web-pages",
     ]

@@ -190,6 +190,7 @@ jobs:
       # Nothing is public until the uploaded zips have been checked against the lock files. Those are
       # the commit's: nothing has changed them since, which git checks here.
       - name: Draft the release and check its engine zips
+        id: draft
         env:
           SHA: ${{ steps.commit.outputs.sha }}
         run: |
@@ -212,12 +213,16 @@ jobs:
         env:
           BRANCH: ${{ steps.commit.outputs.branch }}
           SHA: ${{ steps.commit.outputs.sha }}
+          DRAFTED: ${{ steps.draft.outcome }}
         run: |
           # Only this run's draft, by its commit: another of the same version may be a release that failed.
           drafts=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
             --jq ".[] | select(.draft and .target_commitish == \"$SHA\") | .id")
           for draft in $drafts; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$draft"; done
           git push origin --delete "$BRANCH"
+          if [ -z "$drafts" ] && [ "$DRAFTED" = success ]; then
+            echo "::error::Found no draft of $VERSION for the commit $SHA, though the step before made one. Look on the releases page and delete it by hand."; exit 1
+          fi
           echo "Dry run: nothing published." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish the release
