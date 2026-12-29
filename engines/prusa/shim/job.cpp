@@ -49,6 +49,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <future>
 #include <limits>
 #include <memory>
@@ -677,7 +678,38 @@ struct Smoothing {
         // A chord of a circle that's `tolerance` from it is sqrt(8 * radius * tolerance) long. The walls
         // around a small hole are longer than its outline. Those in a small pin are shorter, and take less.
         const double as_circle = is_hole ? std::sqrt(2 * M_PI * length / (8 * std::max(tolerance, 0.004))) : 0;
-        return std::min(double(loop.points.size()), std::max(length * per_millimeter, as_circle));
+        // Points along a hole's straight side aren't corners. Many meshes have some. In a part's own
+        // outline they count, since the fit was made with them.
+        size_t turns = is_hole ? 0 : loop.points.size();
+        for (size_t index = 0; is_hole && index < loop.points.size(); ++index) turns += std::abs(turn_after(loop, index)) > 0.001;
+        return std::min(double(turns), std::max(length * per_millimeter, as_circle));
+    }
+
+    /// The corners that the walls around a hole have beyond the hole's own, for each wall on average. A
+    /// wall goes around a sharp corner in an arc, and the arc has as many corners as keep it within
+    /// the tolerance. So the walls around a square hole have about as many as those around a round one.
+    double rounded(const Polygon &hole, int walls, double spacing) const {
+        double sum = 0;
+        for (size_t index = 0; index < hole.points.size(); ++index) {
+            // Holes go around clockwise. At a turn the other way, the walls meet in a corner. Turns of up
+            // to 30 degrees are a round hole's own.
+            const double turn = -turn_after(hole, index);
+            if (turn < M_PI / 6) continue;
+            for (int wall = 0; wall < walls; ++wall) {
+                const double radius = (wall + 0.5) * spacing;
+                const double step = 2 * std::acos(std::clamp(1 - std::max(tolerance, 0.004) / radius, 0.0, 1.0));
+                if (turn > step) sum += turn / step;
+            }
+        }
+        return sum / walls;
+    }
+
+private:
+    /// How far the loop turns at the point after this one, in radians, counterclockwise.
+    static double turn_after(const Polygon &loop, size_t index) {
+        const auto at = [&](size_t next) -> Vec2d { return loop.points[(index + next) % loop.points.size()].cast<double>(); };
+        const Vec2d in = at(1) - at(0), out = at(2) - at(1);
+        return std::atan2(in.x() * out.y() - in.y() * out.x(), in.dot(out));
     }
 };
 
@@ -761,11 +793,97 @@ struct Surfaces {
 /// What a layer is made of, which decides what's inside its walls.
 struct Shell {
     double walls = 0;                       // millimeters that the walls take from each side
+    int wall_count = 1;
     double top = 0, bottom = 0;             // millimeters below and above a surface that are solid
     double next = 0;                        // millimeters to the layer above, when its tops are ironed
     double small_area = 0;                  // square millimeters: a place this small is solid too
     double narrow = 0;                      // millimeters: a place no wider than this gets no infill lines
+    bool has_tables_on_tops = false, has_tables_on_bed = false;     // by the patterns there
+    double top_line = 0;                    // millimeters from one line on a top to the next
+    double angle = 0;                       // radians: the infill's direction
+    double ironing_line = 0;                // millimeters from one of ironing's lines to the next, 0 without ironing
+    double ironing_inset = 0;               // millimeters that ironing stays away from the outline
+    bool irons_solid = false;               // all solid places, not only the tops
+    bool is_solid = false;                  // no layer has sparse infill
+    bool has_bridges = false;               // the first solid layer over sparse infill is a bridge
+    int solid_every = 0;                    // so many layers from one solid one inside a part to the next, or 0
 };
+
+/// The pieces that PrusaSlicer's monotonic patterns cut a place into, where lines lie `spacing` apart in
+/// this direction. A piece is as many lines side by side as have nothing between them, so a hole
+/// ends one piece and starts others: up to three for each hole.
+static size_t pieces(const ExPolygon &place, double angle, double spacing) {
+    std::vector<Vec2d> points;
+    std::vector<std::pair<size_t, size_t>> loops;           // the first point, and the one after the last
+    const double cosine = std::cos(angle), sine = std::sin(angle);
+    const auto add = [&](const Polygon &loop) {
+        const size_t first = points.size();
+        for (const auto &point : loop.points) {
+            const Vec2d at = point.cast<double>() * Slic3r::Biz::Algorithms::Scaling::SCALING_FACTOR;
+            points.emplace_back(at.x() * cosine + at.y() * sine, at.y() * cosine - at.x() * sine);
+        }
+        loops.emplace_back(first, points.size());
+    };
+    add(place.contour);
+    for (const Polygon &hole : place.holes) add(hole);
+    double low = std::numeric_limits<double>::infinity(), high = -low;
+    for (const Vec2d &point : points) {
+        low = std::min(low, point.y());
+        high = std::max(high, point.y());
+    }
+    if (!(high > low)) return 0;
+    spacing = std::max({spacing, 0.05, (high - low) / 100'000});        // whatever the settings and the scale say
+    std::vector<std::vector<double>> lines(size_t((high - low) / spacing) + 1);     // where each one crosses the outline
+    for (const auto &[first, end] : loops)
+        for (size_t index = first; index < end; ++index) {
+            Vec2d a = points[index], b = points[index + 1 < end ? index + 1 : first];
+            if (a.y() > b.y()) std::swap(a, b);
+            const auto line_at = [&](double y) { return size_t(std::max(0.0, std::ceil((y - low) / spacing - 0.5))); };
+            for (size_t line = line_at(a.y()), last = std::min(line_at(b.y()), lines.size()); line < last; ++line)
+                lines[line].push_back(a.x() + (b.x() - a.x()) * (low + (double(line) + 0.5) * spacing - a.y()) / (b.y() - a.y()));
+        }
+    size_t count = 0;
+    std::vector<int> before, after;         // how many stretches of the other line each one touches
+    for (size_t line = 0; line < lines.size(); ++line) {
+        std::vector<double> &now = lines[line];
+        std::sort(now.begin(), now.end());
+        const std::vector<double> none, &last = line > 0 ? lines[line - 1] : none;
+        before.assign(now.size() / 2, 0);
+        after.assign(last.size() / 2, 0);
+        std::vector<size_t> touches(now.size() / 2);
+        for (size_t i = 0, j = 0; i < before.size() && j < after.size();) {
+            if (now[2 * i] < last[2 * j + 1] && last[2 * j] < now[2 * i + 1]) {
+                ++before[i];
+                ++after[j];
+                touches[i] = j;
+            }
+            now[2 * i + 1] < last[2 * j + 1] ? ++i : ++j;
+        }
+        for (size_t i = 0; i < before.size(); ++i) count += before[i] != 1 || after[touches[i]] != 1;
+    }
+    return count;
+}
+
+/// What PrusaSlicer's table for the largest of these places takes, in bytes: the way from each piece to
+/// each other one, both ways round (`AntPathMatrix` in FillRectilinear.cpp, 4 times 12 bytes).
+static double table_bytes(const ExPolygons &places, double angle, double spacing) {
+    size_t most = 0;
+    for (const ExPolygon &place : places) {
+        size_t corners = place.contour.points.size();
+        for (const Polygon &hole : place.holes) corners += hole.points.size();
+        if (corners < 100) continue;        // under 1 MB, whatever its shape
+        // The direction changes with each layer.
+        for (const double turn : {0.0, M_PI / 2}) most = std::max(most, pieces(place, angle + turn, spacing));
+    }
+    return 48.0 * double(most) * double(most);
+}
+
+/// What the largest tables take that are there at the same time: each thread works on one layer.
+static double tables_at_once(std::vector<double> tables, int threads) {
+    const size_t count = std::min(tables.size(), size_t(std::max(1, threads)));
+    std::partial_sort(tables.begin(), tables.begin() + std::ptrdiff_t(count), tables.end(), std::greater<>());
+    return std::accumulate(tables.begin(), tables.begin() + std::ptrdiff_t(count), 0.0);
+}
 
 /// What the layers of a part have together, by cuts spread evenly over its height.
 struct Layers {
@@ -778,6 +896,11 @@ struct Layers {
     double strips = 0;                      // the same with those too narrow for an infill line, which ironing's lines fit
     double whole = 0;                       // millimeters of outline of the layers that have none
     double tops = 0;                        // millimeters around the places with nothing above them, if they're ironed
+    std::vector<double> tables;             // bytes, for the lines on each layer's tops and bottoms
+    std::vector<double> ironing_tables;     // bytes, for the lines that iron each layer
+    std::vector<double> top_tables;         // bytes, those of `tables` that are for tops
+    double bridge_table = 0;                // bytes: the largest for a solid layer in the middle of sparse infill
+    double sparse_layers = 0;
 
     Layers() = default;
     Layers(const TriangleMesh &mesh, const std::vector<Vec3d> &points, const std::optional<Transform3d> &transform, const std::string &slicing_mode,
@@ -798,11 +921,12 @@ struct Layers {
         const size_t at_once = std::clamp<size_t>(1'000'000 / (4 * std::max<size_t>(1, most_corners(mesh, points, levels, count))), 1, count);
         for (size_t first = 0; first < count; first += at_once) {
             const size_t end = std::min(count, first + at_once);
-            // Each layer, those that the solid ones above and below it end at, and the next one up.
+            // Each layer, those that the solid ones above and below it end at, the next one up, and
+            // the next cuts, which show what's open above and below up to there.
             // The same height twice is cut once.
             std::vector<float> heights;
             for (size_t index = first; index < end; ++index)
-                for (const double shift : {0.0, shell.top, -shell.bottom, shell.next}) heights.push_back(float((double(index) + 0.5) * step + shift));
+                for (const double shift : {0.0, shell.top, -shell.bottom, shell.next, step, -step}) heights.push_back(float((double(index) + 0.5) * step + shift));
             std::vector<float> sorted = heights;
             std::sort(sorted.begin(), sorted.end());
             sorted.erase(std::unique(sorted.begin(), sorted.end()), sorted.end());
@@ -812,18 +936,31 @@ struct Layers {
             };
             std::vector<Layers> each(end - first);
             tbb::parallel_for(size_t(0), each.size(), [&](size_t index) {
-                each[index].add(at(4 * index), at(4 * index + 1), at(4 * index + 2), at(4 * index + 3), smoothing, shell);
+                const auto [inside, deep] = each[index].add(at(6 * index), at(6 * index + 1), at(6 * index + 2), at(6 * index + 3), smoothing, shell);
+                each[index].add_tables(at(6 * index), inside, deep, at(6 * index + 4), at(6 * index + 5), first + index == 0, shell);
             });
-            for (Layers &one : each)
+            for (Layers &one : each) {
                 for (double Layers::*sum : sums) this->*sum += one.*sum;
+                tables.insert(tables.end(), one.tables.begin(), one.tables.end());
+                ironing_tables.insert(ironing_tables.end(), one.ironing_tables.begin(), one.ironing_tables.end());
+                top_tables.insert(top_tables.end(), one.top_tables.begin(), one.top_tables.end());
+                bridge_table = std::max(bridge_table, one.bridge_table);
+            }
         }
         const double layers = levels.height / layer / double(count);        // for each cut
         for (double Layers::*sum : sums) this->*sum *= layers;
+        // The lowest of the solid layers under a top is a bridge over the infill, with a table like the top's.
+        // So is each solid layer in the middle of the infill.
+        if (sparse_layers > 0 && shell.has_bridges) {
+            tables.insert(tables.end(), top_tables.begin(), top_tables.end());
+            if (shell.solid_every > 0 && bridge_table > 0)
+                tables.insert(tables.end(), size_t(std::min(1000.0, std::ceil(sparse_layers / shell.solid_every))), bridge_table);
+        }
     }
 
 private:
     static constexpr double Layers::*sums[] = {&Layers::area, &Layers::outline, &Layers::corners, &Layers::filled, &Layers::sparse,
-                                               &Layers::solid, &Layers::strips, &Layers::whole, &Layers::tops};
+                                               &Layers::solid, &Layers::strips, &Layers::whole, &Layers::tops, &Layers::sparse_layers};
     static constexpr double SCALING_FACTOR = Slic3r::Biz::Algorithms::Scaling::SCALING_FACTOR;
     static float scaled(double millimeters) { return float(millimeters / SCALING_FACTOR); }
 
@@ -843,14 +980,16 @@ private:
     }
 
     /// One layer, with the cuts where the solid layers above and below it end, and the next one up.
-    void add(const ExPolygons &cut, const ExPolygons &above, const ExPolygons &below, const ExPolygons &next, const Smoothing &smoothing, const Shell &shell) {
+    /// Returns what's inside its walls, and what of that has sparse infill.
+    std::pair<ExPolygons, ExPolygons> add(const ExPolygons &cut, const ExPolygons &above, const ExPolygons &below, const ExPolygons &next, const Smoothing &smoothing, const Shell &shell) {
         using namespace Slic3r::Biz::Algorithms::ClipperUtils;
         const double around = length(cut);
         area += square(cut);
         outline += around;
         for (const ExPolygon &place : cut) {
             corners += smoothing.corners(place.contour, length(place.contour), false);
-            for (const Polygon &hole : place.holes) corners += smoothing.corners(hole, length(hole), true);
+            for (const Polygon &hole : place.holes)
+                corners += smoothing.corners(hole, length(hole), true) + smoothing.rounded(hole, shell.wall_count, shell.walls / shell.wall_count);
         }
         const ExPolygons inside = offset_ex(cut, -scaled(shell.walls));
         ExPolygons deep = intersection_ex(intersection_ex(inside, above), below);
@@ -864,6 +1003,39 @@ private:
         }
         sparse += square(deep);
         tops += length(diff_ex(inside, next));
+        return {inside, deep};
+    }
+
+    /// The tables of one layer, with what's inside its walls, what of that has sparse infill, and the
+    /// next cuts up and down. Solid layers inside a part have a pattern without a table, apart from bridges.
+    void add_tables(const ExPolygons &cut, const ExPolygons &inside, const ExPolygons &deep, const ExPolygons &up, const ExPolygons &down,
+                    bool is_on_bed, const Shell &shell) {
+        using namespace Slic3r::Biz::Algorithms::ClipperUtils;
+        sparse_layers += !deep.empty();
+        // Lines end about half their width inside the place that they fill, or less with an overlap.
+        const auto table = [&](const ExPolygons &places) {
+            double most = 0;
+            for (const double inset : {0.0, shell.top_line / 2})
+                most = std::max(most, table_bytes(offset_ex(places, -scaled(inset + 0.001)), shell.angle, shell.top_line));
+            return most;
+        };
+        // PrusaSlicer widens tops and bottoms into the solid places beside them, by this much
+        // (LayerRegion::process_external_surfaces). That covers what's under small raised details.
+        const double wider = std::sqrt(2) * (shell.walls + shell.walls / shell.wall_count / 2);
+        const double sliver = shell.walls / shell.wall_count / 10;          // half of what's too narrow to count
+        const auto open = [&](const ExPolygons &covered) {
+            return intersection_ex(inside, offset_ex(offset_ex(diff_ex(cut, covered), -scaled(sliver)), scaled(sliver + wider)));
+        };
+        const double on_top = shell.has_tables_on_tops && shell.top > 0 ? table(open(up)) : 0;
+        const double below = (is_on_bed ? shell.has_tables_on_bed : shell.has_tables_on_tops) && shell.bottom > 0 ? table(open(down)) : 0;
+        // A thread fills one place after the other.
+        if (on_top > 0 || below > 0) tables.push_back(std::max(on_top, below));
+        if (on_top > 0) top_tables.push_back(on_top);
+        if (shell.has_tables_on_tops && shell.has_bridges && shell.solid_every > 0) bridge_table = table(deep);
+        if (shell.ironing_line <= 0) return;
+        const ExPolygons ironed = !shell.irons_solid ? diff_ex(cut, up) : shell.is_solid || deep.empty() ? cut : diff_ex(cut, deep);
+        const double ironing = table_bytes(offset_ex(ironed, -scaled(shell.ironing_inset)), shell.angle + M_PI / 4, shell.ironing_line);
+        if (ironing > 0) ironing_tables.push_back(ironing);
     }
 
     static double square(const ExPolygons &places) {
@@ -936,6 +1108,7 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
         double infill = 0;                  // bytes
         double corners = 0;                 // where the outlines of all the layers turn
         double added = 0;                   // bytes that settings add beside the walls and the infill
+        std::vector<double> tables, ironing_tables;         // bytes, for each layer that has one
         Held held;
         const auto value = [&](const char *key) { return value_in_slice(config, key); };
         const auto number = [&](const char *key) { return value(key).get<double>(); };
@@ -965,13 +1138,25 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
         // PrusaSlicer irons the whole of a layer that has no sparse infill, walls too.
         const bool has_ironing = is_on("ironing") && number("ironing_spacing") > 0;
         const bool is_solid = density > 0.95 || solid_every == 1;
+        const auto has_tables = [&](const char *key) { return choice(key).starts_with("monotonic"); };
         const Shell shell = {
             .walls = walls * spacing("perimeter_extrusion_width", 1.125),
+            .wall_count = int(walls),
             .top = std::max(layer * count("top_solid_layers"), number("top_solid_min_thickness")),
             .bottom = std::max(layer * count("bottom_solid_layers"), number("bottom_solid_min_thickness")),
             .next = has_ironing && choice("ironing_type") != "solid" ? layer : 0,
             .small_area = density > 0 ? number("solid_infill_below_area") : 0,
             .narrow = solid_line,
+            .has_tables_on_tops = has_tables("top_fill_pattern"),
+            .has_tables_on_bed = has_tables("bottom_fill_pattern"),
+            .top_line = spacing("top_infill_extrusion_width", 1),
+            .angle = number("fill_angle") * M_PI / 180,
+            .ironing_line = has_ironing ? number("ironing_spacing") : 0,
+            .ironing_inset = nozzle / 2,
+            .irons_solid = choice("ironing_type") == "solid",
+            .is_solid = is_solid,
+            .has_bridges = density < 1 && solid_every != 1,
+            .solid_every = solid_every,
         };
         json notes = json::array();
         for (const Part &part : job->parts) {
@@ -995,6 +1180,8 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
             }
             const Smoothing smoothing(mesh, points, number("gcode_resolution"));
             const Layers layers(mesh, points, part.transform, choice("slicing_mode"), levels, smoothing, layer, shell);
+            tables.insert(tables.end(), layers.tables.begin(), layers.tables.end());
+            ironing_tables.insert(ironing_tables.end(), layers.ironing_tables.begin(), layers.ironing_tables.end());
             const double outline = layers.outline;
             // Solid layers: near the top and the bottom, small places, and every so many layers.
             const double sparse_part = outline > 0 ? 1 - layers.whole / outline : 0;
@@ -1043,15 +1230,20 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
         }
         // PrusaSlicer 3.0 keeps the whole G-code in memory, with a record of every move beside it, so
         // what counts is how many moves the settings make. The numbers are a fit to slices of balls,
-        // scans, cubes, domes, thin boxes, hollow parts, tables, and panels with small holes, pins and
-        // letters, with 15% on top: at least as much as the highest of the runs measured here, and at
+        // scans, cubes, domes, thin boxes, hollow parts, tables, and panels with small holes, slots, pins
+        // and letters, with 15% on top: at least as much as the highest of the runs measured here, and at
         // most 2.25 times as much where that's over 300 MB. The exceptions, with up to 4 times, are
         // Archimedean chords in thin walls and some signs with many small letters. It isn't a promise
         // for every part. docs/engines/prusa-build-notes.md has the slices, how far their
         // runs were apart, and what isn't counted.
         const double corner = (2200 + 800 * walls) * (Smoothing::is_on(number("gcode_resolution")) ? 1 : 1.4);
-        const double peak = 1.15 * (180.0 * 1024 * 1024 + double(triangles) * 800 + corners * corner
-                                   + infill + added);
+        const double fixed = 180.0 * 1024 * 1024 + double(triangles) * 800, moves = corners * corner + infill + added;
+        // The tables are there while PrusaSlicer fills the layers, or later while it irons them. By then
+        // it has the walls and no G-code yet, which is about half of what it has in the end, or less.
+        // While it irons one part it may still fill another.
+        if (job->parts.size() > 1) ironing_tables.insert(ironing_tables.end(), tables.begin(), tables.end());
+        const double table = std::max(tables_at_once(tables, job->max_threads), tables_at_once(ironing_tables, job->max_threads));
+        const double peak = 1.15 * (fixed + std::max(moves, moves / 2 + table));
         // An extreme scale gives more than an integer holds, or no number at all.
         const int64_t most = int64_t(1) << 62;
         const int64_t bytes = peak < double(most) ? int64_t(peak) : most;

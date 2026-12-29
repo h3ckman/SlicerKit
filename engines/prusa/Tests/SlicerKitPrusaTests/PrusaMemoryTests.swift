@@ -25,9 +25,17 @@ private struct Slice: Sendable, CustomTestStringConvertible {
         case pair(isTurned: Bool)
         /// A square panel, this high, with as many small features along each side, or a tenth as many slots along one.
         case panel(Feature, across: Int, height: Float)
+        /// The same, standing on an edge, so its holes go through sideways.
+        case wall(Feature, across: Int, thickness: Float)
+        /// A panel with a wall around it, 2 mm thick and this high, like a housing with a grille.
+        case tray(Feature, across: Int, height: Float)
+        /// The same upside down, so the pierced floor is on top.
+        case lid(Feature, across: Int, height: Float)
+        /// Two plates at a right angle, this thick.
+        case bracket(thickness: Float)
     }
 
-    /// Squares and slots have four corners, the others 24.
+    /// Squares, posts and slots have four corners, the others 24, which lie on the hexagons' sides.
     enum Feature: String, CustomStringConvertible {
         /// 2 mm wide, all the way through.
         case holes
@@ -35,14 +43,20 @@ private struct Slice: Sendable, CustomTestStringConvertible {
         case squares
         /// 2 mm wide holes, with 4 mm between the end of one and the start of the next.
         case slots
+        /// The same with round ends.
+        case roundSlots
+        /// Holes with six sides, four fifths as wide as there's room for.
+        case hexagons
         /// 2 mm wide, on the lower half of the panel.
         case pins
+        /// 2 mm squares, on the lower half of the panel.
+        case posts
         /// As wide as there's room for, with six arms, on the lower half of the panel.
         case letters
 
         var description: String { rawValue }
 
-        var isThrough: Bool { [.holes, .squares, .slots].contains(self) }
+        var isThrough: Bool { [.holes, .squares, .slots, .roundSlots, .hexagons].contains(self) }
     }
 
     var shape: Shape
@@ -51,15 +65,18 @@ private struct Slice: Sendable, CustomTestStringConvertible {
     /// The CORE One's, in millimeters.
     var nozzle = 0.4
     var overrides: [SettingKey: String] = [:]
+    var threads = 6
     /// Megabytes that the slice took.
     var takes: Double
 
-    init(_ shape: Shape, _ size: Double, copies: Int = 1, nozzle: Double = 0.4, _ overrides: [SettingKey: String] = [:], takes: Double) {
-        (self.shape, self.size, self.copies, self.nozzle, self.overrides, self.takes) = (shape, size, copies, nozzle, overrides, takes)
+    init(_ shape: Shape, _ size: Double, copies: Int = 1, nozzle: Double = 0.4, _ overrides: [SettingKey: String] = [:], threads: Int = 6, takes: Double) {
+        (self.shape, self.size, self.copies, self.nozzle) = (shape, size, copies, nozzle)
+        (self.overrides, self.threads, self.takes) = (overrides, threads, takes)
     }
 
     var testDescription: String {
-        (["\(copies) × \(shape), \(size) mm"] + (nozzle == 0.4 ? [] : ["nozzle \(nozzle) mm"]) + overrides.map { "\($0.key)=\($0.value)" }.sorted()).joined(separator: " ")
+        let conditions = (nozzle == 0.4 ? [] : ["nozzle \(nozzle) mm"]) + (threads == 6 ? [] : ["threads: \(threads)"])
+        return (["\(copies) × \(shape), \(size) mm"] + conditions + overrides.map { "\($0.key)=\($0.value)" }.sorted()).joined(separator: " ")
     }
 }
 
@@ -106,6 +123,13 @@ private let measured: [Slice] = [
     Slice(.panel(.squares, across: 40, height: 4), 200, takes: 3655), Slice(.panel(.squares, across: 30, height: 4), 200, takes: 1273),
     Slice(.panel(.squares, across: 20, height: 4), 200, takes: 597), Slice(.panel(.squares, across: 40, height: 1), 200, takes: 2619),
     Slice(.panel(.holes, across: 40, height: 1), 200, takes: 1484),
+    Slice(.panel(.roundSlots, across: 40, height: 3), 200, takes: 503), Slice(.panel(.hexagons, across: 25, height: 4), 200, takes: 1086),
+    Slice(.panel(.posts, across: 30, height: 20), 150, takes: 768), Slice(.wall(.squares, across: 25, thickness: 3), 125, takes: 321),
+    Slice(.bracket(thickness: 6), 80, takes: 150), Slice(.tray(.squares, across: 25, height: 30), 125, takes: 939),
+    Slice(.panel(.holes, across: 40, height: 4), 200, ironed, takes: 3710), Slice(.panel(.squares, across: 40, height: 4), 200, ["ironing": "1", "ironing_type": "top"], takes: 3659),
+    Slice(.panel(.squares, across: 40, height: 1), 200, threads: 2, takes: 1710),
+    Slice(.panel(.squares, across: 30, height: 5), 200, ["solid_infill_every_layers": "2"], takes: 1888),
+    Slice(.lid(.squares, across: 25, height: 30), 125, organic, takes: 1738), Slice(.lid(.holes, across: 25, height: 30), 125, snug, takes: 1187),
     Slice(.panel(.squares, across: 40, height: 4), 200, plainTops, takes: 2440), Slice(.panel(.squares, across: 40, height: 1), 200, plainTops, takes: 918),
     Slice(.ball(rings: 40), 20, takes: 182), Slice(.ball(rings: 40), 50, takes: 257), Slice(.ball(rings: 200), 50, takes: 439),
     Slice(.ball(rings: 500), 50, takes: 817), Slice(.ball(rings: 12), 100, takes: 323), Slice(.ball(rings: 40), 100, takes: 466),
@@ -320,7 +344,7 @@ struct PrusaMemoryTests {
         let printers = try await Prusa.library.printers(vendor: "Prusa", model: "CORE One")
         var configuration = try await Prusa.configuration(#require(printers.first { $0.nozzleDiameter == slice.nozzle }))
         configuration.overrides = slice.overrides
-        configuration.maximumThreadCount = 6
+        configuration.maximumThreadCount = slice.threads
         return configuration
     }
 
@@ -338,6 +362,14 @@ struct PrusaMemoryTests {
         case .hollow(let wall): joined(ball(slice.size, rings: 40), turned(ball(slice.size - 2 * wall, rings: 40)))
         case .pair(let isTurned): pair(Float(slice.size), isTurned: isTurned)
         case .panel(let feature, let across, let height): panel(Float(slice.size), feature, across: across, height: height)
+        case .wall(let feature, let across, let thickness):
+            upright(panel(Float(slice.size), feature, across: across, height: thickness))
+        case .tray(let feature, let across, let height): tray(Float(slice.size), feature, across: across, height: height)
+        case .lid(let feature, let across, let height):
+            turned(tray(Float(slice.size), feature, across: across, height: height), height: height)
+        case .bracket(let thickness):
+            joined(Prusa.box([0, 0, 0], [Float(slice.size), Float(slice.size), thickness]),
+                   Prusa.box([0, 0, 0], [thickness, Float(slice.size), Float(slice.size)]))
         }
     }
 
@@ -363,9 +395,25 @@ struct PrusaMemoryTests {
         return joined(left, isTurned ? turned(right) : right)
     }
 
+    private func upright(_ mesh: Plate.Mesh) -> Plate.Mesh {
+        Plate.Mesh(vertices: mesh.vertices.map { [$0.x, -$0.z, $0.y] }, indices: mesh.indices)
+    }
+
+    private func turned(_ mesh: Plate.Mesh, height: Float) -> Plate.Mesh {
+        Plate.Mesh(vertices: mesh.vertices.map { [$0.x, -$0.y, height - $0.z] }, indices: mesh.indices)
+    }
+
+    /// The floor is 3 mm thick.
+    private func tray(_ size: Float, _ feature: Slice.Feature, across: Int, height: Float) -> Plate.Mesh {
+        let sides: [(SIMD3<Float>, SIMD3<Float>)] = [([-2, -2, 0], [size + 2, 0, height]), ([-2, size, 0], [size + 2, size + 2, height]),
+                                                     ([-2, 0, 0], [0, size, height]), ([size, 0, 0], [size + 2, size, height])]
+        return sides.reduce(panel(size, feature, across: across, height: 3)) { joined($0, Prusa.box($1.0, $1.1)) }
+    }
+
     private func panel(_ size: Float, _ feature: Slice.Feature, across: Int, height: Float) -> Plate.Mesh {
-        let isSquare = feature == .squares || feature == .slots, corners = isSquare ? 4 : 24, floor = feature.isThrough ? 0 : height / 2
-        let pitch = (x: size / Float(across), y: size / Float(feature == .slots ? across / 10 : across))
+        let isSquare = [.squares, .posts, .slots].contains(feature), isSlot = [.slots, .roundSlots].contains(feature)
+        let corners = isSquare ? 4 : 24, floor = feature.isThrough ? 0 : height / 2
+        let pitch = (x: size / Float(across), y: size / Float(isSlot ? across / 10 : across))
         var vertices: [SIMD3<Float>] = [], indices: [UInt32] = [], known: [SIMD3<Int32>: UInt32] = [:]
         // Neighbors share the points between them.
         func point(_ x: Float, _ y: Float, _ z: Float) -> UInt32 {
@@ -391,11 +439,20 @@ struct PrusaMemoryTests {
                 func edge(_ next: Int, _ z: Float) -> UInt32 { rectangle(corner + next, pitch.x / 2, pitch.y / 2, z) }
                 func rim(_ next: Int, _ z: Float) -> UInt32 {
                     switch feature {
-                    case .squares: return rectangle(corner + next, 1, 1, z)
+                    case .squares, .posts: return rectangle(corner + next, 1, 1, z)
                     case .slots: return rectangle(corner + next, 1, pitch.y / 2 - 2, z)
-                    case .holes, .pins, .letters:
+                    case .roundSlots:
+                        let toward = direction(corner + next), side = (corner + next) % corners
+                        let end: Float = [0, 12].contains(side) ? 0 : side < 12 ? pitch.y / 2 - 3 : 3 - pitch.y / 2
+                        return point(middle.x + toward.x, middle.y + toward.y + end, z)
+                    case .holes, .pins, .letters, .hexagons:
                         let toward = direction(corner + next), isArm = (corner + next) % 4 < 2
-                        let radius = feature == .letters ? pitch.x * (isArm ? 0.42 : 0.18) : 1
+                        let fromSide = 2 * Float.pi * Float((corner + next) % 4 - 2) / Float(corners)
+                        let radius: Float = switch feature {
+                        case .letters: pitch.x * (isArm ? 0.42 : 0.18)
+                        case .hexagons: pitch.x * 0.4 / cos(fromSide)
+                        default: 1
+                        }
                         return point(middle.x + radius * toward.x, middle.y + radius * toward.y, z)
                     }
                 }
@@ -503,6 +560,18 @@ struct PrusaMemoryTests {
     fileprivate func enough(_ slice: Slice) async throws {
         let estimate = try await estimate(Plate.Model(mesh: mesh(slice), name: "part", copies: slice.copies), configuration(slice))
         #expect(estimate >= slice.takes && estimate <= 4 * slice.takes, "\(Int(estimate)) MB for a slice that takes \(Int(slice.takes))")
+    }
+
+    /// PrusaSlicer has one table for each layer that it fills at the moment, and this panel's top and
+    /// bottom both have a large one.
+    @Test("With one thread, a panel with many holes needs less")
+    func fewerThreads() async throws {
+        func estimate(threads: Int) async throws -> Double {
+            let slice = Slice(.panel(.squares, across: 40, height: 1), 200, threads: threads, takes: 0)
+            return try await self.estimate(Plate.Model(mesh: mesh(slice), name: "part"), configuration(slice))
+        }
+        let one = try await estimate(threads: 1), two = try await estimate(threads: 2), six = try await estimate(threads: 6)
+        #expect(one < 0.8 * two && two == six, "\(one) MB, \(two) MB and \(six) MB")
     }
 
     /// A square top, 2.5 mm thick, on a leg that ends 2 mm below its upper side.
