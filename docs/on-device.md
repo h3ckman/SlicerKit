@@ -26,19 +26,19 @@ Nothing guarantees that a phone slices every model well. Modern Apple chips are 
 
 | Plate | Takes | Estimate |
 |---|---|---|
-| Small part: a 20 mm ball, 6,240 triangles | 107 MB | 231 MB |
-| Dense model: a 50 mm ball, 998,000 triangles | 817 MB | 1,251 MB |
-| Full plate: nine 60 mm balls | 1,192 MB | 2,076 MB |
-| Full plate with organic supports | 1,358 MB | 2,422 MB |
-| Small part with large supports: an 80 mm top on a thin leg, organic | 689 MB | 1,028 MB |
-| The same with snug supports | 129 MB | 211 MB |
-| Scan: a 100 mm ball with a rough surface, 638,400 triangles | 1,930 MB | 2,392 MB |
-| Fuzzy skin: a 200 mm cube, 308 MB without it | 1,167 MB | 1,660 MB |
-| Thin walls at 100% infill: an open box, 200 mm, 3 mm walls | 1,690 MB | 3,196 MB |
-| Ironing whole layers: an open box, 100 mm, 1.2 mm walls | 1,626 MB | 2,605 MB |
-| Hollow part: a 100 mm ball with a 3 mm wall, gyroid infill | 733 MB | 1,040 MB |
-| Gyroid infill at 15%: a 100 mm cube | 1,698 MB | 2,082 MB |
-| Gyroid infill at 15%: a 200 mm cube, too much for a phone | 11,036 MB | 15,305 MB |
+| Small part: a 20 mm ball, 6,240 triangles | 182 MB | 245 MB |
+| Dense model: a 50 mm ball, 998,000 triangles | 817 MB | 1,265 MB |
+| Full plate: nine 60 mm balls | 1,221 MB | 1,669 MB |
+| Full plate with organic supports | 1,443 MB | 2,015 MB |
+| Small part with large supports: an 80 mm top on a thin leg, organic | 703 MB | 1,046 MB |
+| The same with snug supports | 161 MB | 228 MB |
+| Scan: a 100 mm ball with a rough surface, 638,400 triangles | 1,930 MB | 2,461 MB |
+| Fuzzy skin: a 200 mm cube, 357 MB without it | 1,229 MB | 1,669 MB |
+| Thin walls at 100% infill: an open box, 200 mm, 3 mm walls | 1,690 MB | 3,190 MB |
+| Ironing whole layers: an open box, 100 mm, 1.2 mm walls | 1,626 MB | 2,609 MB |
+| Hollow part: a 100 mm ball with a 3 mm wall, gyroid infill | 733 MB | 1,180 MB |
+| Gyroid infill at 15%: a 100 mm cube | 1,709 MB | 2,093 MB |
+| Gyroid infill at 15%: a 200 mm cube, too much for a phone | 11,978 MB | 15,314 MB |
 
 A cancel takes effect within half a second, also late: on the full plate at most 0.45 s, while the G-code is prepared, and mostly under 0.01 s, with or without large pictures.
 

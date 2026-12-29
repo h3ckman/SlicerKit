@@ -86,17 +86,19 @@ The engine estimates a plate's peak memory itself (the `estimate` capability), f
 the walls, the layers, the infill, the supports and the settings that cut walls into short moves. It
 keeps the whole G-code in memory while it slices, so what makes many moves takes the most:
 
-- **Gyroid and honeycomb infill in a large part.** At 15%, a cube of 200 mm takes 0.3 GB with grid
-  infill, 3.6 GB with honeycomb and 9 to 11 GB with gyroid, too much for a phone.
+- **Gyroid and honeycomb infill in a large part.** At 15%, a cube of 200 mm takes 0.4 GB with grid
+  infill, 3.7 GB with honeycomb and 12 GB with gyroid, too much for a phone.
 - **A rough surface,** as on a 3D scan. A rough ball of 100 mm takes two to three times as much as a
   smooth one, and 3.4 GB in layers of 0.1 mm.
 - **Supports under a large area,** organic ones or with the honeycomb pattern: a top of 180 mm on a
-  thin leg, 200 mm high, takes 2.6 or 2.8 GB. With the usual lines it takes 0.3 GB.
+  thin leg, 200 mm high, takes 2.7 or 2.9 GB. With the usual lines it takes 0.3 GB.
 - **Fuzzy skin, and scarf seams along whole walls.** On the cube of 200 mm, fuzzy skin takes 1.2 GB
-  and such seams 1.4 GB, instead of 0.3 GB.
+  and such seams 1.5 GB, instead of 0.4 GB.
 - **Thin walls, or many small parts, at high infill.** Each infill line is about two moves, however
   short it is. At 100%, an open box of 200 mm with 3 mm walls takes 1.7 GB, more than a solid cube of
   the same size.
+- **Many small holes.** Each has walls of its own. A panel of 200 mm that's 4 mm thick takes 3.4 GB with
+  1,600 holes of 2 mm, and one that's 20 mm thick 12.8 GB.
 - **Ironing of all solid surfaces where layers have no sparse infill,** in thin walls or with infill
   over 95%: PrusaSlicer irons those layers whole. An open box of 100 mm with 1.2 mm walls takes 1.6 GB.
 - **A broad, gentle slope,** where every layer has solid places, and more so with many solid layers
@@ -104,16 +106,23 @@ keeps the whole G-code in memory while it slices, so what makes many moves takes
 
 These were measured on a Mac. For the slices measured there, the estimate is at least the highest of
 their runs and mostly at most twice that, with room for the difference between runs. An ordinary full
-plate of round parts with organic supports takes 1.4 GB, for instance, and its estimate is 2.4 GB. For
-Archimedean chords in thin walls it's up to four times too high. The
+plate of round parts with organic supports takes 1.4 GB, for instance, and its estimate is 2.0 GB. For
+Archimedean chords in thin walls, and for some signs with many small letters, it's up to four times too
+high. The
 [engine's build notes](https://github.com/h3ckman/SlicerKit/blob/main/docs/engines/prusa-build-notes.md)
 have every slice, and the rarer cases that the estimate gets wrong.
 
-So neither answer is certain. A plate that's far over the limit most likely won't fit, and one that's
-a little over may well fit: show a warning that people can pass, rather than refusing the plate. One
-that's under the limit most likely fits, and that isn't a promise either. Call `estimate()` before
-slicing a big plate, and see *Keeping memory in check* in SlicerKit's documentation for what to do
-when it doesn't fit, and for what happens under critical memory pressure on the device during a slice.
+So neither answer is certain. A plate under the limit most likely fits, one far over it most likely
+doesn't, and one a little over may well fit. Call `estimate()` before you slice a big plate. When it's
+over the app's limit, warn people and let them slice anyway, and tell them what can happen:
+
+- **The plate may not fit, and the slice then stops** with `insufficientMemory`, when SlicerKit sees the
+  app come close to its limit.
+- **That watch isn't a guarantee.** Memory can grow faster than it looks, and iOS then closes the app. So
+  save people's work before a slice like that starts.
+
+*Keeping memory in check* in SlicerKit's documentation says how an app's limit is found, and what
+happens under critical memory pressure on the device during a slice.
 
 ### Know what's left out
 
