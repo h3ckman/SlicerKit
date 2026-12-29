@@ -157,6 +157,7 @@ package final class NativeLibrary: @unchecked Sendable {
     }
 
     init(entryPoint: NativeEngine.EntryPoint, resourcesDirectory: URL?, growsListFrom: Double? = nil, takesAgain: Double = 1) {
+        precondition((0...1).contains(takesAgain), "takesAgain is \(takesAgain), but it has to be from 0 to 1")
         self.resourcesDirectory = resourcesDirectory
         self.growsListFrom = growsListFrom
         self.takesAgain = takesAgain
