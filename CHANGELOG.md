@@ -3,7 +3,7 @@
 SlicerKit follows [Semantic Versioning](https://semver.org); while it's 0.x, a breaking change
 bumps the minor version. Each engine package notes its engine version and binary revision.
 
-## Unreleased
+## 0.8.0 (2026-12-29)
 
 A second slicer: PrusaSlicer, beside OrcaSlicer and through the same calls. **It's a beta:** the engine is PrusaSlicer 3.0.0-beta1. It has been tested in the iOS Simulator and on the Mac, against PrusaSlicer's own app. Nobody has sliced with it on an iPhone or an iPad yet, and nobody has printed from it. Tell the people who use your app; `descriptor.isPrerelease` is `true` for it.
 
