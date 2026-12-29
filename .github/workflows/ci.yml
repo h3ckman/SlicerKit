@@ -23,9 +23,12 @@
 #   runs on a push to main.
 # - linux: the core on Linux (SK-25: Foundation only, no Apple frameworks), conformance suite included.
 # - native: our own engine (engines/native): format, lint, tests and the coverage gates.
+# - scripts: what the workflows decide about engines, and the watch for new slicers (scripts/ci),
+#   tested without a network.
 # - golden-fixtures, golden-desktop: the golden tests' Linux half, the fixtures and the desktop
-#   OrcaSlicer's slices of them; apple.yml's golden job compares them on the iOS Simulator and runs
-#   the same two jobs first, so keep the copies alike.
+#   app's slices of them, for each engine whose entry in engines/engines.json says golden_desktop;
+#   apple.yml's golden job compares them on the iOS Simulator and runs the same two jobs first, so
+#   keep the copies alike.
 name: CI
 
 on:
@@ -129,8 +132,15 @@ jobs:
       core: ${{ steps.decide.outputs.core }}
       native: ${{ steps.decide.outputs.native }}
       golden: ${{ steps.decide.outputs.golden }}
+      desktop: ${{ steps.plan.outputs.desktop }}
     steps:
-      # On a pull request paths-filter lists its files through the API, so no checkout is needed.
+      # For the list of engines; on a pull request paths-filter lists its files through the API.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The engines with golden tests against a desktop app
+        id: plan
+        run: python3 scripts/ci/engines.py plan >> "$GITHUB_OUTPUT"
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         if: github.event_name == 'pull_request'
@@ -149,12 +159,12 @@ jobs:
               - "Tests/SlicerKitTests/ExternalEngineTests.swift"
               - ".github/workflows/ci.yml"
             golden:
-              - "engines/orca/engine.lock.json"
-              - "engines/orca/scripts/golden/**"
-              - "engines/orca/Tests/Golden/**"
-              - "engines/orca/Tests/SlicerKitOrcaTests/OrcaGoldenTests.swift"
-              - "engines/orca/Tests/SlicerKitOrcaTests/OrcaBaselineTests.swift"
-              - "engines/orca/Tests/SlicerKitOrcaTests/GoldenCases.swift"
+              - "engines/engines.json"
+              - "engines/*/engine.lock.json"
+              - "engines/*/scripts/golden/**"
+              - "engines/*/Tests/Golden/**"
+              - "engines/*/Tests/*/*Golden*.swift"
+              - "engines/*/Tests/*/*Baseline*.swift"
               - "Sources/SlicerKitConformance/**"
               - "Sources/conformance-fixtures/**"
               - ".github/workflows/ci.yml"
@@ -170,6 +180,19 @@ jobs:
           if [ "$EVENT" != pull_request ]; then CORE=true NATIVE=true GOLDEN=true; fi
           echo "Core: $CORE; native engine: $NATIVE; golden tests: $GOLDEN"
           { echo "core=$CORE"; echo "native=$NATIVE"; echo "golden=$GOLDEN"; } >> "$GITHUB_OUTPUT"
+
+  scripts:
+    name: Engine list and watch, tests
+    if: github.event.action != 'edited' || github.event.changes.base   # not on a title or description edit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts/ci/tests
 
   linux:
     name: Core (Linux)
@@ -221,7 +244,7 @@ jobs:
   golden-fixtures:
     name: Golden tests, write the fixtures
     needs: changes
-    if: (github.event.action != 'edited' || github.event.changes.base) && needs.changes.outputs.golden == 'true'   # not on a title or description edit
+    if: (github.event.action != 'edited' || github.event.changes.base) && needs.changes.outputs.golden == 'true' && needs.changes.outputs.desktop != '[]'   # not on a title or description edit
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -238,13 +261,17 @@ jobs:
           retention-days: 7
 
   golden-desktop:
-    name: Golden tests, slice with the desktop app
+    name: Golden tests, slice with ${{ matrix.engine.name }}'s desktop app
     if: github.event.action != 'edited' || github.event.changes.base   # not on a title or description edit
-    needs: golden-fixtures
+    needs: [changes, golden-fixtures]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: ${{ fromJSON(needs.changes.outputs.desktop) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -256,10 +283,12 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q xvfb libgl1 libegl1 libglu1-mesa libgtk-3-0t64 libwebkit2gtk-4.1-0
       - name: Slice the fixtures
-        run: bash engines/orca/scripts/golden/desktop-slice.sh fixtures desktop-gcode
+        env:
+          ENGINE: ${{ matrix.engine.id }}
+        run: bash "engines/$ENGINE/scripts/golden/desktop-slice.sh" fixtures desktop-gcode
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: desktop-gcode
+          name: desktop-gcode-${{ matrix.engine.id }}
           path: desktop-gcode
           if-no-files-found: error
           retention-days: 30

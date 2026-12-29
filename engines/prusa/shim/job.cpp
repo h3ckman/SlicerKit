@@ -1501,9 +1501,9 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
         // PrusaSlicer 3.0 keeps the whole G-code in memory, with a record of every move beside it, so
         // what counts is how many moves the settings make. The numbers are a fit to slices of balls,
         // scans, cubes, domes, thin boxes, heat sinks, hollow parts, tables, and panels with small holes,
-        // slots, pins and letters, with 15% on top: at least as much as the highest of the runs measured here, and at
-        // most 2.25 times as much where that's over 300 MB. The exceptions, with up to 4 times, are some
-        // panels with many holes, more walls than fit around square holes, some signs with many small
+        // slots, pins and letters, with 15% on top: at least as much as the highest of those slices' runs,
+        // and at most 2.25 times as much where that's over 300 MB. The exceptions, with up to 4 times, are
+        // some panels with many holes, more walls than fit around square holes, some signs with many small
         // letters, many thin fins, cylinders with many walls, and dense honeycomb or adaptive cubic infill
         // in thin walls. It isn't a promise for every part.
         // docs/engines/prusa-build-notes.md has the slices, how far their runs were apart, and what isn't

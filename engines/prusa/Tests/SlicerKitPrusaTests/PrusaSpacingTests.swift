@@ -155,7 +155,8 @@ struct PrusaSpacingTests {
         configuration.overrides = settings.merging(["brim_type": "outer_only", "brim_width": "6"]) { own, _ in own }
         let plate = Plate.Model(mesh: Prusa.box([0, 0, 0], [size, size, 2]), name: "plate", copies: 2)
         let sliced = try await Prusa.slice([plate], configuration)
-        #expect(sliced.document.layers[0].moves.contains { $0.feature == .skirt })
+        // The brim, which counts as a skirt too, is only in the first layer.
+        #expect(sliced.document.layers[1].moves.contains { $0.feature == .skirt })
         expect(gaps(sliced, layer: 5), [6])
         #expect(!sliced.file.warnings.contains { $0.code == "toolpath_outside" })
         let report = GCodeGuard(configuration: GCodeGuard.Configuration(metadata: sliced.document.metadata)).check(string: sliced.text)

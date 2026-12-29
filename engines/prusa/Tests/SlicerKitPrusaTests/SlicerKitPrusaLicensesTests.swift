@@ -59,9 +59,80 @@ struct SlicerKitPrusaLicensesTests {
             "| \(entry.name) | \(entry.version) | \(entry.license) | \(entry.files.map { "`\($0)`" }.joined(separator: ", ")) | \(entry.source) |"
         })
     }
-    #endif
 
-    #if os(macOS)
+    /// The repository's list of what it ships, as far as this test reads it.
+    struct ShippedList: Decodable {
+        struct Row: Decodable {
+            let id, version, license, use: String
+            let `in`: [String]?
+            let source: String
+            let notes: String?
+        }
+        let components: [Row]
+
+        /// The rows of this engine.
+        static func engine() throws -> [Row] {
+            let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("third-party.json")
+            return try JSONDecoder().decode(ShippedList.self, from: Data(contentsOf: file)).components
+                .filter { $0.use == "shipped" && $0.in?.contains("SlicerKitPrusa") == true }
+        }
+    }
+
+    /// What the engine is built from, as far as this test reads the lock file.
+    struct Lock: Decodable {
+        struct Fork: Decodable {
+            struct Core: Decodable { let release: String }
+            let repo, commit: String
+            let core: Core
+        }
+        let fork: Fork
+    }
+
+    /// Notices that `third-party.json` has no row for. The kit can't name the licenses of seven libraries yet
+    /// (https://github.com/h3ckman/forge/issues/412), and the code from web pages isn't under one license: PrusaCore's
+    /// row names those. cppreference.com's code is in PrusaSlicer's sources and not in the engine.
+    static let withoutRow: Set = [
+        "cgal", "cppreference", "eigen", "gmp", "libjpeg-turbo", "libpng", "mpfr", "qhull", "web-pages",
+    ]
+    /// The part of a license that the kit can name, where a notice has more. The row's notes name the rest.
+    static let named = [
+        "agg": "BSD-3-Clause", "boost": "BSL-1.0 AND MIT AND Zlib", "nanosvg": "Zlib AND MIT",
+        "onetbb": "Apache-2.0 AND BSD-3-Clause AND MIT",
+    ]
+
+    @Test("third-party.json has a row for each notice, or this test says why not")
+    func shippedList() throws {
+        let rows = try ShippedList.engine()
+        let core = try #require(rows.first)
+        #expect(core.id == "prusacore" && core.license == "AGPL-3.0-only")
+        // OrcaSlicer's engine has rows for some of the same libraries, at other versions.
+        let entries = LicenseEntry.all.dropFirst().filter { !Self.withoutRow.contains($0.id) }
+        #expect(rows.dropFirst().map(\.id) == entries.map { "prusa-\($0.id)" })
+        for (row, entry) in zip(rows.dropFirst(), entries) {
+            #expect(row.version == entry.version && row.source == entry.source, "\(row.id)")
+            #expect(row.license == Self.named[entry.id] ?? entry.license, "\(row.id)")
+        }
+    }
+
+    @Test("The notices and third-party.json name the core that the lock file builds from, and no other")
+    func shippedCore() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("engine.lock.json")
+        let fork = try JSONDecoder().decode(Lock.self, from: Data(contentsOf: file)).fork
+        let notice = try #require(LicenseEntry.all.first)
+        #expect(notice.version.hasSuffix(" (PrusaCore \(fork.core.release))"))
+        #expect(notice.source == "https://github.com/\(fork.repo)/tree/\(fork.commit)")
+        let rows = try ShippedList.engine()
+        let core = try #require(rows.first)
+        #expect(core.version == fork.core.release)
+        #expect(core.source == "https://github.com/\(fork.repo)/releases/tag/\(fork.core.release)")
+        let notes = rows.compactMap(\.notes).joined(separator: "\n")
+        #expect(Set(notes.matches(of: /core-v[0-9a-z.-]+-r[0-9]+/).map { String($0.output) }) == [fork.core.release])
+        let commits = notes.matches(of: /PrusaCore(?:'s deps\/ builds at)? ([0-9a-f]{8})\b/).map { String($0.output.1) }
+        #expect(Set(commits) == [String(fork.commit.prefix(8))])
+    }
+
     @Test("The engine carries every license of the core it's built on",
           .enabled(if: FileManager.default.fileExists(atPath: coreLicenses.path)))
     func everyLicenseOfTheCore() throws {
@@ -87,6 +158,19 @@ struct SlicerKitPrusaLicensesTests {
             #expect(!notice.name.isEmpty && !notice.version.isEmpty && !notice.license.isEmpty, "\(notice.id)")
             #expect(notice.source.scheme == "https", "\(notice.id)")
         }
+    }
+
+    @Test("A notice has the version and the source that PrusaCore's own files state", arguments: [
+        // bundled_deps/fast_float/README.md, bundled_deps/qoi/README.md and tools/creality/convert.py
+        ("fast-float", "2.0.0", "bundled_deps/fast_float"),
+        ("qoi", "phoboslab/qoi@6c0831f91ffde5dfe2ceef32cbaff91d62b0e0ee", "bundled_deps/qoi"),
+        ("creality-profiles", "prusa3d/PrusaSlicer-settings@fbd674184d8569ccbdaf3a05d836223909a1b9b8",
+         "fbd674184d8569ccbdaf3a05d836223909a1b9b8/live/Creality/0.3.0.ini"),
+    ])
+    func statedVersions(id: String, version: String, source: String) throws {
+        let notice = try #require(try SlicerKitPrusaLicenses.notices().first { $0.id == id })
+        #expect(notice.version == version)
+        #expect(notice.source.absoluteString.hasSuffix(source))
     }
 
     /// Words that only the license's own text has.

@@ -5,24 +5,25 @@
 # as Forge follow published versions only, so this is the step that hands a new engine or API
 # to them.
 #
-#   1. prepare: checks the version, and whether the Orca engine's inputs
-#      (engines/orca/scripts/ci/inputs-hash.sh) changed since the binary engine.lock.json names.
+#   1. prepare: checks the version, and for each engine in engines/engines.json whether its inputs
+#      (scripts/ci/engines.py inputs-hash) changed since the binary its engine.lock.json names.
 #   2. apple (apple.yml; forge D-70: a release tests before it publishes): every Mac test (core,
-#      gpu, native, golden); when the engine's inputs changed (or rebuild_engine), builds and
-#      tests a new engine binary with the next binary revision, else publish reuses that binary
-#      after checking its checksum. About an hour, more when the engine is rebuilt.
+#      gpu, native, golden); and for each engine whose inputs changed (or that rebuild_engines
+#      names), builds and tests a new binary with the next binary revision. publish reuses the
+#      others' after checking their checksums. About an hour, more when an engine is rebuilt.
 #   3. publish: commits the version in the source (scripts/release-version.sh; every slice records
-#      it) and engine.lock.json pointing at this version's own release asset
-#      (…/releases/download/<version>/OrcaEngineCore.xcframework.zip, with its checksum), checks
-#      the committed version, drafts the release on that commit with the zip and the notes,
-#      downloads the uploaded zip and checks it against the lock file, then publishes the release,
-#      which tags the commit. The same commit then goes to main (or, if main moved, a PR brings it
-#      there).
+#      it) and every engine.lock.json pointing at this version's own release asset
+#      (…/releases/download/<version>/<binary>.xcframework.zip, with its checksum), checks
+#      the committed version, drafts the release on that commit with the zips and the notes,
+#      downloads the uploaded zips and checks each against its lock file, then publishes the
+#      release, which tags the commit. The same commit then goes to main (or, if main moved, a PR
+#      brings it there).
 #   4. pages (apple.yml again, pages only; not on a dry run): once the release is published, the
-#      DocC site, the scoreboard (with the reports step 2's tests uploaded in this run) and the
-#      Pages deployment. A failed deployment leaves the release published; re-run this job.
+#      DocC site and the scoreboard (with the reports step 2's tests uploaded in this run), at the
+#      release's commit, whose lock files name every engine's binary, and the Pages deployment.
+#      A failed deployment leaves the release published; re-run this job.
 #
-# So the tag's Package.swift always names a binary attached to the same release. dry_run does
+# So the tag's Package.swift always names binaries attached to the same release. dry_run does
 # everything up to publishing, then deletes the draft and its branch.
 #
 # The release body comes from the Release note in each pull request since the last version
@@ -40,10 +41,10 @@ on:
         description: "Optional paragraph to open the release notes"
         required: false
         default: ""
-      rebuild_engine:
-        description: "Build a new engine binary even if its inputs are unchanged (a new Xcode, say)"
-        type: boolean
-        default: false
+      rebuild_engines:
+        description: "Engines to build again even if their inputs are unchanged (a new Xcode, say): prusa, or 'orca prusa', or all"
+        required: false
+        default: ""
       dry_run:
         description: "Build, commit, draft and check, then delete the draft instead of publishing"
         type: boolean
@@ -62,12 +63,12 @@ defaults:
 
 jobs:
   prepare:
-    name: Check the version and the engine
+    name: Check the version and the engines
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      rebuild: ${{ steps.engine.outputs.rebuild }}
-      revision: ${{ steps.engine.outputs.revision }}
+      build: ${{ steps.engines.outputs.build }}
+      plan: ${{ steps.engines.outputs.plan }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -88,30 +89,20 @@ jobs:
             echo "::error::$VERSION already has a release (a draft?); delete it first."; exit 1
           fi
 
-      - name: Rebuild or reuse the Orca engine
-        id: engine
-        working-directory: engines/orca
+      - name: Rebuild or reuse each engine
+        id: engines
         env:
-          FORCE: ${{ inputs.rebuild_engine }}
+          REBUILD: ${{ inputs.rebuild_engines }}
         run: |
-          recorded=$(jq -r '.binary.inputs_hash // empty' engine.lock.json)
-          current=$(bash scripts/ci/inputs-hash.sh)
-          revision=$(jq -r '.binary.revision // 0' engine.lock.json)
-          if [ "$current" = "$recorded" ] && [ "$FORCE" != true ]; then
-            echo "Engine inputs match revision $revision ($(jq -r .binary.release engine.lock.json)): reusing its binary."
-            echo "rebuild=false" >> "$GITHUB_OUTPUT"
-            echo "revision=$revision" >> "$GITHUB_OUTPUT"
-          else
-            echo "Engine inputs changed since revision $revision (or a rebuild was asked for): building revision $((revision + 1))."
-            echo "rebuild=true" >> "$GITHUB_OUTPUT"
-            echo "revision=$((revision + 1))" >> "$GITHUB_OUTPUT"
-          fi
+          python3 scripts/ci/engines.py release-plan --rebuild "$REBUILD" > "$RUNNER_TEMP/plan"
+          cat "$RUNNER_TEMP/plan" >> "$GITHUB_OUTPUT"
+          { echo "### Engines"; python3 scripts/ci/engines.py describe "$(sed -n 's/^plan=//p' "$RUNNER_TEMP/plan")"; } | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Both apple.yml calls grant the most any apple.yml job asks for (a called workflow is checked
   # against all of them: record writes scoreboard-data, pages deploys); each job there takes only
   # its own, and this first call runs neither record nor pages.
   apple:
-    name: Apple (tests, and the engine when its inputs changed)
+    name: Apple (tests, and the engines whose inputs changed)
     needs: prepare
     permissions:
       contents: write
@@ -119,14 +110,15 @@ jobs:
       id-token: write
     uses: ./.github/workflows/apple.yml
     with:
-      engine: ${{ needs.prepare.outputs.rebuild == 'true' }}
-      revision: ${{ fromJSON(needs.prepare.outputs.revision) }}
+      engines: ${{ needs.prepare.outputs.build }}
 
   publish:
     name: ${{ inputs.dry_run && 'Dry run' || 'Publish' }}
     needs: [prepare, apple]
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
     permissions:
       contents: write        # the release commit, the release and its tag
       pull-requests: write   # the PR when main moved during the release
@@ -134,41 +126,28 @@ jobs:
     env:
       VERSION: ${{ inputs.version }}
       DRY_RUN: ${{ inputs.dry_run }}
-      REBUILD: ${{ needs.prepare.outputs.rebuild }}
-      REVISION: ${{ needs.prepare.outputs.revision }}
+      PLAN: ${{ needs.prepare.outputs.plan }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.prepare.outputs.rebuild == 'true'
+        if: needs.prepare.outputs.build != ''
         with:
-          name: OrcaEngineCore.xcframework
+          pattern: xcframework-*
           path: assets
+          merge-multiple: true
 
-      - name: Reuse the current engine binary
-        if: needs.prepare.outputs.rebuild != 'true'
+      # An engine that wasn't built keeps its binary, attached to this release again.
+      - name: Gather every engine's binary and check it
         run: |
-          url=$(jq -r .binary.url engines/orca/engine.lock.json)
-          checksum=$(jq -r .binary.checksum engines/orca/engine.lock.json)
           mkdir -p assets
-          curl -fsSL -o assets/OrcaEngineCore.xcframework.zip "$url"
-          actual=$(shasum -a 256 assets/OrcaEngineCore.xcframework.zip | cut -d' ' -f1)
-          [ "$actual" = "$checksum" ] || { echo "::error::$url doesn't match engine.lock.json's checksum."; exit 1; }
-          echo "$checksum" > assets/OrcaEngineCore.xcframework.zip.sha256
+          python3 scripts/ci/engines.py collect "$PLAN" assets
 
-      - name: Point engine.lock.json at this release
+      - name: Point every engine.lock.json at this release
         run: |
-          lock=engines/orca/engine.lock.json
-          checksum=$(shasum -a 256 assets/OrcaEngineCore.xcframework.zip | cut -d' ' -f1)
-          [ "$checksum" = "$(tr -d '[:space:]' < assets/OrcaEngineCore.xcframework.zip.sha256)" ] \
-            || { echo "::error::The zip doesn't match its .sha256."; exit 1; }
-          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$VERSION/OrcaEngineCore.xcframework.zip"
-          inputs_hash=$(bash engines/orca/scripts/ci/inputs-hash.sh)
-          jq --argjson rev "$REVISION" --arg rel "$VERSION" --arg url "$url" --arg sum "$checksum" --arg h "$inputs_hash" \
-             '.binary.revision = $rev | .binary.release = $rel | .binary.url = $url | .binary.checksum = $sum | .binary.inputs_hash = $h' \
-             "$lock" > "$RUNNER_TEMP/lock.json" && mv "$RUNNER_TEMP/lock.json" "$lock"
-          git diff "$lock"
+          python3 scripts/ci/engines.py point-locks "$PLAN" assets "$VERSION" "$GITHUB_REPOSITORY"
+          git diff -- 'engines/*/engine.lock.json'
 
       # Every slice records this version (SlicerKitInfo.version).
       - name: Write this release's version into the source
@@ -180,12 +159,10 @@ jobs:
         id: commit
         run: |
           if [ "$DRY_RUN" = true ]; then branch="release/$VERSION-dry-run-$GITHUB_RUN_ID"; else branch="release/$VERSION"; fi
-          upstream=$(jq -r .upstream.tag engines/orca/engine.lock.json)
-          if [ "$REBUILD" = true ]; then engine="a new Orca engine binary (revision $REVISION, OrcaSlicer $upstream)"
-          else engine="the Orca engine binary of revision $REVISION (OrcaSlicer $upstream)"; fi
+          engines=$(python3 scripts/ci/engines.py describe "$PLAN")
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "SlicerKit $VERSION" -m "SlicerKitInfo.version is $VERSION, and engine.lock.json names $engine, attached to the $VERSION release."
+          git commit -am "SlicerKit $VERSION" -m "SlicerKitInfo.version is $VERSION, and each engine.lock.json names its binary on the $VERSION release: $engines."
           git show HEAD:Sources/SlicerKit/SlicerKit.swift > "$RUNNER_TEMP/SlicerKit.swift"
           got=$(scripts/release-version.sh read "$RUNNER_TEMP/SlicerKit.swift")
           [ "$got" = "$VERSION" ] || { echo "::error::The release commit's source says $got, not $VERSION."; exit 1; }
@@ -210,44 +187,50 @@ jobs:
             --version "$VERSION" --tag "$VERSION" --intro "$INTRO" --out notes.md
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
 
-      # Nothing is public until the uploaded zip has been checked against the committed lock.
-      - name: Draft the release and check its engine zip
+      # Nothing is public until the uploaded zips have been checked against the lock files. Those are
+      # the commit's: nothing has changed them since, which git checks here.
+      - name: Draft the release and check its engine zips
+        id: draft
         env:
           SHA: ${{ steps.commit.outputs.sha }}
         run: |
           gh release create "$VERSION" --draft --target "$SHA" --title "SlicerKit $VERSION" --notes-file notes.md \
-            assets/OrcaEngineCore.xcframework.zip assets/OrcaEngineCore.xcframework.zip.sha256
+            assets/*.xcframework.zip assets/*.xcframework.zip.sha256
           mkdir check
-          gh release download "$VERSION" --dir check --pattern OrcaEngineCore.xcframework.zip
-          git show "$SHA:engines/orca/engine.lock.json" > check/lock.json
-          want=$(jq -r .binary.checksum check/lock.json)
-          got=$(shasum -a 256 check/OrcaEngineCore.xcframework.zip | cut -d' ' -f1)
-          [ "$got" = "$want" ] || { echo "::error::The uploaded zip ($got) doesn't match the lock file ($want)."; exit 1; }
-          [ "$(jq -r .binary.url check/lock.json)" = "https://github.com/$GITHUB_REPOSITORY/releases/download/$VERSION/OrcaEngineCore.xcframework.zip" ] \
-            || { echo "::error::engine.lock.json doesn't name this release's asset."; exit 1; }
+          gh release download "$VERSION" --dir check --pattern '*.xcframework.zip'
+          git diff --exit-code "$SHA" -- engines
+          python3 scripts/ci/engines.py check-assets check "$VERSION" "$GITHUB_REPOSITORY"
           {
-            echo "### Engine binary"
-            echo "Revision $REVISION ($([ "$REBUILD" = true ] && echo built || echo reused)), checksum \`$want\`, at the commit $SHA."
+            echo "### Engine binaries at the commit $SHA"
+            python3 scripts/ci/engines.py describe "$PLAN"
+            echo '```'
+            (cd check && sha256sum ./*.zip)
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Delete the dry run's draft and branch
         if: always() && inputs.dry_run && steps.commit.outputs.branch
         env:
           BRANCH: ${{ steps.commit.outputs.branch }}
+          SHA: ${{ steps.commit.outputs.sha }}
+          DRAFTED: ${{ steps.draft.outcome }}
         run: |
-          gh release delete "$VERSION" --yes || true
+          # Only this run's draft, by its commit: another of the same version may be a release that failed.
+          drafts=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.draft and .target_commitish == \"$SHA\") | .id")
+          for draft in $drafts; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$draft"; done
           git push origin --delete "$BRANCH"
+          if [ -z "$drafts" ] && [ "$DRAFTED" = success ]; then
+            echo "::error::Found no draft of $VERSION for the commit $SHA, though the step before made one. Look on the releases page and delete it by hand."; exit 1
+          fi
           echo "Dry run: nothing published." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish the release
         if: ${{ !inputs.dry_run }}
         run: |
           gh release edit "$VERSION" --draft=false --latest
-          url=$(jq -r .binary.url engines/orca/engine.lock.json)
-          got=$(curl -fsSL "$url" | shasum -a 256 | cut -d' ' -f1)
-          [ "$got" = "$(jq -r .binary.checksum engines/orca/engine.lock.json)" ] \
-            || { echo "::error::$url doesn't match the lock file after publishing."; exit 1; }
-          echo "Published $VERSION: $url" >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/ci/engines.py check-published
+          echo "Published $VERSION: https://github.com/$GITHUB_REPOSITORY/releases/tag/$VERSION" >> "$GITHUB_STEP_SUMMARY"
 
       # main requires the release-note check (forge D-57), which the built-in token's push
       # doesn't start, so the commit gets its status here.
@@ -265,12 +248,14 @@ jobs:
             # shellcheck disable=SC2016 # the backticks are the body's Markdown fence, not a command
             gh pr create --base main --head "$BRANCH" --title "SlicerKit $VERSION: the release commit" \
               --body "$(printf '%s\n\n## Release note\n```release-note\nnone\n```' \
-                "main moved while $VERSION was released; this brings its release commit (the source's version, and engine.lock.json naming the $VERSION release's engine zip) to main.")"
+                "main moved while $VERSION was released; this brings its release commit (the source's version, and each engine.lock.json naming its zip on the $VERSION release) to main.")"
           fi
 
   # After the release is out: the DocC site, the scoreboard and the Pages deployment (apple.yml,
   # pages only), so nothing is deployed for a release that failed, and a failed deployment can't
-  # hold the release back. record reads the reports the first call's tests uploaded to this run.
+  # hold the release back. The site is the release commit's (ref), since only its lock files name an
+  # engine that this release publishes for the first time. record reads the reports the first call's
+  # tests uploaded to this run.
   pages:
     name: Pages and the scoreboard
     needs: publish
@@ -286,3 +271,4 @@ jobs:
       native: false
       golden: false
       pages: true
+      ref: ${{ needs.publish.outputs.sha }}

@@ -5,8 +5,9 @@ import SlicerKitPrusa
 import Testing
 
 /// When SlicerKit stops one of PrusaSlicer's slices for the app's memory limit. A Mac and the simulator have
-/// no such limit, so what's left is made up.
-@Suite("The app's memory limit with PrusaSlicer", .timeLimit(.minutes(2)))
+/// no such limit, so what's left is made up. The time limit is only there to end a slice that hangs: it
+/// counts the wait for other suites' slices too.
+@Suite("The app's memory limit with PrusaSlicer", .timeLimit(.minutes(30)))
 struct PrusaLimitTests {
     /// What the app may still use: as much as at the start until the slice is `from` far, then less and less,
     /// down to what it ends with.

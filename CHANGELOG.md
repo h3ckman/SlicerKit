@@ -3,23 +3,38 @@
 SlicerKit follows [Semantic Versioning](https://semver.org); while it's 0.x, a breaking change
 bumps the minor version. Each engine package notes its engine version and binary revision.
 
-## 0.8.0 (not released)
+## Unreleased
+
+A second slicer: PrusaSlicer, beside OrcaSlicer and through the same calls. **It's a beta:** the engine is PrusaSlicer 3.0.0-beta1. It has been tested in the iOS Simulator and on the Mac, against PrusaSlicer's own app. Nobody has sliced with it on an iPhone or an iPad yet, and nobody has printed from it. Tell the people who use your app; `descriptor.isPrerelease` is `true` for it.
 
 ### Breaking
-No call was removed or renamed. These can fail, or fail in another way, where 0.7.0 gave a result:
+No call was removed or renamed. The second of these is for every app on iPhone and iPad, and the last for every app, also with OrcaSlicer alone. The first three can fail, or fail in another way, where 0.7.0 didn't:
 - **`carried(to:)` throws `notFound` before a process or a filament is picked, when the new slicer has no printer that fits, or several that fit equally.** Before, it returned a configuration without any profile. Let the person choose from the new library's `printers(vendor:model:)`, or from every printer when that's empty, and carry with the new `carried(to:for:)`. When one printer fits, it's kept now, and what isn't picked stays open. With only a process or only a filament picked, it also throws when the new slicer has none of that kind for the printer. ([#154](https://github.com/h3ckman/SlicerKit/pull/154))
-- **On iPhone and iPad, a slice or a preview stops with `insufficientMemory` before the app reaches its own memory limit**, where the system would close the app. Before, only the device's memory as a whole was watched. A slice also stops when its G-code may need more room than there is, so a plate that would have fitted can stop too, even with a third of the memory to spare. An engine that you add yourself has no such forecast. A slice can't be stopped at every moment, so on a heavy plate the app can still reach its limit. If your app shows this error and its `recoverySuggestion` already, there's nothing to change. ([#157](https://github.com/h3ckman/SlicerKit/issues/157))
-- **`engine(message:)` instead of `unreadableModel` when a slicer's message names no file and several could be meant.** Before, the error named one of them, which could be the wrong one. OrcaSlicer always names the file. ([#155](https://github.com/h3ckman/SlicerKit/issues/155))
+- **On iPhone and iPad, a slice or a preview stops with `insufficientMemory` before the app reaches its own memory limit**, where the system would close the app. Before, only the device's memory as a whole was watched. A slice also stops when its G-code may need more room than there is, so a plate that would have fitted can stop too: with up to about half of the memory to spare with OrcaSlicer, and up to about 40% with PrusaSlicer. An engine that you add yourself has no such forecast. A slice can't be stopped at every moment, so on a heavy plate the app can still reach its limit. If your app shows this error and its `recoverySuggestion` already, there's nothing to change. ([#157](https://github.com/h3ckman/SlicerKit/issues/157))
+- **`engine(message:)` instead of `unreadableModel` when a slicer's message names no file and several could be meant.** Before, the error named one of them, which could be the wrong one. OrcaSlicer and PrusaSlicer always name the file. ([#155](https://github.com/h3ckman/SlicerKit/issues/155))
+- **Xcode downloads both slicers with the package**, about 30 MB more. Swift packages fetch all of a package's binaries, whichever product an app uses. Your app doesn't grow: it holds only the slicers that you link. ([#159](https://github.com/h3ckman/SlicerKit/issues/159))
 
 ### Added
+- **`SlicerKitPrusa`: PrusaSlicer 3.0.0-beta1 on iPhone, iPad, the Simulator and Macs with Apple silicon.** Add the product and use `PrusaSlicerEngine()` where you have `OrcaSlicerEngine()`; an app can have both. It has the profiles for Prusa's printers and the Creality Ender-3 Pro. It takes models from STL files and from memory, and has supports, organic ones too, object labels for Klipper, thumbnails, and an estimate of time and memory. It adds 8 to 20 MB to an app's download, by how well the App Store can compress it. Like `SlicerKitOrca` it's under the AGPL-3.0, which an app that links it takes on. ([#132](https://github.com/h3ckman/SlicerKit/issues/132), [#154](https://github.com/h3ckman/SlicerKit/pull/154))
+- `SlicerKitPrusaLicenses.notices()`: the notices of everything the PrusaSlicer engine carries, with full texts, offline. Show it beside OrcaSlicer's. ([#154](https://github.com/h3ckman/SlicerKit/pull/154))
+- The guide *Slicing with PrusaSlicer*, on the documentation site.
 - `carried(to:for:)` on a configuration moves it to another slicer's printer that the person chose, for when `carried(to:)` finds several that fit equally well. ([#146](https://github.com/h3ckman/SlicerKit/issues/146))
 - `EngineDescriptor.isPrerelease` says whether a slicer is a beta or another early version, so your app can say so. ([#154](https://github.com/h3ckman/SlicerKit/pull/154))
+
+What to know when you offer PrusaSlicer:
+- **Some printers start without a print setting,** the MINI with a 0.4 mm nozzle among them: their profile names one that this beta doesn't have. `defaultProcess(for:)` is `nil` then. Show `processes(for:)` and let the person choose.
+- **`estimate()` is a warning, not a verdict.** Gyroid or honeycomb infill in a large part, thin walls or many small parts at high infill, many small holes, rough scans, wide supports, fuzzy skin and ironing can take gigabytes, and the estimate counts them. A plate that's a little over the limit may well fit, and one that's under it can still run out of memory: warn people and let them go on. ([#158](https://github.com/h3ckman/SlicerKit/issues/158))
+- **On a heavy plate the app can still reach its memory limit,** and iOS then ends it. Two of PrusaSlicer's steps can't be stopped halfway, the overhanging walls and the seams. ([PrusaCore#9](https://github.com/h3ckman/PrusaCore/issues/9))
+- **When SlicerKit places the parts itself, it leaves room for supports, rafts and brims, where the bed has it.** On a plate that's too full, parts go closer together, and what's around them may meet. Organic supports can meet on any plate, and so can the supports and rafts of star-shaped parts. ([#170](https://github.com/h3ckman/SlicerKit/issues/170))
+- Fuzzy skin with a point distance under 0.01 mm is refused before the slice starts, because this beta never finishes one at 0. ([#154](https://github.com/h3ckman/SlicerKit/pull/154))
+- Not in it: PrusaSlicer 2's profiles, printers with several tools or a filament changer, 3MF, OBJ and STEP files, binary G-code, and settings for a single object.
 
 ### Changed
 - One slice runs at a time in an app, whichever slicer it's for: a second session's slice waits for its turn, and can be cancelled while it waits. A phone hasn't the memory for two. ([#154](https://github.com/h3ckman/SlicerKit/pull/154))
 - A model without a name, or with nothing to read in it, is "Object" and its number in the G-code ("Object 2"). Before, a slicer could use the file's name. ([#155](https://github.com/h3ckman/SlicerKit/issues/155))
 - `Setting.options` in a settings schema lists each of the slicer's values once. A slicer may give one value several meanings; before, the value was in the list once for each. ([#154](https://github.com/h3ckman/SlicerKit/pull/154))
 - For people who build an engine: the conformance kit's golden comparison also reads the settings that PrusaSlicer writes into its G-code. ([#154](https://github.com/h3ckman/SlicerKit/pull/154))
+- `requestProgress` comes only when the fraction has changed, for every slicer. Before, the same fraction could come several times in a row. ([#174](https://github.com/h3ckman/SlicerKit/pull/174))
 - When a person cancels a slice, it ends without `insufficientMemory`, also when the device had just run critically low on memory. Before, the error came too. ([#157](https://github.com/h3ckman/SlicerKit/issues/157))
 
 ### Fixed
@@ -27,6 +42,11 @@ No call was removed or renamed. These can fail, or fail in another way, where 0.
 - `unreadableModel` names the file that the slicer couldn't read. Before, it could name another one on the plate, when that model's name was part of the slicer's message. ([#155](https://github.com/h3ckman/SlicerKit/issues/155))
 - `insufficientMemory` gives the memory there was when the slice began. Before, it was read after the slice had given its own back, so the reason could say that a slice needs 1 GB and 2 GB is available. The reason (`failureReason`) is now `nil` when the estimate was no more than what was available. ([#157](https://github.com/h3ckman/SlicerKit/issues/157))
 - After your app sets the new slicer's printer itself, `carried(to:)` no longer keeps the old slicer's own settings: it drops them, and its report lists them. ([#146](https://github.com/h3ckman/SlicerKit/issues/146))
+
+### Under the hood
+- GitHub builds, tests, releases and watches every slicer from one list, `engines/engines.json`. A release rebuilds only the slicers that changed. ([#159](https://github.com/h3ckman/SlicerKit/issues/159))
+- The daily watch follows PrusaSlicer's betas until 3.0.0 is out, and opens an issue or a pull request for a person. OrcaSlicer's stays on stable releases. ([#159](https://github.com/h3ckman/SlicerKit/issues/159))
+- `third-party.json` lists what the PrusaSlicer engine is made of. ([#159](https://github.com/h3ckman/SlicerKit/issues/159))
 
 ## 0.7.0 (2026-12-27)
 

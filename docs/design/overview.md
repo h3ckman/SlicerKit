@@ -124,7 +124,7 @@ Checked in M0 (2026-12-10): the manifest may test for the local file. Today's `P
 - **Device performance:** XCTest performance tests and the sample's Benchmark screen on real devices, per engine, against `../on-device.md`'s budgets.
 
 ## Sample code: *Slicing models on iPhone and iPad*
-Written like Apple's sample code: small, readable, no third-party dependencies, comments that explain *why*, an Apple-format README. A universal app with an iPhone layout (canvas plus a sheet) and an iPad layout (sidebar, canvas, inspector), depending on SlicerKit by relative path and on SlicerKitOrca (and SlicerKitPrusa once it exists). The sample's source is MPL-2.0; the app it builds links an AGPL engine, so the built app is AGPL.
+Written like Apple's sample code: small, readable, no third-party dependencies, comments that explain *why*, an Apple-format README. A universal app with an iPhone layout (canvas plus a sheet) and an iPad layout (sidebar, canvas, inspector), depending on SlicerKit by relative path and on SlicerKitOrca (and SlicerKitPrusa once its engine is released). The sample's source is MPL-2.0; the app it builds links an AGPL engine, so the built app is AGPL.
 1. Import a model (`fileImporter`, drag and drop on iPad).
 2. Pick an engine (when more than one is linked), then printer, process, and filament from its bundled profiles.
 3. Slice with progress and Cancel; keep going in the background (`BGContinuedProcessingTask`).
