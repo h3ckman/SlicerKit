@@ -92,6 +92,12 @@ struct LicenseEntry {
         LicenseEntry(id: "cpptrace", name: "cpptrace", version: "1.0.4", license: "MIT",
                      source: "https://github.com/jeremy-rifkin/cpptrace/archive/refs/tags/v1.0.4.zip",
                      files: ["cpptrace/LICENSE"]),
+        // Prusa's profiles for PrusaSlicer 2, which PrusaCore converted (tools/creality/convert.py). The
+        // License file of their repository is the AGPL's text, as PrusaSlicer's is.
+        LicenseEntry(id: "creality-profiles", name: "Creality Ender-3 Pro profiles",
+                     version: "prusa3d/PrusaSlicer-settings@fbd674184d8569ccbdaf3a05d836223909a1b9b8", license: "AGPL-3.0-only",
+                     source: "https://github.com/prusa3d/PrusaSlicer-settings/blob/fbd674184d8569ccbdaf3a05d836223909a1b9b8/live/Creality/0.3.0.ini",
+                     files: ["PrusaSlicer/LICENSE"]),
         inPrusaSlicer("curaengine", "CuraEngine", "AGPL-3.0-or-later", path: "src/libslic3r/src/libslic3r",
                       files: ["prusaslicer-curaengine.txt", "PrusaSlicer/LICENSE"]),
         // Its COPYING files include the LGPL 2.1 and the GPL 3; no header in the engine's Eigen is under either.
@@ -103,7 +109,7 @@ struct LicenseEntry {
         inPrusaSlicer("fast-quadric-mesh-simplification", "Fast-Quadric-Mesh-Simplification", "MIT",
                       path: "src/slic3r-biz-algorithms/src/Slic3r/Biz/Algorithms/QuadricEdgeCollapse.cpp",
                       files: ["prusaslicer-mesh-simplification.txt"]),
-        inPrusaSlicer("fast-float", "fast_float", "MIT", path: "bundled_deps/fast_float", files: ["fast_float.txt"]),
+        inPrusaSlicer("fast-float", "fast_float", "MIT", version: "2.0.0", path: "bundled_deps/fast_float", files: ["fast_float.txt"]),
         // Its conversion of durations is offered under the Boost license or the GPL 2; Boost's is the one taken.
         LicenseEntry(id: "fmt", name: "fmt", version: "12.1.0", license: "MIT AND BSL-1.0",
                      source: "https://github.com/fmtlib/fmt/releases/download/12.1.0/fmt-12.1.0.zip",
@@ -192,7 +198,8 @@ struct LicenseEntry {
                      files: ["prusa_fdm_mixer/LICENSE"]),
         LicenseEntry(id: "qhull", name: "Qhull", version: "8.1-alpha3", license: "Qhull",
                      source: "https://github.com/qhull/qhull/archive/refs/tags/v8.1-alpha3.zip", files: ["Qhull/COPYING.txt"]),
-        inPrusaSlicer("qoi", "QOI", "MIT", path: "bundled_deps/qoi", files: ["qoi.txt"]),
+        inPrusaSlicer("qoi", "QOI", "MIT", version: "phoboslab/qoi@6c0831f91ffde5dfe2ceef32cbaff91d62b0e0ee",
+                      path: "bundled_deps/qoi", files: ["qoi.txt"]),
         // The parts are c4core's: inplace_function (Boost), debugbreak (BSD), random numbers (MIT) and
         // fast_float (any of three).
         LicenseEntry(id: "rapidyaml", name: "Rapid YAML", version: "0.10.0",
