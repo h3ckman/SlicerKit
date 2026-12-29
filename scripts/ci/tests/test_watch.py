@@ -198,6 +198,9 @@ class NewCoreTests(WatchTest):
         body = self.github.sent("gh", "pr", "create")[0][-1]
         self.assertIn("```release-note\nUnder the hood: The Prusa engine is built on core-v3.0.0-beta1-r10.\n```", body)
         self.assertIn("a person merges it", body)
+        for path in ("third-party.json", "engines/prusa/Sources/SlicerKitPrusa/LicenseIndex.swift", "engines/prusa/NOTICE.md"):
+            self.assertIn(f"`{path}`", body)
+        self.assertIn("its license tests fail until then", body)
         self.assertEqual(len(self.github.sent("git", "push")), 1)
 
     def test_orcas_cores_stay_on_releases(self):

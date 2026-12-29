@@ -115,18 +115,22 @@ struct SlicerKitPrusaLicensesTests {
         }
     }
 
-    @Test("third-party.json names the core that the lock file builds from, and no other")
+    @Test("The notices and third-party.json name the core that the lock file builds from, and no other")
     func shippedCore() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("engine.lock.json")
         let fork = try JSONDecoder().decode(Lock.self, from: Data(contentsOf: file)).fork
+        let notice = try #require(LicenseEntry.all.first)
+        #expect(notice.version.hasSuffix(" (PrusaCore \(fork.core.release))"))
+        #expect(notice.source == "https://github.com/\(fork.repo)/tree/\(fork.commit)")
         let rows = try ShippedList.engine()
         let core = try #require(rows.first)
         #expect(core.version == fork.core.release)
         #expect(core.source == "https://github.com/\(fork.repo)/releases/tag/\(fork.core.release)")
         let notes = rows.compactMap(\.notes).joined(separator: "\n")
         #expect(Set(notes.matches(of: /core-v[0-9a-z.-]+-r[0-9]+/).map { String($0.output) }) == [fork.core.release])
-        #expect(Set(notes.matches(of: /\b[0-9a-f]{8}\b/).map { String($0.output) }) == [String(fork.commit.prefix(8))])
+        let commits = notes.matches(of: /PrusaCore(?:'s deps\/ builds at)? ([0-9a-f]{8})\b/).map { String($0.output.1) }
+        #expect(Set(commits) == [String(fork.commit.prefix(8))])
     }
 
     @Test("The engine carries every license of the core it's built on",

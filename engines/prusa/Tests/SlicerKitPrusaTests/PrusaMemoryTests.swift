@@ -719,7 +719,7 @@ struct PrusaMemoryTests {
     }
 
     /// People set far more walls than fit to make a part solid. An estimate can't be cancelled, so its time
-    /// mustn't grow with them.
+    /// mustn't grow with them. The fastest of five counts, taken in turn, since other tests run beside this one.
     @Test("Walls that don't fit change neither the estimate nor its time")
     func moreWallsThanFit() async throws {
         let panel = Plate.Model(mesh: panel(200, .squares, across: 40, height: 4), name: "panel")
@@ -728,9 +728,17 @@ struct PrusaMemoryTests {
             return (try await self.estimate(panel, ["perimeters": "\(walls)"]), ContinuousClock.now - start)
         }
         _ = try await estimate(walls: 2)        // reads the profiles
-        let some = try await estimate(walls: 99), many = try await estimate(walls: 10_000)
-        #expect(many.megabytes == some.megabytes)
-        #expect(many.time < some.time * 2 + .seconds(1), "\(many.time) with 10,000 walls, \(some.time) with 99")
+        var some: [Duration] = [], many: [Duration] = []
+        for _ in 1...5 {
+            let few = try await estimate(walls: 99), most = try await estimate(walls: 10_000)
+            #expect(most.megabytes == few.megabytes)
+            some.append(few.time)
+            many.append(most.time)
+        }
+        // On a Mac, 99 walls take 0.19 s and 10,000 take 0.15 s. Going through every wall at each corner takes
+        // 1.4 s for 10,000, seven times as long as for 99.
+        let fastest = try #require(some.min())
+        #expect(try #require(many.min()) < fastest * 3, "\(many) with 10,000 walls, \(some) with 99")
     }
 
     @Test("A scarf seam along walls that don't fit takes nothing")
