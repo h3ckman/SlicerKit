@@ -104,11 +104,12 @@ keeps the whole G-code in memory while it slices, so what makes many moves takes
 - **A broad, gentle slope,** where every layer has solid places, and more so with many solid layers
   or ironing. A dome of 150 mm, 30 mm high, takes 0.5 GB, and 1.1 GB with all solid surfaces ironed.
 
-These were measured on a Mac. For the slices measured there, the estimate is at least the highest of
-their runs and mostly at most twice that, with room for the difference between runs. An ordinary full
+These were measured on a Mac. For nearly all slices measured there, the estimate is at least the highest
+of their runs and mostly at most twice that, with room for the difference between runs. An ordinary full
 plate of round parts with organic supports takes 1.4 GB, for instance, and its estimate is 2.0 GB. For
-Archimedean chords in thin walls, and for some signs with many small letters, it's up to four times too
-high. The
+Archimedean chords in thin walls it's up to 3.8 times too high, and for some signs with many small
+letters up to 2.6 times. For many small square holes, as in a ventilation grille, it's far too low: a
+panel with 1,600 of them takes 3.7 GB, and its estimate is 1.0 GB. The
 [engine's build notes](https://github.com/h3ckman/SlicerKit/blob/main/docs/engines/prusa-build-notes.md)
 have every slice, and the rarer cases that the estimate gets wrong.
 

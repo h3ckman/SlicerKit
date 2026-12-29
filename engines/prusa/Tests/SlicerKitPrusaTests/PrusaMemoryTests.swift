@@ -23,20 +23,26 @@ private struct Slice: Sendable, CustomTestStringConvertible {
         case hollow(wall: Double)
         /// Two cubes in one mesh, half their size apart. One can be inside out, as in a broken file.
         case pair(isTurned: Bool)
-        /// A square panel, this high, with as many small features along each side.
+        /// A square panel, this high, with as many small features along each side, or a tenth as many slots along one.
         case panel(Feature, across: Int, height: Float)
     }
 
-    /// Each has 24 corners.
+    /// Squares and slots have four corners, the others 24.
     enum Feature: String, CustomStringConvertible {
         /// 2 mm wide, all the way through.
         case holes
+        /// Holes that are 2 mm squares, as in a grille.
+        case squares
+        /// 2 mm wide holes, with 4 mm between the end of one and the start of the next.
+        case slots
         /// 2 mm wide, on the lower half of the panel.
         case pins
         /// As wide as there's room for, with six arms, on the lower half of the panel.
         case letters
 
         var description: String { rawValue }
+
+        var isThrough: Bool { [.holes, .squares, .slots].contains(self) }
     }
 
     var shape: Shape
@@ -94,6 +100,7 @@ private let measured: [Slice] = [
     Slice(.panel(.holes, across: 20, height: 5), 200, ironed, takes: 976),
     Slice(.panel(.holes, across: 10, height: 100), 50, takes: 3044), Slice(.scan(rings: 100), 40, copies: 9, takes: 1330),
     Slice(.panel(.holes, across: 20, height: 4), 200, ["gcode_resolution": "0"], takes: 903),
+    Slice(.panel(.slots, across: 40, height: 4), 200, takes: 451),
     Slice(.ball(rings: 40), 20, takes: 182), Slice(.ball(rings: 40), 50, takes: 257), Slice(.ball(rings: 200), 50, takes: 439),
     Slice(.ball(rings: 500), 50, takes: 817), Slice(.ball(rings: 12), 100, takes: 323), Slice(.ball(rings: 40), 100, takes: 466),
     Slice(.ball(rings: 40), 100, ["perimeters": "6"], takes: 703), Slice(.ball(rings: 200), 100, takes: 756),
@@ -286,7 +293,8 @@ private enum Footprint {
 
 /// The memory a slice is said to need, against what slices really took: the app's footprint at its
 /// highest, on a Mac with six threads (docs/engines/prusa-build-notes.md has the table). Too low, and iOS
-/// ends the app halfway through a slice. Far too high, and an app refuses a print that fits.
+/// ends the app halfway through a slice. Far too high, and an app warns about
+/// a print that fits.
 @Suite("Memory for a slice with PrusaSlicer")
 struct PrusaMemoryTests {
     private func estimate(_ model: Plate.Model, _ overrides: [SettingKey: String] = [:]) async throws -> Double {
@@ -349,7 +357,8 @@ struct PrusaMemoryTests {
     }
 
     private func panel(_ size: Float, _ feature: Slice.Feature, across: Int, height: Float) -> Plate.Mesh {
-        let corners = 24, pitch = size / Float(across), floor = feature == .holes ? 0 : height / 2
+        let isSquare = feature == .squares || feature == .slots, corners = isSquare ? 4 : 24, floor = feature.isThrough ? 0 : height / 2
+        let pitch = (x: size / Float(across), y: size / Float(feature == .slots ? across / 10 : across))
         var vertices: [SIMD3<Float>] = [], indices: [UInt32] = [], known: [SIMD3<Int32>: UInt32] = [:]
         // Neighbors share the points between them.
         func point(_ x: Float, _ y: Float, _ z: Float) -> UInt32 {
@@ -360,22 +369,33 @@ struct PrusaMemoryTests {
             return UInt32(vertices.count - 1)
         }
         func square(_ a: UInt32, _ b: UInt32, _ c: UInt32, _ d: UInt32) { indices += [a, b, c, a, c, d] }
-        for cell in 0..<(across * across) {
-            let middle = (x: (Float(cell % across) + 0.5) * pitch, y: (Float(cell / across) + 0.5) * pitch)
-            func around(_ corner: Int, _ radius: (Float, Float) -> Float, _ z: Float) -> UInt32 {
-                let angle = 2 * Float.pi * Float(corner % corners) / Float(corners), across = radius(cos(angle), sin(angle))
-                return point(middle.x + across * cos(angle), middle.y + across * sin(angle), z)
+        for cell in 0..<(across * Int((size / pitch.y).rounded())) {
+            let middle = (x: (Float(cell % across) + 0.5) * pitch.x, y: (Float(cell / across) + 0.5) * pitch.y)
+            func direction(_ corner: Int) -> (x: Float, y: Float) {
+                let angle = 2 * Float.pi * (Float(corner % corners) + (isSquare ? 0.5 : 0)) / Float(corners)
+                return (cos(angle), sin(angle))
+            }
+            /// On a rectangle that reaches this far from the middle.
+            func rectangle(_ corner: Int, _ x: Float, _ y: Float, _ z: Float) -> UInt32 {
+                let toward = direction(corner), scale = 1 / max(abs(toward.x), abs(toward.y))
+                return point(middle.x + x * scale * toward.x, middle.y + y * scale * toward.y, z)
             }
             for corner in 0..<corners {
-                func edge(_ next: Int, _ z: Float) -> UInt32 { around(corner + next, { pitch / 2 / max(abs($0), abs($1)) }, z) }
+                func edge(_ next: Int, _ z: Float) -> UInt32 { rectangle(corner + next, pitch.x / 2, pitch.y / 2, z) }
                 func rim(_ next: Int, _ z: Float) -> UInt32 {
-                    let isArm = (corner + next) % 4 < 2
-                    return around(corner + next, { _, _ in feature == .letters ? pitch * (isArm ? 0.42 : 0.18) : 1 }, z)
+                    switch feature {
+                    case .squares: return rectangle(corner + next, 1, 1, z)
+                    case .slots: return rectangle(corner + next, 1, pitch.y / 2 - 2, z)
+                    case .holes, .pins, .letters:
+                        let toward = direction(corner + next), isArm = (corner + next) % 4 < 2
+                        let radius = feature == .letters ? pitch.x * (isArm ? 0.42 : 0.18) : 1
+                        return point(middle.x + radius * toward.x, middle.y + radius * toward.y, z)
+                    }
                 }
-                let base = feature == .holes ? height : floor
+                let base = feature.isThrough ? height : floor
                 square(rim(0, base), edge(0, base), edge(1, base), rim(1, base))
                 square(rim(0, 0), rim(1, 0), edge(1, 0), edge(0, 0))
-                if feature == .holes {
+                if feature.isThrough {
                     square(rim(0, 0), rim(0, height), rim(1, height), rim(1, 0))
                 } else {
                     square(rim(0, floor), rim(1, floor), rim(1, height), rim(0, height))
@@ -466,7 +486,7 @@ struct PrusaMemoryTests {
             + "(before: \(Int(before.now)) MB, highest \(Int(before.highest)) MB), \(ContinuousClock.now - start)")
     }
 
-    /// Below 300 MB no phone refuses a plate, so there it may be more than 2.25 times as much.
+    /// Below 300 MB no app needs to warn, so there it may be more than 2.25 times as much.
     @Test("The estimate is the most that a slice took, or up to 2.25 times as much", arguments: measured)
     fileprivate func slices(_ slice: Slice) async throws {
         let estimate = try await estimate(Plate.Model(mesh: mesh(slice), name: "part", copies: slice.copies), configuration(slice))
