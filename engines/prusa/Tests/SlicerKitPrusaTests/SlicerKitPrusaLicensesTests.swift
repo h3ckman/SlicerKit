@@ -66,8 +66,27 @@ struct SlicerKitPrusaLicensesTests {
             let id, version, license, use: String
             let `in`: [String]?
             let source: String
+            let notes: String?
         }
         let components: [Row]
+
+        /// The rows of this engine.
+        static func engine() throws -> [Row] {
+            let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("third-party.json")
+            return try JSONDecoder().decode(ShippedList.self, from: Data(contentsOf: file)).components
+                .filter { $0.use == "shipped" && $0.in?.contains("SlicerKitPrusa") == true }
+        }
+    }
+
+    /// What the engine is built from, as far as this test reads the lock file.
+    struct Lock: Decodable {
+        struct Fork: Decodable {
+            struct Core: Decodable { let release: String }
+            let repo, commit: String
+            let core: Core
+        }
+        let fork: Fork
     }
 
     /// Notices that `third-party.json` has no row for. The kit can't name the licenses of seven libraries yet
@@ -84,10 +103,7 @@ struct SlicerKitPrusaLicensesTests {
 
     @Test("third-party.json has a row for each notice, or this test says why not")
     func shippedList() throws {
-        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("third-party.json")
-        let rows = try JSONDecoder().decode(ShippedList.self, from: Data(contentsOf: file)).components
-            .filter { $0.use == "shipped" && $0.in?.contains("SlicerKitPrusa") == true }
+        let rows = try ShippedList.engine()
         let core = try #require(rows.first)
         #expect(core.id == "prusacore" && core.license == "AGPL-3.0-only")
         // OrcaSlicer's engine has rows for some of the same libraries, at other versions.
@@ -97,6 +113,20 @@ struct SlicerKitPrusaLicensesTests {
             #expect(row.version == entry.version && row.source == entry.source, "\(row.id)")
             #expect(row.license == Self.named[entry.id] ?? entry.license, "\(row.id)")
         }
+    }
+
+    @Test("third-party.json names the core that the lock file builds from, and no other")
+    func shippedCore() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("engine.lock.json")
+        let fork = try JSONDecoder().decode(Lock.self, from: Data(contentsOf: file)).fork
+        let rows = try ShippedList.engine()
+        let core = try #require(rows.first)
+        #expect(core.version == fork.core.release)
+        #expect(core.source == "https://github.com/\(fork.repo)/releases/tag/\(fork.core.release)")
+        let notes = rows.compactMap(\.notes).joined(separator: "\n")
+        #expect(Set(notes.matches(of: /core-v[0-9a-z.-]+-r[0-9]+/).map { String($0.output) }) == [fork.core.release])
+        #expect(Set(notes.matches(of: /\b[0-9a-f]{8}\b/).map { String($0.output) }) == [String(fork.commit.prefix(8))])
     }
 
     @Test("The engine carries every license of the core it's built on",
