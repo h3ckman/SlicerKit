@@ -17,7 +17,8 @@
     scripts/ci/engines.py check-published
 
 plan and release-plan print key=value lines for $GITHUB_OUTPUT. Everything else that fails says what it
-expected and exits 1. Standard library only; tests: python3 -m unittest discover -s scripts/ci/tests
+expected and exits 1. Standard library only, and Python 3.9, which macOS has; tests:
+python3 -m unittest discover -s scripts/ci/tests
 """
 import argparse
 import hashlib
@@ -344,36 +345,35 @@ def main():
         name, = chosen(engines, arguments.engine)
         return next(engine for engine in engines if engine.id == name)
 
-    match arguments.command:
-        case "plan":
-            for name, value in plan(engines, arguments.build).items():
-                print(f"{name}={json.dumps(value)}")
-        case "inputs-hash":
-            print(inputs_hash(one()))
-        case "set-revision":
-            engine = one()
-            engine.lock["binary"]["revision"] = int(arguments.revision)
-            engine.save()
-        case "skip-mac-tests":
-            print(skip_mac_tests(engines))
-        case "products":
-            print("\n".join(engine.product for engine in published(engines)))
-        case "site-index":
-            print(site_index(pathlib.Path(arguments.page).read_text(encoding="utf-8"), engines), end="")
-        case "release-plan":
-            decided = release_plan(engines, arguments.rebuild)
-            print(f"build={decided['build']}")
-            print(f"plan={json.dumps(decided['plan'])}")
-        case "collect":
-            collect(engines, steps, folder)
-        case "point-locks":
-            point_locks(engines, steps, folder, arguments.release, arguments.repository)
-        case "describe":
-            print(describe(engines, steps))
-        case "check-assets":
-            check_assets(engines, folder, arguments.release, arguments.repository)
-        case "check-published":
-            check_published(engines)
+    if arguments.command == "plan":
+        for name, value in plan(engines, arguments.build).items():
+            print(f"{name}={json.dumps(value)}")
+    elif arguments.command == "inputs-hash":
+        print(inputs_hash(one()))
+    elif arguments.command == "set-revision":
+        engine = one()
+        engine.lock["binary"]["revision"] = int(arguments.revision)
+        engine.save()
+    elif arguments.command == "skip-mac-tests":
+        print(skip_mac_tests(engines))
+    elif arguments.command == "products":
+        print("\n".join(engine.product for engine in published(engines)))
+    elif arguments.command == "site-index":
+        print(site_index(pathlib.Path(arguments.page).read_text(encoding="utf-8"), engines), end="")
+    elif arguments.command == "release-plan":
+        decided = release_plan(engines, arguments.rebuild)
+        print(f"build={decided['build']}")
+        print(f"plan={json.dumps(decided['plan'])}")
+    elif arguments.command == "collect":
+        collect(engines, steps, folder)
+    elif arguments.command == "point-locks":
+        point_locks(engines, steps, folder, arguments.release, arguments.repository)
+    elif arguments.command == "describe":
+        print(describe(engines, steps))
+    elif arguments.command == "check-assets":
+        check_assets(engines, folder, arguments.release, arguments.repository)
+    elif arguments.command == "check-published":
+        check_published(engines)
 
 
 if __name__ == "__main__":
