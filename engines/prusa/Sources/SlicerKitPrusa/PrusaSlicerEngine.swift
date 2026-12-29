@@ -27,7 +27,9 @@ public struct PrusaSlicerEngine: SlicingEngine {
         let entryPoint: NativeEngine.EntryPoint = { _ in nil }
         let resources: URL? = nil
         #endif
-        native = NativeEngine(entryPoint: entryPoint, resourcesDirectory: resources)
+        // `Print::process_gcode` reports 90%, before the first move in every kind of slice, and the shim
+        // repeats it until the G-code is written. Supports and the skirt come before, at 89% at most.
+        native = NativeEngine(entryPoint: entryPoint, resourcesDirectory: resources, growsListFrom: 0.9)
     }
 
     /// The engine's identity: PrusaSlicer's release, the binary's revision, its license, and

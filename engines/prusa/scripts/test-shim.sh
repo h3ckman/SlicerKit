@@ -9,8 +9,8 @@
 # A sanitizer sees the shim and what it gives the core. The core itself is prebuilt without one, so
 # two kinds of report would be false alarms, and stay off:
 # - address: a list that the core made longer looks too short (container overflow);
-# - thread: what TBB hands from thread to thread looks like a race. So it runs only the case where
-#   no TBB thread takes part, side-by-side, unless --case names another.
+# - thread: what TBB hands from thread to thread looks like a race. So it runs only the cases where
+#   no TBB thread takes part, side-by-side and reports-while-writing, unless --case names another.
 # Needs the Mac's PrusaCore package, which scripts/build-engine.sh --slice macos unpacks.
 set -euo pipefail
 ENGINE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -40,6 +40,6 @@ mkdir -p "$BUILD"
         -DCMAKE_IGNORE_PREFIX_PATH="/opt/homebrew;/usr/local;/opt/local"
     cmake --build "$BUILD" --parallel 6
 } > "$BUILD.log" 2>&1 || { tail -c 4000 "$BUILD.log" >&2; exit 1; }
-[ -n "$CASE" ] || { [ "$SANITIZE" = thread ] && CASE='^side-by-side$' || CASE=.; }
+[ -n "$CASE" ] || { [ "$SANITIZE" = thread ] && CASE='^(side-by-side|reports-while-writing)$' || CASE=.; }
 export ASAN_OPTIONS=detect_container_overflow=0
 ctest --test-dir "$BUILD" --output-on-failure --parallel 3 -R "$CASE"

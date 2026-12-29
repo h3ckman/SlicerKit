@@ -20,10 +20,10 @@ struct MemoryOutlook {
     private var list: List?
 
     /// What an engine takes for a list that grows while it reports progress. OrcaSlicer keeps every move
-    /// of the G-code in one (`GCodeProcessorResult::moves`, a `std::vector`). When it's full, it moves to
-    /// a place twice as big, and both are in memory until that's done: for 16 million moves, 1.5 GB more
-    /// in 0.2 s on a Mac. A cancel can't interrupt it. So what the list has taken, it has to be able to
-    /// take once more, or the slice stops before.
+    /// of the G-code in one (`GCodeProcessorResult::moves`, a `std::vector`), and PrusaSlicer too. When
+    /// it's full, it moves to a place twice as big, and both are in memory until that's done: for 16
+    /// million moves, 1.5 GB more in 0.2 s on a Mac. A cancel can't interrupt it. So what the list has
+    /// taken, it has to be able to take once more, or the slice stops before.
     private struct List {
         /// Bytes in a second that tell a list that grows from one that moves. On a Mac, OrcaSlicer fills
         /// its list with about 0.5 GB in a second and moves it with 7. A phone is slower at both.
@@ -38,13 +38,17 @@ struct MemoryOutlook {
 
         /// Takes a reading, unless the list is moving. That passes, and what it takes for the moment
         /// doesn't count, for as long as the slowest move of such a list.
+        ///
+        /// The lowest reading tells, also while the list gives the old place back. More than there was
+        /// before the list isn't from its move.
         mutating func read(_ latest: [(available: Int64, time: ContinuousClock.Instant)]) {
             guard let oldest = latest.first, let newest = latest.last,
-                  let highest = latest.map(\.available).max() else { return }
+                  let lowest = latest.map(\.available).min(), let highest = latest.map(\.available).max() else { return }
+            let isMore = highest > before
             before = max(before, highest)
             let growth = Self.fastestGrowth * ((newest.time - oldest.time) / .seconds(1))
             let longestMove = Duration.seconds(Double(before - available) / Self.slowestMove)
-            guard Double(highest - newest.available) <= growth || newest.time - updated > longestMove else { return }
+            guard isMore || Double(highest - lowest) <= growth || newest.time - updated > longestMove else { return }
             (available, updated) = (highest, newest.time)
         }
     }
