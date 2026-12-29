@@ -486,7 +486,7 @@ PRUSA_MEMORY="1 × box(walls: 1.2), 100.0 mm ironing=1 ironing_type=solid" swift
 - **The fastest steady growth** was the 200 mm panel's with 1,600 holes: 1.1 to 1.8 GB in a second, over 50 ms each, for a fifth of the time.
 - **These runs can't be repeated from the repository.** Neither the code that took the readings nor the cylinder with 360 sides is in it.
 
-To repeat a run, add the limit in megabytes to a slice's description, again one slice at a time. It prints how the slice ended, the most that it took, and when and for how long it was over. The limits of the first three plates were 0.25, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1.05, 1.15, 1.3, 1.5, 1.65, 1.8, 2 and 2.3 times what the plate takes; the cubes are `1 × cube, 150.0 mm fill_pattern=gyroid` and `1 × cube, 200.0 mm fill_pattern=3dhoneycomb`.
+To repeat a run under a limit, add the limit in megabytes to a slice's description, again one slice at a time. It prints how the slice ended, the most that it took, and when and for how long it was over. The limits of the first three plates were 0.25, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1.05, 1.15, 1.3, 1.5, 1.65, 1.8, 2 and 2.3 times what the plate takes; the cubes are `1 × cube, 150.0 mm fill_pattern=gyroid` and `1 × cube, 200.0 mm fill_pattern=3dhoneycomb`.
 
 ```bash
 PRUSA_LIMIT=666 PRUSA_MEMORY="1 × scan(rings: 400), 100.0 mm layer_height=0.1" swift test --skip-build --filter PrusaMemoryTests.limited
