@@ -481,6 +481,26 @@ struct MemoryOutlookTests {
         #expect(!slice.wasLow)
     }
 
+    @Test("Nor while it gives the old place back, which a few readings see", arguments: [60, 120, 300])
+    func theOldPlaceIsGivenBack(milliseconds: Int64) {
+        // As the third outside review of https://github.com/h3ckman/SlicerKit/pull/160 has it.
+        var slice = Slice(1900)
+        slice.go(to: 1100, in: 2000)
+        slice.go(to: 300, in: milliseconds)
+        slice.go(to: 1100, in: 30)
+        slice.go(to: 1100, in: 500)
+        #expect(!slice.wasLow, "1600 MB of 1900 are enough")
+    }
+
+    @Test("Memory that's given back at once isn't taken for a list that moves", arguments: [10, 100])
+    func moreThanBefore(milliseconds: Int64) {
+        var slice = Slice(700)
+        slice.go(to: 600, in: 500)
+        slice.go(to: 1500, in: milliseconds)
+        slice.go(to: 1500, in: 500)
+        #expect(!slice.wasLow)
+    }
+
     @Test("What stays after a jump counts")
     func aJumpThatStays() {
         var slice = Slice(1000)
