@@ -15,7 +15,7 @@ The licenses are SPDX expressions, read from the texts themselves. "PrusaSlicer 
 
 | Name | Version | License | Files in `Licenses/` | Source |
 |---|---|---|---|---|
-| PrusaSlicer | 3.0.0-beta1 (PrusaCore core-v3.0.0-beta1-r1) | AGPL-3.0-only | `PrusaSlicer/AUTHORS.md`, `PrusaSlicer/LICENSE` | https://github.com/h3ckman/PrusaCore/tree/b8f18e843fcd2cb5f3fa1f6df41419ba44d90147 |
+| PrusaSlicer | 3.0.0-beta1 (PrusaCore core-v3.0.0-beta1-r2) | AGPL-3.0-only | `PrusaSlicer/AUTHORS.md`, `PrusaSlicer/LICENSE` | https://github.com/h3ckman/PrusaCore/tree/dcf2f60810141e04472ff1f8e4e87f3adf174b67 |
 | ADMesh | PrusaSlicer 3.0.0-beta1 | GPL-2.0-or-later | `admesh.txt`, `GMP/COPYINGv2` | https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/bundled_deps/admesh |
 | ankerl::unordered_dense | 3.1.1 | MIT | `ankerl.txt` | https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/bundled_deps/ankerl |
 | Anti-Grain Geometry | 2.4 | BSD-3-Clause OR LicenseRef-AGG | `agg/copying` | https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/bundled_deps/agg/agg |

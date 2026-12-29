@@ -77,7 +77,8 @@ if (SK_PRUSA_TESTS)
         target_link_options(shim_tests PRIVATE -fsanitize=${SK_PRUSA_SANITIZE})
     endif ()
     foreach (_case IN ITEMS check-in-calling-thread check-in-parallel-for check-in-task-group check-in-pipeline
-                            check-in-slice side-by-side profiles-on-one-thread unreadable-profiles
+                            check-in-slice slice-without-a-preview reports-while-writing side-by-side
+                            profiles-on-one-thread unreadable-profiles
                             settings-round-trip out-of-memory check-finds-missing-profiles
                             cancelled-while-waiting estimate-in-any-locale estimate-of-an-extreme-scale
                             estimate-of-many-holes estimate-of-a-million-triangles

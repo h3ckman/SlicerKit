@@ -181,6 +181,71 @@ void check_in_slice() {
     }
 }
 
+// PrusaSlicer says once that it writes the G-code. SlicerKit needs to hear it all the while, to look
+// ahead for memory, and not after the slice.
+void reports_while_writing() {
+    const Engine engine(1, "reports");
+    json config = engine.configuration("Creality Ender-3 Pro 0.4");
+    config["fill_density"] = "60%";
+    config["fill_pattern"] = "gyroid";
+    const json job_json = {{"config", config},
+                           {"objects", json::array({{{"name", "part"}, {"mesh", "part"}, {"copies", 40}}})},
+                           {"outputs", {{"gcode_path", (engine.folder / "part.gcode").string()}}}, {"options", {{"max_threads", 1}}}};
+    using Clock = std::chrono::steady_clock;
+    struct Reports {
+        std::mutex mutex;
+        std::vector<std::pair<double, Clock::time_point>> all;
+    } reports;
+    sk_job *job = nullptr;
+    engine.ok(engine.api->job_create(engine.engine, job_json.dump().c_str(), &job), "job_create");
+    engine.ok(engine.api->job_add_mesh(job, "part", corners, 4, faces, 12), "job_add_mesh");
+    const auto progress = [](void *context, double fraction, const char *) {
+        auto &reports = *static_cast<Reports *>(context);
+        const std::lock_guard lock(reports.mutex);
+        reports.all.emplace_back(fraction, Clock::now());
+    };
+    engine.ok(engine.api->job_run(job, progress, nullptr, &reports), "job_run");
+    const size_t count = reports.all.size();
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    const std::lock_guard lock(reports.mutex);
+    expect(reports.all.size() == count, "a report after the slice");
+    std::chrono::duration<double, std::milli> longest{0}, writing{0};
+    for (size_t index = 1; index < count; ++index) {
+        const auto &[before, then] = reports.all[index - 1];
+        const auto &[now, time] = reports.all[index];
+        expect(now >= before, "the slice went back");
+        if (before < 0.9) continue;
+        writing += time - then;
+        longest = std::max<std::chrono::duration<double, std::milli>>(longest, time - then);
+    }
+    std::printf("%zu reports, %.0f ms of writing, at most %.0f ms without a report\n", count, writing.count(), longest.count());
+    expect(writing.count() > 100, "too short to tell: " + std::to_string(writing.count()) + " ms");
+    expect(longest.count() < writing.count() / 2, std::to_string(longest.count()) + " ms without a report");
+    engine.api->job_destroy(job);
+}
+
+// PrusaSlicer's app shows a preview before there's G-code, and it takes gigabytes on a large plate.
+// Nobody sees one here, so a slice has one result with moves in it: the G-code.
+void slice_without_a_preview() {
+    const Engine engine;
+    const json job_json = {{"config", engine.configuration("Creality Ender-3 Pro 0.4")},
+                           {"objects", json::array({{{"name", "part"}, {"mesh", "part"}}})},
+                           {"outputs", {{"gcode_path", (engine.folder / "part.gcode").string()}}}};
+    sk_job *job = nullptr;
+    engine.ok(engine.api->job_create(engine.engine, job_json.dump().c_str(), &job), "job_create");
+    engine.ok(engine.api->job_add_mesh(job, "part", corners, 4, faces, 12), "job_add_mesh");
+    std::vector<std::string> results;       // the shim calls the log from one thread at a time
+    const auto log = [](void *context, sk_log_level level, const char *message) {
+        if (level == SK_LOG_DEBUG && text(message).starts_with("result: ")) static_cast<std::vector<std::string> *>(context)->push_back(message);
+    };
+    const sk_status status = engine.api->job_run(job, nullptr, log, &results);
+    engine.api->job_destroy(job);
+    engine.ok(status, "job_run");
+    std::string all;
+    for (const std::string &result : results) all += "\n  " + result;
+    expect(results.size() == 1 && !results[0].ends_with(" 0 bytes of G-code"), std::to_string(results.size()) + " results with moves, not one with G-code:" + all);
+}
+
 // Engines on threads of their own, as SlicerKit makes one for each list, look at the settings and
 // slice. With a cap of one, all of a job runs on its caller's thread, so the thread sanitizer sees
 // everything the shim shares between them. Four slices of one plate give one file; the fifth is
@@ -716,6 +781,8 @@ const std::map<std::string, void (*)()> cases = {
     {"check-in-task-group", check_in_task_group},
     {"check-in-pipeline", check_in_pipeline},
     {"check-in-slice", check_in_slice},
+    {"slice-without-a-preview", slice_without_a_preview},
+    {"reports-while-writing", reports_while_writing},
     {"side-by-side", side_by_side},
     {"profiles-on-one-thread", profiles_on_one_thread},
     {"unreadable-profiles", unreadable_profiles},
@@ -726,6 +793,13 @@ const std::map<std::string, void (*)()> cases = {
 };
 
 } // namespace
+
+// oneTBB changes its list of thread limits under a lock (global_control.cpp, my_list_mutex). The core
+// is built without the sanitizer, which so sees the change, in the C++ library's functions that the
+// two share, but not the lock. Only oneTBB has this type, so a race in the shim is still reported.
+extern "C" __attribute__((used, visibility("default"))) const char *__tsan_default_suppressions() {
+    return "race:tbb::detail::r1::control_storage\n";
+}
 
 int main(int argc, char **argv) {
     const auto found = argc == 3 ? cases.find(argv[1]) : cases.end();

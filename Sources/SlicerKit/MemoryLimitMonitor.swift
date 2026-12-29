@@ -20,14 +20,16 @@ struct MemoryOutlook {
     private var list: List?
 
     /// What an engine takes for a list that grows while it reports progress. OrcaSlicer keeps every move
-    /// of the G-code in one (`GCodeProcessorResult::moves`, a `std::vector`). When it's full, it moves to
-    /// a place twice as big, and both are in memory until that's done: for 16 million moves, 1.5 GB more
-    /// in 0.2 s on a Mac. A cancel can't interrupt it. So what the list has taken, it has to be able to
-    /// take once more, or the slice stops before.
+    /// of the G-code in one (`GCodeProcessorResult::moves`, a `std::vector`), and PrusaSlicer too. When
+    /// it's full, it moves to a place twice as big, and both are in memory until that's done: for 16
+    /// million moves, 1.5 GB more in 0.2 s on a Mac. A cancel can't interrupt it. So the list has to be
+    /// able to take its share of what was taken since it began once more, or the slice stops before.
     private struct List {
         /// Bytes in a second that tell a list that grows from one that moves. On a Mac, OrcaSlicer fills
-        /// its list with about 0.5 GB in a second and moves it with 7. A phone is slower at both.
-        private static let fastestGrowth = 1e9, slowestMove = 2e9
+        /// its list with about 0.5 GB in a second and moves it with 7. PrusaSlicer takes up to 1.8 GB in a
+        /// second for a panel with many small holes. A phone is slower at all of it. A move that's taken
+        /// for growth stops the slice early, not late.
+        private static let fastestGrowth = 2e9, slowestMove = 2e9
 
         /// What was there before the list, and what's left now.
         var before, available: Int64
@@ -38,13 +40,17 @@ struct MemoryOutlook {
 
         /// Takes a reading, unless the list is moving. That passes, and what it takes for the moment
         /// doesn't count, for as long as the slowest move of such a list.
+        ///
+        /// The lowest reading tells, also while the list gives the old place back. More than there was
+        /// before the list isn't from its move.
         mutating func read(_ latest: [(available: Int64, time: ContinuousClock.Instant)]) {
             guard let oldest = latest.first, let newest = latest.last,
-                  let highest = latest.map(\.available).max() else { return }
+                  let lowest = latest.map(\.available).min(), let highest = latest.map(\.available).max() else { return }
+            let isMore = highest > before
             before = max(before, highest)
             let growth = Self.fastestGrowth * ((newest.time - oldest.time) / .seconds(1))
             let longestMove = Duration.seconds(Double(before - available) / Self.slowestMove)
-            guard Double(highest - newest.available) <= growth || newest.time - updated > longestMove else { return }
+            guard isMore || Double(highest - lowest) <= growth || newest.time - updated > longestMove else { return }
             (available, updated) = (highest, newest.time)
         }
     }
@@ -60,11 +66,14 @@ struct MemoryOutlook {
     /// The engine reported progress while its list grows. What's taken after the last report isn't
     /// expected to be taken again: most of it isn't the list's, though the last few layers may still be
     /// on their way into it.
-    mutating func listProgress() {
+    ///
+    /// - Parameter share: How much of what was taken since the list began it may take once more, from 0
+    ///   to 1 (``NativeEngine/init(entryPoint:resourcesDirectory:growsListFrom:takesAgain:)``).
+    mutating func listProgress(share: Double) {
         guard let now = latest.last else { return }
         var list = self.list ?? List(before: now.available, available: now.available, updated: now.time,
                                      whileMoving: now.available)
-        list.whileMoving = list.available - (list.before - list.available)
+        list.whileMoving = list.available - Int64(share * Double(list.before - list.available))
         self.list = list
     }
 
@@ -100,9 +109,9 @@ final class MemoryLimitMonitor: @unchecked Sendable {
     private let lock = NSLock()
     private var timer: (any DispatchSourceTimer)?
     private var outlook = MemoryOutlook()
-    /// Whether the engine reported progress on its growing list since the last check. It isn't under
-    /// `lock`: the engine's thread would wait for a `handler` that may wait for the engine.
-    private let hasListProgress = LockedValue(false)
+    /// The list's share, if the engine reported progress on its growing list since the last check. It
+    /// isn't under `lock`: the engine's thread would wait for a `handler` that may wait for the engine.
+    private let listShare = LockedValue<Double?>(nil)
 
     init(reading: @escaping Reading, handler: @escaping @Sendable () -> Void) {
         read = reading
@@ -119,7 +128,7 @@ final class MemoryLimitMonitor: @unchecked Sendable {
         defer { lock.unlock() }
         guard timer == nil, let available = read() else { return nil }
         outlook.startOver()
-        hasListProgress.exchange(false)
+        listShare.exchange(nil)
         outlook.read(available, at: .now)
         if outlook.isLow {
             handler()
@@ -135,9 +144,9 @@ final class MemoryLimitMonitor: @unchecked Sendable {
     }
 
     /// Call it when the engine reports progress while its list grows. The next check takes it into
-    /// account.
-    func listProgress() {
-        hasListProgress.exchange(true)
+    /// account. For `share`, see ``MemoryOutlook/listProgress(share:)``.
+    func listProgress(share: Double) {
+        listShare.exchange(share)
     }
 
     func stop() {
@@ -152,7 +161,7 @@ final class MemoryLimitMonitor: @unchecked Sendable {
         defer { lock.unlock() }
         guard let timer, let available = read() else { return }
         outlook.read(available, at: .now)
-        if hasListProgress.exchange(false) { outlook.listProgress() }
+        if let share = listShare.exchange(nil) { outlook.listProgress(share: share) }
         guard outlook.isLow else { return }
         timer.cancel()
         self.timer = nil

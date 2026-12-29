@@ -45,10 +45,14 @@ public struct NativeEngine: SlicingEngine {
 
     /// Creates an engine that keeps what it writes in one list, which grows until the G-code is done.
     ///
-    /// - Parameter growsListFrom: How far a slice is, from 0 to 1, when the list begins. The
-    ///   engine reports progress while it grows. See `MemoryOutlook`.
-    package init(entryPoint: EntryPoint, resourcesDirectory: URL?, growsListFrom: Double?) {
-        library = NativeLibrary(entryPoint: entryPoint, resourcesDirectory: resourcesDirectory, growsListFrom: growsListFrom)
+    /// - Parameters:
+    ///   - growsListFrom: How far a slice is, from 0 to 1, when the list begins. The engine reports
+    ///     progress while it grows. See `MemoryOutlook`.
+    ///   - takesAgain: How much of what a slice has taken since then the list may take once more, all
+    ///     at once, from 0 to 1.
+    package init(entryPoint: EntryPoint, resourcesDirectory: URL?, growsListFrom: Double?, takesAgain: Double = 1) {
+        library = NativeLibrary(entryPoint: entryPoint, resourcesDirectory: resourcesDirectory, growsListFrom: growsListFrom,
+                                takesAgain: takesAgain)
     }
 
     /// The engine's identity. When the engine is unavailable this is a placeholder whose
@@ -115,6 +119,8 @@ package final class NativeLibrary: @unchecked Sendable {
     package let resourcesDirectory: URL?
     /// How far a slice is when the engine begins a list that grows until the G-code is written.
     private let growsListFrom: Double?
+    /// How much of what a slice has taken since then the list may take once more.
+    private let takesAgain: Double
     /// The binary's entry point, for the conformance kit's ABI checks.
     package let entryPoint: NativeEngine.EntryPoint
     /// The raw `info_json`, kept for tests and the conformance kit.
@@ -124,9 +130,10 @@ package final class NativeLibrary: @unchecked Sendable {
     private var schema: SettingsSchema?
     private var schemaUnsupported = false
 
-    /// Whether the engine's list grows when it reports `fraction`. At 1, the list is done.
-    func growsList(at fraction: Double) -> Bool {
-        growsListFrom.map { $0 <= fraction && fraction < 1 } ?? false
+    /// How much of what was taken since the engine's list began it may take once more, `nil` when no list
+    /// grows at `fraction`. At 1, the list is done.
+    func listShare(at fraction: Double) -> Double? {
+        growsListFrom.flatMap { $0 <= fraction && fraction < 1 ? takesAgain : nil }
     }
 
     /// The schema, once an instance has read it.
@@ -149,9 +156,11 @@ package final class NativeLibrary: @unchecked Sendable {
         if let schema { self.schema = schema } else { schemaUnsupported = true }
     }
 
-    init(entryPoint: NativeEngine.EntryPoint, resourcesDirectory: URL?, growsListFrom: Double? = nil) {
+    init(entryPoint: NativeEngine.EntryPoint, resourcesDirectory: URL?, growsListFrom: Double? = nil, takesAgain: Double = 1) {
+        precondition((0...1).contains(takesAgain), "takesAgain is \(takesAgain), but it has to be from 0 to 1")
         self.resourcesDirectory = resourcesDirectory
         self.growsListFrom = growsListFrom
+        self.takesAgain = takesAgain
         self.entryPoint = entryPoint
         let placeholder = EngineDescriptor(id: "", name: "Unavailable engine", version: "", revision: 0,
                                            license: "", capabilities: [])

@@ -26,9 +26,9 @@ import Foundation
 /// The engine's blocking work runs on a thread the session owns, never on Swift's
 /// cooperative pool or the main actor. One `process(requests:)` call runs at a time.
 /// While it runs, it's cancelled with ``Error/insufficientMemory(estimated:available:)`` when the app
-/// comes close to its own memory limit or the device is critically low on memory, rather than letting
-/// the system end the app. Each request and engine stage is a signpost
-/// interval (subsystem `SlicerKit`), so Instruments shows the timeline.
+/// comes close to its own memory limit, when a slice's G-code may not fit under that limit, or when the
+/// device is critically low on memory, rather than letting the system end the app. Each request and
+/// engine stage is a signpost interval (subsystem `SlicerKit`), so Instruments shows the timeline.
 public final class SlicingSession: Sendable {
     /// Everything the session reports, in order. Iterate it once.
     public let outputs: Outputs
@@ -387,7 +387,7 @@ extension SlicingSession {
         case outsideBuildVolume(object: String)
         case unknownSetting(SettingKey)
         case invalidSetting(SettingKey, reason: String)
-        /// The slice needs more memory than the app has: `estimated` is what it was expected to
+        /// The slice needs, or may need, more memory than the app has: `estimated` is what it was expected to
         /// take, `available` what the app could use when it began. 0 where unknown. A slice can take
         /// more than its estimate, so `estimated` may be the lower one.
         case insufficientMemory(estimated: Int64, available: Int64)
@@ -764,23 +764,24 @@ extension SlicingSession {
             continuation.yield(cancelled ? .processingCancelled : .processingComplete)
         }
 
-        /// Parses G-code on this thread (GCodeKit's reader is async), cancellable with the session.
+        /// Parses G-code on this thread (GCodeKit's reader is async), cancellable with the session. After a
+        /// cancel it doesn't begin: the reader looks for one only once in a megabyte.
         private func parse(_ url: URL) -> Swift.Result<GCodeDocument, any Swift.Error> {
             let box = LockedValue<Swift.Result<GCodeDocument, any Swift.Error>?>(nil)
             let done = DispatchSemaphore(value: 0)
-            let task = Task.detached {
-                do {
-                    _ = box.exchange(.success(try await GCodeDocument(contentsOf: url)))
-                } catch {
-                    _ = box.exchange(.failure(error))
+            let begins = locked {
+                guard cancelRequest == nil else { return false }
+                currentParse = Task.detached {
+                    do {
+                        _ = box.exchange(.success(try await GCodeDocument(contentsOf: url)))
+                    } catch {
+                        _ = box.exchange(.failure(error))
+                    }
+                    done.signal()
                 }
-                done.signal()
+                return true
             }
-            let cancelled = locked {
-                currentParse = task
-                return cancelRequest != nil
-            }
-            if cancelled { task.cancel() }
+            guard begins else { return .failure(CancellationError()) }
             done.wait()
             locked { currentParse = nil }
             return box.exchange(nil) ?? .failure(CancellationError())
@@ -803,6 +804,7 @@ extension SlicingSession {
             }
             let base = Int64(index) * 1_000
             let lastStage = LockedValue<String?>(nil)
+            let lastFraction = LockedValue<Double?>(nil)
             let stageInterval = LockedValue<Instrumentation.Interval?>(nil)
             let observer = JobObserver(engineID: descriptor.id) { [continuation, progress, limitMonitor, library = instance.library] fraction, stage in
                 let fraction = min(max(fraction, 0), 1)
@@ -811,8 +813,11 @@ extension SlicingSession {
                     stageInterval.exchange(Instrumentation.Interval("Stage", stage))?.end()
                     continuation.yield(.requestProgressInfo(request, ProgressInfo(stage: Stage(rawValue: stage))))
                 }
-                if library.growsList(at: fraction) { limitMonitor?.listProgress() }
-                continuation.yield(.requestProgress(request, fractionComplete: fraction))
+                // An engine may repeat a report for the memory watch alone. An app has nothing new to show then.
+                if let share = library.listShare(at: fraction) { limitMonitor?.listProgress(share: share) }
+                if lastFraction.exchange(fraction) != fraction {
+                    continuation.yield(.requestProgress(request, fractionComplete: fraction))
+                }
             }
             // A job holds its models from the start, so it's made, run and destroyed in its turn.
             let outcome = SliceTurn.shared.run(unless: { locked { cancelRequest != nil } }) { () -> JobOutcome in

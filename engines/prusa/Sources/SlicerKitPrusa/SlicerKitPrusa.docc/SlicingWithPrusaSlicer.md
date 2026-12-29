@@ -80,45 +80,57 @@ the transform puts it, in millimeters relative to the center of the bed, the sam
 SlicerKit engine. Models without one are set in rows around the middle of the bed: the desktop app's
 arranging isn't in this beta's core.
 
+The rows leave room for supports, rafts and brims, and for the print head when models are printed one
+at a time. On a plate that's too full for that, models are 6 mm apart, and what's printed around them
+may meet. Organic supports may still meet on any plate, since they lean out, and so may supports and
+rafts of models with points, such as stars. On an almost full bed, both can also pass its edge, and
+the slice then warns about it.
+
 ### Plan for memory
 
 The engine estimates a plate's peak memory itself (the `estimate` capability), from the triangles,
 the walls, the layers, the infill, the supports and the settings that cut walls into short moves. It
 keeps the whole G-code in memory while it slices, so what makes many moves takes the most:
 
-- **Gyroid and honeycomb infill in a large part.** At 15%, a cube of 200 mm takes 0.4 GB with grid
-  infill, 3.7 GB with honeycomb and 12 GB with gyroid, too much for a phone.
-- **A rough surface,** as on a 3D scan. A rough ball of 100 mm takes two to three times as much as a
-  smooth one, and 3.4 GB in layers of 0.1 mm.
+- **Gyroid and honeycomb infill in a large part.** At 15%, a cube of 200 mm takes 0.3 GB with grid
+  infill, 2.5 GB with honeycomb and 8.8 GB with gyroid, too much for a phone.
+- **Dense infill whose lines cross in three directions** (triangles, cubic, stars). At 100%, the same
+  cube takes 2.9 GB with triangles and 0.7 GB with plain lines.
+- **A rough surface,** as on a 3D scan. A rough ball of 100 mm takes about twice as much as a smooth
+  one, and 2.8 GB in layers of 0.1 mm.
 - **Supports under a large area,** organic ones or with the honeycomb pattern: a top of 180 mm on a
-  thin leg, 200 mm high, takes 2.7 or 2.9 GB. With the usual lines it takes 0.3 GB.
-- **Fuzzy skin, and scarf seams along whole walls.** On the cube of 200 mm, fuzzy skin takes 1.2 GB
-  and such seams 1.5 GB, instead of 0.4 GB.
+  thin leg, 200 mm high, takes 1.9 or 2.2 GB. With the usual lines it takes 0.2 GB.
+- **Fuzzy skin, and scarf seams along whole walls.** On the cube of 200 mm, fuzzy skin takes 0.8 GB
+  and such seams 1.4 GB, instead of 0.3 GB.
 - **Thin walls, or many small parts, at high infill.** Each infill line is about two moves, however
-  short it is. At 100%, an open box of 200 mm with 3 mm walls takes 1.7 GB, more than a solid cube of
+  short it is. At 100%, an open box of 200 mm with 3 mm walls takes 1.2 GB, more than a solid cube of
   the same size.
-- **Many small holes.** Each has walls of its own. A panel of 200 mm that's 4 mm thick takes 3.4 GB with
-  1,600 holes of 2 mm, and one that's 20 mm thick 12.8 GB.
+- **Many small holes,** round or not, as in a ventilation grille. Each has walls of its own, and
+  PrusaSlicer needs much memory to put the lines between them in order. A panel of 200 mm that's 4 mm
+  thick takes 3.0 GB with 1,600 round holes of 2 mm and 3.3 GB with square ones, and one that's 20 mm
+  thick 9.7 GB with round ones.
 - **Ironing of all solid surfaces where layers have no sparse infill,** in thin walls or with infill
-  over 95%: PrusaSlicer irons those layers whole. An open box of 100 mm with 1.2 mm walls takes 1.6 GB.
+  over 95%: PrusaSlicer irons those layers whole. An open box of 100 mm with 1.2 mm walls takes 1.2 GB.
 - **A broad, gentle slope,** where every layer has solid places, and more so with many solid layers
-  or ironing. A dome of 150 mm, 30 mm high, takes 0.5 GB, and 1.1 GB with all solid surfaces ironed.
+  or ironing. A dome of 150 mm, 30 mm high, takes 0.4 GB, and 0.8 GB with all solid surfaces ironed.
 
-These were measured on a Mac. For nearly all slices measured there, the estimate is at least the highest
-of their runs and mostly at most twice that, with room for the difference between runs. An ordinary full
-plate of round parts with organic supports takes 1.4 GB, for instance, and its estimate is 2.0 GB. For
-Archimedean chords in thin walls it's up to 3.8 times too high, and for some signs with many small
-letters up to 2.6 times. For many small square holes, as in a ventilation grille, it's far too low: a
-panel with 1,600 of them takes 3.7 GB, and its estimate is 1.0 GB. The
+These were measured on a Mac. For the 368 slices that it's fitted to, the estimate is at least the
+highest of their runs and mostly at most twice that. Most of them ran only once, so one may take more
+another time, and no phone has confirmed the numbers yet. An ordinary full plate of round parts with
+organic supports takes 1.0 GB, for instance, and its estimate is 1.6 GB. For dense honeycomb in thin
+walls it's up to 3.5 times too high, for a heat sink with many thin fins and for many walls around
+square holes up to 3.2 times, and for cylinders with many walls, some signs with many small letters
+and some thin panels with many holes up to 2.8 times. The
 [engine's build notes](https://github.com/h3ckman/SlicerKit/blob/main/docs/engines/prusa-build-notes.md)
 have every slice, and the rarer cases that the estimate gets wrong.
 
-So neither answer is certain. A plate under the limit most likely fits, one far over it most likely
-doesn't, and one a little over may well fit. Call `estimate()` before you slice a big plate. When it's
+So neither answer is certain. A plate under the limit most likely fits, though a big one can be stopped
+all the same. One far over the limit most likely doesn't fit, and one a little over may well. Call `estimate()` before you slice a big plate. When it's
 over the app's limit, warn people and let them slice anyway, and tell them what can happen:
 
-- **The plate may not fit, and the slice then stops** with `insufficientMemory`, when SlicerKit sees the
-  app come close to its limit.
+- **The slice may stop** with `insufficientMemory`, when SlicerKit sees the app come close to its limit,
+  or when the G-code may not fit. The second can happen to a plate whose estimate is under the limit too,
+  and to one that would have fitted. So show the error's text whenever it comes, not only after a warning.
 - **That watch isn't a guarantee.** Memory can grow faster than it looks, and iOS then closes the app. So
   save people's work before a slice like that starts.
 
