@@ -11,6 +11,8 @@ private struct Slice: Sendable, CustomTestStringConvertible {
         /// The same with noise of up to 0.2 mm on every point, as on a 3D scan.
         case scan(rings: Int)
         case cube
+        /// Solid, as high as it's wide, with this many sides, like a round part from a CAD app.
+        case cylinder(sides: Int)
         /// A square top on a thin leg: a small part that needs large supports.
         case table(height: Float)
         /// A cube that's open at the top, with walls and a floor this thick.
@@ -139,12 +141,15 @@ private let measured: [Slice] = [
     Slice(.panel(.squares, across: 4, height: 30), 100, takes: 280),
     Slice(.panel(.squares, across: 4, height: 30), 100, ["perimeters": "20"], takes: 1497),
     Slice(.panel(.squares, across: 4, height: 30), 100, ["perimeters": "99"], takes: 2406),
-    Slice(.panel(.holes, across: 4, height: 30), 100, ["perimeters": "20"], takes: 1240),
+    Slice(.panel(.holes, across: 4, height: 30), 100, ["perimeters": "20"], takes: 1282),
     Slice(.panel(.holes, across: 4, height: 30), 100, ["perimeters": "99"], takes: 1879),
     Slice(.panel(.holes, across: 10, height: 30), 100, ["perimeters": "99"], takes: 3603),
-    Slice(.ball(rings: 200), 100, ["perimeters": "99"], takes: 4645), Slice(.cube, 100, ["perimeters": "99"], takes: 357),
+    Slice(.ball(rings: 200), 100, ["perimeters": "99"], takes: 4681), Slice(.cube, 100, ["perimeters": "99"], takes: 357),
     Slice(.scan(rings: 200), 60, ["perimeters": "99"], takes: 2316),
-    Slice(.comb(fins: 40, height: 100), 100, ["fill_density": "0%"], takes: 435), Slice(.comb(fins: 20, height: 100), 100, takes: 687),
+    Slice(.ball(rings: 25), 100, ["perimeters": "99"], takes: 3286), Slice(.ball(rings: 40), 100, ["perimeters": "99"], takes: 3880),
+    Slice(.ball(rings: 60), 100, ["perimeters": "99"], takes: 4365), Slice(.ball(rings: 40), 60, ["perimeters": "99"], takes: 1325),
+    Slice(.ball(rings: 40), 100, ["perimeters": "20"], takes: 1362),
+    Slice(.comb(fins: 40, height: 100), 100, ["fill_density": "0%"], takes: 451), Slice(.comb(fins: 20, height: 100), 100, takes: 700),
     Slice(.ball(rings: 40), 20, takes: 182), Slice(.ball(rings: 40), 50, takes: 257), Slice(.ball(rings: 200), 50, takes: 439),
     Slice(.ball(rings: 500), 50, takes: 817), Slice(.ball(rings: 12), 100, takes: 323), Slice(.ball(rings: 40), 100, takes: 466),
     Slice(.ball(rings: 40), 100, ["perimeters": "6"], takes: 703), Slice(.ball(rings: 200), 100, takes: 756),
@@ -314,12 +319,15 @@ private let measured: [Slice] = [
     Slice(.ball(rings: 200), 150, nozzle: 0.8, takes: 573),
 ]
 
-/// The slices whose estimate is more than 2.25 times too high: a long spiral in thin walls, signs with
-/// small letters, many square holes with more walls than fit, and many thin fins. The notes name them.
+/// The slices whose estimate is more than 2.25 times too high, or nearly: a long spiral in thin walls,
+/// signs with small letters, many square holes with more walls than fit, many thin fins, and cylinders.
+/// The notes name them.
 private let tooHigh: [Slice] = [
     Slice(.box(walls: 3), 100, solid("archimedeanchords"), takes: 596), Slice(.box(walls: 3), 200, dense("archimedeanchords"), takes: 1163),
     Slice(.panel(.letters, across: 20, height: 3), 100, nozzle: 0.25, takes: 674), Slice(.panel(.letters, across: 10, height: 6), 60, copies: 9, takes: 857),
-    Slice(.panel(.squares, across: 10, height: 30), 100, ["perimeters": "99"], takes: 3538), Slice(.comb(fins: 40, height: 100), 100, takes: 515),
+    Slice(.panel(.squares, across: 10, height: 30), 100, ["perimeters": "99"], takes: 3538), Slice(.comb(fins: 40, height: 100), 100, takes: 528),
+    Slice(.cylinder(sides: 100), 100, takes: 273), Slice(.cylinder(sides: 100), 100, ["perimeters": "20"], takes: 708),
+    Slice(.cylinder(sides: 100), 100, ["perimeters": "99"], takes: 2264),
 ]
 
 /// The memory that iOS counts against an app's limit.
@@ -368,6 +376,7 @@ struct PrusaMemoryTests {
         case .ball(let rings): ball(slice.size, rings: rings)
         case .scan(let rings): ball(slice.size, rings: rings, noise: 0.2)
         case .cube: Prusa.box([0, 0, 0], SIMD3(repeating: Float(slice.size)))
+        case .cylinder(let sides): cylinder(Float(slice.size), sides: sides)
         case .table(let height): table(width: Float(slice.size), height: height)
         case .box(let walls): openBox(Float(slice.size), walls: walls)
         case .chest(let walls):
@@ -395,6 +404,19 @@ struct PrusaMemoryTests {
             let start = 2 * Float(index) * fin
             return joined(mesh, Prusa.box([start, 0, 0], [start + fin, size, height]))
         }
+    }
+
+    private func cylinder(_ size: Float, sides: Int) -> Plate.Mesh {
+        let edge = (0..<sides).map { side -> SIMD2<Float> in
+            let turn = 2 * Float.pi * Float(side) / Float(sides)
+            return SIMD2(cos(turn), sin(turn)) * size / 2
+        }
+        let vertices: [SIMD3<Float>] = [[0, 0, 0], [0, 0, size]] + edge.flatMap { [SIMD3($0, 0), SIMD3($0, size)] }
+        let indices = (0..<UInt32(sides)).flatMap { side -> [UInt32] in
+            let low = 2 + 2 * side, next = 2 + 2 * ((side + 1) % UInt32(sides))
+            return [0, next, low, 1, low + 1, next + 1, low, next, next + 1, low, next + 1, low + 1]
+        }
+        return Plate.Mesh(vertices: vertices, indices: indices)
     }
 
     private func joined(_ first: Plate.Mesh, _ second: Plate.Mesh) -> Plate.Mesh {
