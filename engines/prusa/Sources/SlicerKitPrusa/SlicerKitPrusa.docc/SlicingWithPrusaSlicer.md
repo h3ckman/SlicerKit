@@ -82,7 +82,8 @@ arranging isn't in this beta's core.
 
 The rows leave room for supports, rafts and brims, and for the print head when models are printed one
 at a time. On a plate that's too full for that, models are 6 mm apart, and what's printed around them
-may meet. Organic supports may still meet on any plate, since they lean out.
+may meet. Organic supports may still meet on any plate, since they lean out, and so may supports and
+rafts of models with points, such as stars.
 
 ### Plan for memory
 
