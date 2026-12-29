@@ -35,7 +35,7 @@ SlicerKitPrusa follows PrusaSlicer's equivalents the same way (its CMake options
 - Never copy code from AGPL sources, including archived iOS ports, into an MPL-2.0 package.
 
 ## Following the engines where they go
-OrcaSlicer 2.5 added an experimental **Design tab**: sketch-first parametric CAD inside the slicer, built on OCCT and the SolveSpace solver (`SLIC3R_CAD`), with the feature recipe stored in the 3MF so a part reopens as an editable model. SlicerKitOrca builds with it off for now. Bringing that kernel to iOS (a roadmap spike) would let apps open and edit the same designs desktop Orca makes. PrusaSlicer 3.0 is the other one to watch: adopt it once it's stable, and check what its libslic3r changes mean for the shim.
+OrcaSlicer 2.5 added an experimental **Design tab**: sketch-first parametric CAD inside the slicer, built on OCCT and the SolveSpace solver (`SLIC3R_CAD`), with the feature recipe stored in the 3MF so a part reopens as an editable model. SlicerKitOrca builds with it off for now. Bringing that kernel to iOS (a roadmap spike) would let apps open and edit the same designs desktop Orca makes. PrusaSlicer 3.0 is the other one to watch: SlicerKitPrusa ships its first beta (3.0.0-beta1), so with each newer version, check what its libslic3r changes mean for the shim.
 
 ## Transfer-ready checklist
 - The core has a neutral name. Engine packages name the engine they wrap (nominative use) and say plainly they're independent, not affiliated with or endorsed by the OrcaSlicer project or Prusa Research. Check Prusa Research's trademark guidance before publishing SlicerKitPrusa; rename if a project objects.

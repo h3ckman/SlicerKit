@@ -8,7 +8,7 @@ How SlicerKit fits with the Thingforge app and our OrcaSlicer fork: [Thingforge 
 SlicerKit aims to be *the* way Apple-platform apps slice, and later Android and the web too. That's a big goal, so it moves in gated steps and each one ships something usable:
 
 1. **0.1.0: one engine, done properly.** OrcaSlicer on iPhone, iPad and Mac, Apple-style API, tests, docs, sample app, and a public scoreboard of each engine's results.
-2. **0.8.0, next: a second engine.** PrusaSlicer, as a beta, so apps can offer a choice.
+2. **0.8.0: a second engine.** PrusaSlicer, as a beta, so apps can offer a choice. Next for it: a slice on a real iPhone or iPad, and a print.
 3. **Right after 0.1.0: more reach.** The same engines for Android (an AAR with a Kotlin API on Maven Central) and the web (WebAssembly with a JS/TS API on npm); our fork publishes the raw cores ([`docs/engines.md`](docs/engines.md) › *Packaging per platform*).
 4. **Our own engine,** written from scratch in Rust, AGPL-3.0 or a commercial licence ([`docs/native-engine.md`](docs/native-engine.md)): starting now, in parallel; the default engine for supported plates as soon as its everyday milestone lands, with OrcaSlicer as the fallback.
 
@@ -50,7 +50,7 @@ print(file.estimate.duration, file.layerCount)
 |---|---|---|---|
 | `SlicerKit`, `GCodeKit`, `GCodeKitUI` | None (API, G-code parsing and preview) | MPL-2.0 | Working: `GCodeKitUI`'s `GCodePreview` since 2026-12-10 (the wgpu renderer by default since 2026-12-11, Metal as the fallback; from Sampo3D, a declared dependency since 0.3.0, at 0.11.0 since 0.6.0) |
 | `SlicerKitOrca` | OrcaSlicer 2.5.x | AGPL-3.0 | Released, since 0.1.0 (2026-12-11) |
-| `SlicerKitPrusa` | PrusaSlicer 3.0.0-beta1 | AGPL-3.0 | A beta, working on the simulator and the Mac; its first release is next, in 0.8.0 |
+| `SlicerKitPrusa` | PrusaSlicer 3.0.0-beta1 | AGPL-3.0 | Released as a beta, since 0.8.0 (2026-12-29): tested on the simulator and the Mac; nobody has sliced with it on an iPhone or an iPad yet, or printed from it |
 | `SlicerKitNative` | Our own, in Rust | AGPL-3.0 or commercial | Starting now; default for supported plates from N1, with a G-code guard and Orca as fallback; contributions take the CLA |
 
 Apps take on the license of the engines they link. The core contains no engine code. License files: [`LICENSE`](LICENSE) (MPL-2.0) at the root, and `LICENSE` (AGPL-3.0) in each engine folder. Each engine binary carries its third-party notices ([`engines/orca/NOTICE.md`](engines/orca/NOTICE.md), [`engines/prusa/NOTICE.md`](engines/prusa/NOTICE.md)); apps pass them on, and `SlicerKitOrcaLicenses.notices()` and `SlicerKitPrusaLicenses.notices()` give an app each one with its text, offline. MPL-2.0 lets any app use the core and GCodeKit, closed apps included; changes to these files are shared back.

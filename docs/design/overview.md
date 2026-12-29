@@ -3,7 +3,7 @@
 _Status: proposed, revision 3 (2026-12-09, later). Decisions referenced as SK-xx live in `../decisions/README.md`. Rev 3: SlicerKit becomes the engine-neutral core, and each slicer is its own engine package (SK-19); the core license is proposed as MPL-2.0 (SK-20, needs Alex); the core stays portable (SK-25); publishing 0.1.0 is the gate for Forge's slicing work (SK-26)._
 
 ## Goals
-- Slice STL/3MF/OBJ models into G-code **on iPhone and iPad** (Mac next, visionOS later), from Swift, with **any slicer engine that implements SlicerKit's engine ABI**: OrcaSlicer first, PrusaSlicer second (`../engines.md`).
+- Slice STL/3MF/OBJ models into G-code **on iPhone and iPad** (on the Mac with PrusaSlicer's engine only so far, visionOS later), from Swift, with **any slicer engine that implements SlicerKit's engine ABI**: OrcaSlicer first, PrusaSlicer second (`../engines.md`).
 - An API that feels like an Apple framework (`../conventions/kit.md`, SK-15): an availability check, a `SlicingSession` modeled on RealityKit's `PhotogrammetrySession`, value types, async sequences, Foundation `Progress`.
 - Apps add SlicerKit plus the engine packages they want, and get prebuilt binaries: no C++ toolchain, header paths, or compiler defines on their side.
 - Engines are interchangeable: one session API, a short list of **common settings** that mean the same thing in every engine, each engine's **settings schema** for everything else, and declared **capabilities**.

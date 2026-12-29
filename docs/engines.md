@@ -21,8 +21,8 @@ It works like database drivers. In Java, apps code against JDBC's interfaces and
 ## Official engines
 | Engine | Package | License | Upstream | Status |
 |---|---|---|---|---|
-| OrcaSlicer | `SlicerKitOrca` | AGPL-3.0 | OrcaSlicer/OrcaSlicer 2.5.4, built from the fork h3ckman/OrcaCore (2.4.2 was first light) | M0: slices on the simulator through SlicerKit's Swift API |
-| PrusaSlicer | `SlicerKitPrusa` | AGPL-3.0 | prusa3d/PrusaSlicer 3.0 (3.0.0-beta1), built from the fork [h3ckman/PrusaCore](https://github.com/h3ckman/PrusaCore) | M2: slices on the simulator and the Mac, and matches PrusaSlicer's own app ([`engines/prusa-build-notes.md`](engines/prusa-build-notes.md)); not released yet ([plan](https://github.com/h3ckman/forge/blob/main/docs/plans/prusacore.md)) |
+| OrcaSlicer | `SlicerKitOrca` | AGPL-3.0 | OrcaSlicer/OrcaSlicer 2.5.4, built from the fork h3ckman/OrcaCore (2.4.2 was first light) | Released, since 0.1.0 (2026-12-11) |
+| PrusaSlicer | `SlicerKitPrusa` | AGPL-3.0 | prusa3d/PrusaSlicer 3.0 (3.0.0-beta1), built from the fork [h3ckman/PrusaCore](https://github.com/h3ckman/PrusaCore) | M2: released as a beta, since 0.8.0 (2026-12-29); slices on the simulator and the Mac, and matches PrusaSlicer's own app ([`engines/prusa-build-notes.md`](engines/prusa-build-notes.md)); nobody has sliced with it on an iPhone or an iPad yet, or printed from it ([plan](https://github.com/h3ckman/forge/blob/main/docs/plans/prusacore.md)) |
 | Ours (`engines/native`) | `SlicerKitNative` (planned) | AGPL-3.0 or commercial | None: written from scratch in Rust (`native-engine.md`, SK-29) | N0: walls-only and spiral vase through `sk_engine.h` on macOS (`sk_native_engine`); not a product yet |
 
 Both descend from Slic3r: OrcaSlicer forked Bambu Studio, which forked PrusaSlicer. They share the pipeline and threading model but differ in setting names, profile formats, defaults, and features. That's what makes offering both worthwhile (and comparing them side by side).
@@ -57,7 +57,7 @@ flowchart TB
 The engine's C++ shim does the engine-specific work (settings schema export, profile resolution, slicing, statistics). The Swift adapter in each engine package is a few lines: it hands SlicerKit the entry point and the bundled resources. SlicerKit's own Swift code drives every native engine through the same table. Engine-specific logic lives in C++ inside the engine so Android and the web can reuse it later; SlicerKit doesn't reimplement it in Swift.
 
 ## The contract (ABI v1)
-The header is [`abi/sk_engine.h`](../../abi/sk_engine.h). It's the same on every platform: iOS today, macOS next, Android and the web right after 0.1.0 (Forge D-40). An engine's shim is portable C++ written once against it; only the packaging differs per platform (*Packaging per platform* below). In short:
+The header is [`abi/sk_engine.h`](../../abi/sk_engine.h). It's the same on every platform: iOS and macOS today (of the released engines, only PrusaSlicer's runs on the Mac), Android and the web right after 0.1.0 (Forge D-40). An engine's shim is portable C++ written once against it; only the packaging differs per platform (*Packaging per platform* below). In short:
 - **One exported function per engine**, named for it (`sk_orca_engine`, `sk_prusa_engine`), returning a table of function pointers for a requested ABI major version. Everything else in the binary is hidden, so two forks of libslic3r (same C++ symbols) can coexist in one app (SK-22).
 - **Plain C at the boundary:** integers, UTF-8 strings, JSON documents for anything structured, float/index buffers for in-memory meshes, opaque handles (`sk_engine`, `sk_job`).
 - **Ownership:** strings an engine returns stay valid until the next call on the same object or its destruction; callers copy what they keep.
