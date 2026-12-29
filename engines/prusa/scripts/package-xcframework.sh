@@ -26,7 +26,7 @@ for slice in ios ios-simulator macos; do
     fi
 done
 
-rm -rf "$XCFW" "$ZIP"
+rm -rf "$XCFW" "$ZIP" "$ZIP.sha256"
 xcodebuild -create-xcframework "${ARGS[@]}" -output "$XCFW"
 # xcodebuild can print an error and still exit 0, so check the result.
 [ -f "$XCFW/Info.plist" ] || { echo "The XCFramework was not created." >&2; exit 1; }
@@ -37,6 +37,20 @@ if [ -n "${SK_SIGN_IDENTITY:-}" ]; then
 fi
 
 (cd "$BUILD" && ditto -c -k --keepParent PrusaEngineCore.xcframework PrusaEngineCore.xcframework.zip)
+# Everyone can read a published engine, so no file in it may name a folder of the Mac that built it
+# (its path has the account's name). And the zip has no side files (._name), which hold a file's
+# macOS attributes: SwiftPM leaves them in the framework, whose signature is broken then.
+# grep exits with 1 when it finds nothing.
+CHECKOUT="$(cd "$BUILD/../../.." && pwd)"
+named="$(grep -rlaF -e "/Users/" -e "$CHECKOUT/" "$XCFW")" || [ $? -eq 1 ]
+side_files="$(unzip -Z1 "$ZIP" | grep -cE '(^|/)\._')" || [ $? -eq 1 ]
+[ -z "$named" ] || printf 'These files name a folder of this Mac:\n%s\n' "$named" >&2
+[ "$side_files" -eq 0 ] || echo "The zip has $side_files side files (._name), and should have none." >&2
+if [ -n "$named" ] || [ "$side_files" -ne 0 ]; then
+    rm "$ZIP"
+    exit 1
+fi
+
 # SwiftPM's binaryTarget checksum is the SHA-256 of the zip.
 CHECKSUM=$(shasum -a 256 "$ZIP" | cut -d' ' -f1)
 echo "$CHECKSUM" > "$ZIP.sha256"
