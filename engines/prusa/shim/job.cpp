@@ -640,6 +640,13 @@ static double turn_after(const Polygon &loop, size_t index) {
     return std::atan2(in.x() * out.y() - in.y() * out.x(), in.dot(out));
 }
 
+/// The points where a loop turns. Many meshes have others too, along straight sides.
+static size_t bends(const Polygon &loop) {
+    size_t count = 0;
+    for (size_t index = 0; index < loop.points.size(); ++index) count += std::abs(turn_after(loop, index)) > 0.001;
+    return count;
+}
+
 /// How many corners PrusaSlicer leaves in an outline. It smooths outlines, so a smooth part has about
 /// one corner per millimeter, however fine its triangles are, and a small hole has as many as keep it
 /// within the tolerance.
@@ -685,10 +692,9 @@ struct Smoothing {
         // A chord of a circle that's `tolerance` from it is sqrt(8 * radius * tolerance) long. The walls
         // around a small hole are longer than its outline. Those in a small pin are shorter, and take less.
         const double as_circle = is_hole ? std::sqrt(2 * M_PI * length / (8 * std::max(tolerance, 0.004))) : 0;
-        // Points along a hole's straight side aren't corners. Many meshes have some. In a part's own
-        // outline they count, since the fit was made with them.
-        size_t turns = is_hole ? 0 : loop.points.size();
-        for (size_t index = 0; is_hole && index < loop.points.size(); ++index) turns += std::abs(turn_after(loop, index)) > 0.001;
+        // Points along a hole's straight side aren't corners. In a part's own outline they count, since
+        // the fit was made with them.
+        const size_t turns = is_hole ? bends(loop) : loop.points.size();
         return std::min(double(turns), std::max(length * per_millimeter, as_circle));
     }
 };
@@ -1016,7 +1022,12 @@ private:
             const int around_hole = std::min(fit, fitting((std::sqrt((space + open) / share) - std::sqrt(open / share)) / spacing));
             const double own = smoothing.corners(place.contour, length(place.contour), false);
             corners += own;
-            wall_corners += own * fit;
+            // The walls get shorter toward the middle, so in a compact place twice as many fit as on
+            // average. Each one keeps the corners of a round part with few sides. It has no more than a
+            // smooth outline has on the walls' whole length.
+            const int to_middle = fitting(2 * space / (length({place}) * spacing));
+            const double most = smoothing.per_millimeter * length(place.contour) * fit;
+            wall_corners += std::max(own * fit, std::min(double(bends(place.contour)) * to_middle, most));
             walls += length({place}) * fit;
             for (const Polygon &hole : place.holes) {
                 const double of_hole = smoothing.corners(hole, length(hole), true), in_arcs = arcs.corners(hole, around_hole);
@@ -1274,7 +1285,7 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
         // and letters, with 15% on top: at least as much as the highest of the runs measured here, and at
         // most 2.25 times as much where that's over 300 MB. The exceptions, with up to 4 times, are
         // Archimedean chords in thin walls, some signs with many small letters, more walls than fit
-        // around square holes, and many thin fins. It isn't a promise for every part.
+        // around square holes, many thin fins, and cylinders. It isn't a promise for every part.
         // docs/engines/prusa-build-notes.md has the slices, how far their runs were apart, and what isn't
         // counted.
         const double in_corners = (corners * 2200 + wall_corners * 800) * (Smoothing::is_on(number("gcode_resolution")) ? 1 : 1.4);

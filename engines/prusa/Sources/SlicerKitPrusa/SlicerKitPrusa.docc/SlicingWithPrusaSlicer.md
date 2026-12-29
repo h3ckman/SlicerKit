@@ -109,8 +109,8 @@ keeps the whole G-code in memory while it slices, so what makes many moves takes
 These were measured on a Mac. For all slices measured there, the estimate is at least the highest
 of their runs and mostly at most twice that, with room for the difference between runs. An ordinary full
 plate of round parts with organic supports takes 1.4 GB, for instance, and its estimate is 2.0 GB. For
-Archimedean chords in thin walls it's up to 3.8 times too high, and for some signs with many small
-letters up to 2.6 times. The
+Archimedean chords in thin walls it's up to 3.8 times too high, for a heat sink with many thin fins and
+for cylinders up to 3.2 times, and for some signs with many small letters up to 2.6 times. The
 [engine's build notes](https://github.com/h3ckman/SlicerKit/blob/main/docs/engines/prusa-build-notes.md)
 have every slice, and the rarer cases that the estimate gets wrong.
 
