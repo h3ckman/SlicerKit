@@ -97,19 +97,20 @@ keeps the whole G-code in memory while it slices, so what makes many moves takes
 - **Thin walls, or many small parts, at high infill.** Each infill line is about two moves, however
   short it is. At 100%, an open box of 200 mm with 3 mm walls takes 1.7 GB, more than a solid cube of
   the same size.
-- **Many small holes.** Each has walls of its own. A panel of 200 mm that's 4 mm thick takes 3.4 GB with
-  1,600 holes of 2 mm, and one that's 20 mm thick 12.8 GB.
+- **Many small holes,** round or not, as in a ventilation grille. Each has walls of its own, and
+  PrusaSlicer needs much memory to put the lines between them in order. A panel of 200 mm that's 4 mm
+  thick takes 3.4 GB with 1,600 round holes of 2 mm and 3.7 GB with square ones, and one that's 20 mm
+  thick 12.8 GB with round ones.
 - **Ironing of all solid surfaces where layers have no sparse infill,** in thin walls or with infill
   over 95%: PrusaSlicer irons those layers whole. An open box of 100 mm with 1.2 mm walls takes 1.6 GB.
 - **A broad, gentle slope,** where every layer has solid places, and more so with many solid layers
   or ironing. A dome of 150 mm, 30 mm high, takes 0.5 GB, and 1.1 GB with all solid surfaces ironed.
 
-These were measured on a Mac. For nearly all slices measured there, the estimate is at least the highest
+These were measured on a Mac. For all slices measured there, the estimate is at least the highest
 of their runs and mostly at most twice that, with room for the difference between runs. An ordinary full
 plate of round parts with organic supports takes 1.4 GB, for instance, and its estimate is 2.0 GB. For
 Archimedean chords in thin walls it's up to 3.8 times too high, and for some signs with many small
-letters up to 2.6 times. For many small square holes, as in a ventilation grille, it's far too low: a
-panel with 1,600 of them takes 3.7 GB, and its estimate is 1.0 GB. The
+letters up to 2.6 times. The
 [engine's build notes](https://github.com/h3ckman/SlicerKit/blob/main/docs/engines/prusa-build-notes.md)
 have every slice, and the rarer cases that the estimate gets wrong.
 
