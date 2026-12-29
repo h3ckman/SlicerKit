@@ -228,11 +228,15 @@ def cores(engines, shell):
         shell.run("git", "push", "-q", "origin", f"HEAD:refs/heads/{branch}", cwd=root)
         ending = ("merges it when that passes and the recorded results haven't moved" if engine.merge_new_cores
                   else "writes the result here; a person merges it")
+        by_hand = [] if engine.merge_new_cores else [
+            "", f"First, a person updates what names the core: the engine's rows in `third-party.json`, "
+            f"`engines/{engine.id}/Sources/{engine.product}/LicenseIndex.swift` and `engines/{engine.id}/NOTICE.md`. The engine "
+            "is built, but its license tests fail until then."]
         shell.run("gh", "pr", "create", "--head", branch, "--title", f"Build the {engine.name} engine on {tag}", "--body", "\n".join([
             f"Points `engines/{engine.id}/engine.lock.json` at [{tag}](https://github.com/{fork['repo']}/releases/tag/{tag}) from "
             f"`{fork['branch']}` (`{commit[:10]}`), with the archives' SHA-256. The Weekly workflow builds and tests the engine on "
             f"this branch and {ending}. The next Release then builds the engine on it and attaches it to the SlicerKit release.",
-            "", "## Release note", "```release-note",
+            *by_hand, "", "## Release note", "```release-note",
             f"Under the hood: The {engine.id.capitalize()} engine is built on {tag}.", "```"]))
         # First, so that it's built whatever fails after this: tomorrow's watch leaves an open pull request alone.
         opened.append({"id": engine.id, "branch": branch, "release": tag})
