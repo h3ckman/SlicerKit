@@ -41,8 +41,8 @@
   },
   "binary": {
     "revision": 7,
-    "release": "0.7.0",
-    "url": "https://github.com/h3ckman/SlicerKit/releases/download/0.7.0/OrcaEngineCore.xcframework.zip",
+    "release": "0.8.0",
+    "url": "https://github.com/h3ckman/SlicerKit/releases/download/0.8.0/OrcaEngineCore.xcframework.zip",
     "checksum": "b80b9aa9d8936280ac957d9875bdfb7070db4d00d626fffc36ae3863f6ce8505",
     "inputs_hash": "7c2e5a8b173ba21718cca8382f542709aa2436aa39fb4fa928597c2d24b5ad5f"
   }

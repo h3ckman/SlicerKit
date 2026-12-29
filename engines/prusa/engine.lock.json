@@ -40,10 +40,10 @@
     }
   },
   "binary": {
-    "revision": 0,
-    "release": null,
-    "url": null,
-    "checksum": null,
-    "inputs_hash": null
+    "revision": 1,
+    "release": "0.8.0",
+    "url": "https://github.com/h3ckman/SlicerKit/releases/download/0.8.0/PrusaEngineCore.xcframework.zip",
+    "checksum": "821ab634a216ac0c8f4266c109ac498f8965112f5bcc0a58dcc7fe034871c266",
+    "inputs_hash": "e0588b709792ef0ea0233cdaab0fdd165d56065c29cac3b105140277a16ff8ae"
   }
 }
