@@ -93,7 +93,7 @@ Alongside M1–M2; never blocks a release.
 - [ ] 3MF import; per-object overrides; support options as capabilities
 - [ ] Re-slice after a settings change reuses finished steps where libslic3r allows
 - [ ] Performance budgets checked on the floor device (iPhone 15 Pro) and an M-series iPad; tune `estimate()` and the triangle budget
-- [ ] **G2, with Alex's OK:** SlicerKitPrusa `0.1.0`
+- [ ] **G2, with Alex's OK:** SlicerKit `0.8.0`, the first release with SlicerKitPrusa
 
 ## M3: Polish and reach (M)
 - [ ] DocC tutorial (step by step, Apple style)
