@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 """What the workflows decide about engines: python3 -m unittest discover -s scripts/ci/tests"""
+import ast
 import http.client
 import json
 import re
@@ -342,6 +343,20 @@ class SiteTests(RepositoryTest):
     def test_this_repositorys_page_has_the_marker(self):
         page = (ROOT / ".github/pages/index.html").read_text(encoding="utf-8")
         self.assertIn("SlicerKitOrca", engines.site_index(page, engines.load(ROOT)))
+
+
+class MacPythonTests(unittest.TestCase):
+    """apple.yml's core runs engines.py on Alex's Mac with the Python that macOS has, 3.9."""
+    script = ROOT / "scripts/ci/engines.py"
+
+    def test_engines_py_is_python_3_9(self):
+        ast.parse(self.script.read_text(encoding="utf-8"), str(self.script), feature_version=(3, 9))
+
+    # The parser of a newer Python lets some newer syntax pass, and knows nothing of newer functions.
+    @unittest.skipUnless(sys.platform == "darwin", "needs macOS's own Python")
+    def test_cores_command_runs_with_macos_python(self):
+        done = subprocess.run(["/usr/bin/python3", str(self.script), "skip-mac-tests"], capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stdout), (0, engines.skip_mac_tests(engines.load(ROOT)) + "\n"), done.stderr)
 
 
 if __name__ == "__main__":
