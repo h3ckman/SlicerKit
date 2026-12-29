@@ -90,8 +90,8 @@ keeps the whole G-code in memory while it slices, so what makes many moves takes
   infill, 2.5 GB with honeycomb and 8.8 GB with gyroid, too much for a phone.
 - **Dense infill whose lines cross in three directions** (triangles, cubic, stars). At 100%, the same
   cube takes 2.9 GB with triangles and 0.7 GB with plain lines.
-- **A rough surface,** as on a 3D scan. A rough ball of 100 mm takes two to three times as much as a
-  smooth one, and 2.8 GB in layers of 0.1 mm.
+- **A rough surface,** as on a 3D scan. A rough ball of 100 mm takes about twice as much as a smooth
+  one, and 2.8 GB in layers of 0.1 mm.
 - **Supports under a large area,** organic ones or with the honeycomb pattern: a top of 180 mm on a
   thin leg, 200 mm high, takes 1.9 or 2.2 GB. With the usual lines it takes 0.2 GB.
 - **Fuzzy skin, and scarf seams along whole walls.** On the cube of 200 mm, fuzzy skin takes 0.8 GB
@@ -108,12 +108,13 @@ keeps the whole G-code in memory while it slices, so what makes many moves takes
 - **A broad, gentle slope,** where every layer has solid places, and more so with many solid layers
   or ironing. A dome of 150 mm, 30 mm high, takes 0.4 GB, and 0.8 GB with all solid surfaces ironed.
 
-These were measured on a Mac. For all slices measured there, the estimate is at least the highest
-of their runs and mostly at most twice that, with room for the difference between runs. An ordinary full
-plate of round parts with organic supports takes 1.0 GB, for instance, and its estimate is 1.6 GB. For
-dense honeycomb in thin walls it's up to 3.5 times too high, for a heat sink with many thin fins and for
-many walls around square holes up to 3.2 times, and for cylinders with many walls, some signs with many
-small letters and some thin panels with many holes up to 2.8 times. The
+These were measured on a Mac. For all slices measured there, the estimate is at least the highest of
+their runs and mostly at most twice that. Most of them ran only once, so one may take more another
+time, and no phone has confirmed the numbers yet. An ordinary full plate of round parts with organic
+supports takes 1.0 GB, for instance, and its estimate is 1.6 GB. For dense honeycomb in thin walls
+it's up to 3.5 times too high, for a heat sink with many thin fins and for many walls around square
+holes up to 3.2 times, and for cylinders with many walls, some signs with many small letters and some
+thin panels with many holes up to 2.8 times. The
 [engine's build notes](https://github.com/h3ckman/SlicerKit/blob/main/docs/engines/prusa-build-notes.md)
 have every slice, and the rarer cases that the estimate gets wrong.
 

@@ -26,7 +26,7 @@ Nothing guarantees that a phone slices every model well. Modern Apple chips are 
    Reading a very large model file can't be cancelled: the slice stops right after it.
 6. **Bigger jobs elsewhere, optionally.** Apps can send a job that won't fit to desktop OrcaSlicer on a Mac. It's the app's choice; SlicerKit never uploads anything.
 
-**PrusaSlicer's estimate, checked** on a Mac with six threads (2026-12-29), for a CORE One with its default profiles. It's at least the highest of the runs measured here, and mostly at most twice that. It isn't a promise for every plate, and a plate that's over by its estimate may still fit. No phone has confirmed it yet, and [`engines/prusa-build-notes.md`](engines/prusa-build-notes.md) has all the slices that it's fitted to, how far their runs were apart, and what it doesn't count; these are some of them.
+**PrusaSlicer's estimate, checked** on a Mac with six threads (2026-12-29), for a CORE One with its default profiles. It's at least the highest of the runs measured here, and mostly at most twice that. 223 of the 368 slices ran only once, so one of them may take more another time. It isn't a promise for every plate, and a plate that's over by its estimate may still fit. No phone has confirmed it yet, and [`engines/prusa-build-notes.md`](engines/prusa-build-notes.md) has all the slices that it's fitted to, how far their runs were apart, and what it doesn't count; these are some of them.
 
 | Plate | Takes | Estimate |
 |---|---|---|
@@ -44,7 +44,7 @@ Nothing guarantees that a phone slices every model well. Modern Apple chips are 
 | Gyroid infill at 15%: a 100 mm cube | 1,223 MB | 1,508 MB |
 | Gyroid infill at 15%: a 200 mm cube, too much for a phone | 8,805 MB | 10,629 MB |
 
-A cancel takes effect within half a second, also late: on the full plate at most 0.45 s, while the G-code is prepared, and mostly under 0.01 s, with or without large pictures.
+A cancel takes effect within a quarter of a second, also late: on the full plate at most 0.22 s, while the G-code is prepared, and half of the time within about 0.01 s (2026-12-29, at more than 60 moments of the slice, twice). Pictures are drawn first, and a cancel waits until they're done: up to 0.8 s with twelve of 900 pixels.
 
 ## G-code preview
 Parsing and previewing grow with the move count, not the model. GCodeKit keeps about 40 bytes per move. GCodePreview uploads 28 bytes per move to the GPU once, and scrubbing, recoloring and orbiting never add more. A 1.3-million-move plate needs about 90 MB in all, a 4.8-million-move plate about 320 MB. Loading a file can be cancelled. RealityKit's `LowLevelMesh` would need 472 bytes per move, 1.9 GB for the larger plate (SK-31, `benchmarks.md`).
