@@ -44,7 +44,8 @@ fi
 # grep exits with 1 when it finds nothing.
 CHECKOUT="$(cd "$BUILD/../../.." && pwd)"
 named="$(grep -rlaF -e "/Users/" -e "$CHECKOUT/" "$XCFW")" || [ $? -eq 1 ]
-side_files="$(unzip -Z1 "$ZIP" | grep -cE '(^|/)\._')" || [ $? -eq 1 ]
+entries="$(unzip -Z1 "$ZIP")" || { echo "The zip can't be read, so it can't be checked." >&2; rm -f "$ZIP"; exit 1; }
+side_files="$(grep -cE '(^|/)\._' <<< "$entries")" || [ $? -eq 1 ]
 [ -z "$named" ] || printf 'These files name a folder of this Mac:\n%s\n' "$named" >&2
 [ "$side_files" -eq 0 ] || echo "The zip has $side_files side files (._name), and should have none." >&2
 if [ -n "$named" ] || [ "$side_files" -ne 0 ]; then
