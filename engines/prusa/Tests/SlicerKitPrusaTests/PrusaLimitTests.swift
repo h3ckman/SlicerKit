@@ -56,15 +56,24 @@ struct PrusaLimitTests {
         throw CancellationError()
     }
 
-    @Test("A slice stops while PrusaSlicer writes the G-code when that couldn't take as much again")
-    func noRoomToDouble() async throws {
-        // 200 MB is above the floor, but not enough to take 200 MB again.
+    @Test("A slice stops while PrusaSlicer writes the G-code when that couldn't take 0.6 times as much again")
+    func noRoomForMore() async throws {
+        // 200 MB is above the floor, but not enough to take 120 MB more.
         let outcome = try await slice(Memory(400, to: 200, from: 0.9, pace: 0.5))
         guard case .insufficientMemory = outcome.error else {
             Issue.record("expected insufficientMemory, got \(String(describing: outcome.error))")
             return
         }
         #expect(outcome.isCancelled)
+    }
+
+    @Test("A slice goes on when there's room for 0.6 times as much again, though not for all of it")
+    func roomForMore() async throws {
+        // 200 MB more would leave 80 of the 280, and 120 MB more leave 160.
+        let memory = Memory(480, to: 280, from: 0.9, pace: 0.5)
+        let outcome = try await slice(memory)
+        #expect(outcome == (nil, false))
+        #expect(memory.isAtItsEnd)
     }
 
     @Test("What a slice takes before the G-code doesn't count for it")
