@@ -3,12 +3,12 @@
 SlicerKit follows [Semantic Versioning](https://semver.org); while it's 0.x, a breaking change
 bumps the minor version. Each engine package notes its engine version and binary revision.
 
-## Next
+## Unreleased
 
 A second slicer: PrusaSlicer, beside OrcaSlicer and through the same calls. **It's a beta:** the engine is PrusaSlicer 3.0.0-beta1. It has been tested in the iOS Simulator and on the Mac, against PrusaSlicer's own app. Nobody has sliced with it on an iPhone or an iPad yet, and nobody has printed from it. Tell the people who use your app; `descriptor.isPrerelease` is `true` for it.
 
 ### Breaking
-No call was removed or renamed. One thing changes for every app, also for one that stays with OrcaSlicer:
+No call was removed or renamed. One thing changes for every app since 0.8.0, also for one that stays with OrcaSlicer:
 - **Xcode downloads both slicers with the package**, about 30 MB more. Swift packages fetch all of a package's binaries, whichever product an app uses. Your app doesn't grow: it holds only the slicers that you link. ([#159](https://github.com/h3ckman/SlicerKit/issues/159))
 
 ### Added

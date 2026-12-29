@@ -160,21 +160,23 @@ Checks for capabilities an engine doesn't claim are skipped, not failed. A tiny 
 
 **One standard for every engine (Forge D-41).** The bar is set once, here, and applies to every engine the day it's added: Orca, Prusa, Cura, our own, or anyone's.
 - **No engine ships without passing.** A release of any engine needs a clean report (every check for its claimed capabilities passing, nothing failing), golden tests against its own upstream, and its report on the scoreboard. Our own engine gets no exemption, and Orca none for being first.
-- **Reports go to the scoreboard automatically.** Every engine's CI runs the kit on main and on releases and uploads the report (artifact `scoreboard-results-<id>`), so each new engine shows up beside the others with no extra setup.
+- **Reports go to the scoreboard automatically.** A run that builds an engine runs the kit on it and uploads the report (artifact `scoreboard-results-<id>`). When that run is on `main` with the documentation site, as a release is, the report goes on the scoreboard. So each new engine shows up beside the others with no extra setup.
 - **The bar only rises.** A new check is added to the kit once and applies to every engine at the same time; an engine that fails it is fixed or the check is marked skipped for that engine's version with an issue (`ConformanceSuite.Options.skippedChecks`), never quietly dropped. Skipping one leaves out only what it checks: the schema, the profiles and the configuration to slice with load before the checks, an engine that can't load them fails every check that needs them, and `engine.available` always runs.
 - **Claiming less is honest, not a loophole.** An engine that lacks a capability doesn't claim it; the scoreboard shows what each engine claims and skips, so users compare like with like.
 
 ## Adding an engine
 1. **Check the license.** The app that links the engine takes on its license; say so in the package README.
-2. **Start from an official engine folder** (`engines/orca` is the template): copy it to `engines/<id>/` with a new `engine.lock.json` (`engine` and `upstream` blocks), and add its entry to `engines/engines.json` ([the fields](ci.md#the-list-of-engines)): GitHub's jobs work from that list, so no workflow changes. Outside this repo, vendor `abi/` and keep the same layout.
+2. **Start from an official engine folder** (`engines/orca` is the template): copy it to `engines/<id>/` with a new `engine.lock.json` (`engine` and `upstream` blocks). Outside this repo, vendor `abi/` and keep the same layout.
 3. **Fork the upstream and add a core-only build** to its own build system, with its GUI, networking, and OpenGL off, for each platform the engine ships on; one commit per topic on `core/<tag>`.
 4. **Write the shim** (`shim/*.cpp`) implementing `sk_engine.h`: schema export from the engine's option registry, profile catalog and resolution, jobs, cancel, statistics. Export only `sk_<engine>_engine`.
 5. **Package** with a CMake project in `shim/` that includes the fork's build and links the shim into a dynamic framework, with the entry header and a framework module map (`shim/include/`); then an XCFramework.
 6. **Write the Swift adapter** (`engines/<id>/Sources/SlicerKit<Engine>/`) and add its products to the root `Package.swift`: a type conforming to `SlicingEngine` that passes the entry point and the bundled profiles.
 7. **Run the conformance kit**, then golden tests against the upstream desktop CLI of the same version.
 8. **Benchmark** on the floor device; add the numbers to SlicerKit's `docs/benchmarks.md`.
-9. **Prove it on GitHub:** `gh workflow run apple.yml --ref <branch> -f engines=<id>` builds and tests it. The next release publishes it, and the daily watch follows its slicer and its fork from then on ([`ci.md`](ci.md)).
-10. **Open a PR to SlicerKit**: add the engine folder here, or, for an engine kept in its own repo, list it in this page's table.
+9. **Put it on GitHub's list,** once the steps above work on your Mac: its entry in `engines/engines.json` ([the fields](ci.md#the-list-of-engines)), with `"in_releases": false`. GitHub's jobs work from that list, so no workflow changes. They also read the lock file's `fork` block with a published core, and its `binary` block, with `"revision": 0` and `null` for the rest. Add the engine to the two tests in `scripts/ci/tests/test_engines.py` that name every engine (`ListTests`), then run them ([`ci.md`](ci.md)).
+10. **Prove it on GitHub:** `gh workflow run apple.yml --ref <branch> -f engines=<id>` builds and tests it.
+11. **Open a PR to SlicerKit**: add the engine folder here, or, for an engine kept in its own repo, list it in this page's table. Once it's merged, the daily watch follows its slicer and its fork, and still no release has it.
+12. **Let it into releases** when it meets the standard above, in a change of its own: `"in_releases": true`. The next release builds and publishes it. Nothing else does, so an engine that isn't finished can't get out.
 
 ## Engines we know about
 | Engine | Family | License | Fit |
