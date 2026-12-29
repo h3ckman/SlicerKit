@@ -764,23 +764,24 @@ extension SlicingSession {
             continuation.yield(cancelled ? .processingCancelled : .processingComplete)
         }
 
-        /// Parses G-code on this thread (GCodeKit's reader is async), cancellable with the session.
+        /// Parses G-code on this thread (GCodeKit's reader is async), cancellable with the session. After a
+        /// cancel it doesn't begin: the reader looks for one only once in a megabyte.
         private func parse(_ url: URL) -> Swift.Result<GCodeDocument, any Swift.Error> {
             let box = LockedValue<Swift.Result<GCodeDocument, any Swift.Error>?>(nil)
             let done = DispatchSemaphore(value: 0)
-            let task = Task.detached {
-                do {
-                    _ = box.exchange(.success(try await GCodeDocument(contentsOf: url)))
-                } catch {
-                    _ = box.exchange(.failure(error))
+            let begins = locked {
+                guard cancelRequest == nil else { return false }
+                currentParse = Task.detached {
+                    do {
+                        _ = box.exchange(.success(try await GCodeDocument(contentsOf: url)))
+                    } catch {
+                        _ = box.exchange(.failure(error))
+                    }
+                    done.signal()
                 }
-                done.signal()
+                return true
             }
-            let cancelled = locked {
-                currentParse = task
-                return cancelRequest != nil
-            }
-            if cancelled { task.cancel() }
+            guard begins else { return .failure(CancellationError()) }
             done.wait()
             locked { currentParse = nil }
             return box.exchange(nil) ?? .failure(CancellationError())
