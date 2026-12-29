@@ -72,6 +72,8 @@ private let scarf: [SettingKey: String] = [
 private let ironed: [SettingKey: String] = ["ironing": "1", "ironing_type": "solid"]
 private let hilbert: [SettingKey: String] = ["top_fill_pattern": "hilbertcurve", "bottom_fill_pattern": "hilbertcurve"]
 
+/// Lines back and forth on tops and bottoms, instead of all in one direction as in the profiles.
+private let plainTops: [SettingKey: String] = ["top_fill_pattern": "rectilinear", "bottom_fill_pattern": "rectilinear"]
 /// PrusaSlicer turns every outline outward, so holes and cavities are solid in the slice.
 private let closed: [SettingKey: String] = ["slicing_mode": "close_holes"]
 private let thick: [SettingKey: String] = ["top_solid_layers": "12", "bottom_solid_layers": "12"]
@@ -88,7 +90,7 @@ private func + (settings: [SettingKey: String], more: [SettingKey: String]) -> [
 /// each slice's runs.
 private let measured: [Slice] = [
     // Small holes, pins and letters
-    Slice(.panel(.holes, across: 40, height: 4), 200, takes: 3408), Slice(.panel(.holes, across: 20, height: 4), 200, takes: 742),
+    Slice(.panel(.holes, across: 40, height: 4), 200, takes: 3408), Slice(.panel(.holes, across: 20, height: 4), 200, takes: 747),
     Slice(.panel(.pins, across: 40, height: 8), 200, takes: 1369), Slice(.panel(.letters, across: 20, height: 4), 200, takes: 752),
     Slice(.panel(.letters, across: 40, height: 4), 200, takes: 2693), Slice(.panel(.holes, across: 4, height: 4), 20, copies: 64, takes: 1100),
     Slice(.panel(.holes, across: 40, height: 4), 200, solid("rectilinear"), takes: 3366),
@@ -101,6 +103,10 @@ private let measured: [Slice] = [
     Slice(.panel(.holes, across: 10, height: 100), 50, takes: 3044), Slice(.scan(rings: 100), 40, copies: 9, takes: 1330),
     Slice(.panel(.holes, across: 20, height: 4), 200, ["gcode_resolution": "0"], takes: 903),
     Slice(.panel(.slots, across: 40, height: 4), 200, takes: 451),
+    Slice(.panel(.squares, across: 40, height: 4), 200, takes: 3655), Slice(.panel(.squares, across: 30, height: 4), 200, takes: 1273),
+    Slice(.panel(.squares, across: 20, height: 4), 200, takes: 597), Slice(.panel(.squares, across: 40, height: 1), 200, takes: 2619),
+    Slice(.panel(.holes, across: 40, height: 1), 200, takes: 1484),
+    Slice(.panel(.squares, across: 40, height: 4), 200, plainTops, takes: 2440), Slice(.panel(.squares, across: 40, height: 1), 200, plainTops, takes: 918),
     Slice(.ball(rings: 40), 20, takes: 182), Slice(.ball(rings: 40), 50, takes: 257), Slice(.ball(rings: 200), 50, takes: 439),
     Slice(.ball(rings: 500), 50, takes: 817), Slice(.ball(rings: 12), 100, takes: 323), Slice(.ball(rings: 40), 100, takes: 466),
     Slice(.ball(rings: 40), 100, ["perimeters": "6"], takes: 703), Slice(.ball(rings: 200), 100, takes: 756),
@@ -314,6 +320,7 @@ struct PrusaMemoryTests {
         let printers = try await Prusa.library.printers(vendor: "Prusa", model: "CORE One")
         var configuration = try await Prusa.configuration(#require(printers.first { $0.nozzleDiameter == slice.nozzle }))
         configuration.overrides = slice.overrides
+        configuration.maximumThreadCount = 6
         return configuration
     }
 
@@ -462,8 +469,7 @@ struct PrusaMemoryTests {
         let wanted = try #require(Self.wanted), all = measured + tooHigh
         let alike = all.map(\.testDescription).filter { $0.contains(wanted) }.joined(separator: "\n")
         let slice = try #require(all.first { $0.testDescription == wanted }, "No slice is called \"\(wanted)\". Those that have it in their name:\n\(alike)")
-        var configuration = try await configuration(slice)
-        configuration.maximumThreadCount = 6
+        let configuration = try await configuration(slice)
         let model = Plate.Model(mesh: mesh(slice), name: "part", copies: slice.copies)
         let estimate = try await estimate(model, configuration)
         let before = try Footprint.read()
