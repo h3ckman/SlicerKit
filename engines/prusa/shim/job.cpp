@@ -274,7 +274,9 @@ Room room_for(const ConfigPackFDM &config, double nozzle, const Bed &bed) {
 
 // A part from above, with this much around it: its convex hull, with corners that stay corners, as in
 // PrusaSlicer's rafts and supports. PrusaSlicer widens the part's real outline, so the tips of a part that
-// isn't convex, such as a star, reach further than this. The part stands on the bed: what's below it is left out.
+// isn't convex, such as a star, reach further than this. They can meet a neighbor, and on an almost full bed
+// they and the skirt around them can pass its edge. So can organic supports: PrusaSlicer doesn't tell them where
+// the bed ends. The part stands on the bed: what's below it is left out.
 Polygons outline_of(const Copy &copy, double around) {
     const Polygon hull = Algorithms::ModelObject::convex_hull_2d(*copy.object, copy.instance->get_matrix());
     if (around == 0) return {hull};
@@ -296,8 +298,10 @@ Vec2d size_of(const Copy &copy, const Bed &bed, double around) {
     return 2 * half;
 }
 
-// Puts these in rows in the middle of the bed.
+// Puts these in rows in the middle of the bed. Where they were before makes no difference, not even to the last
+// digit of a size, which can decide whether a row is full.
 void place(const std::vector<Copy> &copies, const Bed &bed, const Room &room) {
+    for (const Copy &copy : copies) copy.instance->set_offset(Vec3d(0, 0, copy.instance->get_offset().z()));
     const double gap = room.gap();
     struct Row {
         std::vector<size_t> copies;
@@ -358,7 +362,8 @@ bool fits(const Copy &copy, const Bed &bed) {
 }
 
 // How far the skirt reaches from what it goes around, whose outline is this long: 0 without a skirt, and
-// nothing when it's more than `most`. As in Print::_make_skirt, with the lines that a shortest length adds.
+// nothing when it's more than `most`. As in Print::_make_skirt, with the lines that a shortest length adds. That
+// length counts 5% longer: the real outline is a little shorter than this one, so it may need one line more.
 std::optional<double> skirt_reach(const ConfigPackFDM &config, double nozzle, double length, double most) {
     const auto value = [&](const char *key) { return value_in_slice(config, key); };
     const auto number = [&](const char *key) { return value(key).get<double>(); };
@@ -376,7 +381,7 @@ std::optional<double> skirt_reach(const ConfigPackFDM &config, double nozzle, do
     if (!config.printer.items.opt("use_volumetric_e").get<bool>())
         fed /= std::pow(filament.opt("filament_diameter").get<double>(), 2) * M_PI / 4;
     double middle = number("skirt_distance") - spacing / 2, used = 0;
-    for (int line = 0; line < lines || used < number("min_skirt_length"); ++line) {
+    for (int line = 0; line < lines || used < 1.05 * number("min_skirt_length"); ++line) {
         middle += spacing;
         if (middle > most) return std::nullopt;
         used += (length + 2 * M_PI * middle) * fed;
@@ -388,7 +393,8 @@ std::optional<double> skirt_reach(const ConfigPackFDM &config, double nozzle, do
 // everything, and none of it comes close to what's printed around the other parts, which have a position.
 bool has_room(const std::vector<Copy> &placed, const std::vector<Copy> &others, const ConfigPackFDM &config, double nozzle,
               const Bed &bed, const Room &room) {
-    // First with plain numbers, as fits() does.
+    // First with plain numbers, as fits() does: a gap wider than the bed may be too big for the coordinates.
+    if (room.gap() > bed.contour_aabb_extent().maxCoeff()) return false;
     for (const std::vector<Copy> *copies : {&placed, &others})
         if (!std::all_of(copies->begin(), copies->end(), [&](const Copy &copy) { return fits(copy, bed); })) return false;
     Polygons surroundings, everything, taken;
