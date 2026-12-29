@@ -3,6 +3,31 @@
 SlicerKit follows [Semantic Versioning](https://semver.org); while it's 0.x, a breaking change
 bumps the minor version. Each engine package notes its engine version and binary revision.
 
+## 0.8.0 (not released)
+
+### Breaking
+No call was removed or renamed. These can fail, or fail in another way, where 0.7.0 gave a result:
+- **`carried(to:)` throws `notFound` before a process or a filament is picked, when the new slicer has no printer that fits, or several that fit equally.** Before, it returned a configuration without any profile. Let the person choose from the new library's `printers(vendor:model:)`, or from every printer when that's empty, and carry with the new `carried(to:for:)`. When one printer fits, it's kept now, and what isn't picked stays open. With only a process or only a filament picked, it also throws when the new slicer has none of that kind for the printer. ([#154](https://github.com/h3ckman/SlicerKit/pull/154))
+- **On iPhone and iPad, a slice or a preview stops with `insufficientMemory` before the app reaches its own memory limit**, where the system would close the app. Before, only the device's memory as a whole was watched. OrcaSlicer's slices also stop when their G-code may need more room than there is, so a big plate that would just have fit can stop too. Other slicers have no such forecast. If your app shows this error and its `recoverySuggestion` already, there's nothing to change. ([#157](https://github.com/h3ckman/SlicerKit/issues/157))
+- **`engine(message:)` instead of `unreadableModel` when a slicer's message names no file and several could be meant.** Before, the error named one of them, which could be the wrong one. OrcaSlicer always names the file. ([#155](https://github.com/h3ckman/SlicerKit/issues/155))
+
+### Added
+- `carried(to:for:)` on a configuration moves it to another slicer's printer that the person chose, for when `carried(to:)` finds several that fit equally well. ([#146](https://github.com/h3ckman/SlicerKit/issues/146))
+- `EngineDescriptor.isPrerelease` says whether a slicer is a beta or another early version, so your app can say so. ([#154](https://github.com/h3ckman/SlicerKit/pull/154))
+
+### Changed
+- One slice runs at a time in an app, whichever slicer it's for: a second session's slice waits for its turn, and can be cancelled while it waits. A phone hasn't the memory for two. ([#154](https://github.com/h3ckman/SlicerKit/pull/154))
+- A model without a name, or with nothing to read in it, is "Object" and its number in the G-code ("Object 2"). Before, a slicer could use the file's name. ([#155](https://github.com/h3ckman/SlicerKit/issues/155))
+- `Setting.options` in a settings schema lists each of the slicer's values once. A slicer may give one value several meanings; before, the value was in the list once for each. ([#154](https://github.com/h3ckman/SlicerKit/pull/154))
+- For people who build an engine: the conformance kit's golden comparison also reads the settings that PrusaSlicer writes into its G-code. ([#154](https://github.com/h3ckman/SlicerKit/pull/154))
+- When a person cancels a slice, it ends without `insufficientMemory`, also when the device had just run critically low on memory. Before, the error came too. ([#157](https://github.com/h3ckman/SlicerKit/issues/157))
+
+### Fixed
+- **A model's name can't put a command into the G-code.** A line break in it ended the comment that OrcaSlicer writes the name into, and the printer would run what followed. Every slicer now gets the name on one line, with spaces for line breaks and other control characters. If that makes it the same as another model's, it gets a number: "Bracket (2)". Errors and warnings still list your app's models by the names it set. ([#155](https://github.com/h3ckman/SlicerKit/issues/155))
+- `unreadableModel` names the file that the slicer couldn't read. Before, it could name another one on the plate, when that model's name was part of the slicer's message. ([#155](https://github.com/h3ckman/SlicerKit/issues/155))
+- `insufficientMemory` gives the memory there was when the slice began. Before, it was read after the slice had given its own back, so the reason could say that a slice needs 1 GB and 2 GB is available. The reason (`failureReason`) is now `nil` when the estimate was no more than what was available. ([#157](https://github.com/h3ckman/SlicerKit/issues/157))
+- After your app sets the new slicer's printer itself, `carried(to:)` no longer keeps the old slicer's own settings: it drops them, and its report lists them. ([#146](https://github.com/h3ckman/SlicerKit/issues/146))
+
 ## 0.7.0 (2026-12-27)
 
 ### Breaking
