@@ -94,7 +94,9 @@ When you want progress, stages, warnings, or more than one result, create a
 let session = try SlicingSession(engine: engine, plate: plate, configuration: configuration)
 
 let estimate = try await session.estimate()
-guard estimate.fitsInMemory else { return }
+if !estimate.fitsInMemory {     // a warning: the person may slice anyway
+    guard await confirmSlicingAnyway() else { return }
+}
 
 try session.process(requests: [.gcode(to: outputURL), .preview])
 for try await output in session.outputs {
@@ -118,6 +120,8 @@ for try await output in session.outputs {
     }
 }
 ```
+
+<doc:KeepingMemoryInCheck> says what can happen when the estimate doesn't fit.
 
 The outputs end after ``SlicingSession/Output/processingComplete`` or
 ``SlicingSession/Output/processingCancelled``. Call ``SlicingSession/cancel()`` to stop early;

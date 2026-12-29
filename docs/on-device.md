@@ -12,14 +12,18 @@ Nothing guarantees that a phone slices every model well. Modern Apple chips are 
 - **iOS ends apps that exceed their memory limit** (jetsam), without a catchable error. The limit depends on the device, not just its RAM.
 - **`com.apple.developer.kernel.increased-memory-limit`** raises the limit on some device models. Apple says the app must still behave correctly when the extra memory isn't available, and to call `os_proc_available_memory()` to see how much is left. The entitlement is enabled per App ID in the developer account.
 - **Reported ceilings** (developer forums, not official): about 6 GB per app on iPhones even with more RAM and the entitlement; up to ~15 GB in a development build on an M-series iPad; iPad apps on Apple silicon Macs report 16 GB; visionOS rejects the entitlement.
-- `os_proc_available_memory()` is iOS-only (not macOS) and returns 0 once the app is over its limit.
+- `os_proc_available_memory()` is iOS-only (not macOS) and returns 0 once the app is over its limit, and also in a process that isn't an app.
 
 **Safeguards in SlicerKit**
 1. **Estimate first.** `session.estimate()` counts triangles and objects, applies a per-feature cost model (tree supports, Arachne walls, painted regions) calibrated from device benchmarks, and compares the expected peak with `os_proc_available_memory()`. Apps show the result before slicing a big plate. PrusaSlicer's estimate against what slices took is below.
 2. **Triangle budget.** A 0.4 mm nozzle can't print detail finer than roughly its width, so scans get decimated before slicing (target: a few hundred thousand triangles per object; tune in M2). The budget is a setting, not a hard-coded number.
 3. **Instances, not copies.** Identical objects are sliced once and placed as instances.
 4. **Free early.** Release libslic3r's print and model state before parsing the G-code back; GCodeKit streams the file instead of loading it whole.
-5. **Watch pressure.** A memory-pressure source cancels the slice cleanly with `.insufficientMemory` and a suggestion (decimate, fewer objects, supports off) instead of letting the system end the app.
+5. **Watch the app's limit and the device's memory.** While a slice or a preview runs, SlicerKit cancels it cleanly with `.insufficientMemory` and a suggestion (decimate, fewer objects, supports off) instead of letting the system end the app. It watches two things, since either can run out first:
+   - **The app's own limit,** with `os_proc_available_memory()` every 10 ms. The slice stops when less than 128 MB is left. While OrcaSlicer writes the G-code, it also stops when that couldn't take once more what it has taken so far and leave the 128 MB. OrcaSlicer keeps every move in one list; when the list is full, it moves to a place twice as big, and both are in memory until that's done, which a cancel can't interrupt. The adapter of an engine in this repository can say from when its list grows (`growsListFrom`, which isn't public); OrcaSlicer's does. For every other engine only the 128 MB count. The measurements behind both are on [SlicerKit#157](https://github.com/h3ckman/SlicerKit/issues/157). A slice that waits for its turn isn't watched. No phone has confirmed this yet.
+   - **The device's memory,** with a memory-pressure source, when the system calls it critical.
+
+   Reading a very large model file can't be cancelled: the slice stops right after it.
 6. **Bigger jobs elsewhere, optionally.** Apps can send a job that won't fit to desktop OrcaSlicer on a Mac. It's the app's choice; SlicerKit never uploads anything.
 
 **PrusaSlicer's estimate, checked** on a Mac with six threads (2026-12-28), for a CORE One with its default profiles. It's at least the highest of the runs measured here, and mostly at most twice that. It isn't a promise for every plate, and a plate that's over by its estimate may still fit. No phone has confirmed it yet, and [`engines/prusa-build-notes.md`](engines/prusa-build-notes.md) has all the slices that it's fitted to, how far their runs were apart, and what it doesn't count; these are some of them.

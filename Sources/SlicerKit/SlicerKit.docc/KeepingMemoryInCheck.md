@@ -1,7 +1,7 @@
 # Keeping memory in check
 
-Estimate what a plate needs before slicing it, and let SlicerKit stop a slice cleanly when the
-device runs short of memory.
+Estimate what a plate needs before slicing it, and let SlicerKit stop a slice cleanly when your
+app or the device runs short of memory.
 
 ## Overview
 
@@ -13,7 +13,8 @@ SlicerKit gives you an estimate before you start and a clean way out when memory
 
 ### Estimate before you slice
 
-Call ``SlicingSession/estimate()`` before a big slice and show the result:
+Call ``SlicingSession/estimate()`` before a big slice. When the plate may not fit, warn the person
+and let them choose:
 
 ```swift
 let session = try SlicingSession(engine: engine, plate: plate, configuration: configuration)
@@ -21,11 +22,16 @@ let estimate = try await session.estimate()
 
 if !estimate.fitsInMemory {
     let needed = ByteCountFormatter.string(fromByteCount: estimate.peakMemory, countStyle: .memory)
-    showWarning("This plate needs about \(needed). Try fewer objects or a simplified model.")
-} else {
-    try session.process(requests: [.gcode(to: outputURL)])
+    guard await confirm("This plate may need about \(needed), more than there is. Slice anyway?") else { return }
+    try saveWork()
 }
+try session.process(requests: [.gcode(to: outputURL)])
 ```
+
+Don't refuse the plate: an estimate can be too high for some plates and too low for others. If the
+person slices anyway, the slice may stop with
+``SlicingSession/Error/insufficientMemory(estimated:available:)``, as described below. That isn't a
+guarantee, and the system can still end your app, so save the person's work first.
 
 An ``SlicingSession/Estimate`` counts the plate's triangles (each model once) and the objects
 to print (copies included), and compares the expected peak memory with what the app can still
@@ -45,13 +51,24 @@ the memory.
 let plate = Plate(models: [Plate.Model(url: bracketURL, copies: 6)])
 ```
 
-### Let memory pressure cancel the slice
+### Let SlicerKit stop a slice that runs out of memory
 
-While a slice runs, the session watches for critical memory pressure. When the system reports
-it, the session cancels the slice and reports
-``SlicingSession/Error/insufficientMemory(estimated:available:)`` rather than letting the
-system end your app. The error's `recoverySuggestion` suggests what to try: fewer objects, a
-simplified model, or supports off. You don't need to do anything to turn this on.
+While a slice or a preview runs, the session watches two things:
+
+- **Your app's own memory limit**, on iOS and iPadOS. The session stops the slice when your app
+  comes close to the limit. It also stops one of OrcaSlicer's slices when what its G-code may still
+  take wouldn't fit under the limit. Other engines have no such forecast.
+- **The device's memory**, which can run out before your app reaches its limit. The session stops
+  the slice when the system reports critical memory pressure.
+
+Either way it reports ``SlicingSession/Error/insufficientMemory(estimated:available:)`` rather than
+letting the system end your app. The error's `recoverySuggestion` suggests what to try: fewer
+objects, a simplified model, or supports off. Its `failureReason` compares the estimate with the
+memory there was when the slice began, and is `nil` when that wouldn't explain the error. You don't
+need to do anything to turn this on.
+
+A slice that waits for another one to finish isn't stopped because your app comes close to its
+limit. A Mac has no such limit for an app, so only the device's memory is watched there.
 
 ### Ask for more memory
 

@@ -45,7 +45,9 @@ public struct OrcaSlicerEngine: SlicingEngine {
         let entryPoint: NativeEngine.EntryPoint = { _ in nil }
         let resources: URL? = nil
         #endif
-        native = NativeEngine(entryPoint: entryPoint, resourcesDirectory: resources)
+        // `Print::export_gcode` reports 80%, and `GCode::process_layers` the same for each layer. Supports
+        // and the order of the toolpaths come before, from 70% on.
+        native = NativeEngine(entryPoint: entryPoint, resourcesDirectory: resources, growsListFrom: 0.8)
     }
 
     /// The engine's identity: OrcaSlicer's release, the binary's revision, its license, and
