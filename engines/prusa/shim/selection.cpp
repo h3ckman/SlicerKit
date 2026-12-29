@@ -13,6 +13,7 @@
 #include <fast_float.h>
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cmath>
 #include <optional>
@@ -205,6 +206,15 @@ FlatSettings flat_settings(const json &document) {
         settings[key] = value.get<std::string>();
     }
     return settings;
+}
+
+ConfigValue value_in_slice(const ConfigPackFDM &config, const std::string &key) {
+    // The core goes through its boxes the other way around, and the last one wins.
+    const std::array<const ConfigBox *, 3> exceptions = {&config.filament.at(0), &config.printer, &config.tool.at(0)};
+    for (const ConfigBox *box : exceptions)
+        if (box->overrides.find(key) != nullptr)
+            if (const auto item = box->overrides.get(key)) return item->value();
+    return config.print.items.opt(key).value();
 }
 
 double nozzle_diameter(const Preset::HwPrinterConfig &hardware) {
