@@ -452,7 +452,7 @@ Every pattern in thin walls, and the straight ones in solid and round parts: wha
 PRUSA_MEMORY="1 × box(walls: 1.2), 100.0 mm ironing=1 ironing_type=solid" swift test --skip-build --filter PrusaMemoryTests.takes
 ```
 
-**Under a limit.** While the G-code is written, SlicerKit stops a slice when there isn't room for 0.6 of what the G-code has taken so far once more, and 128 MB. Three heavy plates ran under 16 made-up limits each, from 0.25 to 2.3 times what they take (2026-12-29, on a Mac):
+**Under a limit.** While the G-code is written, SlicerKit stops a slice when there isn't room for 0.6 of what the G-code has taken so far once more, and 128 MB. Three heavy plates ran under 16 made-up limits each, from 0.25 to 2.3 times what they take (2026-12-29, on a Mac). Here, "takes" leaves out what the process held before the slice, so it's lower than in the tables above.
 
 | Plate | Takes | Over its limit | Fits, and is stopped | Goes through |
 |---|---|---|---|---|
@@ -465,6 +465,25 @@ PRUSA_MEMORY="1 × box(walls: 1.2), 100.0 mm ironing=1 ironing_type=solid" swift
 - **Two steps can go over the limit,** since PrusaSlicer doesn't look for a cancel inside them ([PrusaCore#9](https://github.com/h3ckman/PrusaCore/issues/9)). iOS can end the app there. Only the ball did, in five runs at each of the two limits:
   - **Overhanging walls** (`PrintObject::calculate_overhanging_perimeters`), before the G-code: at 666 MB in 4 of 5 runs, by up to 321 MB and for up to 0.57 s.
   - **Seams** (`Seams::Placer::init`), at the start of the G-code: at 1,333 MB in 5 of 5 runs, by up to 105 MB and for up to 0.33 s. They take 200 to 400 MB within about 50 ms.
+
+- **Straight lines and arcs don't go over either.** Three more plates ran under 44 limits, some of them right where a jump would have gone over, and none did. A solid cube of 200 mm (triangles, 2,805 MB) is stopped at 1.05 and 1.15 times what it takes, and goes through from 1.3 times. A smooth cylinder of 150 mm with 99 walls (3,090 to 3,224 MB, 360 sides, made only for these runs) is stopped at 4,650 MB and goes through at 5,115 MB. The solid cube, ironed, ran only under five limits that it doesn't fit.
+
+**Where the 0.6 and the 2 GB in a second come from.** The process's whole footprint, at each of the watch's readings (every 10 ms) from the report of 90% on, for 23 plates in 31 runs (2026-12-29, on a Mac). A jump is a rise faster than 2.5 GB in a second, by more than 60 MB. Its share is what it adds, divided by what the G-code had taken by then, counted from the lowest reading since 90%, as the watch counts:
+
+| Plate | Largest share |
+|---|---|
+| Cube, 200 mm, 3D honeycomb | 0.55 |
+| Cube, 200 mm, solid, ironed | 0.52 |
+| Cube, 200 mm, solid triangles | 0.50 |
+| Open box, 200 mm, 3 mm walls, solid triangles | 0.49 |
+| Cube, 150 mm, gyroid (more arcs than straight lines) | 0.45 |
+| Ball, 80 mm, solid concentric | 0.45 |
+| Cylinders, 60 to 200 mm, up to 99 walls, two of them printed slowly | 0.28 to 0.44 |
+| Other balls, panels with round holes, the rough ball | 0.22 to 0.40 |
+
+- **Between two readings** a jump can be a little higher. By the process's own highest, the largest was 0.58, for 90 MB after the first 156 MB. The 0.6 covers that too.
+- **The level at 90% isn't the right start.** In one of two runs of the 150 mm cylinder with 99 walls, 370 MB from before the G-code went back to the system shortly after 90%. Counted from the level at 90%, the next jump would be 0.76.
+- **The fastest steady growth** was the 200 mm panel's with 1,600 holes: 1.1 to 1.8 GB in a second, over 50 ms each, for a fifth of the time.
 
 To repeat a run, add the limit in megabytes to a slice's description, again one slice at a time. It prints how the slice ended, the most that it took, and when and for how long it was over. The limits were 0.25, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1.05, 1.15, 1.3, 1.5, 1.65, 1.8, 2 and 2.3 times what the plate takes; the cubes are `1 × cube, 150.0 mm fill_pattern=gyroid` and `1 × cube, 200.0 mm fill_pattern=3dhoneycomb`.
 

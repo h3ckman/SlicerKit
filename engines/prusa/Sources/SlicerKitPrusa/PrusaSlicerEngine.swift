@@ -29,8 +29,9 @@ public struct PrusaSlicerEngine: SlicingEngine {
         #endif
         // `Print::process_gcode` reports 90%, before the first move in every kind of slice, and the shim
         // repeats it until the G-code is written. Supports and the skirt come before, at 89% at most.
-        // When its list of moves moves to a bigger place, that takes up to 0.54 of what the G-code has
-        // taken so far, measured on a Mac.
+        // When its list of moves moves to a bigger place, that takes up to 0.55 of what the G-code has
+        // taken so far, measured on a Mac: 0.55 for 3D honeycomb, 0.52 for ironing and 0.50 for solid
+        // layers, which are straight lines, and 0.45 for round walls and infill printed as arcs.
         native = NativeEngine(entryPoint: entryPoint, resourcesDirectory: resources, growsListFrom: 0.9, takesAgain: 0.6)
     }
 
