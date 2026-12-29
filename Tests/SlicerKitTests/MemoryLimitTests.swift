@@ -350,42 +350,87 @@ struct MemoryLimitTests {
         #expect(try await !isWatched(memory))
     }
 
-    /// What the app may still use around `finishing`'s slice.
-    private static let afterTheSlice = Memory(plenty)
+    // MARK: Previews
 
-    /// The test engine, after whose slice memory is low. Never changed once made.
-    nonisolated(unsafe) private static let finishing: OpaquePointer = {
-        let table = UnsafeMutablePointer<sk_engine_vtable>.allocate(capacity: 1)
-        table.initialize(to: sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee)
-        table.pointee.job_destroy = { job in
-            sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee.job_destroy(job)
-            MemoryLimitTests.afterTheSlice.available = 1
-        }
-        return OpaquePointer(table)
-    }()
-
-    @Test("A preview is watched too")
-    func watchesThePreview() async throws {
+    /// A slice and its preview. While the preview is watched, `whilePreviewing` gives what the app may still
+    /// use, in bytes, from the G-code's file. Before that there's plenty.
+    private func sliceAndPreview(_ whilePreviewing: @escaping @Sendable (URL) -> Int64) throws -> SlicingSession {
         let fixture = try Fixture()
-        let session = try SlicingSession(engine: NativeEngine(entryPoint: { _ in MemoryLimitTests.finishing }, resources: .main),
-                                         plate: fixture.plate, configuration: .init(),
-                                         memoryReading: { Self.afterTheSlice.read() })
-        try session.process(requests: [.gcode(to: fixture.folder.appendingPathComponent("limit.gcode")), .preview])
-        var hasGCode = false, error: SlicingSession.Error?
+        let gcode = fixture.folder.appendingPathComponent("limit.gcode")
+        nonisolated(unsafe) var progress: Progress?     // set once, before anything runs
+        let session = try SlicingSession(
+            engine: NativeEngine(entryPoint: { OpaquePointer(sk_test_engine($0)) }, resources: .main),
+            plate: fixture.plate, configuration: .init(),
+            // Each request is 1,000 units, so 2,000 are done when the third begins, and never during the slice.
+            memoryReading: { progress?.completedUnitCount == 2000 ? whilePreviewing(gcode) : Self.plenty })
+        progress = session.progress
+        try session.process(requests: [.gcode(to: gcode), .resolvedSettings, .preview])
+        return session
+    }
+
+    /// How a preview ended, once its slice was done.
+    private func previewOutcome(_ session: SlicingSession) async throws -> (error: (any Error)?, isCancelled: Bool) {
+        var hasGCode = false, error: (any Error)?
         for try await output in session.outputs {
             switch output {
             case .requestComplete(.gcode, _): hasGCode = true
-            case .requestError(.preview, let thrown): error = thrown as? SlicingSession.Error
+            case .requestError(.preview, let thrown): error = thrown
             case .processingComplete, .processingCancelled:
                 #expect(hasGCode)
-                guard case .insufficientMemory = error else {
-                    Issue.record("expected insufficientMemory for the preview, got \(String(describing: error))")
-                    return
-                }
-                return
+                if case .processingCancelled = output { return (error, true) }
+                return (error, false)
             default: continue
             }
         }
+        throw CancellationError()
+    }
+
+    @Test("A preview is watched too")
+    func watchesThePreview() async throws {
+        let outcome = try await previewOutcome(sliceAndPreview { _ in 1 })
+        guard case SlicingSession.Error.insufficientMemory? = outcome.error else {
+            Issue.record("expected insufficientMemory for the preview, got \(String(describing: outcome.error))")
+            return
+        }
+        #expect(outcome.isCancelled)
+    }
+
+    @Test("A preview that's told to stop before it begins doesn't read the G-code")
+    func neverReads() async throws {
+        let outcome = try await previewOutcome(sliceAndPreview { gcode in
+            try? FileManager.default.removeItem(at: gcode)      // so reading it would fail with another error
+            return 1
+        })
+        guard case SlicingSession.Error.insufficientMemory? = outcome.error else {
+            Issue.record("expected insufficientMemory for the preview, got \(String(describing: outcome.error))")
+            return
+        }
+        #expect(outcome.isCancelled)
+    }
+
+    @Test("A preview that's cancelled while it's read stops")
+    func cancelledWhileReading() async throws {
+        // The preview reads from a pipe, which holds it until the cancel is through.
+        let isFirstReading = LockedValue(true), pipe = LockedValue<URL?>(nil), hasPipe = DispatchSemaphore(value: 0)
+        let session = try sliceAndPreview { gcode in
+            if isFirstReading.exchange(false) {
+                try? FileManager.default.removeItem(at: gcode)
+                mkfifo(gcode.path, 0o600)
+                pipe.exchange(gcode)
+                hasPipe.signal()
+            }
+            return Self.plenty
+        }
+        Thread.detachNewThread {
+            hasPipe.wait()
+            guard let url = pipe.exchange(nil), let file = fopen(url.path, "w") else { return }     // waits for the reader
+            session.cancel()
+            fputs("G1 X1 Y1 E1\n", file)
+            fclose(file)
+        }
+        let outcome = try await previewOutcome(session)
+        #expect(outcome.error == nil)
+        #expect(outcome.isCancelled)
     }
 
     // MARK: What a person reads
