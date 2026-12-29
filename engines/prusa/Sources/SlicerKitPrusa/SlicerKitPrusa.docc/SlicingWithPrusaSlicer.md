@@ -77,8 +77,8 @@ starts.
 
 Models load from STL files or come from memory as meshes. A model with a transform is placed where
 the transform puts it, in millimeters relative to the center of the bed, the same in every
-SlicerKit engine. Models without one are set in rows around the middle of the bed: the desktop app's
-arranging isn't in this beta's core.
+SlicerKit engine. Models without one are set in rows around the middle of the bed, with room for their
+supports, raft or brim when the bed has it: the desktop app's arranging isn't in this beta's core.
 
 ### Plan for memory
 

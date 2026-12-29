@@ -112,6 +112,19 @@ struct PrusaSpacingTests {
         #expect(!sliced.file.warnings.contains { $0.code == "toolpath_outside" })
     }
 
+    @Test("A part far bigger than the bed is refused, also with supports", arguments: [Float(5000), 5_000_000])
+    func hugePart(size: Float) async throws {
+        // PrusaSlicer's own coordinates end about 2 m from the corner.
+        let huge = Plate.Model(mesh: Prusa.box([0, 0, 0], [size, size, 2]), name: "huge")
+        let configuration = try await configuration(Prusa.ender(), ["support_material": "everywhere"])
+        do {
+            _ = try await Prusa.slice([huge], configuration)
+            Issue.record("\(size) mm on a 225 mm bed")
+        } catch SlicingSession.Error.outsideBuildVolume(let name) {
+            #expect(name == "huge")
+        }
+    }
+
     @Test("Parts with a position stay there")
     func positions() async throws {
         let sliced = try await Prusa.slice([Prusa.cube(20, name: "left", x: -12), Prusa.cube(20, name: "right", x: 12)],
