@@ -406,7 +406,7 @@
     {
       "id": "prusacore",
       "name": "PrusaCore (PrusaSlicer's slicing core)",
-      "version": "core-v3.0.0-beta1-r1",
+      "version": "core-v3.0.0-beta1-r2",
       "license": "AGPL-3.0-only",
       "kind": "binary",
       "use": "shipped",
@@ -414,8 +414,8 @@
         "SlicerKitPrusa"
       ],
       "lock": "engines/prusa/engine.lock.json",
-      "source": "https://github.com/h3ckman/PrusaCore/releases/tag/core-v3.0.0-beta1-r1",
-      "notes": "The prebuilt core archives engines/prusa/scripts/build-engine.sh downloads (engine.lock.json, fork.core), built from h3ckman/PrusaCore b8f18e84 (PrusaSlicer 3.0.0-beta1) and linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/PrusaSlicer/LICENSE (the GNU AGPL version 3) on 2026-12-28. Its deps/deps-core.cmake builds 27 libraries. Seven of them, CGAL, Eigen, GMP, libjpeg-turbo, libpng, MPFR and Qhull, have no rows yet: their licenses need ids the kit's table doesn't have (h3ckman/forge#412). PrusaSlicer's own sources also have code from web pages, which has no row since it isn't under one license. The pages of three pieces in the engine state no terms: the text formatter, the bitmask class and the polynomial for the arcsine (h3ckman/PrusaCore#4). engines/prusa/NOTICE.md lists all of it with its texts"
+      "source": "https://github.com/h3ckman/PrusaCore/releases/tag/core-v3.0.0-beta1-r2",
+      "notes": "The prebuilt core archives engines/prusa/scripts/build-engine.sh downloads (engine.lock.json, fork.core), built from h3ckman/PrusaCore dcf2f608 (PrusaSlicer 3.0.0-beta1) and linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/PrusaSlicer/LICENSE (the GNU AGPL version 3) on 2026-12-29. Its deps/deps-core.cmake builds 27 libraries. Seven of them, CGAL, Eigen, GMP, libjpeg-turbo, libpng, MPFR and Qhull, have no rows yet: their licenses need ids the kit's table doesn't have (h3ckman/forge#412). PrusaSlicer's own sources also have code from web pages, which has no row since it isn't under one license. The pages of three pieces in the engine state no terms: the text formatter, the bitmask class and the polynomial for the arcsine (h3ckman/PrusaCore#4). engines/prusa/NOTICE.md lists all of it with its texts"
     },
     {
       "id": "prusa-admesh",
@@ -428,7 +428,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/bundled_deps/admesh",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (admesh.txt, GMP/COPYINGv2) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (admesh.txt, GMP/COPYINGv2) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-ankerl-unordered-dense",
@@ -441,7 +441,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/bundled_deps/ankerl",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (ankerl.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (ankerl.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-agg",
@@ -454,7 +454,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/bundled_deps/agg/agg",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (agg/copying) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1. Its copying file also offers Anti-Grain Geometry's own public license, which has no SPDX id"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (agg/copying) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2. Its copying file also offers Anti-Grain Geometry's own public license, which has no SPDX id"
     },
     {
       "id": "prusa-arc-welder",
@@ -467,7 +467,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/src/libslic3r/src/libslic3r/Geometry/ArcWelder.cpp",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-arc-welder.txt, PrusaSlicer/LICENSE) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-arc-welder.txt, PrusaSlicer/LICENSE) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-bambu-studio",
@@ -480,7 +480,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/src/libslic3r/src/libslic3r/GCode/ConflictChecker.cpp",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-bambu-studio.txt, PrusaSlicer/LICENSE) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-bambu-studio.txt, PrusaSlicer/LICENSE) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-boost",
@@ -493,7 +493,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/boostorg/boost/releases/download/boost-1.86.0/boost-1.86.0-cmake.zip",
-      "notes": "C++ libraries. One of the 27 libraries that PrusaCore's deps/ builds at b8f18e84, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (Boost/LICENSE_1_0.txt, boost-parts.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1. Licenses/boost-parts.txt has short permissive terms of single files too, which the kit's table has no id for (h3ckman/forge#412)"
+      "notes": "C++ libraries. One of the 27 libraries that PrusaCore's deps/ builds at dcf2f608, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (Boost/LICENSE_1_0.txt, boost-parts.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2. Licenses/boost-parts.txt has short permissive terms of single files too, which the kit's table has no id for (h3ckman/forge#412)"
     },
     {
       "id": "prusa-boost-polygon",
@@ -506,7 +506,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/src/slic3r-biz-cgal-algorithms/include/Slic3r/Biz/CGAL/Algorithms/VoronoiVisualUtils.hpp",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-boost-licensed.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-boost-licensed.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-boost-property-tree",
@@ -519,7 +519,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/src/libslic3r/src/libslic3r/FileParserError.hpp",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-boost-licensed.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-boost-licensed.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-blosc",
@@ -532,7 +532,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/Blosc/c-blosc/archive/refs/tags/v1.21.6.zip",
-      "notes": "Compression for OpenVDB. One of the 27 libraries that PrusaCore's deps/ builds at b8f18e84, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (Blosc/LICENSE.txt, Blosc/LICENSES/BITSHUFFLE.txt, Blosc/LICENSES/FASTLZ.txt, Blosc/LICENSES/LZ4.txt, Blosc/LICENSES/SNAPPY.txt, Blosc/LICENSES/STDINT.txt, Blosc/LICENSES/ZLIB-NG.txt, Blosc/LICENSES/ZLIB.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Compression for OpenVDB. One of the 27 libraries that PrusaCore's deps/ builds at dcf2f608, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (Blosc/LICENSE.txt, Blosc/LICENSES/BITSHUFFLE.txt, Blosc/LICENSES/FASTLZ.txt, Blosc/LICENSES/LZ4.txt, Blosc/LICENSES/SNAPPY.txt, Blosc/LICENSES/STDINT.txt, Blosc/LICENSES/ZLIB-NG.txt, Blosc/LICENSES/ZLIB.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-catch2",
@@ -545,7 +545,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/src/slic3r-base/include/Slic3r/Timer.hpp",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-boost-licensed.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-boost-licensed.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-cereal",
@@ -558,7 +558,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/USCiLab/cereal/archive/refs/tags/v1.3.2.zip",
-      "notes": "Serialization. One of the 27 libraries that PrusaCore's deps/ builds at b8f18e84, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (Cereal/LICENSE, cereal-parts.txt, Cereal/include/cereal/external/LICENSE, Cereal/include/cereal/external/rapidjson/LICENSE, Cereal/include/cereal/external/rapidjson/msinttypes/LICENSE, Cereal/include/cereal/external/rapidxml/license.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Serialization. One of the 27 libraries that PrusaCore's deps/ builds at dcf2f608, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (Cereal/LICENSE, cereal-parts.txt, Cereal/include/cereal/external/LICENSE, Cereal/include/cereal/external/rapidjson/LICENSE, Cereal/include/cereal/external/rapidjson/msinttypes/LICENSE, Cereal/include/cereal/external/rapidxml/license.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-clipper",
@@ -571,7 +571,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/bundled_deps/clipper",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (clipper.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (clipper.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-clipper-int128",
@@ -584,7 +584,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/bundled_deps/int128/Int128.hpp",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (int128.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (int128.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-cpptrace",
@@ -597,7 +597,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/jeremy-rifkin/cpptrace/archive/refs/tags/v1.0.4.zip",
-      "notes": "Stack traces for them. One of the 27 libraries that PrusaCore's deps/ builds at b8f18e84, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (cpptrace/LICENSE) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Stack traces for them. One of the 27 libraries that PrusaCore's deps/ builds at dcf2f608, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (cpptrace/LICENSE) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-creality-profiles",
@@ -623,7 +623,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/src/libslic3r/src/libslic3r",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-curaengine.txt, PrusaSlicer/LICENSE) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-curaengine.txt, PrusaSlicer/LICENSE) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-fast-quadric-mesh-simplification",
@@ -636,7 +636,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/src/slic3r-biz-algorithms/src/Slic3r/Biz/Algorithms/QuadricEdgeCollapse.cpp",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-mesh-simplification.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-mesh-simplification.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-fast-float",
@@ -649,7 +649,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/bundled_deps/fast_float",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. Version read from bundled_deps/fast_float/README.md, in PrusaCore b8f18e84. License read from PrusaEngineCore.framework/Licenses/ (fast_float.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. Version read from bundled_deps/fast_float/README.md, in PrusaCore dcf2f608. License read from PrusaEngineCore.framework/Licenses/ (fast_float.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-fmt",
@@ -662,7 +662,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/fmtlib/fmt/releases/download/12.1.0/fmt-12.1.0.zip",
-      "notes": "Text. One of the 27 libraries that PrusaCore's deps/ builds at b8f18e84, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (fmt/LICENSE, fmt-parts.txt, Boost/LICENSE_1_0.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Text. One of the 27 libraries that PrusaCore's deps/ builds at dcf2f608, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (fmt/LICENSE, fmt-parts.txt, Boost/LICENSE_1_0.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-glu-libtess",
@@ -675,7 +675,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/bundled_deps/glu-libtess",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (glu-libtess.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (glu-libtess.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-grbl",
@@ -688,7 +688,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/src/libpgcode/src/Slic3r/Biz/libpgcode/ProcessorImpl.cpp",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-grbl.txt, GMP/COPYINGv3) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-grbl.txt, GMP/COPYINGv3) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-heatshrink",
@@ -701,7 +701,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/atomicobject/heatshrink/archive/refs/tags/v0.4.1.zip",
-      "notes": "Compression for binary G-code. One of the 27 libraries that PrusaCore's deps/ builds at b8f18e84, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (heatshrink/LICENSE) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Compression for binary G-code. One of the 27 libraries that PrusaCore's deps/ builds at dcf2f608, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (heatshrink/LICENSE) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-nlohmann-json",
@@ -714,7 +714,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/nlohmann/json/archive/refs/tags/v3.12.0.zip",
-      "notes": "JSON. One of the 27 libraries that PrusaCore's deps/ builds at b8f18e84, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (json/LICENSE.MIT, json-parts.txt, json/LICENSES/Apache-2.0.txt, json/LICENSES/BSD-3-Clause.txt, expected/COPYING) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "JSON. One of the 27 libraries that PrusaCore's deps/ builds at dcf2f608, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (json/LICENSE.MIT, json-parts.txt, json/LICENSES/Apache-2.0.txt, json/LICENSES/BSD-3-Clause.txt, expected/COPYING) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-libassert",
@@ -727,7 +727,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/jeremy-rifkin/libassert/archive/refs/tags/v2.2.1.zip",
-      "notes": "Internal checks. One of the 27 libraries that PrusaCore's deps/ builds at b8f18e84, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (LibAssert/LICENSE) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Internal checks. One of the 27 libraries that PrusaCore's deps/ builds at dcf2f608, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (LibAssert/LICENSE) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-libbgcode",
@@ -740,7 +740,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/libbgcode/archive/167c8e19a26e74de42bbb3622480ee04a9420394.zip",
-      "notes": "Prusa's binary G-code. One of the 27 libraries that PrusaCore's deps/ builds at b8f18e84, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (LibBGCode/LICENSE, libbgcode-meatpack.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Prusa's binary G-code. One of the 27 libraries that PrusaCore's deps/ builds at dcf2f608, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (LibBGCode/LICENSE, libbgcode-meatpack.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-libdeflate",
@@ -753,7 +753,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/ebiggers/libdeflate/archive/refs/tags/v1.26.zip",
-      "notes": "Compression. One of the 27 libraries that PrusaCore's deps/ builds at b8f18e84, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (libdeflate/COPYING) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Compression. One of the 27 libraries that PrusaCore's deps/ builds at dcf2f608, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (libdeflate/COPYING) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-libigl",
@@ -766,7 +766,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/bundled_deps/libigl",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (libigl.txt, OpenVDB/LICENSE) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (libigl.txt, OpenVDB/LICENSE) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-magic-enum",
@@ -779,7 +779,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/Neargye/magic_enum/archive/refs/tags/v0.9.7.zip",
-      "notes": "Names of enum values. One of the 27 libraries that PrusaCore's deps/ builds at b8f18e84, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (magic_enum/LICENSE) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Names of enum values. One of the 27 libraries that PrusaCore's deps/ builds at dcf2f608, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (magic_enum/LICENSE) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-marlin",
@@ -792,7 +792,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/src/libpgcode/src/Slic3r/Biz/libpgcode",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-marlin.txt, GMP/COPYINGv3) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-marlin.txt, GMP/COPYINGv3) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-math-planepath",
@@ -805,7 +805,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/src/libslic3r/src/libslic3r/Fill/FillPlanePath.cpp",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-math-planepath.txt, GMP/COPYINGv3) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-math-planepath.txt, GMP/COPYINGv3) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-mathgeolib",
@@ -818,7 +818,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/src/libslic3r/src/libslic3r/Fill/FillAdaptive.cpp",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-mathgeolib.txt, TBB/LICENSE.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-mathgeolib.txt, TBB/LICENSE.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-miniz",
@@ -831,7 +831,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/bundled_deps/miniz",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (miniz/LICENSE, miniz-parts.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (miniz/LICENSE, miniz-parts.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-nanosvg",
@@ -844,7 +844,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/fltk/nanosvg/archive/abcd277ea45e9098bed752cf9c6875b533c0892f.zip",
-      "notes": "Reading SVG files. One of the 27 libraries that PrusaCore's deps/ builds at b8f18e84, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (NanoSVG/LICENSE.txt, nanosvg-parts.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1. Its parser comes from an example of Anti-Grain Geometry 2.4, under that project's own public license, which the kit's table has no id for (h3ckman/forge#412): Licenses/nanosvg-parts.txt"
+      "notes": "Reading SVG files. One of the 27 libraries that PrusaCore's deps/ builds at dcf2f608, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (NanoSVG/LICENSE.txt, nanosvg-parts.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2. Its parser comes from an example of Anti-Grain Geometry 2.4, under that project's own public license, which the kit's table has no id for (h3ckman/forge#412): Licenses/nanosvg-parts.txt"
     },
     {
       "id": "prusa-nlopt",
@@ -857,7 +857,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/stevengj/nlopt/archive/v2.5.0.tar.gz",
-      "notes": "Nonlinear optimization. One of the 27 libraries that PrusaCore's deps/ builds at b8f18e84, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (NLopt/COPYING, NLopt/COPYRIGHT, NLopt/AUTHORS, NLopt/src/algs/ags/COPYRIGHT, NLopt/src/algs/bobyqa/COPYRIGHT, NLopt/src/algs/cobyla/COPYRIGHT, NLopt/src/algs/direct/COPYING, NLopt/src/algs/esch/COPYRIGHT, NLopt/src/algs/luksan/COPYRIGHT, NLopt/src/algs/newuoa/COPYRIGHT, NLopt/src/algs/praxis/README, NLopt/src/algs/slsqp/COPYRIGHT, NLopt/src/algs/stogo/COPYRIGHT, NLopt/src/algs/subplex/README, nlopt-parts.txt, Eigen/COPYING.LGPL) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Nonlinear optimization. One of the 27 libraries that PrusaCore's deps/ builds at dcf2f608, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (NLopt/COPYING, NLopt/COPYRIGHT, NLopt/AUTHORS, NLopt/src/algs/ags/COPYRIGHT, NLopt/src/algs/bobyqa/COPYRIGHT, NLopt/src/algs/cobyla/COPYRIGHT, NLopt/src/algs/direct/COPYING, NLopt/src/algs/esch/COPYRIGHT, NLopt/src/algs/luksan/COPYRIGHT, NLopt/src/algs/newuoa/COPYRIGHT, NLopt/src/algs/praxis/README, NLopt/src/algs/slsqp/COPYRIGHT, NLopt/src/algs/stogo/COPYRIGHT, NLopt/src/algs/subplex/README, nlopt-parts.txt, Eigen/COPYING.LGPL) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-onetbb",
@@ -870,7 +870,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/oneapi-src/oneTBB/archive/refs/tags/v2021.12.0.zip",
-      "notes": "Parallel slicing. One of the 27 libraries that PrusaCore's deps/ builds at b8f18e84, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (TBB/LICENSE.txt, TBB/third-party-programs.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1. TBB/third-party-programs.txt also names GPL-3.0-only WITH GCC-exception-3.1, which the kit's table has no id for (h3ckman/forge#412)"
+      "notes": "Parallel slicing. One of the 27 libraries that PrusaCore's deps/ builds at dcf2f608, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (TBB/LICENSE.txt, TBB/third-party-programs.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2. TBB/third-party-programs.txt also names GPL-3.0-only WITH GCC-exception-3.1, which the kit's table has no id for (h3ckman/forge#412)"
     },
     {
       "id": "prusa-openvdb",
@@ -883,7 +883,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/AcademySoftwareFoundation/openvdb/archive/refs/tags/v11.0.0.zip",
-      "notes": "Volumes, for organic supports. One of the 27 libraries that PrusaCore's deps/ builds at b8f18e84, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (OpenVDB/openvdb/openvdb/COPYRIGHT, OpenVDB/LICENSE, openvdb-half.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Volumes, for organic supports. One of the 27 libraries that PrusaCore's deps/ builds at dcf2f608, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (OpenVDB/openvdb/openvdb/COPYRIGHT, OpenVDB/LICENSE, openvdb-half.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-prio-queue",
@@ -896,7 +896,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/src/slic3r-biz-algorithms/include/Slic3r/Biz/Algorithms/MutablePriorityQueue.hpp",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-boost-licensed.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-boost-licensed.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-prusa-fdm-mixer",
@@ -909,7 +909,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/prusa-fdm-mixer/archive/09d372aeccb4f7b9a0efbe59d99d70dba196814a.zip",
-      "notes": "Mixed filament colors. One of the 27 libraries that PrusaCore's deps/ builds at b8f18e84, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusa_fdm_mixer/LICENSE) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Mixed filament colors. One of the 27 libraries that PrusaCore's deps/ builds at dcf2f608, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusa_fdm_mixer/LICENSE) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-qoi",
@@ -922,7 +922,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/bundled_deps/qoi",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. Version read from bundled_deps/qoi/README.md, in PrusaCore b8f18e84. License read from PrusaEngineCore.framework/Licenses/ (qoi.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. Version read from bundled_deps/qoi/README.md, in PrusaCore dcf2f608. License read from PrusaEngineCore.framework/Licenses/ (qoi.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-rapidyaml",
@@ -935,7 +935,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/biojppm/rapidyaml/releases/download/v0.10.0/rapidyaml-0.10.0-src.tgz",
-      "notes": "YAML, which the profiles are in. One of the 27 libraries that PrusaCore's deps/ builds at b8f18e84, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (ryml/LICENSE.txt, ryml/ext/c4core/LICENSE.txt, ryml/ext/c4core/LICENSE-BOOST.txt, ryml/ext/c4core/src/c4/ext/debugbreak/COPYING, ryml/ext/c4core/src/c4/ext/fast_float/LICENSE-APACHE, ryml/ext/c4core/src/c4/ext/fast_float/LICENSE-BOOST, ryml/ext/c4core/src/c4/ext/fast_float/LICENSE-MIT, ryml-parts.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "YAML, which the profiles are in. One of the 27 libraries that PrusaCore's deps/ builds at dcf2f608, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (ryml/LICENSE.txt, ryml/ext/c4core/LICENSE.txt, ryml/ext/c4core/LICENSE-BOOST.txt, ryml/ext/c4core/src/c4/ext/debugbreak/COPYING, ryml/ext/c4core/src/c4/ext/fast_float/LICENSE-APACHE, ryml/ext/c4core/src/c4/ext/fast_float/LICENSE-BOOST, ryml/ext/c4core/src/c4/ext/fast_float/LICENSE-MIT, ryml-parts.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-moller-ray-triangle",
@@ -948,7 +948,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/src/slic3r-biz-algorithms/include/Slic3r/Biz/Algorithms/AABBTreeIndirect.hpp",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-ray-triangle.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-ray-triangle.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-rgb-hsv-conversion",
@@ -961,7 +961,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/src/slic3r-biz-algorithms/src/Slic3r/Biz/Algorithms/Color.cpp",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-color-conversion.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-color-conversion.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-semver",
@@ -974,7 +974,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/bundled_deps/semver",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (semver.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (semver.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-shared-ptr",
@@ -987,7 +987,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/src/slic3r-shared/src/Slic3r/Biz/Config/Legacy/clonable_ptr.hpp",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-clonable-ptr.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-clonable-ptr.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-smallvcm",
@@ -1000,7 +1000,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/src/libslic3r/src/libslic3r/GCode/ModelVisibility.cpp",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-smallvcm.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (prusaslicer-smallvcm.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-spdlog",
@@ -1013,7 +1013,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/gabime/spdlog/archive/refs/tags/v1.15.3.zip",
-      "notes": "Logs. One of the 27 libraries that PrusaCore's deps/ builds at b8f18e84, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (spdlog/LICENSE) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Logs. One of the 27 libraries that PrusaCore's deps/ builds at dcf2f608, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (spdlog/LICENSE) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-stb-dxt",
@@ -1026,7 +1026,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/bundled_deps/stb_dxt/stb_dxt.h",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (stb_dxt.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (stb_dxt.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-stb-image",
@@ -1039,7 +1039,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/prusa3d/PrusaSlicer/tree/version_3.0.0-beta1/bundled_deps/stb_image",
-      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (stb_image.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Code inside PrusaSlicer's own sources, at the path in source, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (stb_image.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-tl-expected",
@@ -1052,7 +1052,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/TartanLlama/expected/archive/refs/tags/v1.1.0.zip",
-      "notes": "Results that can be errors. One of the 27 libraries that PrusaCore's deps/ builds at b8f18e84, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (expected/COPYING) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Results that can be errors. One of the 27 libraries that PrusaCore's deps/ builds at dcf2f608, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (expected/COPYING) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "prusa-zstd",
@@ -1065,7 +1065,7 @@
         "SlicerKitPrusa"
       ],
       "source": "https://github.com/facebook/zstd/releases/download/v1.5.6/zstd-1.5.6.tar.gz",
-      "notes": "Compression. One of the 27 libraries that PrusaCore's deps/ builds at b8f18e84, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (zstd/LICENSE, zstd/COPYING, zstd-parts.txt) on 2026-12-28, in the framework built on core-v3.0.0-beta1-r1"
+      "notes": "Compression. One of the 27 libraries that PrusaCore's deps/ builds at dcf2f608, linked into PrusaEngineCore. License read from PrusaEngineCore.framework/Licenses/ (zstd/LICENSE, zstd/COPYING, zstd-parts.txt) on 2026-12-29, in the framework built on core-v3.0.0-beta1-r2"
     },
     {
       "id": "crate:autocfg@1.5.2",
