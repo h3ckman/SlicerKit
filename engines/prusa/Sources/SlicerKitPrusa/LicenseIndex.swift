@@ -15,7 +15,7 @@ struct LicenseEntry {
     private static let prusaSlicer = "3.0.0-beta1"
 
     /// The commit of h3ckman/PrusaCore the engine is built from (engine.lock.json, `fork.commit`).
-    private static let prusaCore = "b8f18e843fcd2cb5f3fa1f6df41419ba44d90147"
+    private static let prusaCore = "dcf2f60810141e04472ff1f8e4e87f3adf174b67"
 
     /// Code from elsewhere inside PrusaSlicer's own sources, at `path`: a file or a folder (GitHub
     /// sends a file's `tree` link to the file). Without a version of its own, it has PrusaSlicer's.
@@ -30,7 +30,7 @@ struct LicenseEntry {
     /// PrusaCore's `deps/` downloads. A `LicenseRef-…-parts` is our name for short permissive terms
     /// that have no SPDX id here; the file of that name in the entry has them.
     static let all: [LicenseEntry] = [
-        LicenseEntry(id: "prusaslicer", name: "PrusaSlicer", version: "\(prusaSlicer) (PrusaCore core-v3.0.0-beta1-r1)",
+        LicenseEntry(id: "prusaslicer", name: "PrusaSlicer", version: "\(prusaSlicer) (PrusaCore core-v3.0.0-beta1-r2)",
                      license: "AGPL-3.0-only", source: "https://github.com/h3ckman/PrusaCore/tree/\(prusaCore)",
                      files: ["PrusaSlicer/AUTHORS.md", "PrusaSlicer/LICENSE"]),
         inPrusaSlicer("admesh", "ADMesh", "GPL-2.0-or-later", path: "bundled_deps/admesh",
