@@ -26,25 +26,25 @@ Nothing guarantees that a phone slices every model well. Modern Apple chips are 
    Reading a very large model file can't be cancelled: the slice stops right after it.
 6. **Bigger jobs elsewhere, optionally.** Apps can send a job that won't fit to desktop OrcaSlicer on a Mac. It's the app's choice; SlicerKit never uploads anything.
 
-**PrusaSlicer's estimate, checked** on a Mac with six threads (2026-12-28), for a CORE One with its default profiles. It's at least the highest of the runs measured here, and mostly at most twice that. It isn't a promise for every plate, and a plate that's over by its estimate may still fit. No phone has confirmed it yet, and [`engines/prusa-build-notes.md`](engines/prusa-build-notes.md) has all the slices that it's fitted to, how far their runs were apart, and what it doesn't count; these are some of them.
+**PrusaSlicer's estimate, checked** on a Mac with six threads (2026-12-29), for a CORE One with its default profiles. For the 368 slices that it's fitted to, it's at least the highest of their runs, and mostly at most twice that. 223 of them ran only once, so one of them may take more another time. It isn't a promise for every plate, and a plate that's over by its estimate may still fit. No phone has confirmed it yet, and [`engines/prusa-build-notes.md`](engines/prusa-build-notes.md) has all the slices that it's fitted to, how far their runs were apart, and what it doesn't count; these are some of them.
 
 | Plate | Takes | Estimate |
 |---|---|---|
-| Small part: a 20 mm ball, 6,240 triangles | 182 MB | 245 MB |
-| Dense model: a 50 mm ball, 998,000 triangles | 817 MB | 1,265 MB |
-| Full plate: nine 60 mm balls | 1,221 MB | 1,669 MB |
-| Full plate with organic supports | 1,443 MB | 2,015 MB |
-| Small part with large supports: an 80 mm top on a thin leg, organic | 703 MB | 1,046 MB |
-| The same with snug supports | 161 MB | 228 MB |
-| Scan: a 100 mm ball with a rough surface, 638,400 triangles | 1,930 MB | 2,636 MB |
-| Fuzzy skin: a 200 mm cube, 357 MB without it | 1,229 MB | 1,669 MB |
-| Thin walls at 100% infill: an open box, 200 mm, 3 mm walls | 1,690 MB | 3,253 MB |
-| Ironing whole layers: an open box, 100 mm, 1.2 mm walls | 1,626 MB | 2,641 MB |
-| Hollow part: a 100 mm ball with a 3 mm wall, gyroid infill | 733 MB | 1,160 MB |
-| Gyroid infill at 15%: a 100 mm cube | 1,709 MB | 2,093 MB |
-| Gyroid infill at 15%: a 200 mm cube, too much for a phone | 11,978 MB | 15,314 MB |
+| Small part: a 20 mm ball, 6,240 triangles | 170 MB | 238 MB |
+| Dense model: a 50 mm ball, 998,000 triangles | 822 MB | 1,225 MB |
+| Full plate: nine 60 mm balls | 847 MB | 1,347 MB |
+| Full plate with organic supports | 950 MB | 1,606 MB |
+| Small part with large supports: an 80 mm top on a thin leg, organic | 525 MB | 835 MB |
+| The same with snug supports | 154 MB | 223 MB |
+| Scan: a 100 mm ball with a rough surface, 638,400 triangles | 1,503 MB | 2,269 MB |
+| Fuzzy skin: a 200 mm cube, 260 MB without it | 825 MB | 1,314 MB |
+| Thin walls at 100% infill: an open box, 200 mm, 3 mm walls | 1,169 MB | 2,295 MB |
+| Ironing whole layers: an open box, 100 mm, 1.2 mm walls | 1,236 MB | 2,238 MB |
+| Hollow part: a 100 mm ball with a 3 mm wall, gyroid infill | 562 MB | 991 MB |
+| Gyroid infill at 15%: a 100 mm cube | 1,223 MB | 1,508 MB |
+| Gyroid infill at 15%: a 200 mm cube, too much for a phone | 8,805 MB | 10,629 MB |
 
-A cancel takes effect within half a second, also late: on the full plate at most 0.45 s, while the G-code is prepared, and mostly under 0.01 s, with or without large pictures.
+A cancel takes effect within a quarter of a second, also late: on the full plate at most 0.22 s, while the G-code is prepared, and half of the time within about 0.01 s (2026-12-29, at more than 60 moments of the slice, twice). Pictures are drawn first, and a cancel waits until they're done: up to 0.8 s with twelve of 900 pixels.
 
 ## G-code preview
 Parsing and previewing grow with the move count, not the model. GCodeKit keeps about 40 bytes per move. GCodePreview uploads 28 bytes per move to the GPU once, and scrubbing, recoloring and orbiting never add more. A 1.3-million-move plate needs about 90 MB in all, a 4.8-million-move plate about 320 MB. Loading a file can be cancelled. RealityKit's `LowLevelMesh` would need 472 bytes per move, 1.9 GB for the larger plate (SK-31, `benchmarks.md`).
