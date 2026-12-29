@@ -813,8 +813,8 @@ extension SlicingSession {
                     stageInterval.exchange(Instrumentation.Interval("Stage", stage))?.end()
                     continuation.yield(.requestProgressInfo(request, ProgressInfo(stage: Stage(rawValue: stage))))
                 }
-                // An engine may repeat a report for the memory watch alone. An app has nothing new to show then.
                 if let share = library.listShare(at: fraction) { limitMonitor?.listProgress(share: share) }
+                // An engine may repeat a report for the memory watch alone. An app has nothing new to show then.
                 if lastFraction.exchange(fraction) != fraction {
                     continuation.yield(.requestProgress(request, fractionComplete: fraction))
                 }
