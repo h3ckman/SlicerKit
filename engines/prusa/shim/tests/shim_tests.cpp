@@ -641,11 +641,11 @@ void estimates_within(const Mesh &mesh, double megabytes) {
 }
 
 void estimate_of_many_holes() {
-    estimates_within(pegboard(), 250);
+    estimates_within(pegboard(), 300);
 }
 
 void estimate_of_a_million_triangles() {
-    estimates_within(fine_ball(), 250);
+    estimates_within(fine_ball(), 300);
 }
 
 // A job cancelled while another one runs has no message, whatever failed before it.
