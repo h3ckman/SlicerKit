@@ -59,9 +59,10 @@ The estimate counts:
 - **Holes and cavities, as the slicing mode has them** (`slicing_mode`, `TriangleMeshSlicer.cpp`). Normally the space inside a closed cavity is empty, and a shell beside the others that's turned the wrong way by mistake is solid. With `close_holes` every outline is filled, so an open box and a hollow cube of 100 mm slice like the solid cube: with gyroid the hollow one takes 1,759 MB instead of 312.
 - **What a filament, the printer or a tool sets for itself.** The core goes through a print's values, then the tool's, the printer's and the filament's (`FullConfigFDM.cpp`, `as_boxes`), and the last one wins. The estimate reads them in the same way. In the bundled profiles it matters for the XL: with a 0.6 mm nozzle its print profile says 15% infill, and its tool profile 20%.
 - **Small holes.** PrusaSlicer smooths outlines to within `gcode_resolution` (`PerimeterGenerator.cpp` for the walls, `SmoothPath.cpp` for the paths), so a large round outline has about one corner per millimeter and a hole of 2 mm more than three. Every hole has walls of its own around it, and cuts the infill lines and the solid layers. A wall goes around a hole's sharp corner in an arc, so a square hole has about as many moves as a round one: 13 for the outer wall and 20 for the inner one, for its own four corners. A panel of 200 mm, 4 mm thick, takes 747 MB with 400 round holes of 2 mm and 3,408 MB with 1,600; at 20 mm thick, the one with 1,600 takes 12,803 MB. Pins of the same size take much less, since their walls get shorter toward the middle.
+- **As many walls as fit.** People set 99 walls to make a part solid. The walls fill a place at most: the estimate divides its area by the length of its outline and by the width of a line. Around a hole they end where they meet the next hole's walls, at about half the way. Without that limit, the panel of 100 mm with 100 square holes and 99 walls got 146 GB, and it takes 3.5. The arcs at a hole's corners are worked out once for each wall, so an estimate with 10,000 walls takes no longer than one with 99.
 - **Tables for places that holes cut into pieces.** The monotonic patterns, which the profiles have on tops and bottoms, print every line in the same direction. To find a good order, PrusaSlicer has a table with the way from each piece of a place to each other one (`AntPathMatrix` in `FillRectilinear.cpp`): 48 bytes times the square of the number of pieces. A piece is as many lines side by side as have nothing between them, so each hole adds up to three.
   - *Where:* tops, bottoms, bridges, the first solid layer over the infill, and everything that's ironed, whatever its pattern. Other solid layers inside a part have a pattern without a table (`Fill.cpp`, `ipEnsuring`).
-  - *How many at once:* one for each thread, since each works on one layer. The estimate counts the largest ones, for as many threads as the slice may use (`maximumThreadCount`, or else all that the device has). So on a phone it's the phone's own number, not this Mac's. It counts one table more than that, since the memory of one that's gone seems to count for a while longer: with one thread, the panel below takes up to 1,827 MB, about half a table more than one table explains.
+  - *How many at once:* one for each thread, since each works on one layer. The estimate counts the largest ones, for as many threads as the slice may use (`maximumThreadCount`, or else all that the device has). So on a phone it's the phone's own number, not this Mac's. It counts one table more than that, since the memory of one that's gone seems to count for a while longer: with one thread, the panel below takes up to 1,827 MB. One table of 986 MB explains 1,530 MB of that, so 297 MB are left, about a third of a table. The panel has only two layers with a large table, so its estimate is the same with one thread, two and six.
   - *When:* while PrusaSlicer fills the layers, before it writes the G-code. So the estimate has the higher of the two: all the moves, or half of them and the tables.
   - *How much:* a panel of 200 mm, 1 mm thick, with 1,600 square holes takes 2,619 MB, and 918 MB with plain lines on its top and bottom.
 - **Copies of a part,** for less than the part itself: PrusaSlicer keeps its walls once and the G-code of each copy. The estimate counts a copy's walls for 60%.
@@ -73,9 +74,9 @@ The estimate counts:
 - **Grid and snug supports,** by the space that they fill. Lines take little. The honeycomb pattern has cells there as in infill: 2,867 MB under a top of 180 mm, 200 mm up, instead of 283 MB.
 - **A rough surface,** as on a 3D scan. PrusaSlicer smooths the outlines of a smooth part, however fine its triangles are, but it keeps the corners of a rough one. The angle between neighboring triangles tells the two apart. With `gcode_resolution` at 0 it smooths nothing, so round and rough parts have more corners. A cube has no more than before.
 
-`job_estimate` is fitted to the slices in the tables below, and `PrusaMemoryTests` holds it to every one of them: at least the highest of the runs measured here, and at most 2.25 times that where it's over 300 MB. The exceptions are marked with a star: two with Archimedean chords in thin walls and two signs with small letters, where the test allows up to 4 times.
+`job_estimate` is fitted to the slices in the tables below, and `PrusaMemoryTests` holds it to every one of them: at least the highest of the runs measured here, and at most 2.25 times that where it's over 300 MB. The exceptions are marked with a star: two with Archimedean chords in thin walls, two signs with small letters, a panel with square holes and more walls than fit, and a heat sink with thin fins. There the test allows up to 4 times.
 
-**How they were measured** (2026-12-28): on a Mac with six threads, for a CORE One with its default profiles (0.2 mm layers, 2 walls, 15% grid infill), in the Swift tests, at least three runs for each slice, one process per run. "Takes" is the highest of them: the process's footprint at its highest while it slices, the list of printers that it holds included. A megabyte (MB) is 1,048,576 bytes throughout, and a gigabyte in the text 1,000 of those. The balls have wide, flat bumps. The scans are the same balls with noise of up to 0.2 mm on every point. A phone still has to confirm the numbers.
+**How they were measured** (2026-12-28): on a Mac with six threads unless a row says otherwise, for a CORE One with its default profiles (0.2 mm layers, 2 walls, 15% grid infill), in the Swift tests, at least three runs for each slice, one process per run. "Takes" is the highest of them: the process's footprint at its highest while it slices, the list of printers that it holds included. A megabyte (MB) is 1,048,576 bytes throughout, and a gigabyte in the text 1,000 of those. The balls have wide, flat bumps. The scans are the same balls with noise of up to 0.2 mm on every point. A phone still has to confirm the numbers.
 
 The first table's slices were measured through the C interface at first, without SlicerKit around the engine. That reads lower, since the Swift process also holds the list of printers. Measured again in the Swift tests, 67 of that table's 106 slices took more than in any run before: 63 MB or 12% more in the middle of those 67, and at most 75% more (the 60 mm cube with 5% gyroid, 248 MB instead of 142). The table has the highest of all runs, whichever way they were made, and no slice in these tables is measured through the C interface alone. The table of settings that add few moves, further down, is.
 
@@ -87,9 +88,11 @@ The first table's slices were measured through the C interface at first, without
 | Ball, 50 mm | 998,000 | | 817 MB | 1,265 MB |
 | Ball, 100 mm | 528 | | 323 MB | 412 MB |
 | Ball, 100 mm | 6,240 | | 466 MB | 666 MB |
-| Ball, 100 mm | 6,240 | 6 walls | 703 MB | 895 MB |
+| Ball, 100 mm | 6,240 | 6 walls | 703 MB | 888 MB |
 | Ball, 100 mm | 159,200 | | 756 MB | 1,036 MB |
-| Ball, 100 mm | 159,200 | 10 walls | 1,434 MB | 1,950 MB |
+| Ball, 100 mm | 159,200 | 10 walls | 1,434 MB | 1,922 MB |
+| Ball, 100 mm | 159,200 | 99 walls | 4,645 MB | 6,874 MB |
+| Cube, 100 mm | 12 | 99 walls | 357 MB | 382 MB |
 | Ball, 100 mm | 159,200 | 0.1 mm layers | 1,185 MB | 1,618 MB |
 | Ball, 100 mm | 159,200 | 0.07 mm layers | 1,649 MB | 2,158 MB |
 | Ball, 150 mm | 159,200 | | 1,223 MB | 1,869 MB |
@@ -154,7 +157,8 @@ The first table's slices were measured through the C interface at first, without
 | Nine scans, 40 mm | 356,400 | | 1,330 MB | 1,668 MB |
 | Scan, 60 mm | 159,200 | | 706 MB | 955 MB |
 | Scan, 60 mm | 638,400 | | 1,211 MB | 1,912 MB |
-| Scan, 60 mm | 159,200 | 6 walls | 989 MB | 1,477 MB |
+| Scan, 60 mm | 159,200 | 6 walls | 989 MB | 1,359 MB |
+| Scan, 60 mm | 159,200 | 99 walls | 2,316 MB | 3,467 MB |
 | Scan, 60 mm | 159,200 | gyroid | 838 MB | 1,153 MB |
 | Scan, 100 mm | 269,360 | | 1,642 MB | 1,968 MB |
 | Scan, 100 mm | 638,400 | | 1,930 MB | 2,636 MB |
@@ -280,6 +284,16 @@ A table is a square top, 2.5 mm thick, on a leg of 6 × 6 mm: a small part that 
 | Panel, 200 mm, 1 mm thick, 1,600 square holes | 0.4 mm | plain lines on top and bottom | 918 MB | 1,012 MB |
 | Panel, 200 mm, 1 mm thick, 1,600 square holes | 0.4 mm | two threads | 1,710 MB | 2,894 MB |
 | Panel, 200 mm, 1 mm thick, 1,600 square holes | 0.4 mm | one thread | 1,827 MB | 2,894 MB |
+| Panel, 100 mm, 30 mm thick, 16 square holes | 0.4 mm |  | 280 MB | 432 MB |
+| Panel, 100 mm, 30 mm thick, 16 square holes | 0.4 mm | 20 walls | 1,497 MB | 2,706 MB |
+| Panel, 100 mm, 30 mm thick, 16 square holes | 0.4 mm | 99 walls | 2,406 MB | 4,904 MB |
+| Panel, 100 mm, 30 mm thick, 100 square holes | 0.4 mm | 99 walls | 3,538 MB | 8,117 MB * |
+| Panel, 100 mm, 30 mm thick, 16 holes | 0.4 mm | 20 walls | 1,240 MB | 1,419 MB |
+| Panel, 100 mm, 30 mm thick, 16 holes | 0.4 mm | 99 walls | 1,879 MB | 2,091 MB |
+| Panel, 100 mm, 30 mm thick, 100 holes | 0.4 mm | 99 walls | 3,603 MB | 4,956 MB |
+| Heat sink, 100 mm, 100 mm high, 20 fins | 0.4 mm |  | 687 MB | 960 MB |
+| Heat sink, 100 mm, 100 mm high, 40 fins | 0.4 mm |  | 515 MB | 1,679 MB * |
+| Heat sink, 100 mm, 100 mm high, 40 fins | 0.4 mm | no infill | 435 MB | 645 MB |
 | Panel, 200 mm, 4 mm thick, 625 hexagons | 0.4 mm |  | 1,086 MB | 2,073 MB |
 | Panel, 125 mm, 3 mm thick, 625 square holes, standing on an edge | 0.4 mm |  | 321 MB | 534 MB |
 | Tray, 125 mm, 625 square holes | 0.4 mm |  | 939 MB | 1,286 MB |
@@ -291,7 +305,7 @@ A table is a square top, 2.5 mm thick, on a leg of 6 × 6 mm: a small part that 
 | Panel, 100 mm, 20 mm thick, 400 pins | 0.4 mm | 0.1 mm layers | 1,544 MB | 1,808 MB |
 | Panel, 200 mm, 4 mm thick, 400 letters | 0.4 mm |  | 752 MB | 1,434 MB |
 | Panel, 200 mm, 4 mm thick, 1,600 letters | 0.4 mm |  | 2,693 MB | 3,130 MB |
-| Panel, 100 mm, 3 mm thick, 400 letters | 0.25 mm |  | 674 MB | 1,643 MB * |
+| Panel, 100 mm, 3 mm thick, 400 letters | 0.25 mm |  | 674 MB | 1,511 MB * |
 | Nine panels, 60 mm, 6 mm thick, 100 letters | 0.4 mm |  | 857 MB | 2,188 MB * |
 
 Every pattern in thin walls, and the straight ones in solid and round parts: what it takes, and the estimate in brackets. The solid cube with rectilinear infill is in the first table.
@@ -329,7 +343,7 @@ Every pattern in thin walls, and the straight ones in solid and round parts: wha
 | Four open boxes, 100 mm, 3 mm walls | 0.4 mm | triangles, 100% | 2,283 MB | 4,119 MB |
 | 64 cubes, 20 mm | 0.4 mm | triangles, 100% | 969 MB | 1,375 MB |
 | Ball, 60 mm | 0.25 mm |  | 686 MB | 972 MB |
-| Open box, 100 mm, 0.75 mm walls | 0.25 mm | ironing all solid surfaces | 2,683 MB | 4,303 MB |
+| Open box, 100 mm, 0.75 mm walls | 0.25 mm | ironing all solid surfaces | 2,683 MB | 4,278 MB |
 | Open box, 100 mm, 3 mm walls | 0.25 mm |  | 405 MB | 640 MB |
 | Open box, 100 mm, 3 mm walls | 0.25 mm | 100% | 1,220 MB | 2,301 MB |
 | Open box, 100 mm, 3 mm walls | 0.25 mm | 3D honeycomb, 40% | 1,982 MB | 3,353 MB |
@@ -362,11 +376,11 @@ Every pattern in thin walls, and the straight ones in solid and round parts: wha
 PRUSA_MEMORY="1 × box(walls: 1.2), 100.0 mm ironing=1 ironing_type=solid" swift test --skip-build --filter PrusaMemoryTests.takes
 ```
 
-**How far runs are apart.** In the Swift tests, half of the slices have runs that are within 5% of each other, and nine in ten within 19%. The widest: 100 to 190 MB for the open box of 100 mm with 1.2 mm walls at 100%, which is 90% more. Where a slice takes more than 300 MB, the widest is 365 to 503 MB, 38% more, for the panel with 160 slots that have round ends. The panel that's 1 mm thick with 1,600 square holes takes 1,267 to 1,710 MB with two threads, 35% more: it depends on which of its tables are there at the same time. Small slices differ the most, since what the process holds before the slice differs too, from 81 to 394 MB in the last 295 runs. So the estimate has 15% on top, and it's compared with the highest run, not with the middle one.
+**How far runs are apart.** In the Swift tests, half of the slices have runs that are within 5% of each other, and nine in ten within 19%. The widest: 100 to 190 MB for the open box of 100 mm with 1.2 mm walls at 100%, which is 90% more. Where a slice takes more than 300 MB, the widest is 365 to 503 MB, 38% more, for the panel with 160 slots that have round ends. The panel that's 1 mm thick with 1,600 square holes takes 1,267 to 1,710 MB with two threads, 35% more: it depends on which of its tables are there at the same time. Small slices differ the most, since what the process holds before the slice differs too, from 61 to 394 MB in the last 425 runs. So the estimate has 15% on top, and it's compared with the highest run, not with the middle one.
 
 **A number that was wrong.** An earlier version of these notes gave 249 MB for the open box of 100 mm with 1.2 mm walls at 100%. That wasn't the slice. The process had reached 249 MB before it, while it worked out the list of printers, and the test printed the process's highest. In that run the slice came later and took less. Since then the test takes a slice's own readings when the process had been higher before. In 9 runs since, the slice took 100 to 190 MB. Of all runs, 22 were left out for this reason, two of them for this box.
 
-**Slices that the fit wasn't made from.** Fourteen, with domes, closed holes, narrow lines and nozzles of 0.25 and 0.8 mm: none took more than its estimate. Two were far below theirs, and the fit was changed for those. Nine more, after small holes were added, with other panels, nozzles, layer heights and copies: none took more either. Seven took between 48% and 85% of it, and two signs with small letters 39% and 41%; the fit wasn't changed for those. The nine are in the tables, and seven of the fourteen. Then came six more panels: four with small square holes, a thin one with round holes, and one with slots. Five of the six took more than their estimate, up to about five times as much. So the moves of small loops and the tables were added, and the six are rows in the tables. Another eleven after that: slots with round ends, hexagons, posts, a pierced wall, a tray, lids on two kinds of supports, two plates at a right angle, two ironed panels, and solid layers in the middle of the infill. None took more than its estimate, and with the formula as it is now they take between 48% and 85% of it. Three things in it changed after the first eight were measured. The hexagons' estimate was 2.7 times as much as the slice, since points along a hole's straight sides counted as corners; now they don't. And the bridge over the infill got its table, which PrusaSlicer's source shows; that made the estimate higher for the two ironed panels and the tray. And it counts one table more than there are threads, because the panel that's 1 mm thick took 4% more than its estimate with one thread.
+**Slices that the fit wasn't made from.** Fourteen, with domes, closed holes, narrow lines and nozzles of 0.25 and 0.8 mm: none took more than its estimate. Two were far below theirs, and the fit was changed for those. Nine more, after small holes were added, with other panels, nozzles, layer heights and copies: none took more either. Seven took between 48% and 85% of it, and two signs with small letters 39% and 41%; the fit wasn't changed for those. The nine are in the tables, and seven of the fourteen. Then came six more panels: four with small square holes, a thin one with round holes, and one with slots. Five of the six took more than their estimate, so the fit was changed for them, and all six are rows now. Another eleven after that: slots with round ends, hexagons, posts, a pierced wall, a tray, lids on two kinds of supports, two plates at a right angle, two ironed panels, and solid layers in the middle of the infill. None took more than its estimate, and with the formula as it is now they take between 48% and 85% of it. Three things in it changed after the first eight were measured. The hexagons' estimate was 2.7 times as much as the slice, since points along a hole's straight sides counted as corners; now they don't. And the bridge over the infill got its table, which PrusaSlicer's source shows; that made the estimate higher for the two ironed panels and the tray. And it counts one table more than there are threads, because the panel that's 1 mm thick took 4% more than its estimate with one thread.
 
 **What the estimate doesn't count, or gets wrong:**
 
@@ -374,6 +388,11 @@ PRUSA_MEMORY="1 × box(walls: 1.2), 100.0 mm ironing=1 ironing_type=solid" swift
 - **Too high: signs with many small letters,** by up to 2.6 times above. Their walls get shorter toward the middle of a letter, and the estimate doesn't follow them.
 - **Too high, by up to about twice: thin panels with many holes.** The estimate counts a table for each layer that may have one at the same time, and often they aren't all there at once.
 - **Too high, by up to about twice: much infill in thin walls,** and solid layers in large parts. So an estimate over an app's limit doesn't say for certain that the plate won't fit.
+- **Too high: more walls than fit, around square holes,** by up to 2.3 times above. The walls of neighboring holes cut each other's arcs short, and the estimate counts whole ones.
+- **Too high: many thin fins,** by 3.3 times in the heat sink with 40 fins above. Its fins are 1.3 mm thick, which the walls fill, and only its back has infill. The estimate counts infill lines along the whole outline of a layer that has room for some.
+- **Too high, and not measured: a hole with a rough or blocky inside,** such as steps of 0.25 mm. Each corner gets whole arcs, though its neighbors cut them short.
+- **Sharp inner corners in a part's own outline aren't counted,** as in a comb, or a slot that's open at the edge. PrusaSlicer's walls go around them in arcs too. The heat sinks have two for each gap, and still take less than their estimate, also without infill.
+- **The table for a bottom on supports without a gap,** when the bottom has a monotonic pattern and the top another one.
 - **Too high: supports inside holes that the slicing mode closes.** They're counted, though nothing is there to hold up.
 - **Settings that add few moves.** One slice of a 100 mm cube and of a 100 mm ball (159,200 triangles) for each, measured only through the C interface, where the two took 113 MB and 651 MB without it. In the Swift tests they take up to 214 MB and 756 MB, so these numbers show what a setting adds, not what a slice takes. The estimate for the two is 276 MB and 1,036 MB without it:
 
@@ -410,7 +429,7 @@ PRUSA_MEMORY="1 × box(walls: 1.2), 100.0 mm ironing=1 ironing_type=solid" swift
 
 [`../on-device.md`](../on-device.md) has some of these slices as kinds of plate.
 
-**The list of printers.** Working it out adds 60 MB on 6 threads and 98 MB on 14 to an app, once, measured through the C interface. In the Swift tests, which hold every printer with its settings too, the process held 81 to 394 MB before the slice in the last 295 runs, 132 MB in the middle, and had reached 201 to 411 MB on the way there.
+**The list of printers.** Working it out adds 60 MB on 6 threads and 98 MB on 14 to an app, once, measured through the C interface. In the Swift tests, which hold every printer with its settings too, the process held 61 to 394 MB before the slice in the last 425 runs, 137 MB in the middle, and had reached 201 to 411 MB on the way there.
 
 ## History: the 2.9.6 recipe
 Everything from here on describes an older iOS port of PrusaSlicer 2.9.6 and our first plan for 2.9.7. **It isn't how this engine is built.** Its dependency problems are still worth reading; its patches and stubs don't apply to 3.0. That port did show PrusaSlicer slicing real prints on an iPhone 14 Pro.

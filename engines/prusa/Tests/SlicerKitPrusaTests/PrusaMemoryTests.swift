@@ -33,6 +33,9 @@ private struct Slice: Sendable, CustomTestStringConvertible {
         case lid(Feature, across: Int, height: Float)
         /// Two plates at a right angle, this thick.
         case bracket(thickness: Float)
+        /// A square heat sink, this high: a back 10 mm thick, with fins along its whole width that are as
+        /// thick as the gaps between them.
+        case comb(fins: Int, height: Float)
     }
 
     /// Squares, posts and slots have four corners, the others 24, which lie on the hexagons' sides.
@@ -132,6 +135,16 @@ private let measured: [Slice] = [
     Slice(.panel(.squares, across: 30, height: 5), 200, ["solid_infill_every_layers": "2"], takes: 1888),
     Slice(.lid(.squares, across: 25, height: 30), 125, organic, takes: 1738), Slice(.lid(.holes, across: 25, height: 30), 125, snug, takes: 1187),
     Slice(.panel(.squares, across: 40, height: 4), 200, plainTops, takes: 2440), Slice(.panel(.squares, across: 40, height: 1), 200, plainTops, takes: 918),
+    // More walls than fit, and sharp inner corners in the outline itself
+    Slice(.panel(.squares, across: 4, height: 30), 100, takes: 280),
+    Slice(.panel(.squares, across: 4, height: 30), 100, ["perimeters": "20"], takes: 1497),
+    Slice(.panel(.squares, across: 4, height: 30), 100, ["perimeters": "99"], takes: 2406),
+    Slice(.panel(.holes, across: 4, height: 30), 100, ["perimeters": "20"], takes: 1240),
+    Slice(.panel(.holes, across: 4, height: 30), 100, ["perimeters": "99"], takes: 1879),
+    Slice(.panel(.holes, across: 10, height: 30), 100, ["perimeters": "99"], takes: 3603),
+    Slice(.ball(rings: 200), 100, ["perimeters": "99"], takes: 4645), Slice(.cube, 100, ["perimeters": "99"], takes: 357),
+    Slice(.scan(rings: 200), 60, ["perimeters": "99"], takes: 2316),
+    Slice(.comb(fins: 40, height: 100), 100, ["fill_density": "0%"], takes: 435), Slice(.comb(fins: 20, height: 100), 100, takes: 687),
     Slice(.ball(rings: 40), 20, takes: 182), Slice(.ball(rings: 40), 50, takes: 257), Slice(.ball(rings: 200), 50, takes: 439),
     Slice(.ball(rings: 500), 50, takes: 817), Slice(.ball(rings: 12), 100, takes: 323), Slice(.ball(rings: 40), 100, takes: 466),
     Slice(.ball(rings: 40), 100, ["perimeters": "6"], takes: 703), Slice(.ball(rings: 200), 100, takes: 756),
@@ -301,11 +314,12 @@ private let measured: [Slice] = [
     Slice(.ball(rings: 200), 150, nozzle: 0.8, takes: 573),
 ]
 
-/// The slices whose estimate is more than 2.25 times too high: a long spiral in thin walls, and signs
-/// with small letters. The notes name them.
+/// The slices whose estimate is more than 2.25 times too high: a long spiral in thin walls, signs with
+/// small letters, many square holes with more walls than fit, and many thin fins. The notes name them.
 private let tooHigh: [Slice] = [
     Slice(.box(walls: 3), 100, solid("archimedeanchords"), takes: 596), Slice(.box(walls: 3), 200, dense("archimedeanchords"), takes: 1163),
     Slice(.panel(.letters, across: 20, height: 3), 100, nozzle: 0.25, takes: 674), Slice(.panel(.letters, across: 10, height: 6), 60, copies: 9, takes: 857),
+    Slice(.panel(.squares, across: 10, height: 30), 100, ["perimeters": "99"], takes: 3538), Slice(.comb(fins: 40, height: 100), 100, takes: 515),
 ]
 
 /// The memory that iOS counts against an app's limit.
@@ -323,8 +337,8 @@ private enum Footprint {
 }
 
 /// The memory a slice is said to need, against what slices really took: the app's footprint at its
-/// highest, on a Mac with six threads (docs/engines/prusa-build-notes.md has the table). Too low, and iOS
-/// ends the app halfway through a slice. Far too high, and an app warns about
+/// highest, on a Mac with six threads unless a row says otherwise (docs/engines/prusa-build-notes.md has
+/// the table). Too low, and iOS ends the app halfway through a slice. Far too high, and an app warns about
 /// a print that fits.
 @Suite("Memory for a slice with PrusaSlicer")
 struct PrusaMemoryTests {
@@ -371,6 +385,15 @@ struct PrusaMemoryTests {
         case .bracket(let thickness):
             joined(Prusa.box([0, 0, 0], [Float(slice.size), Float(slice.size), thickness]),
                    Prusa.box([0, 0, 0], [thickness, Float(slice.size), Float(slice.size)]))
+        case .comb(let fins, let height): comb(Float(slice.size), fins: fins, height: height)
+        }
+    }
+
+    private func comb(_ size: Float, fins: Int, height: Float) -> Plate.Mesh {
+        let fin = size / Float(2 * fins - 1)
+        return (0..<fins).reduce(Prusa.box([0, 0, 0], [size, 10, height])) { mesh, index in
+            let start = 2 * Float(index) * fin
+            return joined(mesh, Prusa.box([start, 0, 0], [start + fin, size, height]))
         }
     }
 
@@ -614,6 +637,28 @@ struct PrusaMemoryTests {
         }
         let one = try await estimate(threads: 1), two = try await estimate(threads: 2), six = try await estimate(threads: 6)
         #expect(one < 0.9 * two && two == six, "\(one) MB, \(two) MB and \(six) MB")
+    }
+
+    /// People set far more walls than fit to make a part solid. An estimate can't be cancelled, so its time
+    /// mustn't grow with them.
+    @Test("Walls that don't fit change neither the estimate nor its time")
+    func moreWallsThanFit() async throws {
+        let panel = Plate.Model(mesh: panel(200, .squares, across: 40, height: 4), name: "panel")
+        func estimate(walls: Int) async throws -> (megabytes: Double, time: Duration) {
+            let start = ContinuousClock.now
+            return (try await self.estimate(panel, ["perimeters": "\(walls)"]), ContinuousClock.now - start)
+        }
+        _ = try await estimate(walls: 2)        // reads the profiles
+        let some = try await estimate(walls: 99), many = try await estimate(walls: 10_000)
+        #expect(many.megabytes == some.megabytes)
+        #expect(many.time < some.time * 2 + .seconds(1), "\(many.time) with 10,000 walls, \(some.time) with 99")
+    }
+
+    @Test("A scarf seam along walls that don't fit takes nothing")
+    func scarfOnWallsThatDontFit() async throws {
+        let some = try await estimate(Prusa.cube(20), scarf + ["perimeters": "99"])
+        let many = try await estimate(Prusa.cube(20), scarf + ["perimeters": "1000"])
+        #expect(many == some)
     }
 
     /// A square top, 2.5 mm thick, on a leg that ends 2 mm below its upper side.
