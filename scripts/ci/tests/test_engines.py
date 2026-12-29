@@ -1,7 +1,13 @@
 # SPDX-License-Identifier: MPL-2.0
 """What the workflows decide about engines: python3 -m unittest discover -s scripts/ci/tests"""
+import http.client
 import json
+import re
+import shutil
+import subprocess
+import sys
 import unittest
+import unittest.mock
 
 from support import ORCA, PRUSA, ROOT, RepositoryTest, sha256
 
@@ -102,6 +108,17 @@ class PlanTests(RepositoryTest):
         self.assertEqual([(e["id"], e["binary"]) for e in plan["engines"]][2], ("cura", "CuraEngineCore"))
         self.assertEqual(engines.release_plan(engines.load(self.root), "")["build"], "prusa=1 cura=1")
 
+    def test_an_unfinished_engine_is_built_when_asked_and_never_released(self):
+        self.entries(ORCA, dict(PRUSA, in_releases=False))
+        self.assertEqual([e["id"] for e in self.plan("prusa")["engines"]], ["prusa"])
+        found = engines.load(self.root)
+        for rebuild, build in (("", ""), ("all", "orca=8")):
+            released = engines.release_plan(found, rebuild)
+            self.assertEqual((released["build"], [step["id"] for step in released["plan"]]), (build, ["orca"]))
+        self.assertEqual([e.id for e, _ in engines.steps_of(found, engines.release_plan(found, "")["plan"])], ["orca"])
+        engines.check_published(found)
+        with self.assertRaisesRegex(engines.EngineError, "prusa.*in_releases"):
+            engines.release_plan(found, "prusa")
 
     def test_the_cores_run_leaves_out_engines_that_run_on_the_mac(self):
         """Their own jobs test them there, with the binary that belongs to this source."""
@@ -109,8 +126,12 @@ class PlanTests(RepositoryTest):
 
 
 class InputsHashTests(RepositoryTest):
-    def test_orcas_hash_is_the_one_its_release_recorded(self):
-        """The same sums as the script that recorded 0.7.0's, over the same files."""
+    def test_the_way_a_hash_is_made_stays(self):
+        """Another number here means that every engine's binary is rebuilt by the next release. It's what the shell
+        script that recorded 0.7.0's hash gives for these files."""
+        self.assertEqual(engines.inputs_hash(self.engine("orca")), "37e7386afdcb91f49a4ba8efa584c51d058a0ee3216d0b5c502beb68c6108469")
+
+    def test_orcas_hash_is_over_the_files_that_its_binary_is_built_from(self):
         orca = next(e for e in engines.load(ROOT) if e.id == "orca")
         names = [name.split("  ")[1] for name in engines.input_sums(orca)]
         self.assertIn("abi/sk_engine.h", names)
@@ -216,12 +237,82 @@ class ReleaseTests(RepositoryTest):
                          "the OrcaSlicer engine binary of revision 7 (v2.5.4), "
                          "a new PrusaSlicer engine binary (revision 1, version_3.0.0-beta1)")
 
+    def test_a_release_where_nothing_changed_builds_nothing_and_keeps_every_binary(self):
+        prusa = b"Prusa's engine, revision 1"
+        archive = self.root.parent / "0.7.0/PrusaEngineCore.xcframework.zip"
+        archive.write_bytes(prusa)
+        self.locks["prusa"]["binary"] = {"revision": 1, "release": "0.7.0", "url": archive.as_uri(), "checksum": sha256(prusa),
+                                         "inputs_hash": engines.inputs_hash(self.engine("prusa"))}
+        self.write_lock("prusa")
+        plan = self.plan()
+        self.assertEqual((plan["build"], [step["rebuild"] for step in plan["plan"]]), ("", [False, False]))
+        self.assertEqual(engines.plan(engines.load(self.root), plan["build"])["slices"], [])
+        engines.collect(engines.load(self.root), plan["plan"], self.assets)
+        engines.point_locks(engines.load(self.root), plan["plan"], self.assets, "0.8.0", self.repository)
+        engines.check_assets(engines.load(self.root), self.assets, "0.8.0", self.repository)
+        self.assertEqual((self.assets / archive.name).read_bytes(), prusa)
+        self.assertEqual({e: self.read_lock(e)["binary"]["revision"] for e in ("orca", "prusa")}, {"orca": 7, "prusa": 1})
+
+    def test_a_network_error_while_an_archive_downloads_says_which_one(self):
+        address = self.read_lock("orca")["binary"]["url"]
+        for error in (http.client.IncompleteRead(b"half"), ConnectionResetError("reset"), TimeoutError("slow")):
+            response = unittest.mock.MagicMock()
+            response.__enter__.return_value.read.side_effect = error
+            with unittest.mock.patch("urllib.request.urlopen", return_value=response):
+                with self.assertRaisesRegex(engines.EngineError, address):
+                    engines.collect(engines.load(self.root), self.plan()["plan"], self.assets)
+        self.assertEqual(list(self.assets.iterdir()), [])
+
+    def test_an_engine_that_was_never_published_cant_be_checked(self):
+        with self.assertRaisesRegex(engines.EngineError, "prusa.*published"):
+            engines.check_published([self.engine("prusa")])
+
     def test_a_published_engine_can_be_fetched_and_checked(self):
         engines.check_published([self.engine("orca")])
         self.locks["orca"]["binary"]["checksum"] = "0" * 64
         self.write_lock("orca")
         with self.assertRaisesRegex(engines.EngineError, "OrcaEngineCore"):
             engines.check_published([self.engine("orca")])
+
+
+class OutputTests(RepositoryTest):
+    """What the workflows read, from the script itself."""
+
+    def setUp(self):
+        super().setUp()
+        self.script = self.root / "scripts/ci/engines.py"
+        self.script.parent.mkdir(parents=True)
+        shutil.copy(ROOT / "scripts/ci/engines.py", self.script)
+
+    def script_run(self, *arguments):
+        return subprocess.run([sys.executable, str(self.script), *arguments], capture_output=True, text=True)
+
+    def outputs(self, *arguments):
+        done = self.script_run(*arguments)
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        return dict(line.split("=", 1) for line in done.stdout.splitlines())
+
+    def test_plan_prints_each_matrix_as_json_on_a_line(self):
+        found = self.outputs("plan", "--build", "prusa=3")
+        self.assertEqual({name: json.loads(value) for name, value in found.items()},
+                         json.loads(json.dumps(engines.plan(engines.load(self.root), "prusa=3"))))
+        self.assertEqual(self.outputs("plan")["slices"], "[]")
+
+    def test_the_other_commands_take_the_plan_that_release_plan_prints(self):
+        found = self.outputs("release-plan", "--rebuild", "")
+        self.assertEqual((sorted(found), found["build"]), (["build", "plan"], "prusa=1"))
+        self.assertIn("a new PrusaSlicer engine binary (revision 1", self.script_run("describe", found["plan"]).stdout)
+
+    def test_the_workflows_read_outputs_that_the_scripts_print(self):
+        for workflow, step, command in (("apple.yml", "plan", "plan"), ("release.yml", "engines", "release-plan")):
+            text = (ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8")
+            read = set(re.findall(rf"steps\.{step}\.outputs\.([\w-]+)", text))
+            self.assertEqual(read, set(self.outputs(command)), workflow)
+
+    def test_an_error_is_githubs_annotation_and_fails_the_step(self):
+        done = self.script_run("release-plan", "--rebuild", "cura")
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertTrue(done.stderr.startswith("::error::cura isn't an engine"), done.stderr)
 
 
 class SiteTests(RepositoryTest):

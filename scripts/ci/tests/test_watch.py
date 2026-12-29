@@ -1,16 +1,20 @@
 # SPDX-License-Identifier: MPL-2.0
 """The daily watch for new slicers and cores, with GitHub played by a dictionary."""
+import contextlib
+import io
 import json
+import re
 import unittest
+from unittest import mock
 
-from support import RepositoryTest
+from support import ROOT, RepositoryTest
 
 import engines
 import watch
 
 
-def release(tag, prerelease=False, draft=False):
-    return {"tag_name": tag, "prerelease": prerelease, "draft": draft}
+def release(tag, prerelease=False, draft=False, day="2026-12-20"):
+    return {"tag_name": tag, "prerelease": prerelease, "draft": draft, "published_at": f"{day}T12:00:00Z"}
 
 
 class GitHub:
@@ -22,10 +26,13 @@ class GitHub:
         self.pulls = []             # branches that have had a pull request
         self.sums = {}              # address: SHA-256
         self.commands = []
+        self.broken = ""            # commands with this text fail
 
     def run(self, *command, cwd=None):
         self.commands.append(command)
         text = " ".join(command)
+        if self.broken and self.broken in text:
+            raise watch.CommandError(f"502: {text}")
         if command[:2] == ("gh", "api") and "/releases" in text:
             repository = next(part for part in command if "/releases" in part).split("/releases")[0].removeprefix("repos/")
             if repository not in self.releases:
@@ -139,12 +146,32 @@ class NewReleaseTests(WatchTest):
         watch.upstream(engines.load(self.root), self.github)
         self.assertEqual(self.github.issues[1:], ["Move the Prusa engine to PrusaSlicer version_3.0.0"])
 
+    def test_a_stable_release_with_a_tag_it_cant_read_gets_an_issue(self):
+        """Once, and beside the issue for the newest one that it can read."""
+        self.github.releases["OrcaSlicer/OrcaSlicer"] += [
+            release("v2.6", day="2026-12-26"), release("v2.6.1-hotfix", day="2026-12-27"),
+            release("v2.4.0_old", day="2026-01-01"), release("nightly-builds", True, day="2026-12-27")]
+        for _ in range(2):
+            self.assertEqual(watch.upstream(engines.load(self.root), self.github), [])
+        self.assertEqual(self.github.issues, ["Move the Orca engine to OrcaSlicer v2.6",
+                                              "Read OrcaSlicer's release v2.6.1-hotfix by hand"])
+        self.assertIn("https://github.com/OrcaSlicer/OrcaSlicer/releases/tag/v2.6.1-hotfix",
+                      self.github.sent("gh", "issue", "create")[1][-1])
+
     def test_one_engines_failure_doesnt_hide_the_other(self):
         del self.github.releases["OrcaSlicer/OrcaSlicer"]
         self.github.releases[self.slicer].append(release("version_3.0.0"))
         failures = watch.upstream(engines.load(self.root), self.github)
         self.assertEqual(len(failures), 1)
         self.assertIn("orca", failures[0])
+        self.assertEqual(len(self.github.issues), 1)
+
+    def test_nor_does_an_error_that_nobody_expected(self):
+        self.github.releases["OrcaSlicer/OrcaSlicer"] = [{"draft": False}]
+        self.github.releases[self.slicer].append(release("version_3.0.0"))
+        failures = watch.upstream(engines.load(self.root), self.github)
+        self.assertEqual(len(failures), 1)
+        self.assertIn("orca: KeyError", failures[0])
         self.assertEqual(len(self.github.issues), 1)
 
 
@@ -199,6 +226,44 @@ class NewCoreTests(WatchTest):
         self.assertIn("ios-simulator", failures[0])
         self.assertEqual(self.read_lock("orca"), self.locks["orca"])
 
+    def test_a_core_without_an_archive_that_its_engine_has_no_slice_for_is_taken(self):
+        self.publish("h3ckman/OrcaCore", "core-v2.5.4-r2", "OrcaCore", "2.5.4", slices=("ios-device", "ios-simulator"))
+        opened, failures = watch.cores(engines.load(self.root), self.github)
+        self.assertEqual(([core["id"] for core in opened], failures), (["orca"], []))
+        self.assertEqual(sorted(self.read_lock("orca")["fork"]["core"]), ["ios", "ios-simulator", "release"])
+
+    def test_a_checksum_file_that_has_none_is_that_engines_error(self):
+        self.publish("h3ckman/OrcaCore", "core-v2.5.4-r2", "OrcaCore", "2.5.4")
+        self.publish("h3ckman/PrusaCore", "core-v3.0.0-beta1-r2", "PrusaCore", "3.0.0-beta1", prerelease=True)
+        for text in ("", "Not found"):
+            self.github.sums = {k: text if "OrcaCore" in k else v for k, v in self.github.sums.items()}
+            self.github.pulls = []
+            opened, failures = watch.cores(engines.load(self.root), self.github)
+            self.assertEqual([core["id"] for core in opened], ["prusa"])
+            self.assertEqual(len(failures), 1)
+            self.assertIn("ios-device.tar.xz.sha256", failures[0])
+            self.write_lock("prusa")
+
+    def test_an_open_pull_request_gets_its_build_though_its_status_failed(self):
+        """The next day's watch sees the pull request and leaves it alone, so this run has to build it."""
+        self.publish("h3ckman/OrcaCore", "core-v2.5.4-r2", "OrcaCore", "2.5.4")
+        self.github.broken = "/statuses/"
+        opened, failures = watch.cores(engines.load(self.root), self.github)
+        self.assertEqual([core["id"] for core in opened], ["orca"])
+        self.assertEqual(len(failures), 1)
+
+
+    def test_the_workflow_gets_what_was_opened_though_another_engine_failed(self):
+        self.publish("h3ckman/PrusaCore", "core-v3.0.0-beta1-r2", "PrusaCore", "3.0.0-beta1", prerelease=True)
+        del self.github.releases["h3ckman/OrcaCore"]
+        printed = io.StringIO()
+        with (mock.patch("sys.argv", ["watch.py", "cores"]), mock.patch("watch.Shell", return_value=self.github),
+              mock.patch("watch.load", return_value=engines.load(self.root)), contextlib.redirect_stdout(printed)):
+            with self.assertRaisesRegex(engines.EngineError, "orca"):
+                watch.main()
+        name, value = printed.getvalue().rstrip("\n").split("=", 1)
+        self.assertEqual((name, [core["id"] for core in json.loads(value)]), ("cores", ["prusa"]))
+
 
 class LandTests(WatchTest):
     def setUp(self):
@@ -221,7 +286,11 @@ class LandTests(WatchTest):
 
     def test_orcas_merges_when_nothing_moved(self):
         self.assertEqual(self.land("orca", moved=False), "merged")
-        self.assertIn("--squash", self.github.sent("gh", "pr", "merge")[0])
+        merge, = self.github.sent("gh", "pr", "merge")
+        self.assertIn("--squash", merge)
+        # With it, gh leaves the merged branch for main in this checkout, which has no main, and fails after the merge.
+        # GitHub deletes the branch itself (delete_branch_on_merge).
+        self.assertNotIn("--delete-branch", merge)
 
     def test_prusas_never_merges(self):
         self.assertEqual(self.land("prusa", moved=False), "left for a person")
@@ -242,6 +311,17 @@ class LandTests(WatchTest):
         for engine in ("orca", "prusa"):
             self.assertEqual(self.land(engine), "left open: its build or tests failed")
         self.assertEqual(self.github.commands, [])
+
+    def test_the_result_is_the_last_thing_that_the_engines_job_leaves(self):
+        """So it's there only when the whole job succeeded: a step without an if: runs when all before it did."""
+        jobs = (ROOT / ".github/workflows/apple.yml").read_text(encoding="utf-8").split("\n  engine:\n")[1]
+        steps = re.split(r"\n  \S", jobs)[0].split("\n      - ")[1:]
+        writing = [number for number, step in enumerate(steps) if re.search(r"> \S*/result\.json", step)]
+        self.assertEqual(writing, [len(steps) - 2])
+        self.assertIn("name: engine-passed-", steps[-1])
+        self.assertNotRegex("\n".join(steps[-2:]), r"(?m)^ +if:")
+        weekly = (ROOT / ".github/workflows/weekly.yml").read_text(encoding="utf-8")
+        self.assertIn("pattern: engine-*-${{ matrix.core.id }}", weekly)
 
     def test_another_engines_result_is_an_error(self):
         (self.results / "result.json").write_text('{"engine": "orca", "baselines_moved": false}', encoding="utf-8")
