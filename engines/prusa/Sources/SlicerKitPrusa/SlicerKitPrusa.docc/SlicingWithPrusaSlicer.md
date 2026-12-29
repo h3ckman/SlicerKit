@@ -80,6 +80,12 @@ the transform puts it, in millimeters relative to the center of the bed, the sam
 SlicerKit engine. Models without one are set in rows around the middle of the bed: the desktop app's
 arranging isn't in this beta's core.
 
+The rows leave room for supports, rafts and brims, and for the print head when models are printed one
+at a time. On a plate that's too full for that, models are 6 mm apart, and what's printed around them
+may meet. Organic supports may still meet on any plate, since they lean out, and so may supports and
+rafts of models with points, such as stars. On an almost full bed, both can also pass its edge, and
+the slice then warns about it.
+
 ### Plan for memory
 
 The engine estimates a plate's peak memory itself (the `estimate` capability), from the triangles,

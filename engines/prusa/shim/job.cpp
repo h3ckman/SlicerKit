@@ -17,8 +17,10 @@
 #include <Slic3r/Biz/Algorithms/Bed.hpp>
 #include <Slic3r/Biz/Algorithms/ClipperUtils.hpp>
 #include <Slic3r/Biz/Algorithms/ExPolygon.hpp>
+#include <Slic3r/Biz/Algorithms/Geometry/ConvexHull.hpp>
 #include <Slic3r/Biz/Algorithms/Model.hpp>
 #include <Slic3r/Biz/Algorithms/ModelObject.hpp>
+#include <Slic3r/Biz/Algorithms/Polygon.hpp>
 #include <Slic3r/Biz/Algorithms/Scaling.hpp>
 #include <Slic3r/Biz/Algorithms/TriangleMesh.hpp>
 #include <Slic3r/Biz/Config/ConfigLegacy.hpp>
@@ -219,19 +221,99 @@ BoundingBox3d box_of(const Copy &copy) {
     return Algorithms::ModelObject::instance_bounding_box(*copy.object, *copy.instance);
 }
 
-// Puts these in rows in the middle of the bed, 6 mm apart.
-void place(const std::vector<Copy> &copies, const Bed &bed) {
-    constexpr double gap = 6;
+// What parts need around them, in millimeters.
+struct Room {
+    double around = 0;      // for what's printed around a part in the first layer
+    double between = 6;     // from one part to the next, as in PrusaSlicer's own command line
+
+    // What stays free between two parts with that around them: at least 1 mm, so that it doesn't touch.
+    double gap() const { return around > 0 ? std::max(1.0, between - 2 * around) : between; }
+};
+
+// Settings are the plate's, not a part's: with supports on, a part that needs none gets the room too.
+Room room_for(const ConfigPackFDM &config, double nozzle, const Bed &bed) {
+    const auto value = [&](const char *key) { return value_in_slice(config, key); };
+    const auto number = [&](const char *key) { return value(key).get<double>(); };
+    const std::string style = text_of(value("support_material_style")), brim = text_of(value("brim_type"));
+    double expansion = number("support_material_first_layer_expansion");
+    double raft_expansion = std::max(0.5, number("raft_first_layer_expansion"));
+    double stretch = 0;
+    if (style == "grid") {
+        // Grid supports, and a raft with them, fill whole cells of their pattern (SupportGridPattern in
+        // SupportMaterial.cpp): up to a cell and half a line more. Where the pattern is turned, so are
+        // their corners, and those reach further. A width of 0 stands for the general one, and that at
+        // 0 for one from the nozzle.
+        double line = 0;
+        for (const char *key : {"support_material_extrusion_width", "extrusion_width"})
+            if (line <= 0) line = value(key).get<FloatOrPercentage>().get_abs_value(nozzle);
+        if (line <= 0) line = 1.125 * nozzle;
+        const double angle = number("support_material_angle") * M_PI / 180;
+        const double corner = std::abs(std::sin(angle)) + std::abs(std::cos(angle));
+        stretch = (number("support_material_spacing") + line) * corner + line / 2;
+        expansion *= corner;
+        raft_expansion *= corner;
+    } else if (style == "organic") {
+        // A branch stands on a foot of up to 7.5 mm (support_tree_bp_diameter). How far it leans out of
+        // the part's outline isn't known before the slice, so it may still meet a neighbor.
+        expansion += 7.5 / 2;
+    }
+    // What counts is the widest of these, not their sum: a raft and the supports beside it are widened
+    // each for itself, there's no brim with a raft, and a part's supports are cut back to its own brim
+    // (generate_raft_base in SupportCommon.cpp). A raft of one layer isn't widened for the first layer.
+    Room room;
+    if (text_of(value("support_material")) == "everywhere" || value("support_material_enforce_layers").get<int>() > 0)
+        room.around = stretch + expansion;
+    if (const int layers = value("raft_layers").get<int>(); layers > 0)
+        room.around = std::max(room.around, stretch + number("raft_expansion") + (layers > 1 ? raft_expansion : 0));
+    else if ((brim == "outer_only" || brim == "outer_and_inner") && number("brim_width") > 0)
+        room.around = std::max(room.around, number("brim_width") + number("brim_separation"));
+    // No part has that much around it on this bed, and PrusaSlicer's own coordinates end at about 2 m.
+    if (room.around > bed.contour_aabb_extent().minCoeff() / 2) return {};
+    if (value("complete_objects").get<bool>())
+        room.between = std::max(room.between, config.printer.items.opt("extruder_clearance_radius").get<double>());
+    return room;
+}
+
+// A part from above, with this much around it: its convex hull, with corners that stay corners, as in
+// PrusaSlicer's rafts and supports. PrusaSlicer widens the part's real outline, so the tips of a part that
+// isn't convex, such as a star, reach further than this. They can meet a neighbor, and on an almost full bed
+// they and the skirt around them can pass its edge. So can organic supports: PrusaSlicer doesn't tell them where
+// the bed ends. The part stands on the bed: what's below it is left out.
+Polygons outline_of(const Copy &copy, double around) {
+    const Polygon hull = Algorithms::ModelObject::convex_hull_2d(*copy.object, copy.instance->get_matrix());
+    if (around == 0) return {hull};
+    return Algorithms::ClipperUtils::offset(hull, float(around / SCALING_FACTOR));
+}
+
+// How much of the bed a part takes, with its middle in the middle.
+Vec2d size_of(const Copy &copy, const Bed &bed, double around) {
+    const BoundingBox3d box = box_of(copy);
+    const Vec2d size(box.max.x() - box.min.x(), box.max.y() - box.min.y());
+    const Vec2d middle((box.min.x() + box.max.x()) / 2, (box.min.y() + box.max.y()) / 2);
+    // A part bigger than the bed is refused (fits), and may be too big for PrusaSlicer's coordinates.
+    const Vec2d most = bed.contour_aabb_extent();
+    if (around == 0 || size.x() > most.x() || size.y() > most.y()) return size;
+    Vec2d half = size / 2;
+    for (const Polygon &outline : outline_of(copy, around))
+        for (const Point &point : outline.points)
+            half = half.cwiseMax((Vec2d(double(point.x()), double(point.y())) * SCALING_FACTOR - middle).cwiseAbs());
+    return 2 * half;
+}
+
+// Puts these in rows in the middle of the bed. Where they were before makes no difference, not even to the last
+// digit of a size, which can decide whether a row is full.
+void place(const std::vector<Copy> &copies, const Bed &bed, const Room &room) {
+    for (const Copy &copy : copies) copy.instance->set_offset(Vec3d(0, 0, copy.instance->get_offset().z()));
+    const double gap = room.gap();
     struct Row {
         std::vector<size_t> copies;
         double width = 0, depth = 0;
     };
-    std::vector<Vec3d> sizes;
+    std::vector<Vec2d> sizes;
     std::vector<Row> rows;
     double depth = 0;
     for (size_t index = 0; index < copies.size(); ++index) {
-        const BoundingBox3d box = box_of(copies[index]);
-        sizes.push_back(box.max - box.min);
+        sizes.push_back(size_of(copies[index], bed, room.around));
         if (rows.empty() || rows.back().width + gap + sizes[index].x() > bed.contour_aabb_extent().x()) rows.emplace_back();
         Row &row = rows.back();
         row.width += (row.copies.empty() ? 0 : gap) + sizes[index].x();
@@ -279,6 +361,64 @@ bool fits(const Copy &copy, const Bed &bed) {
     return std::all_of(hull.points.begin(), hull.points.end(), [&](const Point &point) {
         return contains(bed.contour(), Vec2d(double(point.x()) * SCALING_FACTOR, double(point.y()) * SCALING_FACTOR));
     });
+}
+
+// How far the skirt reaches from what it goes around, whose outline is this long: 0 without a skirt, and
+// nothing when it's more than `most`. As in Print::_make_skirt, with the lines that a shortest length adds. That
+// length counts 5% longer, for the round corners of a brim. Around parts that lean, the first layers' outline can
+// be much shorter than this one, and a high shortest length then takes several lines more.
+std::optional<double> skirt_reach(const ConfigPackFDM &config, double nozzle, double length, double most) {
+    const auto value = [&](const char *key) { return value_in_slice(config, key); };
+    const auto number = [&](const char *key) { return value(key).get<double>(); };
+    const int lines = value("skirts").get<int>();
+    if (lines <= 0 || (value("skirt_height").get<int>() <= 0 && text_of(value("draft_shield")) != "enabled")) return 0;
+    double width = 0;
+    for (const char *key : {"first_layer_extrusion_width", "perimeter_extrusion_width", "extrusion_width"})
+        if (width <= 0) width = value(key).get<FloatOrPercentage>().get_abs_value(nozzle);
+    if (width <= 0) width = 1.125 * nozzle;
+    const double height = value("first_layer_height").get<FloatOrPercentage>().get_abs_value(number("layer_height"));
+    const double spacing = width - height * (1 - M_PI / 4);
+    if (spacing <= 0) return std::nullopt;      // PrusaSlicer refuses such a line
+    const auto &filament = config.filament.front().items;
+    double fed = height * spacing * filament.opt("extrusion_multiplier").get<double>();    // for each millimeter
+    if (!config.printer.items.opt("use_volumetric_e").get<bool>())
+        fed /= std::pow(filament.opt("filament_diameter").get<double>(), 2) * M_PI / 4;
+    double middle = number("skirt_distance") - spacing / 2, used = 0;
+    for (int line = 0; line < lines || used < 1.05 * number("min_skirt_length"); ++line) {
+        middle += spacing;
+        if (middle > most) return std::nullopt;
+        used += (length + 2 * M_PI * middle) * fed;
+    }
+    return middle + width / 2;
+}
+
+// Whether the plate has this room: what's printed around these parts is on the bed, and so is the skirt around
+// everything, and none of it comes close to what's printed around the other parts, which have a position.
+bool has_room(const std::vector<Copy> &placed, const std::vector<Copy> &others, const ConfigPackFDM &config, double nozzle,
+              const Bed &bed, const Room &room) {
+    // First with plain numbers, as fits() does: a gap wider than the bed may be too big for the coordinates.
+    if (room.gap() > bed.contour_aabb_extent().maxCoeff()) return false;
+    for (const std::vector<Copy> *copies : {&placed, &others})
+        if (!std::all_of(copies->begin(), copies->end(), [&](const Copy &copy) { return fits(copy, bed); })) return false;
+    Polygons surroundings, everything, taken;
+    for (const Copy &copy : placed) Slic3r::append(surroundings, outline_of(copy, room.around));
+    everything = surroundings;
+    for (const Copy &copy : others) {
+        Slic3r::append(everything, outline_of(copy, room.around));
+        Slic3r::append(taken, outline_of(copy, room.around + room.gap()));
+    }
+    if (!Algorithms::ClipperUtils::intersection(surroundings, taken).empty()) return false;
+
+    const Polygon around_all = Algorithms::Geometry::convex_hull(everything);
+    const double most = bed.contour_aabb_extent().minCoeff() / 2;
+    const auto reach = skirt_reach(config, nozzle, around_all.length() * SCALING_FACTOR, most);
+    if (!reach) return false;
+    if (*reach > 0)
+        Slic3r::append(surroundings, Algorithms::ClipperUtils::offset(around_all, float(*reach / SCALING_FACTOR), ClipperLib::jtRound, 0.1 / SCALING_FACTOR));
+    Polygon area = Algorithms::Polygon::scaled(bed.contour());
+    Algorithms::Polygon::make_counter_clockwise(area);
+    constexpr double tolerance = 0.01;
+    return Algorithms::ClipperUtils::diff(surroundings, Algorithms::ClipperUtils::offset(area, float(tolerance / SCALING_FACTOR))).empty();
 }
 
 // ---------------------------------------------------------------- what PrusaSlicer reports
@@ -487,7 +627,7 @@ Result slice(sk_job &job, sk_progress_fn progress, sk_log_fn log, void *context)
     });
 
     Model model;
-    std::vector<Copy> copies, to_place;
+    std::vector<Copy> copies, to_place, others;
     for (const Part &part : job.parts) {
         const auto mesh = job.meshes.find(part.mesh_name);
         if (mesh == job.meshes.end())
@@ -500,13 +640,20 @@ Result slice(sk_job &job, sk_progress_fn progress, sk_log_fn log, void *context)
                 Transformation transformation(*part.transform);
                 transformation.set_offset(transformation.get_offset() + Vec3d(bed.center().x(), bed.center().y(), 0));
                 copies.back().instance->set_transformation(transformation);
+                others.push_back(copies.back());
             } else {
                 to_place.push_back(copies.back());
             }
         }
     }
-    place(to_place, bed);
+    // Before anything is measured: what's below the bed doesn't count.
     for (ModelObject *object : model.objects) Algorithms::ModelObject::ensure_on_bed(*object);
+    const double nozzle = nozzle_diameter(profiles.hw_config);
+    const Room room = room_for(config, nozzle, bed);
+    place(to_place, bed, room);
+    // Without that room, they're placed closer together. PrusaSlicer then warns if paths cross.
+    const bool is_wider = room.around > 0 || room.between > Room{}.between;
+    if (is_wider && !has_room(to_place, others, config, nozzle, bed, room)) place(to_place, bed, Room{});
     BedInstance plate(bed);
     for (const Copy &copy : copies) {
         if (!fits(copy, bed)) throw Failure(SK_ERR_OUTSIDE_BUILD_VOLUME, ErrorDetail{.code = "outside_build_volume", .message = copy.object->name, .objects = {copy.object->name}});
