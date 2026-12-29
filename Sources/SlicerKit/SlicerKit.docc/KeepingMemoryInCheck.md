@@ -33,6 +33,9 @@ person slices anyway, the slice may stop with
 ``SlicingSession/Error/insufficientMemory(estimated:available:)``, as described below. That isn't a
 guarantee, and the system can still end your app, so save the person's work first.
 
+A plate whose estimate fits can stop with that error too, when its G-code may not fit. So show the
+error's text whenever it comes, not only after this warning.
+
 An ``SlicingSession/Estimate`` counts the plate's triangles (each model once) and the objects
 to print (copies included), and compares the expected peak memory with what the app can still
 allocate. On iOS and iPadOS that's `os_proc_available_memory()`; elsewhere
@@ -64,13 +67,13 @@ While a slice or a preview runs, the session watches two things:
 
 Either way it reports ``SlicingSession/Error/insufficientMemory(estimated:available:)``. A slice
 can't be stopped at every moment, though. On a heavy plate your app can still reach its limit before
-the slice stops, and the system then ends your app. A plate that would just have fit can be stopped
-too, since nobody knows beforehand how much its G-code takes.
+the slice stops, and the system then ends your app. A plate that would have fitted can be stopped
+too, even with a third of the memory to spare, since nobody knows beforehand how much its G-code
+takes.
 
-The error's `recoverySuggestion` suggests what to try: fewer
-objects, a simplified model, or supports off. Its `failureReason` compares the estimate with the
-memory there was when the slice began, and is `nil` when that wouldn't explain the error. You don't
-need to do anything to turn this on.
+The error's `recoverySuggestion` suggests what to try: fewer objects, a simplified model, or supports
+off. Its `failureReason` compares the estimate with the memory there was when the slice began, and is
+`nil` when that wouldn't explain the error. You don't need to do anything to turn this on.
 
 A slice that waits for another one to finish isn't stopped because your app comes close to its
 limit. A Mac has no such limit for an app, so only the device's memory is watched there.
