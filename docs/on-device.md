@@ -26,20 +26,23 @@ Nothing guarantees that a phone slices every model well. Modern Apple chips are 
    Reading a very large model file can't be cancelled: the slice stops right after it.
 6. **Bigger jobs elsewhere, optionally.** Apps can send a job that won't fit to desktop OrcaSlicer on a Mac. It's the app's choice; SlicerKit never uploads anything.
 
-**PrusaSlicer's estimate, checked** on a Mac with six threads (2026-12-28), for a CORE One with its default profiles. It's at least the highest of the runs measured here, and it isn't a promise for every plate: thin walls or many small parts at high infill, and ironing whole layers, can take far more, and hollow parts less ([SlicerKit#158](https://github.com/h3ckman/SlicerKit/issues/158)). No phone has confirmed it yet, and [`engines/prusa-build-notes.md`](engines/prusa-build-notes.md) has all the slices that it's fitted to, how far their runs were apart, and what it doesn't count; these are some of them.
+**PrusaSlicer's estimate, checked** on a Mac with six threads (2026-12-28), for a CORE One with its default profiles. For every slice in the build notes' tables it's at least the highest of the runs measured, and mostly at most twice that. For many small holes it can be too low, and for square ones, as in a ventilation grille, it's far too low: a panel with 1,600 of them takes up to 3,655 MB, and its estimate is 1,026 MB ([SlicerKit#165](https://github.com/h3ckman/SlicerKit/issues/165)). It isn't a promise for every plate, and a plate that's over by its estimate may still fit. No phone has confirmed it yet, and [`engines/prusa-build-notes.md`](engines/prusa-build-notes.md) has all the slices that it's fitted to, how far their runs were apart, and what it doesn't count; these are some of them.
 
 | Plate | Takes | Estimate |
 |---|---|---|
-| Small part: a 20 mm ball, 6,240 triangles | 107 MB | 216 MB |
-| Dense model: a 50 mm ball, 998,000 triangles | 714 MB | 1,200 MB |
-| Full plate: nine 60 mm balls | 1,192 MB | 2,023 MB |
-| Full plate with organic supports | 1,358 MB | 2,899 MB |
-| Small part with large supports: an 80 mm top on a thin leg, organic | 617 MB | 925 MB |
-| The same with snug supports | 98 MB | 193 MB |
-| Scan: a 100 mm ball with a rough surface, 638,400 triangles | 1,847 MB | 2,513 MB |
-| Fuzzy skin: a 200 mm cube, 308 MB without it | 1,167 MB | 1,614 MB |
-| Gyroid infill at 15%: a 100 mm cube | 1,698 MB | 2,090 MB |
-| Gyroid infill at 15%: a 200 mm cube, too much for a phone | 11,036 MB | 15,391 MB |
+| Small part: a 20 mm ball, 6,240 triangles | 182 MB | 245 MB |
+| Dense model: a 50 mm ball, 998,000 triangles | 817 MB | 1,265 MB |
+| Full plate: nine 60 mm balls | 1,221 MB | 1,669 MB |
+| Full plate with organic supports | 1,443 MB | 2,015 MB |
+| Small part with large supports: an 80 mm top on a thin leg, organic | 703 MB | 1,046 MB |
+| The same with snug supports | 161 MB | 228 MB |
+| Scan: a 100 mm ball with a rough surface, 638,400 triangles | 1,930 MB | 2,461 MB |
+| Fuzzy skin: a 200 mm cube, 357 MB without it | 1,229 MB | 1,669 MB |
+| Thin walls at 100% infill: an open box, 200 mm, 3 mm walls | 1,690 MB | 3,190 MB |
+| Ironing whole layers: an open box, 100 mm, 1.2 mm walls | 1,626 MB | 2,609 MB |
+| Hollow part: a 100 mm ball with a 3 mm wall, gyroid infill | 733 MB | 1,180 MB |
+| Gyroid infill at 15%: a 100 mm cube | 1,709 MB | 2,093 MB |
+| Gyroid infill at 15%: a 200 mm cube, too much for a phone | 11,978 MB | 15,314 MB |
 
 A cancel takes effect within half a second, also late: on the full plate at most 0.45 s, while the G-code is prepared, and mostly under 0.01 s, with or without large pictures.
 

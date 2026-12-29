@@ -86,30 +86,44 @@ The engine estimates a plate's peak memory itself (the `estimate` capability), f
 the walls, the layers, the infill, the supports and the settings that cut walls into short moves. It
 keeps the whole G-code in memory while it slices, so what makes many moves takes the most:
 
-- **Gyroid and honeycomb infill in a large part.** At 15%, a cube of 200 mm takes 0.3 GB with grid
-  infill, 3.6 GB with honeycomb and 9 to 11 GB with gyroid, too much for a phone.
+- **Gyroid and honeycomb infill in a large part.** At 15%, a cube of 200 mm takes 0.4 GB with grid
+  infill, 3.7 GB with honeycomb and 12 GB with gyroid, too much for a phone.
 - **A rough surface,** as on a 3D scan. A rough ball of 100 mm takes two to three times as much as a
-  smooth one, and 3.2 GB in layers of 0.1 mm.
+  smooth one, and 3.4 GB in layers of 0.1 mm.
 - **Supports under a large area,** organic ones or with the honeycomb pattern: a top of 180 mm on a
-  thin leg, 200 mm high, takes 2.6 or 2.7 GB. With the usual lines it takes 0.2 GB.
-- **Fuzzy skin, scarf seams along whole walls, and ironing of all solid surfaces.** On the cube of
-  200 mm, fuzzy skin takes 1.2 GB and such seams 1.4 GB, instead of 0.3 GB.
+  thin leg, 200 mm high, takes 2.7 or 2.9 GB. With the usual lines it takes 0.3 GB.
+- **Fuzzy skin, and scarf seams along whole walls.** On the cube of 200 mm, fuzzy skin takes 1.2 GB
+  and such seams 1.5 GB, instead of 0.4 GB.
+- **Thin walls, or many small parts, at high infill.** Each infill line is about two moves, however
+  short it is. At 100%, an open box of 200 mm with 3 mm walls takes 1.7 GB, more than a solid cube of
+  the same size.
+- **Many small holes.** Each has walls of its own. A panel of 200 mm that's 4 mm thick takes 3.4 GB with
+  1,600 holes of 2 mm, and one that's 20 mm thick 12.8 GB.
+- **Ironing of all solid surfaces where layers have no sparse infill,** in thin walls or with infill
+  over 95%: PrusaSlicer irons those layers whole. An open box of 100 mm with 1.2 mm walls takes 1.6 GB.
+- **A broad, gentle slope,** where every layer has solid places, and more so with many solid layers
+  or ironing. A dome of 150 mm, 30 mm high, takes 0.5 GB, and 1.1 GB with all solid surfaces ironed.
 
-These were measured on a Mac. For the slices measured there, the estimate is at least the highest of
-their runs. In two cases a slice can take far more than the estimate says:
+These were measured on a Mac. For nearly all slices measured there, the estimate is at least the highest
+of their runs and mostly at most twice that, with room for the difference between runs. An ordinary full
+plate of round parts with organic supports takes 1.4 GB, for instance, and its estimate is 2.0 GB. For
+Archimedean chords in thin walls it's up to 3.8 times too high, and for some signs with many small
+letters up to 2.6 times. For many small square holes, as in a ventilation grille, it's far too low: a
+panel with 1,600 of them takes 3.7 GB, and its estimate is 1.0 GB. The
+[engine's build notes](https://github.com/h3ckman/SlicerKit/blob/main/docs/engines/prusa-build-notes.md)
+have every slice, and the rarer cases that the estimate gets wrong.
 
-- **Thin walls, or many small parts, at high infill.** Many short lines take more than the space that
-  they fill suggests.
-- **Ironing of all solid surfaces where PrusaSlicer irons whole layers:** in walls that leave no room
-  for sparse infill, or with infill over 95%.
+So neither answer is certain. A plate under the limit most likely fits, one far over it most likely
+doesn't, and one a little over may well fit. Call `estimate()` before you slice a big plate. When it's
+over the app's limit, warn people and let them slice anyway, and tell them what can happen:
 
-For a hollow part, the estimate is too high.
-[SlicerKit's issue 158](https://github.com/h3ckman/SlicerKit/issues/158) is about all three.
+- **The plate may not fit, and the slice then stops** with `insufficientMemory`, when SlicerKit sees the
+  app come close to its limit.
+- **That watch isn't a guarantee.** Memory can grow faster than it looks, and iOS then closes the app. So
+  save people's work before a slice like that starts.
 
-So the estimate tells you which plates clearly won't fit, and it isn't a promise that the others do.
-Call `estimate()` before slicing a big plate, and see *Keeping memory in check* in SlicerKit's
-documentation for what to do when it doesn't fit, and for what happens under critical memory pressure
-on the device during a slice.
+*Keeping memory in check* in SlicerKit's documentation says how an app's limit is found, and what
+happens under critical memory pressure on the device during a slice.
 
 ### Know what's left out
 
