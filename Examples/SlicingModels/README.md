@@ -33,10 +33,11 @@ engines), GCodeKit (reading G-code), and GCodeKitUI (the preview).
 SlicerKitOrca's engine binary comes from `engines/orca/build/OrcaEngineCore.xcframework` when
 you've built it (`engines/orca/scripts/build-engine.sh`), otherwise from the release that
 `engines/orca/engine.lock.json` names, which Xcode downloads when it resolves the package.
-SlicerKitPrusa's comes the same way, from `engines/prusa`. The
-engines run on iOS and iPadOS devices and in the Simulator on Apple silicon; elsewhere an engine
-reports itself unavailable, and the sample says so. PrusaSlicer's is a beta that nobody has
-sliced with on an iPhone or an iPad yet, or printed from.
+SlicerKitPrusa's comes the same way, from `engines/prusa`. This sample builds for iOS and iPadOS only,
+where both engines run on devices and in the Simulator on Apple silicon; PrusaSlicer's also runs in
+Mac apps. An engine that can't run where the app does reports itself unavailable, and the sample
+says so. PrusaSlicer's is a beta that nobody has sliced with on an iPhone or an iPad yet, or printed
+from.
 
 To run on a device, create `Configuration/Team.local.xcconfig` (Git ignores it) with your
 team, for example `DEVELOPMENT_TEAM = ABCDE12345`. The simulator needs nothing.
