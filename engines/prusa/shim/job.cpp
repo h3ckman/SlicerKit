@@ -878,9 +878,11 @@ static double table_bytes(const ExPolygons &places, double angle, double spacing
     return 48.0 * double(most) * double(most);
 }
 
-/// What the largest tables take that are there at the same time: each thread works on one layer.
+/// What the largest tables take that count at the same time: each thread works on one layer, and the memory
+/// of a table that's gone can count for a while longer. With one thread, a panel with two large tables
+/// takes about half a table more than one of them explains.
 static double tables_at_once(std::vector<double> tables, int threads) {
-    const size_t count = std::min(tables.size(), size_t(std::max(1, threads)));
+    const size_t count = std::min(tables.size(), size_t(std::max(1, threads)) + 1);
     std::partial_sort(tables.begin(), tables.begin() + std::ptrdiff_t(count), tables.end(), std::greater<>());
     return std::accumulate(tables.begin(), tables.begin() + std::ptrdiff_t(count), 0.0);
 }

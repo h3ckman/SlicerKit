@@ -128,6 +128,7 @@ private let measured: [Slice] = [
     Slice(.bracket(thickness: 6), 80, takes: 150), Slice(.tray(.squares, across: 25, height: 30), 125, takes: 939),
     Slice(.panel(.holes, across: 40, height: 4), 200, ironed, takes: 3710), Slice(.panel(.squares, across: 40, height: 4), 200, ["ironing": "1", "ironing_type": "top"], takes: 3659),
     Slice(.panel(.squares, across: 40, height: 1), 200, threads: 2, takes: 1710),
+    Slice(.panel(.squares, across: 40, height: 1), 200, threads: 1, takes: 1827),
     Slice(.panel(.squares, across: 30, height: 5), 200, ["solid_infill_every_layers": "2"], takes: 1888),
     Slice(.lid(.squares, across: 25, height: 30), 125, organic, takes: 1738), Slice(.lid(.holes, across: 25, height: 30), 125, snug, takes: 1187),
     Slice(.panel(.squares, across: 40, height: 4), 200, plainTops, takes: 2440), Slice(.panel(.squares, across: 40, height: 1), 200, plainTops, takes: 918),
@@ -562,16 +563,16 @@ struct PrusaMemoryTests {
         #expect(estimate >= slice.takes && estimate <= 4 * slice.takes, "\(Int(estimate)) MB for a slice that takes \(Int(slice.takes))")
     }
 
-    /// PrusaSlicer has one table for each layer that it fills at the moment, and this panel's top and
-    /// bottom both have a large one.
+    /// PrusaSlicer has one table for each layer that it fills at the moment, and three of this panel's
+    /// layers have a large one. The estimate counts one more than there are threads.
     @Test("With one thread, a panel with many holes needs less")
     func fewerThreads() async throws {
         func estimate(threads: Int) async throws -> Double {
-            let slice = Slice(.panel(.squares, across: 40, height: 1), 200, threads: threads, takes: 0)
+            let slice = Slice(.panel(.squares, across: 40, height: 4), 200, threads: threads, takes: 0)
             return try await self.estimate(Plate.Model(mesh: mesh(slice), name: "part"), configuration(slice))
         }
         let one = try await estimate(threads: 1), two = try await estimate(threads: 2), six = try await estimate(threads: 6)
-        #expect(one < 0.8 * two && two == six, "\(one) MB, \(two) MB and \(six) MB")
+        #expect(one < 0.9 * two && two == six, "\(one) MB, \(two) MB and \(six) MB")
     }
 
     /// A square top, 2.5 mm thick, on a leg that ends 2 mm below its upper side.
