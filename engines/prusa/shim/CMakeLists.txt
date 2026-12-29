@@ -92,6 +92,12 @@ endif ()
 add_library(PrusaEngineCore SHARED ${_sources})
 add_shim(PrusaEngineCore)
 
+# Some of the core's headers put their own path into the code. It starts at the package's folder, so
+# that the engine doesn't name the folders of the Mac that built it.
+cmake_path(GET PrusaCore_DATA_DIR PARENT_PATH _share)
+cmake_path(GET _share PARENT_PATH _package)
+target_compile_options(PrusaEngineCore PRIVATE "-ffile-prefix-map=${_package}/=")
+
 # Only the entry point is visible, so several engines (two libslic3r forks with the same C++
 # symbols) can live in one app.
 target_link_options(PrusaEngineCore PRIVATE
@@ -118,10 +124,12 @@ set_target_properties(PrusaEngineCore PROPERTIES
 # Ship the binary without its local symbols and keep them in a dSYM beside the framework, so apps
 # are smaller and crash reports still symbolicate (package-xcframework.sh puts the dSYM in the
 # XCFramework). Runs after every link, so the dSYM always comes from the binary before it's
-# stripped.
+# stripped. dsymutil writes the binary's path into the dSYM as it's given, so it gets a relative one.
 add_custom_command(TARGET PrusaEngineCore POST_BUILD
-    COMMAND xcrun dsymutil "$<TARGET_FILE:PrusaEngineCore>" -o "${CMAKE_BINARY_DIR}/PrusaEngineCore.framework.dSYM"
+    COMMAND xcrun dsymutil "$<PATH:RELATIVE_PATH,$<TARGET_FILE:PrusaEngineCore>,${CMAKE_BINARY_DIR}>"
+            -o PrusaEngineCore.framework.dSYM
     COMMAND xcrun strip -x "$<TARGET_FILE:PrusaEngineCore>"
+    WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
     VERBATIM
 )
 
@@ -146,7 +154,6 @@ add_custom_command(TARGET PrusaEngineCore POST_BUILD
 
 # PrusaCore's package has the license of PrusaSlicer, of every dependency and of the code inside
 # their sources; NOTICE.md says what's where. The profiles are the only data the core reads.
-cmake_path(GET PrusaCore_DATA_DIR PARENT_PATH _share)
 foreach (_folder IN ITEMS "${_share}/licenses" "${PrusaCore_DATA_DIR}/presets")
     if (NOT IS_DIRECTORY "${_folder}")
         message(FATAL_ERROR "PrusaCore's package has no ${_folder}: use the release engine.lock.json names.")
