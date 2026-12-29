@@ -125,6 +125,19 @@ struct SlicerKitPrusaLicensesTests {
         }
     }
 
+    @Test("A notice has the version and the source that PrusaCore's own files state", arguments: [
+        // bundled_deps/fast_float/README.md, bundled_deps/qoi/README.md and tools/creality/convert.py
+        ("fast-float", "2.0.0", "bundled_deps/fast_float"),
+        ("qoi", "phoboslab/qoi@6c0831f91ffde5dfe2ceef32cbaff91d62b0e0ee", "bundled_deps/qoi"),
+        ("creality-profiles", "prusa3d/PrusaSlicer-settings@fbd674184d8569ccbdaf3a05d836223909a1b9b8",
+         "fbd674184d8569ccbdaf3a05d836223909a1b9b8/live/Creality/0.3.0.ini"),
+    ])
+    func statedVersions(id: String, version: String, source: String) throws {
+        let notice = try #require(try SlicerKitPrusaLicenses.notices().first { $0.id == id })
+        #expect(notice.version == version)
+        #expect(notice.source.absoluteString.hasSuffix(source))
+    }
+
     /// Words that only the license's own text has.
     static let words = [
         "AGPL-3.0-only": "GNU AFFERO GENERAL PUBLIC LICENSE", "Apache-2.0": "Apache License", "BSL-1.0": "Boost Software License",
