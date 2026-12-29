@@ -19,21 +19,25 @@ It's a universal app built on a `NavigationSplitView`. On iPad the steps and G-c
 in a sidebar next to the current step. On iPhone the split view collapses into a single
 navigation stack: the steps come first, and each opens full screen.
 
-The sample's source is MPL-2.0, like SlicerKit's core. The app it builds links SlicerKitOrca,
-OrcaSlicer's engine, which is AGPL-3.0, so the built app is AGPL-3.0.
+The sample's source is MPL-2.0, like SlicerKit's core. The app it builds links
+OrcaSlicer's engine (SlicerKitOrca) and PrusaSlicer's (SlicerKitPrusa). Both are AGPL-3.0, so the
+built app is AGPL-3.0.
 
 ## Configure the sample code project
 
 Open `SlicingModels.xcodeproj` in Xcode 27 or later. The project depends on SlicerKit through
-the repository's root package (`../..`), so it builds the code in your checkout. It uses three
-of the package's products: SlicerKit (the slicing API), SlicerKitOrca (the engine), and
-GCodeKitUI (the preview).
+the repository's root package (`../..`), so it builds the code in your checkout. It uses five
+of the package's products: SlicerKit (the slicing API), SlicerKitOrca and SlicerKitPrusa (the
+engines), GCodeKit (reading G-code), and GCodeKitUI (the preview).
 
 SlicerKitOrca's engine binary comes from `engines/orca/build/OrcaEngineCore.xcframework` when
 you've built it (`engines/orca/scripts/build-engine.sh`), otherwise from the release that
-`engines/orca/engine.lock.json` names, which Xcode downloads when it resolves the package. The
-engine runs on iOS and iPadOS devices and in the Simulator on Apple silicon; elsewhere it
-reports itself unavailable, and the sample says so.
+`engines/orca/engine.lock.json` names, which Xcode downloads when it resolves the package.
+SlicerKitPrusa's comes the same way, from `engines/prusa`. This sample builds for iOS and iPadOS only,
+where both engines run on devices and in the Simulator on Apple silicon; PrusaSlicer's also runs in
+Mac apps. An engine that can't run where the app does reports itself unavailable, and the sample
+says so. PrusaSlicer's is a beta that nobody has sliced with on an iPhone or an iPad yet, or printed
+from.
 
 To run on a device, create `Configuration/Team.local.xcconfig` (Git ignores it) with your
 team, for example `DEVELOPMENT_TEAM = ABCDE12345`. The simulator needs nothing.
@@ -50,8 +54,8 @@ screen is a small view that reads and binds to it.
 place that names one. The rest of the sample goes by what an engine says about itself: its
 descriptor, its capabilities, its profiles, and its settings schema.
 
-`SlicingEngines.swift` already has a line for PrusaSlicer (SlicerKitPrusa), which counts when the
-project links that product. With two engines, *Printer and Settings* starts with a choice between
+The sample links two engines, OrcaSlicer's and PrusaSlicer's, and the rest of its code works with one
+as well. With two, *Printer and Settings* starts with a choice between
 them, and a slicer that's a beta says so (`descriptor.isPrerelease`). Picking the other one calls
 `AppModel.use(_:)`, which carries the choices along with
 `configuration.carried(to:for:)`: the same printer, and the print setting and filament nearest to
