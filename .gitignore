@@ -2,6 +2,8 @@
 build/
 *.xcframework
 *.xcframework.zip
+*.xcframework.zip.sha256
+*.dSYM/
 *.a
 *.o
 
@@ -20,8 +22,10 @@ Examples/**/Package.resolved
 DerivedData/
 xcuserdata/
 *.xcuserstate
-# macOS
+*.xcresult/
+# macOS, with the side files that hold a file's attributes where an archive or a disk can't
 .DS_Store
+._*
 __pycache__/
 .claude/settings.local.json
 # Claude Code worktrees
