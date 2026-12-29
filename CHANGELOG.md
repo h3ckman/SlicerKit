@@ -17,7 +17,7 @@ No call was removed or renamed. The second of these is for every app on iPhone a
 ### Added
 - **`SlicerKitPrusa`: PrusaSlicer 3.0.0-beta1 on iPhone, iPad, the Simulator and Macs with Apple silicon.** Add the product and use `PrusaSlicerEngine()` where you have `OrcaSlicerEngine()`; an app can have both. It has the profiles for Prusa's printers and the Creality Ender-3 Pro. It takes models from STL files and from memory, and has supports, organic ones too, object labels for Klipper, thumbnails, and an estimate of time and memory. It adds 8 to 20 MB to an app's download, by how well the App Store can compress it. Like `SlicerKitOrca` it's under the AGPL-3.0, which an app that links it takes on. ([#132](https://github.com/h3ckman/SlicerKit/issues/132), [#154](https://github.com/h3ckman/SlicerKit/pull/154))
 - `SlicerKitPrusaLicenses.notices()`: the notices of everything the PrusaSlicer engine carries, with full texts, offline. Show it beside OrcaSlicer's. ([#154](https://github.com/h3ckman/SlicerKit/pull/154))
-- The guide *Slicing with PrusaSlicer*, on the documentation site.
+- The guide *Slicing with PrusaSlicer*, in the package's documentation. To read it in Xcode, choose Product > Build Documentation.
 - `carried(to:for:)` on a configuration moves it to another slicer's printer that the person chose, for when `carried(to:)` finds several that fit equally well. ([#146](https://github.com/h3ckman/SlicerKit/issues/146))
 - `EngineDescriptor.isPrerelease` says whether a slicer is a beta or another early version, so your app can say so. ([#154](https://github.com/h3ckman/SlicerKit/pull/154))
 
@@ -46,7 +46,7 @@ What to know when you offer PrusaSlicer:
 ### Under the hood
 - GitHub builds, tests, releases and watches every slicer from one list, `engines/engines.json`. A release rebuilds only the slicers that changed. ([#159](https://github.com/h3ckman/SlicerKit/issues/159))
 - The daily watch follows PrusaSlicer's betas until 3.0.0 is out, and opens an issue or a pull request for a person. OrcaSlicer's stays on stable releases. ([#159](https://github.com/h3ckman/SlicerKit/issues/159))
-- `third-party.json` lists what the PrusaSlicer engine is made of. ([#159](https://github.com/h3ckman/SlicerKit/issues/159))
+- `third-party.json` lists most of what the PrusaSlicer engine is made of. Seven libraries have no rows there yet (CGAL, Eigen, GMP, libjpeg-turbo, libpng, MPFR and Qhull), and neither has the code that PrusaSlicer took from web pages. The engine's `NOTICE.md` lists all of it. ([#159](https://github.com/h3ckman/SlicerKit/issues/159))
 
 ## 0.7.0 (2026-12-27)
 
