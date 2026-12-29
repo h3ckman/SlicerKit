@@ -77,8 +77,12 @@ starts.
 
 Models load from STL files or come from memory as meshes. A model with a transform is placed where
 the transform puts it, in millimeters relative to the center of the bed, the same in every
-SlicerKit engine. Models without one are set in rows around the middle of the bed, with room for their
-supports, raft or brim when the bed has it: the desktop app's arranging isn't in this beta's core.
+SlicerKit engine. Models without one are set in rows around the middle of the bed: the desktop app's
+arranging isn't in this beta's core.
+
+The rows leave room for supports, rafts and brims, and for the print head when models are printed one
+at a time. On a plate that's too full for that, models are 6 mm apart, and what's printed around them
+may meet. Organic supports may still meet on any plate, since they lean out.
 
 ### Plan for memory
 
