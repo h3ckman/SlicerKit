@@ -16,20 +16,20 @@
   "fork": {
     "repo": "h3ckman/PrusaCore",
     "branch": "core/version_3.0.0-beta1",
-    "commit": "b8f18e843fcd2cb5f3fa1f6df41419ba44d90147",
+    "commit": "dcf2f60810141e04472ff1f8e4e87f3adf174b67",
     "core": {
-      "release": "core-v3.0.0-beta1-r1",
+      "release": "core-v3.0.0-beta1-r2",
       "ios": {
-        "url": "https://github.com/h3ckman/PrusaCore/releases/download/core-v3.0.0-beta1-r1/PrusaCore-3.0.0-beta1-ios-device.tar.xz",
-        "sha256": "01eb5cbcf476041c62c048d7dfe535b1b5d5cc325fecf8e1603c2d639234030c"
+        "url": "https://github.com/h3ckman/PrusaCore/releases/download/core-v3.0.0-beta1-r2/PrusaCore-3.0.0-beta1-ios-device.tar.xz",
+        "sha256": "1423ebc439e306481ab92af151d5ed3e9d510cd9fb980033c06ecce47249fafe"
       },
       "ios-simulator": {
-        "url": "https://github.com/h3ckman/PrusaCore/releases/download/core-v3.0.0-beta1-r1/PrusaCore-3.0.0-beta1-ios-simulator.tar.xz",
-        "sha256": "77b80599057e7ef32a9e5217d943d771b88ca2d24d50f8bcc36d98cca24f5f97"
+        "url": "https://github.com/h3ckman/PrusaCore/releases/download/core-v3.0.0-beta1-r2/PrusaCore-3.0.0-beta1-ios-simulator.tar.xz",
+        "sha256": "3bdc01ce1e9452cc64013a121699d075b29a37f1a22eee9702e69dff27bd9f5c"
       },
       "macos": {
-        "url": "https://github.com/h3ckman/PrusaCore/releases/download/core-v3.0.0-beta1-r1/PrusaCore-3.0.0-beta1-macos-arm64.tar.xz",
-        "sha256": "cd9ab011e3fea794356ce116e48a10333ed06c3de985768084bd72e32e0216ae"
+        "url": "https://github.com/h3ckman/PrusaCore/releases/download/core-v3.0.0-beta1-r2/PrusaCore-3.0.0-beta1-macos-arm64.tar.xz",
+        "sha256": "bc682018e3f3d5636548a30b2e501ae8898bcf08b30a9f4607c5e5a2f5926f10"
       }
     }
   },
