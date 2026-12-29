@@ -147,7 +147,8 @@ struct PrusaSpacingTests {
     }
 
     @Test("Wider gaps don't push the skirt off the bed", arguments: [
-        (Float(98), [:]), (95, ["min_skirt_length": "150"]),     // which takes seven lines
+        // One line, eight, and one or two: 21 mm of filament is just about what one takes.
+        (Float(98), [:]), (95, ["min_skirt_length": "150"]), (96.61, ["min_skirt_length": "21"]),
     ] as [(Float, [SettingKey: String])])
     func skirtStaysOnTheBed(size: Float, settings: [SettingKey: String]) async throws {
         var configuration = try await Prusa.configuration(Prusa.ender())
@@ -187,9 +188,28 @@ struct PrusaSpacingTests {
         expect(gaps(sliced, layer: 10), [6])
     }
 
+    @Test("Parts that fill the bed 6 mm apart stay in one row when there's no more room")
+    func fullRow() async throws {
+        // Six times 45 mm and five gaps are the bed's 300 mm. A second row would be off it.
+        let plate = Plate.Model(mesh: Prusa.box([0, 0, 0], [45, 180, 2]), name: "plate", copies: 6)
+        let sliced = try await Prusa.slice([plate], configuration(Prusa.ender(), [
+            "bed_shape": "0x0,300x0,300x300,0x300", "support_material": "everywhere", "support_material_style": "snug",
+            "support_material_first_layer_expansion": "7.2",
+        ]))
+        expect(gaps(sliced, layer: 5), [6, 6, 6, 6, 6])
+    }
+
+    @Test("A print head wider than the bed doesn't move parts apart")
+    func hugePrintHead() async throws {
+        let sliced = try await Prusa.slice([Prusa.cube(20, name: "there", x: 50), Prusa.cube(20)],
+                                           configuration(Prusa.ender(), ["complete_objects": "1", "extruder_clearance_radius": "3000"]))
+        expect(gaps(sliced, layer: 20), [30])
+    }
+
     @Test("Supports or a raft wider than half the bed don't move parts apart", arguments: [
         ["support_material": "everywhere", "support_material_first_layer_expansion": "3000"],
         ["support_material": "everywhere", "support_material_first_layer_expansion": "120"],
+        ["raft_layers": "3", "raft_expansion": "120"],
     ] as [[SettingKey: String]])
     func hugeExpansion(settings: [SettingKey: String]) async throws {
         let sliced = try await Prusa.slice([Prusa.cube(20, copies: 2)], configuration(Prusa.ender(), settings))
