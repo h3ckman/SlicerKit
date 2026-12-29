@@ -62,8 +62,12 @@ While a slice or a preview runs, the session watches two things:
 - **The device's memory**, which can run out before your app reaches its limit. The session stops
   the slice when the system reports critical memory pressure.
 
-Either way it reports ``SlicingSession/Error/insufficientMemory(estimated:available:)`` rather than
-letting the system end your app. The error's `recoverySuggestion` suggests what to try: fewer
+Either way it reports ``SlicingSession/Error/insufficientMemory(estimated:available:)``. A slice
+can't be stopped at every moment, though. On a heavy plate your app can still reach its limit before
+the slice stops, and the system then ends your app. A plate that would just have fit can be stopped
+too, since nobody knows beforehand how much its G-code takes.
+
+The error's `recoverySuggestion` suggests what to try: fewer
 objects, a simplified model, or supports off. Its `failureReason` compares the estimate with the
 memory there was when the slice began, and is `nil` when that wouldn't explain the error. You don't
 need to do anything to turn this on.

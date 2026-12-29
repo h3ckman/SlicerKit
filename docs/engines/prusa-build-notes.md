@@ -39,7 +39,7 @@ SlicerKitPrusa's engine is **PrusaSlicer 3.0**, 3.0.0-beta1 first (tag `version_
 ## Memory
 PrusaSlicer 3.0 keeps the whole G-code in memory, with a record of every move beside it. So the number of moves counts more than the number of triangles: round walls, many of them, in thin layers.
 
-**What the estimate is for:** warning people about a plate that may not fit, and letting them slice it anyway. It isn't a promise, in either direction: it can be about twice too high, and a rare plate takes more. While a slice runs, SlicerKit watches the memory and cancels with `insufficientMemory` before it runs out; that's the second line, and no guarantee either ([`../on-device.md`](../on-device.md)). So `job_estimate` counts most of what makes far more moves, and has room for the difference between runs. What it leaves out or gets wrong is listed below the tables.
+**What the estimate is for:** warning people about a plate that may not fit, and letting them slice it anyway. It isn't a promise, in either direction: it can be about twice too high, and a rare plate takes more. While a slice runs, SlicerKit watches the memory and cancels with `insufficientMemory` when it's about to run out; that's the second line, and no guarantee either ([`../on-device.md`](../on-device.md)). So `job_estimate` counts most of what makes far more moves, and has room for the difference between runs. What it leaves out or gets wrong is listed below the tables.
 
 It cuts the part at up to 200 heights with the function that PrusaSlicer's own slice uses (`slice_mesh_ex`, called there from `PrintObjectSlice.cpp`), in the part's own slicing mode. So holes and cavities are empty or solid as in the slice. From each cut it takes the area and the outline, takes off what the walls need, and finds out which places are solid. It counts what's listed below.
 
@@ -450,6 +450,26 @@ Every pattern in thin walls, and the straight ones in solid and round parts: wha
 
 ```bash
 PRUSA_MEMORY="1 × box(walls: 1.2), 100.0 mm ironing=1 ironing_type=solid" swift test --skip-build --filter PrusaMemoryTests.takes
+```
+
+**Under a limit.** While the G-code is written, SlicerKit stops a slice when there isn't room for 0.6 of what the G-code has taken so far once more, and 128 MB. Three heavy plates ran under 16 made-up limits each, from 0.25 to 2.3 times what they take (2026-12-29, on a Mac):
+
+| Plate | Takes | Over its limit | Fits, and is stopped | Goes through |
+|---|---|---|---|---|
+| Cube, 150 mm, gyroid | 2,913 MB | never | at 1.05, 1.15, 1.3 and 1.5 times what it takes | from 1.65 times |
+| Cube, 200 mm, 3D honeycomb | 4,192 MB | never | at 1.05, 1.15, 1.3 and 1.5 times | from 1.65 times |
+| Rough ball, 100 mm, 0.1 mm layers | 2,666 MB | at 666 and 1,333 MB | at 1.05, 1.15 and 1.3 times | from 1.5 times |
+
+- **Every slice that couldn't fit was stopped.**
+- **The price:** 11 of the 24 runs that would have fitted were stopped too.
+- **Two steps can go over the limit,** since PrusaSlicer doesn't look for a cancel inside them ([PrusaCore#9](https://github.com/h3ckman/PrusaCore/issues/9)). iOS can end the app there. Only the ball did, in five runs at each of the two limits:
+  - **Overhanging walls** (`PrintObject::calculate_overhanging_perimeters`), before the G-code: at 666 MB in 4 of 5 runs, by up to 321 MB and for up to 0.57 s.
+  - **Seams** (`Seams::Placer::init`), at the start of the G-code: at 1,333 MB in 5 of 5 runs, by up to 105 MB and for up to 0.33 s. They take 200 to 400 MB within about 50 ms.
+
+To repeat a run, add the limit in megabytes to a slice's description, again one slice at a time. It prints how the slice ended, the most that it took, and when and for how long it was over. The limits were 0.25, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1.05, 1.15, 1.3, 1.5, 1.65, 1.8, 2 and 2.3 times what the plate takes; the cubes are `1 × cube, 150.0 mm fill_pattern=gyroid` and `1 × cube, 200.0 mm fill_pattern=3dhoneycomb`.
+
+```bash
+PRUSA_LIMIT=666 PRUSA_MEMORY="1 × scan(rings: 400), 100.0 mm layer_height=0.1" swift test --skip-build --filter PrusaMemoryTests.limited
 ```
 
 **How far runs are apart.** Of the 84 slices that ran three times, half have runs that are within 9% of each other, and nine in ten within 25%. They're the ones whose first reading was far from their neighbors', or close to the estimate. The widest is the panel that's 4 mm thick with 1,600 square holes: 2,142 to 3,265 MB, 52% more. It depends on which of its tables are there at the same time. Small slices differ too, since what the process holds before the slice does, from 55 to 438 MB in 597 runs. So the estimate has 15% on top, and it's compared with the highest run, not with the middle one. A slice that ran once may take more another time.
