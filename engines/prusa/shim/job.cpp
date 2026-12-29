@@ -363,7 +363,8 @@ bool fits(const Copy &copy, const Bed &bed) {
 
 // How far the skirt reaches from what it goes around, whose outline is this long: 0 without a skirt, and
 // nothing when it's more than `most`. As in Print::_make_skirt, with the lines that a shortest length adds. That
-// length counts 5% longer: the real outline is a little shorter than this one, so it may need one line more.
+// length counts 5% longer, for the round corners of a brim. Around parts that lean, the first layers' outline can
+// be much shorter than this one, and a high shortest length then takes several lines more.
 std::optional<double> skirt_reach(const ConfigPackFDM &config, double nozzle, double length, double most) {
     const auto value = [&](const char *key) { return value_in_slice(config, key); };
     const auto number = [&](const char *key) { return value(key).get<double>(); };
