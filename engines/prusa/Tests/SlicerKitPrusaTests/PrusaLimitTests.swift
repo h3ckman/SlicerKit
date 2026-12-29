@@ -14,22 +14,27 @@ struct PrusaLimitTests {
         private let lock = NSLock()
         private let start: Double, end: Double, from: Double, pace: Double
         private var began: ContinuousClock.Instant?
+        private var progress: Progress?
 
         /// - Parameter pace: The megabytes that are taken in a millisecond.
         init(_ start: Double, to end: Double, from: Double, pace: Double) {
             (self.start, self.end, self.from, self.pace) = (start, end, from, pace)
         }
 
-        func report(_ fraction: Double) {
-            lock.withLock { if began == nil && fraction >= from { began = .now } }
-        }
+        /// Takes how far the slice is from here. The first reading comes before there's a session to ask.
+        func follow(_ progress: Progress) { lock.withLock { self.progress = progress } }
 
         private var megabytes: Double {
             guard let began else { return start }
             return max(end, start - pace * ((ContinuousClock.now - began) / .milliseconds(1)))
         }
 
-        func read() -> Int64? { lock.withLock { Int64(megabytes * 1_048_576) } }
+        func read() -> Int64? {
+            lock.withLock {
+                if began == nil, let progress, progress.fractionCompleted >= from { began = .now }
+                return Int64(megabytes * 1_048_576)
+            }
+        }
 
         var isAtItsEnd: Bool { lock.withLock { megabytes == end } }
     }
@@ -42,11 +47,11 @@ struct PrusaLimitTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let session = try SlicingSession(engine: Prusa.engine, plate: Plate(models: [Prusa.cube(100)]), configuration: configuration,
                                          memoryReading: { memory.read() })
+        memory.follow(session.progress)
         try session.process(requests: [.gcode(to: folder.appendingPathComponent("cube.gcode"))])
         var error: SlicingSession.Error?
         for try await output in session.outputs {
             switch output {
-            case .requestProgress(_, let fraction): memory.report(fraction)
             case .requestError(_, let thrown): error = thrown as? SlicingSession.Error
             case .processingComplete: return (error, false)
             case .processingCancelled: return (error, true)

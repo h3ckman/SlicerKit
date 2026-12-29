@@ -2,6 +2,7 @@
 import Foundation
 import SKTestEngine
 import SlicerKit
+import SlicerKitABI
 import Testing
 
 /// SlicerKit's Swift API end to end against SKTestEngine, the way an app uses an engine.
@@ -74,6 +75,35 @@ struct SlicingSessionTests {
         #expect(abs(filament - file.estimate.filamentMillimeters) < 0.01)
         let extruded = document.moves.reduce(0.0) { $0 + Double($1.extrusion) }
         #expect(abs(extruded - file.estimate.filamentMillimeters) < 0.01)
+    }
+
+    /// The test engine, repeating a report while it works, as PrusaSlicer's does. Never changed once made.
+    nonisolated(unsafe) private static let repeating: OpaquePointer = {
+        let table = UnsafeMutablePointer<sk_engine_vtable>.allocate(capacity: 1)
+        table.initialize(to: sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee)
+        table.pointee.job_run = { job, progress, log, context in
+            for (fraction, stage) in [(0, "prepare"), (0.5, "prepare"), (0.5, "gcode"), (0.5, "gcode"), (0.9, "gcode"), (0.9, "gcode"), (1, "gcode")] {
+                progress?(context, fraction, stage)
+            }
+            return sk_test_engine(UInt32(SK_ABI_VERSION_MAJOR))!.pointee.job_run(job, nil, log, nil)
+        }
+        return OpaquePointer(table)
+    }()
+
+    @Test("An app hears of progress only when there is some, once for each request")
+    func repeatedProgress() async throws {
+        let fixture = try Fixture()
+        let session = try SlicingSession(engine: NativeEngine(entryPoint: { _ in SlicingSessionTests.repeating }, resources: .main),
+                                         plate: fixture.plate, configuration: .init())
+        let requests = ["first", "second"].map { SlicingSession.Request.gcode(to: fixture.folder.appendingPathComponent("\($0).gcode")) }
+        try session.process(requests: requests)
+        let events = try await collect(session)
+        for request in requests {
+            let fractions = events.compactMap { if case .requestProgress(request, let fraction) = $0 { fraction } else { nil } }
+            #expect(fractions == [0, 0.5, 0.9, 1])
+        }
+        let stages = events.compactMap { if case .requestProgressInfo(_, let info) = $0 { info.stage } else { nil } }
+        #expect(stages == [.prepare, .gcode, .prepare, .gcode], "a stage that begins without progress is still told")
     }
 
     @Test("The same inputs give byte-identical G-code")
