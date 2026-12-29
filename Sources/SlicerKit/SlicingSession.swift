@@ -812,7 +812,7 @@ extension SlicingSession {
                     stageInterval.exchange(Instrumentation.Interval("Stage", stage))?.end()
                     continuation.yield(.requestProgressInfo(request, ProgressInfo(stage: Stage(rawValue: stage))))
                 }
-                if library.growsList(at: fraction) { limitMonitor?.listProgress() }
+                if let share = library.listShare(at: fraction) { limitMonitor?.listProgress(share: share) }
                 continuation.yield(.requestProgress(request, fractionComplete: fraction))
             }
             // A job holds its models from the start, so it's made, run and destroyed in its turn.
