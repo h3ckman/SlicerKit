@@ -118,12 +118,13 @@ and some thin panels with many holes up to 2.8 times. The
 [engine's build notes](https://github.com/h3ckman/SlicerKit/blob/main/docs/engines/prusa-build-notes.md)
 have every slice, and the rarer cases that the estimate gets wrong.
 
-So neither answer is certain. A plate under the limit most likely fits, one far over it most likely
-doesn't, and one a little over may well fit. Call `estimate()` before you slice a big plate. When it's
+So neither answer is certain. A plate under the limit most likely fits, though a big one can be stopped
+all the same. One far over the limit most likely doesn't fit, and one a little over may well. Call `estimate()` before you slice a big plate. When it's
 over the app's limit, warn people and let them slice anyway, and tell them what can happen:
 
-- **The plate may not fit, and the slice then stops** with `insufficientMemory`, when SlicerKit sees the
-  app come close to its limit.
+- **The slice may stop** with `insufficientMemory`, when SlicerKit sees the app come close to its limit,
+  or when the G-code may not fit. The second can happen to a plate whose estimate is under the limit too,
+  and to one that would have fitted. So show the error's text whenever it comes, not only after a warning.
 - **That watch isn't a guarantee.** Memory can grow faster than it looks, and iOS then closes the app. So
   save people's work before a slice like that starts.
 

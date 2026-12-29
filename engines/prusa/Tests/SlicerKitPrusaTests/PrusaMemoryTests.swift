@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import Foundation
-import SlicerKit
+@testable import SlicerKit
 import Testing
 
 /// A part that was sliced to see what it takes.
@@ -639,6 +639,58 @@ struct PrusaMemoryTests {
         let highest = try await peak > before.highest ? peak : readings.value
         print("MEMORY \(slice.testDescription): \(Int(highest)) MB, estimate \(Int(estimate)) MB "
             + "(before: \(Int(before.now)) MB, highest \(Int(before.highest)) MB), \(ContinuousClock.now - start)")
+    }
+
+    /// The megabytes that the app may use for the slice that ``wanted`` describes, for ``limited()``.
+    private static let limit = ProcessInfo.processInfo.environment["PRUSA_LIMIT"].flatMap(Double.init)
+
+    /// Prints how a slice ends when the app may use only so much, the most that it took, and for how long
+    /// and how far along it was over the limit. As with ``takes()``, there's one slice for each process.
+    @Test("What a slice does under a limit", .enabled(if: limit != nil))
+    func limited() async throws {
+        let wanted = try #require(Self.wanted), limit = try #require(Self.limit)
+        let slice = try #require((measured + tooHigh).first { $0.testDescription == wanted }, "No slice is called \"\(wanted)\"")
+        let configuration = try await configuration(slice)
+        let model = Plate.Model(mesh: mesh(slice), name: "part", copies: slice.copies)
+        let output = try Prusa.folder().appendingPathComponent("plate.gcode")
+        defer { try? FileManager.default.removeItem(at: output.deletingLastPathComponent()) }
+        let before = try Footprint.read().now
+        let session = try SlicingSession(engine: Prusa.engine, plate: Plate(models: [model]), configuration: configuration, memoryReading: {
+            (try? Footprint.read()).map { Int64(max(0, limit - ($0.now - before)) * 1_048_576) }
+        })
+        let readings = Task.detached(priority: .high) {
+            var readings: [(taken: Double, time: ContinuousClock.Instant)] = []
+            while !Task.isCancelled {
+                readings.append((try Footprint.read().now - before, .now))
+                try? await Task.sleep(for: .milliseconds(1))
+            }
+            return readings
+        }
+        let start = ContinuousClock.now
+        try session.process(requests: [.gcode(to: output)])
+        var progress = 0.0, end = "through", writes: ContinuousClock.Instant?
+        loop: for try await event in session.outputs {
+            switch event {
+            case .requestProgress(_, let fraction):
+                progress = fraction
+                if fraction >= 0.9 && writes == nil { writes = .now }
+            case .requestError(_, SlicingSession.Error.insufficientMemory): end = "stopped at \(Int((progress * 100).rounded()))%"
+            case .requestError(_, let error): throw error
+            case .processingComplete, .processingCancelled: break loop
+            default: continue
+            }
+        }
+        readings.cancel()
+        let all = try await readings.value
+        func seconds(_ time: ContinuousClock.Instant) -> String {
+            guard let writes, time >= writes else { return String(format: "%.2f s after the start", (time - start) / .seconds(1)) }
+            return String(format: "%.2f s into the G-code", (time - writes) / .seconds(1))
+        }
+        var over = "never over"
+        if let first = all.first(where: { $0.taken > limit }), let last = all.last(where: { $0.taken > limit }) {
+            over = "over for \(Int((last.time - first.time) / .milliseconds(1))) ms from \(seconds(first.time))"
+        }
+        print("LIMIT \(slice.testDescription): \(end), took \(Int(all.map(\.taken).max() ?? 0)) MB of \(Int(limit)) MB, \(over)")
     }
 
     /// Below 300 MB no app needs to warn, so there it may be more than 2.25 times as much.

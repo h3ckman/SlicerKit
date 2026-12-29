@@ -33,6 +33,9 @@ person slices anyway, the slice may stop with
 ``SlicingSession/Error/insufficientMemory(estimated:available:)``, as described below. That isn't a
 guarantee, and the system can still end your app, so save the person's work first.
 
+A plate whose estimate fits can stop with that error too, when its G-code may not fit. So show the
+error's text whenever it comes, not only after this warning.
+
 An ``SlicingSession/Estimate`` counts the plate's triangles (each model once) and the objects
 to print (copies included), and compares the expected peak memory with what the app can still
 allocate. On iOS and iPadOS that's `os_proc_available_memory()`; elsewhere
@@ -56,16 +59,21 @@ let plate = Plate(models: [Plate.Model(url: bracketURL, copies: 6)])
 While a slice or a preview runs, the session watches two things:
 
 - **Your app's own memory limit**, on iOS and iPadOS. The session stops the slice when your app
-  comes close to the limit. It also stops one of OrcaSlicer's slices when what its G-code may still
-  take wouldn't fit under the limit. Other engines have no such forecast.
+  comes close to the limit. It also stops one of OrcaSlicer's or PrusaSlicer's slices when what its
+  G-code may still take wouldn't fit under the limit. An engine that you add yourself has no such
+  forecast.
 - **The device's memory**, which can run out before your app reaches its limit. The session stops
   the slice when the system reports critical memory pressure.
 
-Either way it reports ``SlicingSession/Error/insufficientMemory(estimated:available:)`` rather than
-letting the system end your app. The error's `recoverySuggestion` suggests what to try: fewer
-objects, a simplified model, or supports off. Its `failureReason` compares the estimate with the
-memory there was when the slice began, and is `nil` when that wouldn't explain the error. You don't
-need to do anything to turn this on.
+Either way it reports ``SlicingSession/Error/insufficientMemory(estimated:available:)``. A slice
+can't be stopped at every moment, though. On a heavy plate your app can still reach its limit before
+the slice stops, and the system then ends your app. A plate that would have fitted can be stopped
+too, even with a third of the memory to spare, since nobody knows beforehand how much its G-code
+takes.
+
+The error's `recoverySuggestion` suggests what to try: fewer objects, a simplified model, or supports
+off. Its `failureReason` compares the estimate with the memory there was when the slice began, and is
+`nil` when that wouldn't explain the error. You don't need to do anything to turn this on.
 
 A slice that waits for another one to finish isn't stopped because your app comes close to its
 limit. A Mac has no such limit for an app, so only the device's memory is watched there.

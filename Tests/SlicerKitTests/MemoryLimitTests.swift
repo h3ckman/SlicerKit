@@ -461,11 +461,13 @@ struct MemoryOutlookTests {
         var outlook = MemoryOutlook()
         private var now = ContinuousClock.now
         private(set) var available: Int64
+        /// How much of what it has taken the engine's list may take once more.
+        private let share: Double
         /// Whether it was told to stop at any time.
         private(set) var wasLow = false
 
-        init(_ available: Int64) {
-            self.available = available
+        init(_ available: Int64, share: Double = 1) {
+            (self.available, self.share) = (available, share)
             outlook.read(available << 20, at: now)
         }
 
@@ -477,7 +479,7 @@ struct MemoryOutlookTests {
                 now += .milliseconds(interval)
                 available = from + (target - from) * step / steps
                 outlook.read(available << 20, at: now)
-                if reports { outlook.listProgress() }
+                if reports { outlook.listProgress(share: share) }
                 wasLow = wasLow || outlook.isLow
             }
         }
@@ -495,6 +497,15 @@ struct MemoryOutlookTests {
         #expect(!slice.wasLow, "400 MB more leave 200")
         slice.go(to: 540, in: 150)
         #expect(slice.wasLow, "460 MB more leave 80")
+    }
+
+    @Test("An engine that takes only a part of it once more needs room for that part")
+    func roomForAShare() {
+        var slice = Slice(1000, share: 0.6)
+        slice.go(to: 500, in: 1000)
+        #expect(!slice.wasLow, "300 MB more leave 200")
+        slice.go(to: 430, in: 200)
+        #expect(slice.wasLow, "342 MB more leave 88")
     }
 
     @Test("What was taken before the list began doesn't count")
@@ -523,6 +534,26 @@ struct MemoryOutlookTests {
         slice.go(to: 1100, in: 10)
         #expect(!slice.wasLow, "1600 MB of 1900 are enough")
         slice.go(to: 1100, in: 500)
+        #expect(!slice.wasLow)
+    }
+
+    @Test("Nor while it gives the old place back, which a few readings see", arguments: [60, 120, 300])
+    func theOldPlaceIsGivenBack(milliseconds: Int64) {
+        // As the third outside review of https://github.com/h3ckman/SlicerKit/pull/160 has it.
+        var slice = Slice(1900)
+        slice.go(to: 1100, in: 2000)
+        slice.go(to: 300, in: milliseconds)
+        slice.go(to: 1100, in: 30)
+        slice.go(to: 1100, in: 500)
+        #expect(!slice.wasLow, "1600 MB of 1900 are enough")
+    }
+
+    @Test("Memory that's given back at once isn't taken for a list that moves", arguments: [10, 100])
+    func moreThanBefore(milliseconds: Int64) {
+        var slice = Slice(700)
+        slice.go(to: 600, in: 500)
+        slice.go(to: 1500, in: milliseconds)
+        slice.go(to: 1500, in: 500)
         #expect(!slice.wasLow)
     }
 
@@ -555,6 +586,17 @@ struct MemoryOutlookTests {
         #expect(!slice.wasLow, "1500 MB more leave 200")
         slice.go(to: 1600, in: 200)
         #expect(slice.wasLow, "1600 MB more leave nothing")
+    }
+
+    @Test("Growth of almost 2 GB in a second isn't taken for a list that moves", arguments: [0, 500, 5000])
+    func fastGrowth(pause: Int64) {
+        // As fast as PrusaSlicer at times, on a Mac: a thin panel with many small holes.
+        var slice = Slice(2000)
+        slice.pause(pause)
+        slice.go(to: 1100, in: 500)
+        #expect(!slice.wasLow, "900 MB more leave 200")
+        slice.go(to: 940, in: 90)
+        #expect(slice.wasLow, "1060 MB more don't fit")
     }
 
     @Test("A list that has no room for its next move is noticed before it's full", arguments: [0, 4000])

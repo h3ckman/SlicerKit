@@ -181,6 +181,49 @@ void check_in_slice() {
     }
 }
 
+// PrusaSlicer says once that it writes the G-code. SlicerKit needs to hear it all the while, to look
+// ahead for memory, and not after the slice.
+void reports_while_writing() {
+    const Engine engine(1, "reports");
+    json config = engine.configuration("Creality Ender-3 Pro 0.4");
+    config["fill_density"] = "60%";
+    config["fill_pattern"] = "gyroid";
+    const json job_json = {{"config", config},
+                           {"objects", json::array({{{"name", "part"}, {"mesh", "part"}, {"copies", 40}}})},
+                           {"outputs", {{"gcode_path", (engine.folder / "part.gcode").string()}}}, {"options", {{"max_threads", 1}}}};
+    using Clock = std::chrono::steady_clock;
+    struct Reports {
+        std::mutex mutex;
+        std::vector<std::pair<double, Clock::time_point>> all;
+    } reports;
+    sk_job *job = nullptr;
+    engine.ok(engine.api->job_create(engine.engine, job_json.dump().c_str(), &job), "job_create");
+    engine.ok(engine.api->job_add_mesh(job, "part", corners, 4, faces, 12), "job_add_mesh");
+    const auto progress = [](void *context, double fraction, const char *) {
+        auto &reports = *static_cast<Reports *>(context);
+        const std::lock_guard lock(reports.mutex);
+        reports.all.emplace_back(fraction, Clock::now());
+    };
+    engine.ok(engine.api->job_run(job, progress, nullptr, &reports), "job_run");
+    const size_t count = reports.all.size();
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    const std::lock_guard lock(reports.mutex);
+    expect(reports.all.size() == count, "a report after the slice");
+    std::chrono::duration<double, std::milli> longest{0}, writing{0};
+    for (size_t index = 1; index < count; ++index) {
+        const auto &[before, then] = reports.all[index - 1];
+        const auto &[now, time] = reports.all[index];
+        expect(now >= before, "the slice went back");
+        if (before < 0.9) continue;
+        writing += time - then;
+        longest = std::max<std::chrono::duration<double, std::milli>>(longest, time - then);
+    }
+    std::printf("%zu reports, %.0f ms of writing, at most %.0f ms without a report\n", count, writing.count(), longest.count());
+    expect(writing.count() > 100, "too short to tell: " + std::to_string(writing.count()) + " ms");
+    expect(longest.count() < writing.count() / 2, std::to_string(longest.count()) + " ms without a report");
+    engine.api->job_destroy(job);
+}
+
 // PrusaSlicer's app shows a preview before there's G-code, and it takes gigabytes on a large plate.
 // Nobody sees one here, so a slice has one result with moves in it: the G-code.
 void slice_without_a_preview() {
@@ -739,6 +782,7 @@ const std::map<std::string, void (*)()> cases = {
     {"check-in-pipeline", check_in_pipeline},
     {"check-in-slice", check_in_slice},
     {"slice-without-a-preview", slice_without_a_preview},
+    {"reports-while-writing", reports_while_writing},
     {"side-by-side", side_by_side},
     {"profiles-on-one-thread", profiles_on_one_thread},
     {"unreadable-profiles", unreadable_profiles},

@@ -115,7 +115,7 @@ UIApplication.shared.endBackgroundTask(backgroundTask)
 ``SlicingSession/cancel()`` returns at once and can be called from any thread or actor. When
 you slice with ``SlicingSession/slice(_:with:configuration:to:)``, cancelling the calling task
 does the same and throws `CancellationError`. Engines with the ``EngineCapability/cancel``
-capability stop within half a second.
+capability usually stop within half a second. On a heavy plate it can take longer.
 
 ## See Also
 

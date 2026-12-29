@@ -47,6 +47,7 @@
 #include <bit>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -57,6 +58,7 @@
 #include <numeric>
 #include <optional>
 #include <set>
+#include <thread>
 #include <tuple>
 #include <unordered_map>
 
@@ -423,6 +425,32 @@ std::string sentence_list(const std::vector<std::string> &names) {
 
 // ---------------------------------------------------------------- slicing
 
+// Does something again and again, on a thread of its own, until it's destroyed.
+class Repeater {
+public:
+    Repeater(std::chrono::milliseconds pause, std::function<void()> work)
+        : m_thread([this, pause, work = std::move(work)] {
+              std::unique_lock lock(m_mutex);
+              while (!m_ended.wait_for(lock, pause, [this] { return m_is_done; })) work();
+          }) {}
+    ~Repeater() {
+        {
+            const std::lock_guard lock(m_mutex);
+            m_is_done = true;
+        }
+        m_ended.notify_one();
+        m_thread.join();
+    }
+    Repeater(const Repeater &) = delete;
+    Repeater &operator=(const Repeater &) = delete;
+
+private:
+    std::mutex m_mutex;
+    std::condition_variable m_ended;
+    bool m_is_done = false;
+    std::thread m_thread;   // last, since it uses the others
+};
+
 Result slice(sk_job &job, sk_progress_fn progress, sk_log_fn log, void *context) {
     // Progress and warnings come from PrusaSlicer's worker threads.
     std::mutex mutex;
@@ -501,7 +529,14 @@ Result slice(sk_job &job, sk_progress_fn progress, sk_log_fn log, void *context)
     print->stop_token = Slic3r::Biz::JThread::StopToken(job.stop);
     // The preview of all toolpaths is for a window, and takes gigabytes on a large plate.
     print->preview_before_gcode = false;
-    print->progress_callback = [&](Slicing::Progress now) { report(now.progress.value / 100, stage_of(now.progress_info)); };
+    // PrusaSlicer reports 90% when it begins to write the G-code, and nothing more until it's done.
+    // SlicerKit looks ahead for memory at each report, so the last one is repeated until then.
+    std::optional<Repeater> writing;
+    print->progress_callback = [&](Slicing::Progress now) {
+        report(now.progress.value / 100, stage_of(now.progress_info));
+        if (progress && now.progress_info == Slicing::ProgressInfo::GeneratingGCode && !writing)
+            writing.emplace(std::chrono::milliseconds(20), [&] { report(0, "gcode"); });
+    };
     print->append_warning_callback = [&](const Slicing::Warning &warning) { warn(warning_from(warning, "slice", model)); };
     try {
         // update() returns its errors, and slice() doesn't look at them.
@@ -518,6 +553,7 @@ Result slice(sk_job &job, sk_progress_fn progress, sk_log_fn log, void *context)
         report(0.01, "slice");
         Pictures pictures(model, color_from(config.filament.front().items.opt("filament_colour").get<std::string>()));
         print->slice(id, pictures, std::nullopt);
+        writing.reset();
     } catch (const Slicing::Exception &error) {
         throw failure_from(error.error(), "slicing", model, config);
     }
