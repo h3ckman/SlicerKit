@@ -510,7 +510,7 @@ void fuzzy_skin_without_a_step() {
 }
 
 // The estimate for the tetrahedron, 10% wider than it is, with 37.5% infill.
-int64_t estimate(const Engine &engine, double scale = 1) {
+json estimate_of(const Engine &engine, double scale) {
     json config = engine.configuration("Creality Ender-3 Pro 0.4");
     config["fill_density"] = "37.5%";
     const json transform = {1.1 * scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, 1};
@@ -521,10 +521,12 @@ int64_t estimate(const Engine &engine, double scale = 1) {
     engine.ok(engine.api->job_add_mesh(job, "part", corners, 4, faces, 12), "job_add_mesh");
     const char *out = nullptr;
     engine.ok(engine.api->job_estimate(job, &out), "job_estimate");
-    const int64_t bytes = json::parse(out).at("peak_bytes_estimate").get<int64_t>();
+    const json estimate = json::parse(out);
     engine.api->job_destroy(job);
-    return bytes;
+    return estimate;
 }
+
+int64_t estimate(const Engine &engine, double scale) { return estimate_of(engine, scale).at("peak_bytes_estimate").get<int64_t>(); }
 
 // An app may set the C locale, and half of the world writes 37,5.
 void estimate_in_any_locale() {
@@ -543,6 +545,9 @@ void estimate_of_an_extreme_scale() {
         const int64_t bytes = estimate(engine, scale);
         expect(bytes >= int64_t(1) << 60, std::to_string(bytes) + " bytes at " + std::to_string(scale));
     }
+    const auto notes = [&](double scale) { return estimate_of(engine, scale).at("notes").dump(); };
+    expect(notes(1e30).find("larger than PrusaSlicer can slice") != std::string::npos, "no note on the size: " + notes(1e30));
+    expect(notes(1).find("larger") == std::string::npos, "a note on a part that fits: " + notes(1));
 }
 
 struct Mesh {
