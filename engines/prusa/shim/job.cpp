@@ -336,8 +336,7 @@ public:
     explicit Callbacks(std::function<void(const std::string &)> log) : log(std::move(log)) {}
     std::optional<Slicing::FDMResult> result;
 
-    // Also called without moves when the plate is loaded, and with a preview if there is one: moves,
-    // and no G-code yet.
+    // Also called without moves or G-code when the plate is loaded.
     void on_fdm_result(Slicing::FDMResult &&value, SlicingId) override {
         const size_t moves = value.const_moves()->size(), bytes = value.const_gcode()->str().size();
         if (moves > 0) log("result: " + std::to_string(moves) + " moves, " + std::to_string(bytes) + " bytes of G-code");
@@ -500,6 +499,8 @@ Result slice(sk_job &job, sk_progress_fn progress, sk_log_fn log, void *context)
     });
     const auto print = Slicing::init_print(profiles.hw_config.technology, callbacks, id);
     print->stop_token = Slic3r::Biz::JThread::StopToken(job.stop);
+    // The preview of all toolpaths is for a window, and takes gigabytes on a large plate.
+    print->preview_before_gcode = false;
     print->progress_callback = [&](Slicing::Progress now) { report(now.progress.value / 100, stage_of(now.progress_info)); };
     print->append_warning_callback = [&](const Slicing::Warning &warning) { warn(warning_from(warning, "slice", model)); };
     try {
