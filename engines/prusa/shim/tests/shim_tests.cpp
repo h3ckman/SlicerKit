@@ -750,6 +750,13 @@ const std::map<std::string, void (*)()> cases = {
 
 } // namespace
 
+// oneTBB changes its list of thread limits under a lock (global_control.cpp, my_list_mutex). The core
+// is built without the sanitizer, which so sees the change, in the C++ library's functions that the
+// two share, but not the lock. Only oneTBB has this type, so a race in the shim is still reported.
+extern "C" __attribute__((used, visibility("default"))) const char *__tsan_default_suppressions() {
+    return "race:tbb::detail::r1::control_storage\n";
+}
+
 int main(int argc, char **argv) {
     const auto found = argc == 3 ? cases.find(argv[1]) : cases.end();
     if (found == cases.end()) {
