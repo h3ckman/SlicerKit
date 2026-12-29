@@ -36,7 +36,8 @@ if [ -n "${SK_SIGN_IDENTITY:-}" ]; then
     codesign --timestamp -v --sign "$SK_SIGN_IDENTITY" "$XCFW"
 fi
 
-(cd "$BUILD" && ditto -c -k --keepParent PrusaEngineCore.xcframework PrusaEngineCore.xcframework.zip)
+(cd "$BUILD" && ditto -c -k --norsrc --noextattr --noqtn --noacl --keepParent \
+    PrusaEngineCore.xcframework PrusaEngineCore.xcframework.zip)
 # Everyone can read a published engine, so no file in it may name a folder of the Mac that built it
 # (its path has the account's name). And the zip has no side files (._name), which hold a file's
 # macOS attributes: SwiftPM leaves them in the framework, whose signature is broken then.
