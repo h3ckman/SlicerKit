@@ -835,7 +835,7 @@ struct Shell {
     double ironing_inset = 0;               // millimeters that ironing stays away from the outline
     bool irons_solid = false;               // all solid places, not only the tops
     bool is_solid = false;                  // no layer has sparse infill
-    double lines = 0;                       // sparse infill lines that end at each millimeter of an outline
+    double lines = 0;                       // sparse infill lines that end at each millimeter of an outline, 0 if none is hooked
     bool has_bridges = false;               // the first solid layer over sparse infill is a bridge
     int solid_every = 0;                    // so many layers from one solid one inside a part to the next, or 0
 };
@@ -1062,15 +1062,18 @@ private:
         }
         sparse += square(deep);
         // A line that's hooked clockwise keeps room for all the points on the outline that it ends at: where
-        // each line ends, 16 bytes each (`take_limited` in FillBase.cpp). Lines meet the outline at all angles,
-        // so 2/π of them do. Little of the room is used, and only the memory page that's used counts.
-        for (const ExPolygon &place : offset_ex(deep, -scaled(shell.narrow / 2))) {
-            const auto room = [&](const Polygon &loop) {
-                const double lines = length(loop) * shell.lines;
-                return lines * std::min(lines * M_2_PI * 16, 16384.0);
-            };
-            hook_room += room(place.contour);
-            for (const Polygon &hole : place.holes) hook_room += room(hole);
+        // each line ends (`take_limited` in FillBase.cpp). Lines meet the outline at all angles, so 2/π of
+        // them do. A point takes 8 bytes; the 16 here is part of the fit, together with `hooked_part`.
+        // Little of the room is used, and only the memory page that's used counts.
+        if (shell.lines > 0) {
+            for (const ExPolygon &place : offset_ex(deep, -scaled(shell.narrow / 2))) {
+                const auto room = [&](const Polygon &loop) {
+                    const double lines = length(loop) * shell.lines;
+                    return lines * std::min(lines * M_2_PI * 16, 16384.0);
+                };
+                hook_room += room(place.contour);
+                for (const Polygon &hole : place.holes) hook_room += room(hole);
+            }
         }
         tops += length(diff_ex(inside, next));
         return {inside, deep};
@@ -1232,7 +1235,7 @@ sk_status job_estimate(sk_job *job, const char **out_estimate_json) {
             .ironing_inset = nozzle / 2,
             .irons_solid = choice("ironing_type") == "solid",
             .is_solid = is_solid,
-            .lines = density / sparse_line,
+            .lines = hooked_part(pattern_name, density) > 0 ? density / sparse_line : 0,
             .has_bridges = density < 1 && solid_every != 1,
             .solid_every = solid_every,
         };
