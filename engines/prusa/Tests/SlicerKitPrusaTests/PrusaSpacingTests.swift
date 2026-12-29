@@ -64,6 +64,18 @@ struct PrusaSpacingTests {
         #expect(gaps(sliced).count == 1, "\(pieces(sliced))")
     }
 
+    @Test("Rafts and brims of parts with corners that face each other don't meet", arguments: [
+        ["raft_layers": "3", "support_material_style": "snug"], ["brim_type": "outer_only", "brim_width": "8"],
+    ] as [[SettingKey: String]])
+    func corners(settings: [SettingKey: String]) async throws {
+        // A box turned by 45 degrees: PrusaSlicer widens a raft with its corners kept, so they reach further.
+        var mesh = Prusa.box([-10, -10, 0], [10, 10, 10])
+        let half = Float(0.5).squareRoot()
+        mesh.vertices = mesh.vertices.map { [($0.x - $0.y) * half, ($0.x + $0.y) * half, $0.z] }
+        let sliced = try await Prusa.slice([Plate.Model(mesh: mesh, name: "turned", copies: 2)], configuration(Prusa.coreOne(), settings))
+        #expect(gaps(sliced).count == 1, "\(pieces(sliced))")
+    }
+
     @Test("Parts printed one at a time leave room for the print head")
     func oneAtATime() async throws {
         let configuration = try await configuration(Prusa.coreOne(), ["complete_objects": "1"])
@@ -92,8 +104,8 @@ struct PrusaSpacingTests {
 
     @Test("Wider gaps don't push a brim off the bed")
     func brimsStayOnTheBed() async throws {
-        // 6 mm apart, the brims meet and end 4 mm from the edge. With room between them they'd end past it.
-        let plate = Plate.Model(mesh: Prusa.box([0, 0, 0], [95, 20, 2]), name: "plate", copies: 2)
+        // 6 mm apart, the brims meet and end 4.5 mm from the edge. With room between them they'd end past it.
+        let plate = Plate.Model(mesh: Prusa.box([0, 0, 0], [97, 150, 2]), name: "plate", copies: 2)
         let sliced = try await Prusa.slice([plate], configuration(Prusa.ender(), ["brim_type": "outer_only", "brim_width": "8"]))
         let gaps = gaps(sliced, layer: 5)
         #expect(gaps.count == 1 && abs(gaps[0] - 6) < 0.1, "\(gaps)")
