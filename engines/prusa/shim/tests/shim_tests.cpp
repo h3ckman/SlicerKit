@@ -181,6 +181,28 @@ void check_in_slice() {
     }
 }
 
+// PrusaSlicer's app shows a preview before there's G-code, and it takes gigabytes on a large plate.
+// Nobody sees one here, so a slice has one result with moves in it: the G-code.
+void slice_without_a_preview() {
+    const Engine engine;
+    const json job_json = {{"config", engine.configuration("Creality Ender-3 Pro 0.4")},
+                           {"objects", json::array({{{"name", "part"}, {"mesh", "part"}}})},
+                           {"outputs", {{"gcode_path", (engine.folder / "part.gcode").string()}}}};
+    sk_job *job = nullptr;
+    engine.ok(engine.api->job_create(engine.engine, job_json.dump().c_str(), &job), "job_create");
+    engine.ok(engine.api->job_add_mesh(job, "part", corners, 4, faces, 12), "job_add_mesh");
+    std::vector<std::string> results;       // the shim calls the log from one thread at a time
+    const auto log = [](void *context, sk_log_level level, const char *message) {
+        if (level == SK_LOG_DEBUG && text(message).starts_with("result: ")) static_cast<std::vector<std::string> *>(context)->push_back(message);
+    };
+    const sk_status status = engine.api->job_run(job, nullptr, log, &results);
+    engine.api->job_destroy(job);
+    engine.ok(status, "job_run");
+    std::string all;
+    for (const std::string &result : results) all += "\n  " + result;
+    expect(results.size() == 1 && !results[0].ends_with(" 0 bytes of G-code"), std::to_string(results.size()) + " results with moves, not one with G-code:" + all);
+}
+
 // Engines on threads of their own, as SlicerKit makes one for each list, look at the settings and
 // slice. With a cap of one, all of a job runs on its caller's thread, so the thread sanitizer sees
 // everything the shim shares between them. Four slices of one plate give one file; the fifth is
@@ -716,6 +738,7 @@ const std::map<std::string, void (*)()> cases = {
     {"check-in-task-group", check_in_task_group},
     {"check-in-pipeline", check_in_pipeline},
     {"check-in-slice", check_in_slice},
+    {"slice-without-a-preview", slice_without_a_preview},
     {"side-by-side", side_by_side},
     {"profiles-on-one-thread", profiles_on_one_thread},
     {"unreadable-profiles", unreadable_profiles},

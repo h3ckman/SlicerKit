@@ -333,11 +333,15 @@ Warning warning_from(const Slicing::Warning &warning, const char *code, const Mo
 
 class Callbacks : public Slicing::IProcessCallbacks {
 public:
+    explicit Callbacks(std::function<void(const std::string &)> log) : log(std::move(log)) {}
     std::optional<Slicing::FDMResult> result;
 
-    // Also called with a preview, before there's G-code.
+    // Also called without moves when the plate is loaded, and with a preview if there is one: moves,
+    // and no G-code yet.
     void on_fdm_result(Slicing::FDMResult &&value, SlicingId) override {
-        if (!value.const_gcode()->str().empty()) result = std::move(value);
+        const size_t moves = value.const_moves()->size(), bytes = value.const_gcode()->str().size();
+        if (moves > 0) log("result: " + std::to_string(moves) + " moves, " + std::to_string(bytes) + " bytes of G-code");
+        if (bytes > 0) result = std::move(value);
     }
     void on_sla_result(const SlicingId &, Slicing::SLAResult &&) override {}
     void on_sla_object(const SlicingId &, Slicing::Sla::Object &&) override {}
@@ -345,6 +349,9 @@ public:
     void on_wipe_tower_geometry(Slicing::OptWipeTowerGeometry &&, SlicingId) override {}
     void on_generated_support_points(Slicing::GeneratedSupportPointsSnapshot &&, SlicingId) override {}
     Slicing::StatusCode get_status(const SlicingId) const override { return Slicing::StatusCode::Running; }
+
+private:
+    const std::function<void(const std::string &)> log;
 };
 
 // The G-code's pictures: the desktop app draws them on the graphics chip.
@@ -487,7 +494,10 @@ Result slice(sk_job &job, sk_progress_fn progress, sk_log_fn log, void *context)
     }
 
     const SlicingId id{1, 1};
-    Callbacks callbacks;
+    Callbacks callbacks([&](const std::string &message) {
+        const std::lock_guard lock(mutex);
+        if (log) log(context, SK_LOG_DEBUG, message.c_str());
+    });
     const auto print = Slicing::init_print(profiles.hw_config.technology, callbacks, id);
     print->stop_token = Slic3r::Biz::JThread::StopToken(job.stop);
     print->progress_callback = [&](Slicing::Progress now) { report(now.progress.value / 100, stage_of(now.progress_info)); };
