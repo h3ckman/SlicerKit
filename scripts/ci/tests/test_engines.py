@@ -99,6 +99,13 @@ class PlanTests(RepositoryTest):
         self.write("engines/prusa/shim/engine.cpp", "changed\n")
         self.assertEqual([e["id"] for e in self.plan()["golden"]], ["orca"])
 
+    def test_an_engine_that_a_run_builds_is_tested_by_its_own_build_alone(self):
+        """Its published binary would meet results that were recorded for the new one, and stop the release."""
+        plan = self.plan("orca=8")
+        self.assertEqual((plan["golden"], plan["desktop"]), ([], []))
+        self.assertEqual([e["id"] for e in plan["engines"]], ["orca"])
+        self.assertEqual([e["id"] for e in self.plan("prusa")["desktop"]], ["orca"])
+
     def test_a_third_engine_needs_only_an_entry(self):
         third = dict(PRUSA, id="cura", product="SlicerKitCura")
         self.entries(ORCA, PRUSA, third)
