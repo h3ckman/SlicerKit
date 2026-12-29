@@ -22,18 +22,18 @@ expected and exits 1. Standard library only; tests: python3 -m unittest discover
 import argparse
 import hashlib
 import html
+import http.client
 import json
 import pathlib
 import re
 import subprocess
 import sys
-import urllib.error
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SLICES = ("ios", "ios-simulator", "macos")
 FIELDS = {"id": str, "product": str, "slices": list, "build_tools": list, "golden_results": str,
-          "golden_desktop": bool, "merge_new_cores": bool}
+          "golden_desktop": bool, "merge_new_cores": bool, "in_releases": bool}
 SITE_MARKER = "<!-- engines -->"
 
 
@@ -62,6 +62,7 @@ class Engine:
         self.golden_results = entry["golden_results"]
         self.golden_desktop = entry["golden_desktop"]
         self.merge_new_cores = entry["merge_new_cores"]
+        self.in_releases = entry["in_releases"]
         self.folder = root / "engines" / self.id
         self.lock_path = self.folder / "engine.lock.json"
         self.lock = json.loads(self.lock_path.read_text(encoding="utf-8"))
@@ -197,21 +198,29 @@ def skip_mac_tests(engines):
 
 # A release
 
+def released(engines):
+    """The engines that releases carry; the others aren't finished."""
+    return [engine for engine in engines if engine.in_releases]
+
+
 def release_plan(engines, rebuild):
     """Which engines a release builds, each with its next revision, and which it takes from the last one."""
-    asked = chosen(engines, rebuild)
-    steps = []
+    asked = chosen(released(engines) if rebuild.strip() == "all" else engines, rebuild)
     for engine in engines:
+        if engine.id in asked and not engine.in_releases:
+            raise EngineError(f"{engine.id} isn't in releases: engines/engines.json says in_releases false")
+    steps = []
+    for engine in released(engines):
         new = engine.id in asked or not engine.is_published or engine.has_changed
         steps.append({"id": engine.id, "rebuild": new, "revision": engine.revision + (1 if new else 0)})
     return {"build": " ".join(f"{s['id']}={s['revision']}" for s in steps if s["rebuild"]), "plan": steps}
 
 
 def steps_of(engines, steps):
-    """Each engine with its step, and an error when the plan is for another list."""
-    if [s["id"] for s in steps] != [e.id for e in engines]:
-        raise EngineError(f"the plan is for {[s['id'] for s in steps]}, the list has {[e.id for e in engines]}")
-    return list(zip(engines, steps))
+    """Each engine that releases carry with its step, and an error when the plan is for another list."""
+    if [s["id"] for s in steps] != [e.id for e in released(engines)]:
+        raise EngineError(f"the plan is for {[s['id'] for s in steps]}, the list has {[e.id for e in released(engines)]}")
+    return list(zip(released(engines), steps))
 
 
 def address(engine, release, repository):
@@ -222,7 +231,7 @@ def fetch(url):
     try:
         with urllib.request.urlopen(url, timeout=300) as response:
             return response.read()
-    except (urllib.error.URLError, TimeoutError) as error:
+    except (OSError, http.client.HTTPException) as error:   # no answer, or one that stopped halfway
         raise EngineError(f"{url}: {error}") from error
 
 
@@ -263,7 +272,7 @@ def point_locks(engines, steps, folder, release, repository):
 
 def check_assets(engines, folder, release, repository):
     """The archives that a draft release has, against the lock files that its commit has."""
-    for engine in engines:
+    for engine in released(engines):
         binary = engine.lock["binary"]
         if binary["url"] != address(engine, release, repository):
             raise EngineError(f"engines/{engine.id}/engine.lock.json names {binary['url']}, "
@@ -272,7 +281,9 @@ def check_assets(engines, folder, release, repository):
 
 
 def check_published(engines):
-    for engine in engines:
+    for engine in released(engines):
+        if not engine.is_published:
+            raise EngineError(f"engines/{engine.id}/engine.lock.json names no published binary")
         check(engine.lock["binary"]["url"], fetch(engine.lock["binary"]["url"]), engine.lock["binary"]["checksum"])
 
 

@@ -9,7 +9,8 @@
       "build_tools": ["ninja", "autoconf", "automake", "libtool", "texinfo"],
       "golden_results": "Tests/Golden/baselines.json",
       "golden_desktop": true,
-      "merge_new_cores": true
+      "merge_new_cores": true,
+      "in_releases": true
     },
     {
       "id": "prusa",
@@ -18,7 +19,8 @@
       "build_tools": ["ninja"],
       "golden_results": "Tests/Golden/cases.json",
       "golden_desktop": false,
-      "merge_new_cores": false
+      "merge_new_cores": false,
+      "in_releases": true
     }
   ]
 }

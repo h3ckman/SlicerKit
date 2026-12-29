@@ -585,21 +585,13 @@ jobs:
           SLICERKIT_RESULTS: ${{ runner.temp }}/scoreboard-results
         run: swift test --filter "${PRODUCT}Tests"
 
-      # weekly.yml's watch reads result.json: it's there only when the build and the tests passed.
       - name: Report the golden results
         if: always()
         env:
-          PASSED: ${{ job.status == 'success' }}
           REPORT: ${{ runner.temp }}/baselines
         run: |
-          mkdir -p "$REPORT"
-          moved=false
           if [ -s "$REPORT/baselines-diff.md" ]; then
-            moved=true
             { echo "### Golden results that moved ($ENGINE)"; echo; cat "$REPORT/baselines-diff.md"; } >> "$GITHUB_STEP_SUMMARY"
-          fi
-          if [ "$PASSED" = true ]; then
-            printf '{"engine": "%s", "baselines_moved": %s}\n' "$ENGINE" "$moved" > "$REPORT/result.json"
           fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -625,6 +617,22 @@ jobs:
           path: |
             engines/${{ matrix.engine.id }}/build/${{ matrix.engine.binary }}.xcframework.zip
             engines/${{ matrix.engine.id }}/build/${{ matrix.engine.binary }}.xcframework.zip.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      # The job's last two steps, without an if:, so this is there only when all of the job succeeded.
+      # weekly.yml's core-land merges on it: a matrix has one result for all its engines together.
+      - name: Say that the job passed, and whether the golden results moved
+        run: |
+          moved=false
+          if [ -s "$RUNNER_TEMP/baselines/baselines-diff.md" ]; then moved=true; fi
+          mkdir "$RUNNER_TEMP/passed"
+          printf '{"engine": "%s", "baselines_moved": %s}\n' "$ENGINE" "$moved" > "$RUNNER_TEMP/passed/result.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: engine-passed-${{ matrix.engine.id }}
+          path: ${{ runner.temp }}/passed/result.json
           if-no-files-found: error
           retention-days: 30
 

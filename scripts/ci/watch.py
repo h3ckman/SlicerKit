@@ -8,7 +8,8 @@
 
 An engine follows pre-releases only while its own lock file is on one, and only as finished as its own: on a beta it
 follows betas, release candidates and releases. A core of another slicer version needs more than a new address, so the
-issue about that version covers it. Whether a core that passed is merged is the engine's merge_new_cores.
+issue about that version covers it. A release that isn't a pre-release, but has a tag that isn't a version, gets an
+issue too: a person has to read it. Whether a core that passed is merged is the engine's merge_new_cores.
 
 cores prints cores=<JSON> for $GITHUB_OUTPUT. One engine's failure doesn't keep the others from their turn, but the
 command then exits 1. Needs git, curl, and gh with GH_TOKEN and GITHUB_REPOSITORY.
@@ -21,6 +22,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import traceback
 
 from engines import RELEASE, EngineError, load, locked_version, version
 
@@ -48,7 +50,7 @@ def say(text):
 
 def releases(repository, shell):
     lines = shell.run("gh", "api", "--paginate", f"repos/{repository}/releases?per_page=100",
-                      "--jq", ".[] | {tag_name, draft, prerelease}").splitlines()
+                      "--jq", ".[] | {tag_name, draft, prerelease, published_at}").splitlines()
     return [release for release in map(json.loads, lines) if not release["draft"]]
 
 
@@ -69,6 +71,18 @@ def newer_release(engine, shell):
     return max(found)[1] if found else None
 
 
+def unreadable_releases(engine, shell):
+    """The tags that aren't versions, among the slicer's releases since the one that this engine is on. Pre-releases
+    don't count: OrcaSlicer's nightly builds are one."""
+    upstream = engine.lock["upstream"]
+    found = releases(upstream["repo"], shell)
+    since = next((release["published_at"] for release in found if release["tag_name"] == upstream["tag"]), None)
+    if since is None:
+        raise EngineError(f"{upstream['repo']} should have a release {upstream['tag']}, which engines/{engine.id}/engine.lock.json names")
+    return [release["tag_name"] for release in found if not release["prerelease"] and release["published_at"] > since
+            and version(release["tag_name"], upstream["tag_prefix"]) is None]
+
+
 def newer_core(engine, shell):
     """The tag of the newest core of the slicer version that this engine is on, or None."""
     fork = engine.lock["fork"]
@@ -84,13 +98,17 @@ def newer_core(engine, shell):
 
 
 def for_each(engines, step):
-    """Runs a step for every engine; returns what the ones that failed said."""
+    """Runs a step for every engine; returns what the ones that failed said. An error that nobody expected is one
+    engine's too: the others have their turn, and the command still fails."""
     failures = []
     for engine in engines:
         try:
             step(engine)
         except EngineError as error:
             failures.append(f"{engine.id}: {error}")
+        except Exception as error:
+            traceback.print_exc()
+            failures.append(f"{engine.id}: {type(error).__name__}: {error}")
     return failures
 
 
@@ -112,18 +130,35 @@ def changed_dependencies(engine, tag, shell):
     return [f"- `{recipe}`" for recipe in recipes] or ["- none"]
 
 
+def has_issue(title, shell):
+    # GitHub's search also finds longer titles: version_3.0.0-beta2 when asked for version_3.0.0.
+    found = json.loads(shell.run("gh", "issue", "list", "--state", "all", "--search", f'"{title}" in:title',
+                                 "--limit", "100", "--json", "title"))
+    return any(issue["title"] == title for issue in found)
+
+
 def upstream(engines, shell):
     def step(engine):
+        move_on(engine)
+        for tag in unreadable_releases(engine, shell):
+            title = f"Read {engine.name}'s release {tag} by hand"
+            say(f"::warning::{engine.id}: {engine.name}'s tag {tag} isn't a version that the watch can read")
+            if not has_issue(title, shell):
+                page = f"https://github.com/{engine.lock['upstream']['repo']}/releases/tag/{tag}"
+                shell.run("gh", "issue", "create", "--title", title, "--body", "\n".join([
+                    f"{engine.name} [{tag}]({page}) is out, and the release watch can't tell whether it's newer than "
+                    f"{engine.lock['upstream']['tag']}, which SlicerKit's engine is on: its tag isn't a version.",
+                    "", "If it's newer, move the engine to it. If such tags will come again, teach `version` in "
+                    "`scripts/ci/engines.py` to read them."]))
+
+    def move_on(engine):
         tag = newer_release(engine, shell)
         current = engine.lock["upstream"]["tag"]
         if not tag:
             say(f"{engine.id}: {current} is the newest {engine.name} it follows")
             return
         title = f"Move the {engine.id.capitalize()} engine to {engine.name} {tag}"
-        # GitHub's search also finds longer titles: version_3.0.0-beta2 when asked for version_3.0.0.
-        found = json.loads(shell.run("gh", "issue", "list", "--state", "all", "--search", f'"{title}" in:title',
-                                     "--limit", "100", "--json", "title"))
-        if any(issue["title"] == title for issue in found):
+        if has_issue(title, shell):
             say(f"{engine.id}: {tag} has its issue")
             return
         fork, repository = engine.lock["fork"], engine.lock["upstream"]["repo"]
@@ -175,9 +210,16 @@ def cores(engines, shell):
         for name in (name for name in ARCHIVES if name in fork["core"]):
             url = fork["core"][name]["url"].replace(f"/{old}/", f"/{tag}/")
             try:
-                archives[name] = {"url": url, "sha256": shell.run("curl", "-fsSL", "--retry", "3", url + ".sha256").split()[0]}
+                text = shell.run("curl", "-fsSL", "--retry", "3", url + ".sha256")
             except CommandError as error:
-                raise EngineError(f"{tag} should have the {name} archive and its .sha256: {error}") from error
+                if name in engine.slices:
+                    raise EngineError(f"{tag} should have the {name} archive and its .sha256: {error}") from error
+                say(f"::warning::{engine.id}: {tag} goes on without the {name} archive, which the engine has no slice for: {error}")
+                continue
+            checksum = re.match(r"[0-9a-f]{64}\b", text)
+            if not checksum:
+                raise EngineError(f"{url}.sha256 should start with a SHA-256, and starts with '{text[:80].strip()}'")
+            archives[name] = {"url": url, "sha256": checksum[0]}
         shell.run("git", "switch", "-q", "-c", branch, start, cwd=root)
         fork["commit"] = commit
         fork["core"] = {"release": tag, **archives}
@@ -192,14 +234,15 @@ def cores(engines, shell):
             f"this branch and {ending}. The next Release then builds the engine on it and attaches it to the SlicerKit release.",
             "", "## Release note", "```release-note",
             f"Under the hood: The {engine.id.capitalize()} engine is built on {tag}.", "```"]))
-        mark_note(shell, root)
+        # First, so that it's built whatever fails after this: tomorrow's watch leaves an open pull request alone.
         opened.append({"id": engine.id, "branch": branch, "release": tag})
+        mark_note(shell, root)
     return opened, for_each(engines, step)
 
 
 def land(engine, core, results, shell):
-    """Ends a core's pull request, on a checkout of its branch. `results` has what its build left, or nothing when it
-    failed. Returns what became of it."""
+    """Ends a core's pull request, on a checkout of its branch. `results` has what its build left; without a
+    result.json, the build failed. Returns what became of it."""
     verdict = results / "result.json"
     if not verdict.is_file():
         return "left open: its build or tests failed"
@@ -209,7 +252,9 @@ def land(engine, core, results, shell):
     root = engine.root
     if engine.merge_new_cores and not result["baselines_moved"]:
         number = json.loads(shell.run("gh", "pr", "view", core["branch"], "--json", "number,body"))["number"]
-        shell.run("gh", "pr", "merge", str(number), "--squash", "--delete-branch",
+        # Without --delete-branch: after the merge gh would leave the branch for main, which this checkout doesn't
+        # have, and fail. GitHub deletes merged branches here itself.
+        shell.run("gh", "pr", "merge", str(number), "--squash",
                   "--subject", f"Build the {engine.name} engine on {core['release']} (#{number})")
         return "merged"
     recorded = engine.folder / engine.golden_results

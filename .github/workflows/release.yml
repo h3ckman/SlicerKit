@@ -211,8 +211,12 @@ jobs:
         if: always() && inputs.dry_run && steps.commit.outputs.branch
         env:
           BRANCH: ${{ steps.commit.outputs.branch }}
+          SHA: ${{ steps.commit.outputs.sha }}
         run: |
-          gh release delete "$VERSION" --yes || true
+          # Only this run's draft, by its commit: another of the same version may be a release that failed.
+          drafts=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.draft and .target_commitish == \"$SHA\") | .id")
+          for draft in $drafts; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$draft"; done
           git push origin --delete "$BRANCH"
           echo "Dry run: nothing published." >> "$GITHUB_STEP_SUMMARY"
 

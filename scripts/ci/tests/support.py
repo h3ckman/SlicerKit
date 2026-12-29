@@ -12,9 +12,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts/ci"))
 
 ORCA = {"id": "orca", "product": "SlicerKitOrca", "slices": ["ios", "ios-simulator"], "build_tools": ["ninja", "texinfo"],
-        "golden_results": "Tests/Golden/baselines.json", "golden_desktop": True, "merge_new_cores": True}
+        "golden_results": "Tests/Golden/baselines.json", "golden_desktop": True, "merge_new_cores": True, "in_releases": True}
 PRUSA = {"id": "prusa", "product": "SlicerKitPrusa", "slices": ["ios", "ios-simulator", "macos"], "build_tools": ["ninja"],
-         "golden_results": "Tests/Golden/cases.json", "golden_desktop": False, "merge_new_cores": False}
+         "golden_results": "Tests/Golden/cases.json", "golden_desktop": False, "merge_new_cores": False, "in_releases": True}
 
 
 def sha256(data):
