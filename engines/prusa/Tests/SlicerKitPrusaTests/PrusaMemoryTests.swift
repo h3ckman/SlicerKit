@@ -139,7 +139,6 @@ private let measured: [Slice] = [
     Slice(.panel(.squares, across: 4, height: 30), 100, takes: 280),
     Slice(.panel(.squares, across: 4, height: 30), 100, ["perimeters": "20"], takes: 1497),
     Slice(.panel(.squares, across: 4, height: 30), 100, ["perimeters": "99"], takes: 2406),
-    Slice(.panel(.squares, across: 10, height: 30), 100, ["perimeters": "99"], takes: 3538),
     Slice(.panel(.holes, across: 4, height: 30), 100, ["perimeters": "20"], takes: 1240),
     Slice(.panel(.holes, across: 4, height: 30), 100, ["perimeters": "99"], takes: 1879),
     Slice(.panel(.holes, across: 10, height: 30), 100, ["perimeters": "99"], takes: 3603),
@@ -315,11 +314,12 @@ private let measured: [Slice] = [
     Slice(.ball(rings: 200), 150, nozzle: 0.8, takes: 573),
 ]
 
-/// The slices whose estimate is more than 2.25 times too high: a long spiral in thin walls, and signs
-/// with small letters. The notes name them.
+/// The slices whose estimate is more than 2.25 times too high: a long spiral in thin walls, signs with
+/// small letters, many square holes with more walls than fit, and many thin fins. The notes name them.
 private let tooHigh: [Slice] = [
     Slice(.box(walls: 3), 100, solid("archimedeanchords"), takes: 596), Slice(.box(walls: 3), 200, dense("archimedeanchords"), takes: 1163),
     Slice(.panel(.letters, across: 20, height: 3), 100, nozzle: 0.25, takes: 674), Slice(.panel(.letters, across: 10, height: 6), 60, copies: 9, takes: 857),
+    Slice(.panel(.squares, across: 10, height: 30), 100, ["perimeters": "99"], takes: 3538), Slice(.comb(fins: 40, height: 100), 100, takes: 515),
 ]
 
 /// The memory that iOS counts against an app's limit.
@@ -337,8 +337,8 @@ private enum Footprint {
 }
 
 /// The memory a slice is said to need, against what slices really took: the app's footprint at its
-/// highest, on a Mac with six threads (docs/engines/prusa-build-notes.md has the table). Too low, and iOS
-/// ends the app halfway through a slice. Far too high, and an app warns about
+/// highest, on a Mac with six threads unless a row says otherwise (docs/engines/prusa-build-notes.md has
+/// the table). Too low, and iOS ends the app halfway through a slice. Far too high, and an app warns about
 /// a print that fits.
 @Suite("Memory for a slice with PrusaSlicer")
 struct PrusaMemoryTests {
