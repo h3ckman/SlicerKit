@@ -40,7 +40,15 @@ public struct NativeEngine: SlicingEngine {
     /// Use this when the resources are a folder inside a bundle, as with a SwiftPM resource
     /// copied with `.copy(_:)`.
     public init(entryPoint: EntryPoint, resourcesDirectory: URL?) {
-        library = NativeLibrary(entryPoint: entryPoint, resourcesDirectory: resourcesDirectory)
+        self.init(entryPoint: entryPoint, resourcesDirectory: resourcesDirectory, growsListFrom: nil)
+    }
+
+    /// Creates an engine that keeps what it writes in one list, which grows until the G-code is done.
+    ///
+    /// - Parameter growsListFrom: How far a slice is, from 0 to 1, when the list begins. The
+    ///   engine reports progress while it grows. See `MemoryOutlook`.
+    package init(entryPoint: EntryPoint, resourcesDirectory: URL?, growsListFrom: Double?) {
+        library = NativeLibrary(entryPoint: entryPoint, resourcesDirectory: resourcesDirectory, growsListFrom: growsListFrom)
     }
 
     /// The engine's identity. When the engine is unavailable this is a placeholder whose
@@ -105,6 +113,8 @@ package final class NativeLibrary: @unchecked Sendable {
     let descriptor: EngineDescriptor
     let availability: EngineAvailability
     package let resourcesDirectory: URL?
+    /// How far a slice is when the engine begins a list that grows until the G-code is written.
+    private let growsListFrom: Double?
     /// The binary's entry point, for the conformance kit's ABI checks.
     package let entryPoint: NativeEngine.EntryPoint
     /// The raw `info_json`, kept for tests and the conformance kit.
@@ -113,6 +123,11 @@ package final class NativeLibrary: @unchecked Sendable {
     private let schemaLock = NSLock()
     private var schema: SettingsSchema?
     private var schemaUnsupported = false
+
+    /// Whether the engine's list grows when it reports `fraction`. At 1, the list is done.
+    func growsList(at fraction: Double) -> Bool {
+        growsListFrom.map { $0 <= fraction && fraction < 1 } ?? false
+    }
 
     /// The schema, once an instance has read it.
     var cachedSchema: SettingsSchema? {
@@ -134,8 +149,9 @@ package final class NativeLibrary: @unchecked Sendable {
         if let schema { self.schema = schema } else { schemaUnsupported = true }
     }
 
-    init(entryPoint: NativeEngine.EntryPoint, resourcesDirectory: URL?) {
+    init(entryPoint: NativeEngine.EntryPoint, resourcesDirectory: URL?, growsListFrom: Double? = nil) {
         self.resourcesDirectory = resourcesDirectory
+        self.growsListFrom = growsListFrom
         self.entryPoint = entryPoint
         let placeholder = EngineDescriptor(id: "", name: "Unavailable engine", version: "", revision: 0,
                                            license: "", capabilities: [])
@@ -425,7 +441,7 @@ struct MemoryFigures: Sendable {
 
 extension EngineInstance {
     /// Creates a job and hands it the plate's in-memory meshes. The caller destroys it.
-    func createJob(_ json: String, plate: Plate, memory: MemoryFigures?) -> Result<OpaquePointer, SlicingSession.Error> {
+    func createJob(_ json: String, plate: Plate, memory: MemoryFigures) -> Result<OpaquePointer, SlicingSession.Error> {
         let functions = table.pointee
         guard let jobCreate = functions.job_create, let jobDestroy = functions.job_destroy else {
             return .failure(.engine(message: "The engine’s ABI table is missing job functions."))
@@ -480,7 +496,7 @@ extension EngineInstance {
     /// Runs a created job and fetches its result. Blocks: call it on the session's engine
     /// thread. `register` hands the live job to the session so `cancel()` can reach it; it
     /// returns false if a cancel arrived first. `unregister` runs when the job is done.
-    func runJob(_ job: OpaquePointer, plate: Plate, observer: JobObserver, memory: MemoryFigures?,
+    func runJob(_ job: OpaquePointer, plate: Plate, observer: JobObserver, memory: MemoryFigures,
                 register: (OpaquePointer) -> Bool, unregister: () -> Void) -> JobOutcome {
         let functions = table.pointee
         guard let jobRun = functions.job_run, let jobResult = functions.job_result_json else {
@@ -519,33 +535,32 @@ extension EngineInstance {
 
     /// Maps an engine status to SlicerKit's error, with the engine's message where the
     /// error has room for one. Call on the thread that made the failing call.
-    func mapFailure(_ status: sk_status, plate: Plate, memory: MemoryFigures?) -> SlicingSession.Error {
+    func mapFailure(_ status: sk_status, plate: Plate, memory: MemoryFigures) -> SlicingSession.Error {
         let message = library.lastError()
 
         // The model a message is about, by name (the ABI's messages name objects, not indices).
-        let named = message.flatMap { message in
-            plate.models.filter { message.contains($0.name) }.max { $0.name.count < $1.name.count }
-        }
+        let named = message.flatMap(plate.model(in:))
         switch status {
         case SK_ERR_EMPTY_PLATE:
             return .emptyPlate
         case SK_ERR_UNREADABLE_MODEL:
-            let unreadable = named ?? plate.models.first {
-                $0.url.map { !FileManager.default.isReadableFile(atPath: $0.path) } ?? false
-            }
-            guard let url = (unreadable ?? plate.models.first)?.url else {
+            // Engines name the file. If one doesn't, it's a file that can't be opened, or the only one.
+            let files = plate.models.compactMap(\.url)
+            guard let url = message.flatMap(plate.file(in:))
+                    ?? files.first(where: { !FileManager.default.isReadableFile(atPath: $0.path) })
+                    ?? (files.count == 1 ? files.first : nil) else {
                 return .engine(message: message ?? "The engine couldn’t read a model.")
             }
             return .unreadableModel(url)
         case SK_ERR_OUTSIDE_BUILD_VOLUME:
             return .outsideBuildVolume(object: named?.name ?? message ?? "")
         case SK_ERR_OUT_OF_MEMORY:
-            return .insufficientMemory(estimated: memory?.estimated ?? 0,
-                                       available: memory?.available ?? Instrumentation.availableMemory ?? 0)
+            return .insufficientMemory(estimated: memory.estimated, available: memory.available)
         default:
             // ABI 1.1 engines say what went wrong, where, and in which objects.
             if let detail = library.lastErrorDetail() {
-                let problem = SlicingSession.Problem(code: detail.code, message: detail.message, objects: detail.objects ?? [],
+                let problem = SlicingSession.Problem(code: detail.code, message: detail.message,
+                                                     objects: (detail.objects ?? []).map(plate.appName),
                                                      height: detail.heightMillimeters, setting: detail.setting.map { SettingKey(rawValue: $0) })
                 if let setting = problem.setting, problem.objects.isEmpty {
                     return .invalidSetting(setting, reason: problem.message)

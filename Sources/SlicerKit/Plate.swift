@@ -28,7 +28,10 @@ public struct Plate: Sendable, Hashable {
         }
 
         public var source: Source
-        /// The object's name in the G-code (object labels) and in warnings and errors.
+        /// The object's name in the G-code (object labels) and in warnings and errors. The G-code has
+        /// it on one line, with spaces for line breaks and other control characters. A name with
+        /// nothing to read becomes "Object" and the model's number there, and a changed name that
+        /// another model has gets a number: "Bracket (2)". Warnings and errors list the name as you set it.
         public var name: String
         /// How many instances to print. Engines slice copies once and place instances.
         public var copies: Int
@@ -139,6 +142,71 @@ public struct Plate: Sendable, Hashable {
 }
 
 extension Plate {
+    /// The models' names as the engine gets them: each on one line, because engines write them into
+    /// the G-code, where a line break would start a command. A name with nothing left to read
+    /// becomes "Object" and the model's number, since an engine may take a file's name for an empty one.
+    ///
+    /// A name that needs no change stays as it is. A changed one is unlike all the others, so what
+    /// the engine says about it leads back to its model. Except that an engine numbers the objects of a
+    /// file itself: the second one in "part" is "part 2", which another model may be called too.
+    var engineNames: [String] {
+        let readable = models.enumerated().map { index, model in
+            let name = Self.oneLine(model.name)
+            let isBlank = name.unicodeScalars.allSatisfy {
+                $0.properties.isWhitespace || $0.properties.isDefaultIgnorableCodePoint      // zero-width characters
+            }
+            return isBlank ? "Object \(index + 1)" : name
+        }
+        var taken = Set(zip(models, readable).filter { $0.name == $1 }.map(\.1))
+        return zip(models, readable).map { model, name in
+            guard model.name != name else { return name }
+            var unique = name, number = 2
+            while !taken.insert(unique).inserted {
+                unique = "\(name) (\(number))"
+                number += 1
+            }
+            return unique
+        }
+    }
+
+    /// `name` with a space for each control character (the ASCII line breaks and U+0085 are among
+    /// them) and for Unicode's line and paragraph separators.
+    private static func oneLine(_ name: String) -> String {
+        var line = String.UnicodeScalarView()
+        for scalar in name.unicodeScalars {
+            switch scalar.properties.generalCategory {
+            case .control, .lineSeparator, .paragraphSeparator: line.append(" ")
+            default: line.append(scalar)
+            }
+        }
+        return String(line)
+    }
+
+    /// The model that the engine calls `engineName`, or the first of those that the app calls the same.
+    private func model(named engineName: String) -> Model? {
+        zip(models, engineNames).first { $1 == engineName }?.0
+    }
+
+    /// An object's name as the app set it, from the name that the engine gives in a warning or an
+    /// error. An engine may add a number for each object in a model file ("Plate 2"). A name that
+    /// isn't a model's stays as it is.
+    func appName(for engineName: String) -> String {
+        if let model = model(named: engineName) { return model.name }
+        guard let space = engineName.lastIndex(of: " "), Int(engineName[space...].dropFirst()) != nil,
+              let model = model(named: String(engineName[..<space])) else { return engineName }
+        return model.name + engineName[space...]
+    }
+
+    /// The model that an engine's message is about: the one with the longest name in it.
+    func model(in message: String) -> Model? {
+        engineNames.filter { message.contains($0) }.max { $0.count < $1.count }.flatMap(model(named:))
+    }
+
+    /// The model file that an engine's message is about: the one with the longest path in it.
+    func file(in message: String) -> URL? {
+        models.compactMap(\.url).filter { message.contains($0.path) }.max { $0.path.count < $1.path.count }
+    }
+
     /// The input capability each model needs from an engine.
     var requiredCapabilities: [EngineCapability] {
         models.map { model in
