@@ -26,7 +26,7 @@ Nothing guarantees that a phone slices every model well. Modern Apple chips are 
    Reading a very large model file can't be cancelled: the slice stops right after it.
 6. **Bigger jobs elsewhere, optionally.** Apps can send a job that won't fit to desktop OrcaSlicer on a Mac. It's the app's choice; SlicerKit never uploads anything.
 
-**PrusaSlicer's estimate, checked** on a Mac with six threads (2026-12-28), for a CORE One with its default profiles. It's at least the highest of the runs measured here, and mostly at most twice that. It isn't a promise for every plate, and a plate that's over by its estimate may still fit. No phone has confirmed it yet, and [`engines/prusa-build-notes.md`](engines/prusa-build-notes.md) has all the slices that it's fitted to, how far their runs were apart, and what it doesn't count; these are some of them.
+**PrusaSlicer's estimate, checked** on a Mac with six threads (2026-12-28), for a CORE One with its default profiles. For every slice in the build notes' tables it's at least the highest of the runs measured, and mostly at most twice that. For many small holes it can be too low, and for square ones, as in a ventilation grille, it's far too low: a panel with 1,600 of them takes up to 3,655 MB, and its estimate is 1,026 MB ([SlicerKit#165](https://github.com/h3ckman/SlicerKit/issues/165)). It isn't a promise for every plate, and a plate that's over by its estimate may still fit. No phone has confirmed it yet, and [`engines/prusa-build-notes.md`](engines/prusa-build-notes.md) has all the slices that it's fitted to, how far their runs were apart, and what it doesn't count; these are some of them.
 
 | Plate | Takes | Estimate |
 |---|---|---|
