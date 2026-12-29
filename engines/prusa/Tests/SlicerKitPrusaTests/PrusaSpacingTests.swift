@@ -9,11 +9,11 @@ import Testing
 struct PrusaSpacingTests {
     /// Where a layer has something printed, seen from the front, or from the side with `along` the bed's
     /// depth: from one edge to the other of each piece, with nothing between two of them. The lines that
-    /// start the print don't count, nor does a skirt.
+    /// start the print don't count. A skirt does, since PrusaSlicer calls it and a brim the same.
     private func pieces(_ sliced: Prusa.Sliced, layer: Int = 0, along axis: KeyPath<SIMD3<Float>, Float> = \.x) -> [ClosedRange<Float>] {
         // Printed one at a time, each part has a layer of its own at that height.
         let layers = sliced.document.layers, height = layers[layer].z
-        let lines = layers.filter { abs($0.z - height) < 0.01 }.flatMap(\.moves).filter { $0.kind == .extrusion && $0.feature != .custom && $0.feature != .skirt }
+        let lines = layers.filter { abs($0.z - height) < 0.01 }.flatMap(\.moves).filter { $0.kind == .extrusion && $0.feature != .custom }
             .map { min($0.start[keyPath: axis], $0.end[keyPath: axis]) - $0.width / 2 ... max($0.start[keyPath: axis], $0.end[keyPath: axis]) + $0.width / 2 }
             .sorted { $0.lowerBound < $1.lowerBound }
         return lines.reduce(into: []) { pieces, line in
@@ -201,9 +201,9 @@ struct PrusaSpacingTests {
 
     @Test("A print head wider than the bed doesn't move parts apart")
     func hugePrintHead() async throws {
-        let sliced = try await Prusa.slice([Prusa.cube(20, name: "there", x: 50), Prusa.cube(20)],
+        let sliced = try await Prusa.slice([Prusa.cube(20, name: "there", x: 50), Prusa.cube(20, copies: 2)],
                                            configuration(Prusa.ender(), ["complete_objects": "1", "extruder_clearance_radius": "3000"]))
-        expect(gaps(sliced, layer: 20), [30])
+        expect(gaps(sliced, layer: 20), [6, 17])
     }
 
     @Test("Supports or a raft wider than half the bed don't move parts apart", arguments: [
