@@ -2,7 +2,7 @@
 
 Covers the core (SlicerKit) and the official engines (SlicerKitOrca, SlicerKitPrusa); each task says which repo it lands in. Sizes: **S** ≈ an evening · **M** ≈ a few sessions · **L** ≈ a multi-week effort. Tick boxes as work lands; add tasks you discover.
 
-**Gates.** **G1** = SlicerKit 0.1.0 with SlicerKitOrca published on GitHub (SK-26); Forge's Phase 2b waits on it. **G2** = the SlicerKit release that adds SlicerKitPrusa (0.2.0 went to ABI 1.1); Forge's slicer picker and cross-engine Compare wait on it.
+**Gates.** **G1** = SlicerKit 0.1.0 with SlicerKitOrca published on GitHub (SK-26); Forge's Phase 2b waits on it. **G2** = the SlicerKit release that adds SlicerKitPrusa (0.2.0 went to ABI 1.1); Forge's slicer picker and cross-engine Compare waited on it. Passed 2026-12-29 with 0.8.0.
 
 ## M0: Build it at all (= Forge spike S7) (M)
 Two tracks that run in parallel: the engine build takes hours, and the core doesn't need it.
@@ -87,13 +87,13 @@ Alongside M1–M2; never blocks a release.
   - [x] GitHub's jobs work from one list of engines ([`ci.md`](ci.md), [#159](https://github.com/h3ckman/SlicerKit/issues/159))
   - [ ] A first run of those jobs on GitHub, with the Prusa engine built there
 - [ ] **Two engines in one app:** the sample links both; slicing alternately with each works; `nm` shows only the two entry symbols; record the app-size cost
-  - [x] The sample's code works with one engine or two; it links the second when that engine is released
+  - [x] The sample links both engines and slices with each in turn (2026-12-29, [#177](https://github.com/h3ckman/SlicerKit/pull/177))
 - [ ] Cross-engine report: the fixtures through both engines on the floor device and Alex's iPad (time, filament, layers, peak memory) in `docs/benchmarks.md`
 - [ ] Object labels for Klipper's exclude-object verified in both engines' output
 - [ ] 3MF import; per-object overrides; support options as capabilities
 - [ ] Re-slice after a settings change reuses finished steps where libslic3r allows
 - [ ] Performance budgets checked on the floor device (iPhone 15 Pro) and an M-series iPad; tune `estimate()` and the triangle budget
-- [ ] **G2, with Alex's OK:** SlicerKit `0.8.0`, the first release with SlicerKitPrusa
+- [x] **G2, with Alex's OK:** SlicerKit [`0.8.0`](https://github.com/h3ckman/SlicerKit/releases/tag/0.8.0), the first release with SlicerKitPrusa (2026-12-29)
 
 ## M3: Polish and reach (M)
 - [ ] DocC tutorial (step by step, Apple style)

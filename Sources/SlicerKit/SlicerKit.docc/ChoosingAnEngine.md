@@ -6,8 +6,8 @@ engine-neutral.
 ## Overview
 
 SlicerKit defines how an app slices; engines do the slicing. Each engine is its own product
-that you link when you want it, such as `SlicerKitOrca` for OrcaSlicer. An app can link one
-engine or several, and the code that drives them is the same.
+that you link when you want it: `SlicerKitOrca` for OrcaSlicer, and `SlicerKitPrusa` for
+PrusaSlicer, which is a beta. An app can link one engine or several, and the code that drives them is the same.
 
 ### Engines are packages
 
@@ -20,13 +20,15 @@ C++ code can live in one app.
 ```swift
 import SlicerKit
 import SlicerKitOrca
+import SlicerKitPrusa
 
-let engines: [any SlicingEngine] = [OrcaSlicerEngine()]
+let engines: [any SlicingEngine] = [OrcaSlicerEngine(), PrusaSlicerEngine()]
 ```
 
 Linking an engine costs app size and some clean memory that the system can reclaim. Only the
-engine that's slicing allocates working memory. Don't slice with two engines at the same
-time: each has its own thread pool, and memory is the limit on a phone.
+engine that's slicing allocates working memory. One slice runs at a time in an app, whichever
+engine it's for: a second session's slice waits for its turn, because memory is the limit on a
+phone.
 
 ### Check availability
 

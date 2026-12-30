@@ -8,6 +8,20 @@ Browse notable changes in SlicerKit and its companion products. The package foll
 Versioning; while its version is 0.x, a breaking change bumps the minor version. Each engine
 package notes its engine version and binary revision in its own release.
 
+The [changelog](https://github.com/h3ckman/SlicerKit/blob/main/CHANGELOG.md) lists every change
+in every release.
+
+## SlicerKit 0.8.0
+
+A second engine, PrusaSlicer, beside OrcaSlicer and through the same calls. It's a beta.
+
+- Add the `SlicerKitPrusa` product to slice with PrusaSlicer 3.0.0-beta1 on iPhone, iPad and
+  Macs with Apple silicon. See <doc:ChoosingAnEngine>.
+- On iPhone and iPad, a slice stops with
+  ``SlicingSession/Error/insufficientMemory(estimated:available:)`` before the app reaches its
+  own memory limit, where the system would end the app.
+- A line break in a model's name can't add a command to the G-code.
+
 ## SlicerKit 0.1.0
 
 The first release: slice on device with OrcaSlicer, preview the result, and test engines
