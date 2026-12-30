@@ -3,7 +3,8 @@
 # Every Mac job of SlicerKit (forge D-70), on GitHub's Xcode 27 image or the CORE_RUNNER repository
 # variable's runner, plus the Linux jobs they need in the same run. Never on a pull request or a
 # push: pull requests run ci.yml's Linux checks, and engineers run the Mac checks a change touches
-# on the Mac before "ready" (docs/ci.md). It runs:
+# on the Mac before "ready" (docs/ci.md). One job, core, can run on Alex's Mac instead, when forge's
+# mac_runner.py starts it by hand (input runner; docs/ci.md, Security). It runs:
 # - on dispatch, on any branch: gh workflow run apple.yml --ref <branch> (inputs below choose the
 #   jobs; -f engines=prusa builds that engine, or several, or all, up to six hours each; -f pages=true
 #   on main records the scoreboard and deploys Pages);
@@ -64,6 +65,11 @@ on:
         description: "Build the DocC site; on main, also record the scoreboard and deploy Pages"
         type: boolean
         default: false
+      # Not under workflow_call: a weekly or release run can't name a runner.
+      runner:
+        description: "For forge's mac_runner.py, which fills in a one-time label for core; leave it empty otherwise"
+        type: string
+        default: ""
   workflow_call:
     inputs:
       core:
@@ -105,7 +111,8 @@ concurrency:
   cancel-in-progress: ${{ github.workflow == 'Apple' }}
 
 # Runner image: xcode-27 (Xcode 27.2 selected, tests on an iPhone 17 with iOS 27.2) unless the
-# CORE_RUNNER, XCODE_VERSION and IOS_SIMULATOR repository variables name others.
+# CORE_RUNNER, XCODE_VERSION and IOS_SIMULATOR repository variables name others, or, for core, the
+# runner input does.
 env:
   XCODE_VERSION: ${{ vars.XCODE_VERSION || '27.2' }}   # the xcode-27 image's /Applications/Xcode_<version>.app
   # A named device and OS, not "the first iPhone": the xcode-27 image also has an iPhone Duo on an
@@ -142,18 +149,27 @@ jobs:
   core:
     name: Core (macOS and iOS Simulator)
     if: inputs.core
-    runs-on: ${{ vars.CORE_RUNNER || 'xcode-27' }}
+    # forge's mac_runner.py compares this text before it starts a job on Alex's Mac.
+    runs-on: ${{ inputs.runner || vars.CORE_RUNNER || 'xcode-27' }}
     timeout-minutes: 30
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # Alex's Mac has the wanted Xcode selected, under another name, and its runner has no sudo.
       - name: Select Xcode
         run: |
-          if [ -n "$XCODE_VERSION" ]; then sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"; fi
+          selected() { xcodebuild -version | sed -n 's/^Xcode //p'; }
+          if [ "$(selected)" != "$XCODE_VERSION" ]; then
+            sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+          fi
           xcodebuild -version
           swift --version
+          if [ "$(selected)" != "$XCODE_VERSION" ]; then
+            echo "::error::This job needs Xcode $XCODE_VERSION, and Xcode $(selected) is selected."
+            exit 1
+          fi
 
       # The conformance kit's report on the test engine goes to the scoreboard (record). An engine that
       # runs on the Mac has its tests there in its own jobs (engine, golden).
