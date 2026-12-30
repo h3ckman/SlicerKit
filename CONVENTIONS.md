@@ -81,5 +81,5 @@ Find a doc with `rg -l <term> docs`, read its first lines, then open one to thre
 ## Done
 
 ### 15. Definition of done
-Tests pass on Linux and the simulator; the conformance kit passes (`ENG-2`); DocC and `CHANGELOG.md` updated (`SWIFT-6`); the sample still builds against SlicerKitOrca; no build outputs or secrets in the diff; ABI changes reflected in schemas, conformance and the engines doc (`ENG-4`).
+Tests pass on Linux and the simulator; the conformance kit passes (`ENG-2`); DocC and `CHANGELOG.md` updated (`SWIFT-6`); the sample still builds against SlicerKitOrca and SlicerKitPrusa; no build outputs or secrets in the diff; ABI changes reflected in schemas, conformance and the engines doc (`ENG-4`).
 **Check:** `scripts/check.sh`; the PR's checks.

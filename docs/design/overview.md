@@ -40,7 +40,7 @@ flowchart LR
   PRUSA --> PBIN["PrusaEngineCore.xcframework"]
 ```
 - **One repo, one manifest (SK-30).** Swift Package Manager only reads a `Package.swift` at the repo root for URL dependencies, so every product is declared there. Each engine keeps its own folder, license, lock file, CI workflow, and binaries, attached to each SlicerKit release (SK-05).
-- **Trade-off:** SwiftPM may download every binary target in the package even for products an app doesn't use, so an Orca-only app could also fetch PrusaSlicer's binary (downloaded, not linked: no license effect). Measure in M0; package traits (Swift 6.1) may avoid it; if it ever matters, an engine folder splits into its own repo with its history (`git filter-repo`).
+- **Trade-off:** SwiftPM downloads every binary target in the package, also for products an app doesn't use, so an Orca-only app also fetches PrusaSlicer's binary: about 30 MB in all for 0.8.0 (downloaded, not linked: no license effect). Package traits (Swift 6.1) may avoid it; if it ever matters, an engine folder splits into its own repo with its history (`git filter-repo`).
 - The core never contains engine code, so it can carry MPL-2.0 instead of AGPL; each engine folder carries its engine's license, and apps take on the licenses of the engines they link.
 
 ## Layers
@@ -113,7 +113,7 @@ let package = Package(
     ]
 )
 ```
-Checked in M0 (2026-12-10): the manifest may test for the local file. Today's `Package.swift` adds the engine targets only when the local XCFramework and the exported profiles exist (`localEngine`), and links the binary on iOS only until there's a macOS slice; release assets come in M1.
+The sketch above is simplified. `Package.swift` takes an engine's local XCFramework (`engines/<id>/build/`) when there is one, and otherwise the release that its `engine.lock.json` names. OrcaSlicer's binary links on iOS only, PrusaSlicer's on iOS and macOS.
 
 ## Testing
 - **Core unit tests (Swift Testing)** run on Linux and the iOS Simulator against `SKTestEngine`, a tiny MPL-2.0 engine in C that implements the ABI and writes deterministic fake G-code: request validation, schema and catalog decoding, common-setting mapping, cancellation, error mapping, profile hashing. No real engine needed, so they take seconds.
